@@ -98,6 +98,14 @@ export type Dictionary = {
     newKeyTitle: string;
     newKeyText: string;
     newKeyDone: string;
+    used: string;
+    given: string;
+    free: string;
+    couldUse: string;
+    takes: string;
+    may: string;
+    noCar: string;
+    states: Record<Exclude<Schemas["PointPower"]["state"], "follows">, string>;
   };
   stations: {
     title: string;
@@ -555,6 +563,20 @@ export const en: Dictionary = {
     newKeyTitle: "Give the meter a new key?",
     newKeyText: "The old one stops working at once. The building counts with its maximum until you enter the new one in the meter.",
     newKeyDone: "The meter's key, shown only now:",
+    used: "Used",
+    given: "Could be used",
+    free: "Free up to the limit",
+    couldUse: "could be up to {amps}",
+    takes: "{amps} of {limit}",
+    may: "Up to {limit}",
+    noCar: "No car",
+    states: {
+      asked: "No limit yet",
+      waits: "Waits for its turn",
+      offline: "Not connected",
+      refuses: "Refuses limits",
+      ignores: "Takes more than its limit",
+    },
   },
   stations: {
     title: "Stations",

@@ -3101,6 +3101,84 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/power": {
+      "get": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "What a site's circuits carry right now",
+        "operationId": "getSitePower",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitePower"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/cards": {
       "get": {
         "tags": [
@@ -6335,6 +6413,38 @@
         ],
         "title": "CircuitOut"
       },
+      "CircuitPower": {
+        "properties": {
+          "circuit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Circuit Id"
+          },
+          "used": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Used",
+            "description": "What L1, L2 and L3 carry, by the last readings: cars, buildings and all circuits further down."
+          },
+          "given": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Given",
+            "description": "What they could carry if everyone took all they may. Below `used` only when something takes more than it may."
+          }
+        },
+        "type": "object",
+        "required": [
+          "circuit_id",
+          "used",
+          "given"
+        ],
+        "title": "CircuitPower"
+      },
       "Command": {
         "oneOf": [
           {
@@ -7055,6 +7165,65 @@
           "L3"
         ]
       },
+      "PointPower": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          },
+          "evse": {
+            "type": "integer",
+            "title": "Evse"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take."
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit",
+            "description": "The amps it may take from each phase. Null without a limit it agreed to."
+          },
+          "in_use": {
+            "type": "boolean",
+            "title": "In Use",
+            "description": "Whether a car is there."
+          },
+          "amps": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amps",
+            "description": "What its car takes from the circuit's L1, L2 and L3. Null without a car, or if the station doesn't say."
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "evse",
+          "state",
+          "limit",
+          "in_use",
+          "amps"
+        ],
+        "title": "PointPower"
+      },
       "Points": {
         "properties": {
           "free": {
@@ -7449,6 +7618,30 @@
         ],
         "title": "SiteOut"
       },
+      "SitePower": {
+        "properties": {
+          "circuits": {
+            "items": {
+              "$ref": "#/components/schemas/CircuitPower"
+            },
+            "type": "array",
+            "title": "Circuits"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PointPower"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "circuits",
+          "points"
+        ],
+        "title": "SitePower"
+      },
       "SiteWithCounts": {
         "properties": {
           "id": {
@@ -7514,6 +7707,17 @@
           "evse"
         ],
         "title": "StartCharging"
+      },
+      "State": {
+        "type": "string",
+        "enum": [
+          "follows",
+          "asked",
+          "waits",
+          "offline",
+          "refuses",
+          "ignores"
+        ]
       },
       "StationIn": {
         "properties": {

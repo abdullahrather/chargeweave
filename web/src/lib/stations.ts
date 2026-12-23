@@ -36,6 +36,12 @@ export async function listCircuits(lang: Locale, id: string, site: string) {
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}/circuits", options));
 }
 
+export async function getSitePower(lang: Locale, id: string, site: string) {
+  const back = organisationPath(lang, id, `sites/${encodeURIComponent(site)}/circuits`);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, site_id: site } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}/power", options));
+}
+
 /** All stations, or those at some sites. */
 export async function listStations(lang: Locale, id: string, sites?: string[]) {
   const back = organisationPath(lang, id, "stations");

@@ -9,7 +9,7 @@ import logging
 import math
 import time
 from collections import defaultdict
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Hashable, Iterable, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import cast
@@ -47,6 +47,8 @@ AFTER_REFUSAL = timedelta(minutes=10)
 SETTLED = timedelta(seconds=10)
 # A station that takes this many amps more than it agreed to doesn't keep limits.
 IGNORES = 3
+
+type Limits = dict[Kind, ChargingLimit]
 
 
 async def balance_soon(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> None:
@@ -157,35 +159,25 @@ async def _points(
 ) -> dict[tuple[UUID, int], Point]:
     """The charging points of the site that hang on a circuit. Others are told to forget their
     limits."""
-    limits: defaultdict[tuple[UUID, int], dict[str, ChargingLimit]] = defaultdict(dict)
     evses: defaultdict[UUID, set[int]] = defaultdict(set)
     ids = [station.id for station in stations]
-    for limit in await db.scalars(select(ChargingLimit).where(ChargingLimit.station_id.in_(ids))):
-        limits[limit.station_id, limit.evse][limit.kind] = limit
-        evses[limit.station_id].add(limit.evse)
+    limits = await known_limits(db, ids)
+    for station_id, evse in limits:
+        evses[station_id].add(evse)
     done = set()
     for connector in await db.scalars(select(Connector).where(Connector.station_id.in_(ids))):
         if connector.evse > 0:
             evses[connector.station_id].add(connector.evse)
             if connector.status == "suspended_by_car":
                 done.add((connector.station_id, connector.evse))
-    sessions = {
-        (session.station_id, session.evse): session
-        for session in await db.scalars(
-            select(ChargingSession).where(
-                ChargingSession.station_id.in_(ids),
-                ChargingSession.ended_at.is_(None),
-                ChargingSession.abandoned.is_(False),
-            )
-        )
-    }
+    sessions = await running_sessions(db, ids)
 
     points = {}
     for station in stations:
         # One that never said what it has got has at least one.
         for evse in sorted(evses[station.id] or {1}):
             place = (station.id, evse)
-            known = limits[place]
+            known = limits.get(place, {})
             if station.circuit_id is None:
                 await _forget(db, known.values(), now)
                 continue
@@ -194,9 +186,48 @@ async def _points(
             points[place] = (
                 point
                 if session is None
-                else _with_car(point, session, known.get("now"), now, done=place in done)
+                else _with_car(point, session, known, now, done=place in done)
             )
     return points
+
+
+async def known_limits(
+    db: AsyncSession, stations: Iterable[UUID]
+) -> dict[tuple[UUID, int], Limits]:
+    """What each charging point agreed to and is asked for, by the kind of limit."""
+    found: defaultdict[tuple[UUID, int], Limits] = defaultdict(dict)
+    query = select(ChargingLimit).where(ChargingLimit.station_id.in_(list(stations)))
+    for limit in await db.scalars(query):
+        found[limit.station_id, limit.evse][cast(Kind, limit.kind)] = limit
+    return dict(found)
+
+
+async def running_sessions(
+    db: AsyncSession, stations: Iterable[UUID]
+) -> dict[tuple[UUID, int | None], ChargingSession]:
+    query = select(ChargingSession).where(
+        ChargingSession.station_id.in_(list(stations)),
+        ChargingSession.ended_at.is_(None),
+        ChargingSession.abandoned.is_(False),
+    )
+    return {(session.station_id, session.evse): session for session in await db.scalars(query)}
+
+
+def ignores(session: ChargingSession, limits: Limits) -> bool:
+    """Whether the car took more than the limit that counted when its meter was read."""
+    if not session.amps or not session.measured_at:
+        return False
+    at, limit, since = session.measured_at, limits.get("now"), None
+    margin = timedelta(seconds=MARGIN)
+    if limit and limit.until and at <= limit.until + margin:
+        if at > limit.until - margin:  # it may go by this one or by the fallback
+            return False
+    else:
+        since, limit = limit and limit.until, limits.get("fallback")
+    if limit is None or limit.amps is None or limit.answered_at is None:
+        return False
+    settled = max(since or limit.answered_at, limit.answered_at) + margin
+    return at > settled and max(session.amps) > limit.amps + IGNORES
 
 
 async def _forget(db: AsyncSession, limits: Iterable[ChargingLimit], now: datetime) -> None:
@@ -210,7 +241,7 @@ def _is_old(limit: ChargingLimit, now: datetime) -> bool:
     return limit.asked_at is not None and now - limit.asked_at >= ASK_AGAIN
 
 
-def _point(station: Station, known: Mapping[str, ChargingLimit], now: datetime) -> Point:
+def _point(station: Station, known: Limits, now: datetime) -> Point:
     assert station.amps and station.phases  # noqa: S101  # the table wants them with the circuit
     phases = frozenset(cast(Phase, station.phases[i : i + 2]) for i in range(0, 6, 2)) - {""}
     point = Point(
@@ -251,26 +282,26 @@ def _point(station: Station, known: Mapping[str, ChargingLimit], now: datetime) 
 def _with_car(
     point: Point,
     session: ChargingSession,
-    limit: ChargingLimit | None,
+    known: Limits,
     now: datetime,
     *,
     done: bool,
 ) -> Point:
     """The charging point with what its car needs."""
+    if ignores(session, known):
+        log.warning("station %s takes more than its limit", session.station_id)
+        return Point(point.circuit, point.phases, point.most, listens=False)
+    limit = known.get("now")
     agreed = limit.amps if limit and limit.until and limit.until > now else None
     taken = float(max(session.amps)) if session.amps else None
-    if limit and limit.answered_at and session.measured_at:
-        waited = session.measured_at - limit.answered_at
-        if (
-            taken
-            and agreed is not None
-            and waited > timedelta(seconds=MARGIN)
-            and taken > agreed + IGNORES
-        ):
-            log.warning("station %s takes more than its limit", session.station_id)
-            return Point(point.circuit, point.phases, point.most, listens=False)
-        if waited <= SETTLED:
-            taken = None if taken is None else agreed
+    if (
+        taken is not None
+        and limit
+        and limit.answered_at
+        and session.measured_at
+        and session.measured_at - limit.answered_at <= SETTLED
+    ):
+        taken = agreed
     charging = agreed is not None and agreed >= LEAST
     turned = [
         at for at in (limit and limit.turned_at, None if charging else session.started_at) if at
