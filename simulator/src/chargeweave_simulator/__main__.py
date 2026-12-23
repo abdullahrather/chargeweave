@@ -46,6 +46,7 @@ def _parser() -> argparse.ArgumentParser:
     one.add_argument("--version", choices=VERSIONS, default="2.0.1", help="of OCPP (%(default)s)")
     one.add_argument("--points", type=int, default=2, help="charging points (%(default)s)")
     one.add_argument("--kilowatts", type=float, default=22, help="of each point (%(default)s)")
+    one.add_argument("--outside", type=float, default=15, help="degrees Celsius (%(default)s)")
     one.add_argument("--cars", action="store_true", help="cars come and go by themselves")
     one.add_argument(
         "--card",
@@ -113,6 +114,7 @@ def _run(arguments: argparse.Namespace) -> None:
     settings = Settings(
         points=arguments.points,
         power_w=arguments.kilowatts * 1000,
+        outside_c=arguments.outside,
         speed=arguments.speed,
         meter_seconds=arguments.meter,
         cars=arguments.cars,

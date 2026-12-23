@@ -40,8 +40,9 @@ class Settings:
     vendor: str = "Chargeweave"
     model: str = "Simulator"
     points: int = 2
-    # What each charging point can give.
+    # What each charging point can give. Above 43 kW it is a fast charger, with direct current.
     power_w: float = 22_000
+    outside_c: float = 15
     # Batteries fill this many times as fast as real ones.
     speed: float = 1
     meter_seconds: float = 10
@@ -59,6 +60,10 @@ class Settings:
     heartbeat_seconds: float | None = None
     # Told how long each answer took.
     answered: Callable[[str, float], None] | None = None
+
+    @property
+    def dc(self) -> bool:
+        return self.power_w > 43_000
 
 
 @dataclass
@@ -389,7 +394,7 @@ class Station:
             await self._pause(2, 60)
             if point.car or not point.available:
                 continue
-            self.plug_in(point.evse, any_car(self._chance))
+            self.plug_in(point.evse, any_car(self._chance, self.settings.outside_c))
             await self._pause(1, 5)
             if not point.session:
                 await self.hold_card(point.evse, self._chance.choice(self.settings.cards))
@@ -419,9 +424,12 @@ class Station:
     def _charge(self, point: Point, session: Session, seconds: float) -> None:
         assert point.car  # noqa: S101
         before = point.status
-        energy = point.car.charge(seconds * self.settings.speed, self.settings.power_w)
+        offered, dc = self.settings.power_w, self.settings.dc
+        energy = point.car.charge(
+            seconds * self.settings.speed, offered, dc=dc, outside_c=self.settings.outside_c
+        )
         point.meter_wh += energy
-        point.power_w = point.car.power(self.settings.power_w)
+        point.power_w = point.car.power(offered, dc=dc)
         if energy == 0 and before == point.status:
             return
         reading = self._read(point, session)
@@ -456,7 +464,7 @@ class Station:
         if not point:
             return "Rejected"
         if not point.car:
-            self.plug_in(point.evse, any_car(self._chance))
+            self.plug_in(point.evse, any_car(self._chance, self.settings.outside_c))
             self.start(point.evse, card, remote_start_id)
             self._do(self._leave(point))
         else:

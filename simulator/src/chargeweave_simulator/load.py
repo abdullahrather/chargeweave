@@ -6,8 +6,11 @@ from collections import defaultdict
 from statistics import quantiles
 from typing import Any
 
-from chargeweave_simulator.car import Car
+from chargeweave_simulator.car import Car, Model
 from chargeweave_simulator.station import Settings, Station, Talk
+
+# So that no car is done before the test is.
+ENDLESS = Model("Endless", 1e9, 11_000, ((0, 11_000), (100, 11_000)))
 
 
 async def load(
@@ -41,7 +44,7 @@ async def load(
         for number, added in enumerate(stations):
             station = Station(added["identity"], settings, versions[number % len(versions)])
             if number < charging * len(stations):
-                station.plug_in(1, Car(battery_wh=1e9, soc=10, max_w=11_000))
+                station.plug_in(1, Car(ENDLESS, soc=10))
                 station.start(1, card)
             running.append(asyncio.create_task(station.run(address, added["password"])))
             await asyncio.sleep(max(0, started + number / per_second - time.perf_counter()))

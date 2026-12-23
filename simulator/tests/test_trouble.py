@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 
 from chargeweave_simulator import station as module
-from chargeweave_simulator.car import Car
+from chargeweave_simulator.car import MODELS, Car
 from chargeweave_simulator.check import compare
 from chargeweave_simulator.clock import Clock
 from chargeweave_simulator.station import Point, Reading, Session, Settings, Station, Talk
@@ -89,7 +89,7 @@ def test_without_a_connection_only_listed_cards_charge(
 
             outage = asyncio.create_task(station.lose_connection(0.3))
             await asyncio.sleep(0.1)
-            station.plug_in(1, Car(battery_wh=50_000, soc=50, max_w=11_000))
+            station.plug_in(1, Car(MODELS[1], soc=50))
             for card in ("04B2", "04C3", "04D4"):
                 assert not await station.hold_card(1, card)
             assert await station.hold_card(1, "04A1")
@@ -114,7 +114,7 @@ def test_a_lost_answer_repeats_the_same_message() -> None:
             station = Station("CW-1", Settings(trouble=True), Talk201)
             station._chance.random = lambda: 0.0  # type: ignore[method-assign]
             task = asyncio.create_task(station.run(server.address, "secret"))
-            station.plug_in(1, Car(battery_wh=50_000, soc=50, max_w=11_000))
+            station.plug_in(1, Car(MODELS[1], soc=50))
             station.start(1, "04A1")
             assert await server.heard("TransactionEvent") == await server.heard("TransactionEvent")
             task.cancel()
