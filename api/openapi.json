@@ -4514,6 +4514,28 @@
         ],
         "title": "OrganisationOut"
       },
+      "Position": {
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "Position"
+      },
       "ProblemBody": {
         "properties": {
           "code": {
@@ -4792,6 +4814,17 @@
             "minLength": 1,
             "pattern": "^[^\\x00-\\x1f\\x7f]*$",
             "title": "Address"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "On the map. A change that leaves it out keeps it."
           }
         },
         "type": "object",
@@ -4815,13 +4848,24 @@
           "address": {
             "type": "string",
             "title": "Address"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "address"
+          "address",
+          "position"
         ],
         "title": "SiteOut"
       },
@@ -4840,6 +4884,16 @@
             "type": "string",
             "title": "Address"
           },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "stations": {
             "type": "integer",
             "title": "Stations",
@@ -4851,6 +4905,7 @@
           "id",
           "name",
           "address",
+          "position",
           "stations"
         ],
         "title": "SiteWithCount"

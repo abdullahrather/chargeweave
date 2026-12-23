@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
+import { mapUrl } from "./src/lib/map-url";
 
-// What pages may load: only Chargeweave's own files. Inline scripts are allowed because Next.js
+// What pages may load: only Chargeweave's own files, and the background of the map. Inline scripts are allowed because Next.js
 // writes them into pages prerendered at build time, which can't carry a nonce. React needs eval in
 // development.
 const contentSecurityPolicy = [
@@ -8,6 +9,7 @@ const contentSecurityPolicy = [
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
+  `connect-src 'self' ${new URL(mapUrl).origin}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

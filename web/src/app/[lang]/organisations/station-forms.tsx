@@ -5,23 +5,27 @@ import { useActionState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Site } from "@/lib/api/client";
+import type { Position } from "@/lib/map";
 import { addStation, deleteSite, deleteStation, renameStation, replacePassword, saveSite } from "@/lib/station-actions";
 import { Confirm } from "../confirm";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 import { buttonClass } from "../styles";
 import { Copy } from "./copy";
+import { PositionField } from "./position-field";
 
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 type OfStation = Props & { station: string; name: string };
 const formClass = "flex flex-col gap-4";
 
-export function SiteForm({ t, lang, organisation, site }: Props & { site?: Site }) {
+/** `around` are the other sites: a new one is probably not far from them. */
+export function SiteForm({ t, lang, organisation, site, around }: Props & { site?: Site; around: Position[] }) {
   const [state, action, pending] = useActionState(saveSite, {});
   return (
     <form action={action} className={formClass} noValidate>
       <Hidden lang={lang} organisation={organisation} site={site?.id ?? ""} />
       <Field name="name" label={t.sites.name} initial={site?.name} state={state} />
       <Field name="address" label={t.sites.address} initial={site?.address} state={state} />
+      <PositionField t={t} site={site} around={around} state={state} />
       <ErrorMessage state={state} />
       <Submit pending={pending}>{site ? t.sites.save : t.sites.submit}</Submit>
       {state.done && !pending && <Done>{t.sites.saved}</Done>}

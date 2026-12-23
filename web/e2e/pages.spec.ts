@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { Charger } from "./charger";
+import { emptyMap } from "./map";
 import { call, newAddress, newPerson } from "./people";
 
 let token: string;
@@ -20,8 +21,10 @@ test.beforeAll(async () => {
   const card = { number: "04B7719A22C3D4E5F60718293A4B5C6D7E8F", label: "Lieferfahrzeug Schifffahrtsverwaltung 1" };
   await call("POST", `/organisations/${organisation}/cards`, { ...card, expires_at: "2099-12-31T23:59:59Z" }, token);
 
+  await call("POST", `/organisations/${organisation}/sites`, { name: "Schiffsanlegestelle Donaulände", address: "Passau" }, token);
+
   // A site with a station that has a bit of everything, and one that never connected.
-  const place = { name: "Betriebshof Schifffahrtsverwaltung", address: "Westliche Uferpromenadenstraße 128a, 94032 Passau" };
+  const place = { name: "Betriebshof Schifffahrtsverwaltung", address: "Westliche Uferpromenadenstraße 128a, 94032 Passau", position: { latitude: 48.5746, longitude: 13.4714 } };
   site = (await call<{ id: string }>("POST", `/organisations/${organisation}/sites`, place, token)).id;
   const stations = `/organisations/${organisation}/sites/${site}/stations`;
   await call("POST", stations, { name: "Einfahrt", identity: "CW-2" }, token);
@@ -42,7 +45,7 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "sessions/{session}", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/map", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "sessions/{session}", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];
@@ -65,6 +68,7 @@ for (const look of [
     test.use({ colorScheme: look.colorScheme, viewport: look.viewport });
     for (const path of [...publicPages, ...memberPages]) {
       test(path || "/", async ({ page, context, baseURL }) => {
+        await emptyMap(context);
         if (memberPages.includes(path)) {
           await context.addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
         }

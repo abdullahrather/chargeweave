@@ -46,7 +46,7 @@ it("counts nothing at a station that isn't connected but the station", () => {
     station([[1, 1, "available"], [2, 1, "charging"], [3, 1, "unavailable"], [4, 1, "faulted"], [5, 1, "finishing"]]),
     station([[1, 1, "available"]], false),
   ];
-  expect(countPoints(stations)).toEqual({ free: 1, charging: 1, outOfOrder: 2, offline: 1 });
+  expect(countPoints(stations)).toEqual({ free: 1, charging: 1, busy: 1, outOfOrder: 2, offline: 1 });
 });
 
 it("knows a closed station from its own state or all of its connectors", () => {

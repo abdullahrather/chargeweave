@@ -117,6 +117,29 @@ export type Dictionary = {
     removeText: string;
     error: string;
   };
+  map: {
+    views: string;
+    list: string;
+    map: string;
+    title: string;
+    sites: string;
+    group: string;
+    here: string;
+    close: string;
+    missing: string;
+    place: string;
+    noBackground: string;
+    failed: string;
+    position: string;
+    positionHint: string;
+    wrongPosition: string;
+    zoomIn: string;
+    zoomOut: string;
+    credits: string;
+    twoFingers: string;
+    scroll: string;
+    scrollMac: string;
+  };
   statuses: Record<Schemas["Status"], string>;
   commands: {
     start: string;
@@ -442,6 +465,29 @@ export const en: Dictionary = {
     removeTitle: "Remove {name}?",
     removeText: "Its charging sessions are deleted too, and it can't connect any more.",
     error: "The station reports: {error}",
+  },
+  map: {
+    views: "How to show the stations",
+    list: "List",
+    map: "Map",
+    title: "Stations on the map",
+    sites: "Sites",
+    group: "{count} sites",
+    here: "Show the stations",
+    close: "Close",
+    missing: "Not on the map yet",
+    place: "Put {name} on the map",
+    noBackground: "The map's background can't be loaded right now.",
+    failed: "This browser can't show the map.",
+    position: "Position on the map",
+    positionHint: "Click the map, or enter coordinates such as 54.3233, 10.1394.",
+    wrongPosition: "Please enter latitude and longitude, such as 54.3233, 10.1394.",
+    zoomIn: "Zoom in",
+    zoomOut: "Zoom out",
+    credits: "Show or hide the map's sources",
+    twoFingers: "Use two fingers to move the map",
+    scroll: "Hold Ctrl and scroll to zoom the map",
+    scrollMac: "Hold ⌘ and scroll to zoom the map",
   },
   statuses: {
     available: "Free",

@@ -182,3 +182,25 @@ export function StartedBy({ t, lang, organisation, session }: { t: Dictionary; l
     </span>
   );
 }
+
+/** The same stations as a list or on the map. */
+export function Views({ t, stations, current }: { t: Dictionary; stations: string; current: "list" | "map" }) {
+  const views = [
+    { name: "list", href: stations, label: t.map.list },
+    { name: "map", href: `${stations}/map`, label: t.map.map },
+  ];
+  return (
+    <nav aria-label={t.map.views} className="flex rounded-lg border border-line bg-surface p-0.5 text-sm font-medium">
+      {views.map(({ name, href, label }) => (
+        <Link
+          key={name}
+          href={href}
+          aria-current={name === current ? "page" : undefined}
+          className="rounded-md px-3 py-1.5 text-muted transition-colors hover:text-foreground aria-[current]:bg-hover aria-[current]:text-foreground"
+        >
+          {label}
+        </Link>
+      ))}
+    </nav>
+  );
+}

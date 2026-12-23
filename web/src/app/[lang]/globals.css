@@ -89,6 +89,33 @@ body {
   color: var(--foreground);
 }
 
+/* The map's own buttons and credits, in the colours of the page. Its style sheet comes later than this
+   one, so these name the body too. */
+body .maplibregl-map {
+  font-family: inherit;
+
+  .maplibregl-ctrl.maplibregl-ctrl-group,
+  .maplibregl-ctrl.maplibregl-ctrl-attrib {
+    background: var(--surface);
+    color: var(--foreground);
+  }
+
+  .maplibregl-ctrl-group button + button {
+    border-color: var(--line);
+  }
+
+  .maplibregl-ctrl.maplibregl-ctrl-attrib a {
+    color: var(--foreground);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .maplibregl-ctrl .maplibregl-ctrl-icon,
+    .maplibregl-ctrl .maplibregl-ctrl-attrib-button {
+      filter: invert(1);
+    }
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 3px;
