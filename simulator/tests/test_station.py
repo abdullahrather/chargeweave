@@ -9,7 +9,7 @@ from chargeweave_simulator.car import Car
 from chargeweave_simulator.station import Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
 from chargeweave_simulator.v201 import Talk201
-from tests.server import Server, running
+from tests.server import ANSWERS, Server, running
 
 
 def car(soc: float = 50) -> Car:
@@ -94,7 +94,7 @@ def test_nothing_is_lost_when_the_connection_breaks(monkeypatch: pytest.MonkeyPa
         station.plug_in(1, car())
         station.start(1, "04A1")
         await server.heard("StartTransaction")
-        server.answers["StopTransaction"].insert(0, None)  # type: ignore[arg-type]
+        server.answers["StopTransaction"].insert(0, None)
         station.unplug(1)
         await server.heard("BootNotification")
         assert (await server.heard("StopTransaction"))["transactionId"] == 7
@@ -102,6 +102,28 @@ def test_nothing_is_lost_when_the_connection_breaks(monkeypatch: pytest.MonkeyPa
 
     monkeypatch.setattr(module, "FIRST_WAIT", 0.01)
     play(Talk16, scenario)
+
+
+def test_a_station_connects_again_when_the_server_answers_with_an_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        await server.heard("BootNotification")
+        assert len(server.sign_ins) == 2
+
+    async def everything() -> None:
+        async with running("ocpp1.6") as server:
+            server.answers["BootNotification"].insert(0, "InternalError")
+            station = Station("CW-1", Settings(), Talk16)
+            task = asyncio.create_task(station.run(server.address, "secret"))
+            await server.heard("BootNotification")
+            await scenario(server, station)
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    monkeypatch.setattr(module, "FIRST_WAIT", 0.01)
+    asyncio.run(everything())
 
 
 def test_what_the_server_asks_for_in_1_6() -> None:
@@ -176,7 +198,7 @@ def test_a_station_that_isnt_wanted_yet_asks_again() -> None:
 
     async def everything() -> None:
         async with running("ocpp1.6") as server:
-            accepted = server.answers["BootNotification"][0]
+            accepted = ANSWERS["BootNotification"]
             pending = accepted | {"status": "Pending", "interval": 1}
             server.answers["BootNotification"] = [pending, accepted]
             station = Station("CW-1", Settings(heartbeat_seconds=0.05), Talk16)

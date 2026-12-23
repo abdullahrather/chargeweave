@@ -32,8 +32,12 @@ class Api:
             name = f"{run}-{number}"
             return dict(self._call("POST", path, {"name": name, "identity": name}))
 
-        with ThreadPoolExecutor(20) as pool:
-            return site["id"], list(pool.map(add_one, range(count)))
+        try:
+            with ThreadPoolExecutor(20) as pool:
+                return site["id"], list(pool.map(add_one, range(count)))
+        except BaseException:
+            self.remove(site["id"])
+            raise
 
     def remove(self, site: str) -> None:
         stations = self._call("GET", f"{self._base}/stations?site_id={site}")

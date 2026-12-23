@@ -31,7 +31,10 @@ class Server:
         self.address = ""
         self.sign_ins: list[tuple[str, str]] = []
         self.messages: list[tuple[str, dict[str, Any]]] = []
-        self.answers = {action: [answer] for action, answer in ANSWERS.items()}
+        # The last one is given again and again. None breaks the connection, a text is an error.
+        self.answers: dict[str, list[dict[str, Any] | str | None]] = {
+            action: [answer] for action, answer in ANSWERS.items()
+        }
         self.connection: ServerConnection | None = None
         self._news = asyncio.Condition()
         self._told: dict[str, asyncio.Future[dict[str, Any]]] = {}
@@ -49,10 +52,16 @@ class Server:
             action, payload = rest
             answers = self.answers[action]
             answer = answers.pop(0) if len(answers) > 1 else answers[0]
-            if answer is None:  # the connection breaks before the answer
+            if answer is None:
                 await connection.close()
                 return
-            await connection.send(json.dumps([3, unique_id, answer]))
+            await connection.send(
+                json.dumps(
+                    [4, unique_id, answer, "", {}]
+                    if isinstance(answer, str)
+                    else [3, unique_id, answer]
+                )
+            )
             async with self._news:
                 self.messages.append((action, payload))
                 self._news.notify_all()

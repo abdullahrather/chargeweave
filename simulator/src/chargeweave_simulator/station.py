@@ -172,7 +172,13 @@ class Station:
                     async with self._connect(address, password) as connection:
                         wait = FIRST_WAIT
                         await self._talk(connection)
-                except (OSError, InvalidHandshake, ConnectionClosed, TimeoutError) as error:
+                except (
+                    OSError,
+                    InvalidHandshake,
+                    ConnectionClosed,
+                    TimeoutError,
+                    OCPPError,
+                ) as error:
                     log.warning("%s: %s; connecting again in %.0f s", self.identity, error, wait)
                 await asyncio.sleep(wait * self._chance.uniform(0.5, 1))
                 wait = min(wait * 2, 60)
