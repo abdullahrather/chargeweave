@@ -144,5 +144,6 @@ def compare(
         ]
         if expected_readings != found_readings:
             odd = set(expected_readings) ^ set(found_readings)
-            differences.append(f"session {number}: {len(odd)} readings differ, such as {min(odd)}")
+            earliest = min(odd, key=lambda reading: reading[0])
+            differences.append(f"session {number}: {len(odd)} readings differ, such as {earliest}")
     return differences

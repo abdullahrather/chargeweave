@@ -160,3 +160,6 @@ def test_the_comparison_finds_what_differs() -> None:
     for other in (readings[:1], changed):
         [difference] = compare([session], [(row, other)], is_16=False)
         assert "readings differ" in difference
+    # What a station of 1.6 can't have said at the start, the server can't know either.
+    [difference] = compare([session], [(row, readings)], is_16=True)
+    assert "4 readings differ" in difference
