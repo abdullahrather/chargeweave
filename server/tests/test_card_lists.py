@@ -209,3 +209,17 @@ def test_stations_that_want_to_connect_go_first(
             assert time.monotonic() - refused > 0.9
 
     setup.run(scenario)
+
+
+def test_a_deleted_station_gets_no_cards(setup: Setup, caplog: pytest.LogCaptureFixture) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            await Charger(socket).call("Heartbeat", {})
+            url = f"{setup.base}/stations/{setup.station['id']}"
+            await asyncio.to_thread(setup.api.call, "DELETE", url, None, setup.token)
+            await change(setup, "POST", "", number="D", label="D")
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(socket.recv(), 0.5)
+        assert "failed" not in caplog.text
+
+    setup.run(scenario)
