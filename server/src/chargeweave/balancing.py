@@ -5,6 +5,7 @@ for any site, one after the other, and one that stops leaves nothing behind.
 """
 
 import asyncio
+import contextlib
 import logging
 import math
 import time
@@ -51,14 +52,21 @@ IGNORES = 3
 type Limits = dict[Kind, ChargingLimit]
 
 
-async def balance_soon(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> None:
-    await db.execute(select(func.pg_notify(CHANNEL, f"{organisation_id} {site_id}")))
+async def balance_soon(
+    db: AsyncSession, organisation_id: UUID, site_id: UUID, *, rewired: bool = False
+) -> None:
+    """Has the power of the site shared again. `rewired` if other stations hang on it now."""
+    names = f"{organisation_id} {site_id}{' rewired' if rewired else ''}"
+    await db.execute(select(func.pg_notify(CHANNEL, names)))
 
 
 class Balancer:
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
+        # Where each station is, and when each site was last looked at.
         self._sites: dict[UUID, tuple[UUID, UUID]] = {}
+        self._looked: dict[tuple[UUID, UUID], float] = {}
+        self._rewired = True
         self._due: set[tuple[UUID, UUID]] = set()
         self._news = asyncio.Event()
 
@@ -70,44 +78,48 @@ class Balancer:
                 self._news.set()
 
     def hear_of_site(self, names: str) -> None:
-        organisation_id, site_id = (UUID(name) for name in names.split())
-        self._due.add((organisation_id, site_id))
-        # Its stations may be new to load management.
-        self._sites.clear()
+        organisation_id, site_id, *more = names.split()
+        self._due.add((UUID(organisation_id), UUID(site_id)))
+        self._rewired |= "rewired" in more
         self._news.set()
 
     async def run(self) -> None:
-        looked = -math.inf
+        found = -math.inf
         while True:
             try:
-                if not self._sites or time.monotonic() - looked >= EVERY:
-                    looked = time.monotonic()
-                    await self._find_all()
+                now = time.monotonic()
+                if self._rewired or now - found >= EVERY:
+                    self._rewired, found = False, now
+                    await self._find_stations()
+                # One after the other, not all at once: what is urgent mustn't wait behind them.
+                self._due |= {site for site, at in self._looked.items() if now - at >= EVERY}
                 await self.balance_due()
             except UNREACHABLE as error:
                 log.error("power was not shared, trying again: %r", error)
+                self._rewired = True
                 await asyncio.sleep(1)
             except Exception:  # whatever it was, it must go on
                 log.exception("power was not shared, trying again")
+                self._rewired = True
                 await asyncio.sleep(1)
-            left = EVERY - (time.monotonic() - looked)
-            try:
-                async with asyncio.timeout(max(left, 0)):
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(1):
                     await self._news.wait()
-            except TimeoutError:
-                pass
 
-    async def _find_all(self) -> None:
+    async def _find_stations(self) -> None:
         async with self._sessions.begin() as db:
             found = await db.execute(
                 text("SELECT organisation_id, site_id, station_id FROM stations_to_balance()")
             )
             self._sites = {row.station_id: (row.organisation_id, row.site_id) for row in found}
-        self._due |= set(self._sites.values())
+        self._looked = {
+            site: self._looked.get(site, -math.inf) for site in set(self._sites.values())
+        }
 
     async def balance_due(self) -> None:
         self._news.clear()
         due, self._due = self._due, set()
+        self._looked |= dict.fromkeys(due & self._looked.keys(), time.monotonic())
         side_by_side = asyncio.Semaphore(AT_ONCE)
 
         async def look_at(organisation_id: UUID, site_id: UUID) -> None:

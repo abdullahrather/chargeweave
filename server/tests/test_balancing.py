@@ -5,18 +5,19 @@ import contextlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import psycopg
 import pytest
+from pydantic import PostgresDsn
 from sqlalchemy import Engine, text
 
 from chargeweave import balancing
+from chargeweave.balance import balance
 from chargeweave.balancing import Balancer, needs
+from chargeweave.config import Settings
 
 from .conftest import Api
-
-RUN = Balancer.run  # before the fixture takes it away
 
 
 @dataclass
@@ -399,7 +400,7 @@ def test_it_starts_by_itself_and_hears_of_changes(
 
     async def work(sessions: Any) -> None:
         balancer = Balancer(sessions)
-        running = asyncio.create_task(RUN(balancer))
+        running = asyncio.create_task(balancer.run())
         try:
             await asked({"a fallback": 32})
             site.answer()
@@ -429,7 +430,7 @@ def test_it_looks_again_soon_after_another_server(
         async with sessions.begin() as other:
             key = text("SELECT pg_advisory_xact_lock(hashtextextended(:name, 0))")
             await other.execute(key, {"name": f"power {site.id}"})
-            running = asyncio.create_task(RUN(Balancer(sessions)))
+            running = asyncio.create_task(Balancer(sessions).run())
             await asyncio.sleep(0.3)
             assert await asyncio.to_thread(site.asked) == {}
         try:
@@ -440,5 +441,58 @@ def test_it_looks_again_soon_after_another_server(
             running.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await running
+
+    site.api.in_server(work)
+
+
+def test_a_busy_building_does_not_wake_the_other_sites(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With thousands of sites that kept a server from doing anything else."""
+    monkeypatch.setattr(balancing, "EVERY", 1000.0)
+    site.station("a")
+    looked: list[UUID] = []
+
+    async def note(_: Balancer, __: UUID, site_id: UUID) -> None:
+        looked.append(site_id)
+
+    monkeypatch.setattr(Balancer, "balance", note)
+    organisation, other = site.base.split("/")[-1], uuid4()
+
+    async def work(sessions: Any) -> None:
+        balancer = Balancer(sessions)
+        running = asyncio.create_task(balancer.run())
+        await asyncio.sleep(0.3)
+        balancer.hear_of_site(f"{organisation} {other}")
+        await asyncio.sleep(0.3)
+        balancer.hear_of_site(f"{organisation} {other} rewired")
+        await asyncio.sleep(0.3)
+        running.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await running
+
+    site.api.in_server(work)
+    assert looked == [UUID(site.id), other, other]
+
+
+def test_the_process_shares_power_until_it_is_stopped(site: Site, database_url: str) -> None:
+    site.station("a")
+
+    async def work(_: Any) -> None:
+        stop = asyncio.Event()
+        running = asyncio.create_task(
+            balance(Settings(database_url=PostgresDsn(database_url)), stop)
+        )
+        async with asyncio.timeout(5):
+            while not await asyncio.to_thread(site.asked):  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+            site.answer()
+            path = f"{site.base}/circuits/{site.circuit}"
+            change = {"name": "Main", "amps": 12}
+            await asyncio.to_thread(site.api.call, "PATCH", path, change, site.token)
+            while await asyncio.to_thread(site.asked) != {"a fallback": 12, "a now": 0}:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+            stop.set()
+            await running
 
     site.api.in_server(work)

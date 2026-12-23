@@ -12,7 +12,6 @@ from sqlalchemy import Engine, create_engine, text
 
 from chargeweave import changes
 from chargeweave.app import create_app
-from chargeweave.balancing import Balancer
 from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
 from chargeweave.mail import Mail
@@ -142,10 +141,6 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
     # The test client only hands over an answer that has ended.
     monkeypatch.setattr(changes, "MOST_SECONDS", 0.0)
 
-    async def nothing(_: Balancer) -> None:
-        """Power is shared when a test asks for it, see test_balancing.py."""
-
-    monkeypatch.setattr(Balancer, "run", nothing)
     outbox = Outbox()
     settings = Settings(database_url=PostgresDsn(database_url), web_url="http://web.test/")
     app = create_app(settings, outbox)
