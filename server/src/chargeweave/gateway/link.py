@@ -5,7 +5,7 @@ import json
 import logging
 from abc import abstractmethod
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -15,6 +15,7 @@ from websockets.asyncio.server import ServerConnection
 
 from chargeweave.commands import ANSWER_SECONDS, Command
 from chargeweave.gateway.station import ConnectedStation
+from chargeweave.limits import Kind, Limit
 from chargeweave.models import Card
 
 
@@ -32,6 +33,9 @@ _library_log = logging.getLogger("chargeweave.gateway.ocpp")
 _library_log.addFilter(_without_contents)
 
 
+# Between a phase and neutral.
+VOLTS = 230
+
 # In one message, however many the station would take, and where it doesn't say.
 MOST_CARDS, FEW_CARDS = 200, 20
 
@@ -45,11 +49,14 @@ class Link(ChargePoint):
         self._socket = connection
         # The start of the answer to the last heartbeat.
         self._heartbeat_answer: str | None = None
+        # Whether the station takes limits in watts only, once it was asked.
+        self._in_watts: bool | None = None
         # Called when a message has been dealt with.
         self.settled: Callable[[], None] = lambda: None
         # Called when that may have changed what is known of the station.
         self.changed: Callable[[], None] = lambda: None
         self.sending_cards = asyncio.Lock()
+        self.sending_limits = asyncio.Lock()
 
     async def route_message(self, raw_msg: str | bytes) -> None:
         message = raw_msg if isinstance(raw_msg, str) else raw_msg.decode(errors="replace")
@@ -83,6 +90,29 @@ class Link(ChargePoint):
     async def send_cards(self, number: int, cards: Sequence[Card], *, first: bool) -> str:
         """Sends a part of the list. The first one replaces the list before."""
 
+    @abstractmethod
+    async def set_limit(self, limit: Limit, phases: int) -> str:
+        """Sets the most that a charging point may take, with and without a car there, also for
+        the car that is charging. It replaces the one of the same kind before."""
+
+    @abstractmethod
+    async def clear_limit(self, evse: int, kind: Kind) -> str:
+        """Takes a limit away."""
+
+    async def _limit(self, amps: int, phases: int) -> tuple[bool, int]:
+        """Whether the station wants the limit in watts, and the limit."""
+        if self._in_watts is None:
+            # Most take amps. Fast chargers with direct current may take watts only.
+            units = (await self._limit_units() or "").lower()
+            self._in_watts = ("w" in units.split(",") or "power" in units) and not (
+                "a" in units.split(",") or "current" in units
+            )
+        return (True, amps * VOLTS * phases) if self._in_watts else (False, amps)
+
+    @abstractmethod
+    async def _limit_units(self) -> str | None:
+        """The units that the station takes limits in, as it says it."""
+
     async def _ask(self, request: Any) -> str:
         return str((await self._request(request)).status)
 
@@ -111,6 +141,19 @@ def now() -> str:
 
 def format_time(at: datetime) -> str:
     return at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+# While both are good, the one with the higher level counts.
+LEVELS: dict[Kind, int] = {"fallback": 0, "now": 1}
+
+
+def limit_id(evse: int, kind: Kind) -> int:
+    return evse * len(LEVELS) + LEVELS[kind]
+
+
+def limit_start() -> str:
+    """Limits count at once, also if the station's clock is slow."""
+    return format_time(datetime.now(UTC) - timedelta(hours=1))
 
 
 def items_at_once(value: object) -> int:

@@ -7,11 +7,20 @@ from uuid import UUID
 
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call, call_result
-from ocpp.v16.datatypes import AuthorizationData, IdTagInfo
+from ocpp.v16.datatypes import (
+    AuthorizationData,
+    ChargingProfile,
+    ChargingSchedule,
+    ChargingSchedulePeriod,
+    IdTagInfo,
+)
 from ocpp.v16.enums import (
     Action,
     AuthorizationStatus,
     AvailabilityType,
+    ChargingProfileKindType,
+    ChargingProfilePurposeType,
+    ChargingRateUnitType,
     DataTransferStatus,
     RegistrationStatus,
     ResetType,
@@ -34,9 +43,18 @@ from chargeweave.gateway.events import (
     StationStatus,
     Status,
 )
-from chargeweave.gateway.link import Link, format_time, items_at_once, now
+from chargeweave.gateway.link import (
+    LEVELS,
+    Link,
+    format_time,
+    items_at_once,
+    limit_id,
+    limit_start,
+    now,
+)
 from chargeweave.gateway.meter import Reading, parse_time, readings
 from chargeweave.gateway.permission import Permission, judge
+from chargeweave.limits import Kind, Limit
 from chargeweave.models import Card
 
 STATUSES: dict[str, Status] = {
@@ -62,6 +80,7 @@ VERDICTS = {
 
 # Whether the station has a list of cards, and uses it when it has no connection.
 LIST_SWITCHES = ("LocalAuthListEnabled", "LocalAuthorizeOffline")
+LIMIT_UNITS = "ChargingScheduleAllowedChargingRateUnit"
 
 
 def _info(found: Permission) -> IdTagInfo:
@@ -229,3 +248,32 @@ class Link16(Link, ChargePoint):
 
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RemoteStopTransaction(transaction_id=int(transaction_id)))
+
+    async def set_limit(self, limit: Limit, phases: int) -> str:
+        in_watts, most = await self._limit(limit.amps, phases)
+        return await self._ask(
+            call.SetChargingProfile(
+                connector_id=limit.evse,
+                cs_charging_profiles=ChargingProfile(
+                    charging_profile_id=limit_id(limit.evse, limit.kind),
+                    stack_level=LEVELS[limit.kind],
+                    charging_profile_purpose=ChargingProfilePurposeType.tx_default_profile,
+                    charging_profile_kind=ChargingProfileKindType.absolute,
+                    valid_to=format_time(limit.until) if limit.until else None,
+                    charging_schedule=ChargingSchedule(
+                        charging_rate_unit=ChargingRateUnitType.watts
+                        if in_watts
+                        else ChargingRateUnitType.amps,
+                        start_schedule=limit_start(),
+                        charging_schedule_period=[ChargingSchedulePeriod(0, most)],
+                    ),
+                ),
+            )
+        )
+
+    async def clear_limit(self, evse: int, kind: Kind) -> str:
+        return await self._ask(call.ClearChargingProfile(id=limit_id(evse, kind)))
+
+    async def _limit_units(self) -> str | None:
+        answer = await self._request(call.GetConfiguration(key=[LIMIT_UNITS]))
+        return next((entry.get("value") for entry in answer.configuration_key or []), None)
