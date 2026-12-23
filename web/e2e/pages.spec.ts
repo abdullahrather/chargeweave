@@ -1,0 +1,64 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { call, newAddress, newPerson } from "./people";
+
+let token: string;
+let organisation: string;
+
+// An organisation with long names and an open invitation: what a page has to cope with.
+test.beforeAll(async () => {
+  token = await newPerson("Maximiliane Oppenheimer-Schwarzenberg", newAddress("maximiliane.oppenheimer-schwarzenberg"));
+  const name = "Donaudampfschifffahrtsgesellschaft Ladeinfrastruktur";
+  organisation = (await call<{ id: string }>("POST", "/organisations", { name }, token)).id;
+  await call("POST", `/organisations/${organisation}/invitations`, { email: newAddress("lena"), role: "viewer" }, token);
+});
+
+const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
+const memberPages = ["/organisations", "/organisations/{id}/members", "/organisations/{id}/history", "/organisations/{id}/settings"];
+
+async function check(page: Page, path: string) {
+  await page.goto(path.replace("{id}", organisation));
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("status", { name: /Loading|Wird geladen/ })).toHaveCount(0);
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(" ")}`)).toEqual([]);
+  const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
+  expect(content, "nothing is wider than the screen").toBeLessThanOrEqual(screen);
+}
+
+for (const look of [
+  { lang: "en", colorScheme: "light", viewport: { width: 1280, height: 800 } },
+  { lang: "de", colorScheme: "dark", viewport: { width: 360, height: 740 } },
+] as const) {
+  test.describe(`${look.lang}, ${look.colorScheme}, ${look.viewport.width} px`, () => {
+    test.use({ colorScheme: look.colorScheme, viewport: look.viewport });
+    for (const path of [...publicPages, ...memberPages]) {
+      test(path || "/", async ({ page, context, baseURL }) => {
+        if (memberPages.includes(path)) {
+          await context.addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
+        }
+        await check(page, `/${look.lang}${path}`);
+      });
+    }
+  });
+}
+
+test("the menus work with the keyboard", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
+  // On a slow device React holds focus events back until the part of the page they go to is
+  // interactive. This holds them back every time.
+  await page.addInitScript(() => window.addEventListener("focusin", (event) => event.stopPropagation(), true));
+  await page.goto(`/en/organisations/${organisation}/members`);
+  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
+  const menu = page.getByRole("button", { name: "MO, account menu" });
+  await menu.press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Organisations", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  // Tabbing past the end closes it too.
+  await menu.press("Enter");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+});

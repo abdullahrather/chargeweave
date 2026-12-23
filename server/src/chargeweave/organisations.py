@@ -16,7 +16,7 @@ from chargeweave.models import AuditEntry, Invitation, Membership, Organisation,
 from chargeweave.problems import Problem, not_found, problems, too_many_tries
 from chargeweave.rate_limits import Limit, network, require
 from chargeweave.security import hash_token, new_token
-from chargeweave.tenancy import InOrganisation, Role, ask_as, enter, record, show_invitation
+from chargeweave.tenancy import Action, InOrganisation, Role, ask_as, enter, record, show_invitation
 
 INVITATION_LIFETIME = timedelta(days=7)
 
@@ -68,7 +68,7 @@ class AuditEntryOut(BaseModel):
     id: UUID
     at: datetime
     actor: str | None = Field(description="Their name; null once their account is deleted.")
-    action: str
+    action: Action
     details: dict[str, str]
 
 

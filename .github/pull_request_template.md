@@ -16,6 +16,6 @@
 
 - [ ] Tests added or updated, and they pass
 - [ ] `ruff`, `mypy`, and the web lint and typecheck pass
-- [ ] `api/openapi.json` regenerated, if the API changed
+- [ ] `api/openapi.json` and the website's types regenerated, if the API changed
 - [ ] New texts in English and German
 - [ ] README updated, if the change is user-visible

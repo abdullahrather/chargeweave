@@ -1426,6 +1426,19 @@
         ],
         "title": "AcceptInvitation"
       },
+      "Action": {
+        "type": "string",
+        "enum": [
+          "organisation.created",
+          "organisation.renamed",
+          "member.invited",
+          "member.joined",
+          "member.role_changed",
+          "member.removed",
+          "member.left",
+          "invitation.revoked"
+        ]
+      },
       "AuditEntryOut": {
         "properties": {
           "id": {
@@ -1451,8 +1464,7 @@
             "description": "Their name; null once their account is deleted."
           },
           "action": {
-            "type": "string",
-            "title": "Action"
+            "$ref": "#/components/schemas/Action"
           },
           "details": {
             "additionalProperties": {

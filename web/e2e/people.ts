@@ -1,0 +1,50 @@
+import { randomInt } from "node:crypto";
+
+const api = process.env.API_URL ?? "http://localhost:8400";
+const mailpit = process.env.MAILPIT_URL ?? "http://localhost:8027";
+const visitor = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+
+export const password = "a long pass phrase";
+
+/** An address nobody has used, so that tests don't get in each other's way. */
+export function newAddress(name: string): string {
+  return `${name}-${Date.now().toString(36)}${randomInt(1e6)}@example.com`;
+}
+
+export async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
+  const response = await fetch(api + path, {
+    method,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Forwarded-For": visitor,
+      ...(token && { Authorization: `Bearer ${token}` }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await response.text();
+  if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${text}`);
+  return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** The newest link to the page in an email to the address, as a path on the website. */
+export async function linkFromMail(address: string, page: string): Promise<string> {
+  for (let tries = 0; tries < 50; tries++) {
+    const query = encodeURIComponent(`to:${address}`);
+    const found = await (await fetch(`${mailpit}/api/v1/search?query=${query}`)).json();
+    for (const { ID } of found.messages) {
+      const message = await (await fetch(`${mailpit}/api/v1/message/${ID}`)).json();
+      const link = new RegExp(`https?://\\S+/${page}\\?token=\\S+`).exec(message.Text)?.[0];
+      if (link) return link.replace(/^https?:\/\/[^/]+/, "");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`no email to ${address} with a link to ${page}`);
+}
+
+/** Makes a confirmed account through the API and gives its session token. */
+export async function newPerson(name: string, email: string): Promise<string> {
+  await call("POST", "/auth/sign-up", { name, email, password, locale: "en" });
+  const link = await linkFromMail(email, "verify-email");
+  await call("POST", "/auth/verify-email", { token: new URL(link, "http://web").searchParams.get("token") });
+  return (await call<{ token: string }>("POST", "/auth/sign-in", { email, password })).token;
+}

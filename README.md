@@ -7,9 +7,10 @@ An open-source platform for running electric-car charging networks: from the mes
 
 **Status: early development.** It can't manage chargers yet. What works so far:
 
-- **Accounts**, in the API only: sign up, confirm the email address, sign in and out, and reset a forgotten password, with emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
-- **Organisations**, in the API only: create one, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
+- **Accounts:** sign up, confirm the email address, sign in and out, and reset a forgotten password, with emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
+- **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
+- **The website** for all of this, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server. The look is a placeholder for now.
 - **A database login with few rights:** the server can read and write rows but can't change tables, and it refuses to start with a login that row-level security doesn't apply to. Migrations run separately, as the owner.
 
 ## Run it locally
@@ -25,7 +26,7 @@ npm ci
 npm run dev                   # http://localhost:3000, in English and German
 ```
 
-The API's documentation is at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027.
+The API's documentation is at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027, for example to open the link that confirms a new account.
 
 ## What's where
 
@@ -48,6 +49,8 @@ The server reads its settings from the environment.
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | sign-in for the mail server; with them, the connection has to be encrypted | none |
 | `FORWARDED_ALLOW_IPS` | proxies whose `X-Forwarded-For` is trusted; rate limits need the visitor's real address | `127.0.0.1` |
 
+The website reads `API_URL`, where it reaches the API (default `http://localhost:8400`). Run it behind a proxy that sets `X-Forwarded-For`: without one, visitors can make the header up and get around the rate limits.
+
 `python -m chargeweave.migrate` creates and updates the tables; Docker Compose runs it before the server starts. It also needs `MIGRATION_DATABASE_URL`, for the owner of the database, and creates the role `chargeweave_app` if it is missing.
 
 ## Checks
@@ -56,6 +59,12 @@ The server reads its settings from the environment.
 docker compose up -d postgres   # the server's tests use it
 (cd server && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 cd web && npm run lint && npm run typecheck && npm test && npm run build
+```
+
+The browser checks go through the website as two people would, and look at every page for accessibility problems and for content wider than the screen. They need the Docker Compose set-up and the website running (`npm run build && npm start`):
+
+```sh
+cd web && npx playwright install chromium && npm run test:e2e
 ```
 
 ## Contributing
