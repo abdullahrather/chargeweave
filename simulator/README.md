@@ -26,6 +26,20 @@ Each car has a battery size, a charger of its own for alternating current, and a
 
 It doesn't simulate faults, reservations, charging profiles or firmware updates yet.
 
+## A whole city
+
+```sh
+export CHARGEWEAVE_EMAIL=… CHARGEWEAVE_PASSWORD=…
+uv run chargeweave-simulator city <organisation id>
+```
+
+This brings an organisation to life at real speed: 100 stations at 33 sites in and around Hannover, all of them made up. Cars charge at home overnight, fill the office car parks in the morning, stop at shops for half an hour and at the motorway until they have enough, and vans come back to their depots in the evening. It begins in the middle of the day: cars that are already there are reported late, with their curves so far, as a real station does after a time without a connection.
+
+- Ctrl+C ends it: the cars leave, and the server hears of it. The sites, stations and cards stay, and the next run finds them again and gives the stations new passwords. `--remove` takes them away again, with the sessions at these stations.
+- `--at 2027-01-08T17:30` behaves as if it were Friday evening. The server is still told the real time.
+- `--size 10` has ten times as many sites.
+- `--scenario` takes a file of your own. [hannover.toml](src/chargeweave_simulator/hannover.toml) explains what goes into one. The same file is always the same city: the same sites, and on the same day the same cars at the same times.
+
 ## Thousands of stations
 
 ```sh

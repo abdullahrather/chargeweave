@@ -4,7 +4,10 @@ import json
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from typing import Any
+
+from chargeweave_simulator.city import Added, City, Site
 
 AT_SITE = 10
 
@@ -59,13 +62,89 @@ class Api:
         for card in self._card_ids:
             self._call("DELETE", f"{self._base}/cards/{card}")
 
-    def sessions(self, station: str) -> list[dict[str, Any]]:
-        path = f"{self._base}/charging-sessions?limit=100&station_id={station}"
-        found = page = self._call("GET", path)
+    def settle(self, city: City, sites: list[Site]) -> dict[str, Added]:
+        """Adds what the organisation doesn't have yet. Stations that are there get a new password,
+        since nobody can look up the old one."""
+        there = {site["name"]: site["id"] for site in self._call("GET", f"{self._base}/sites")}
+        stations = self._stations()
+        cards = {card["number"] for card in self._pages("/cards?limit=100")}
+        for card in city.cards:
+            if card.upper() not in cards:
+                self._call("POST", f"{self._base}/cards", {"number": card, "label": card})
+
+        def add_site(site: Site) -> None:
+            position = {"latitude": site.latitude, "longitude": site.longitude}
+            body = {"name": site.name, "address": site.address, "position": position}
+            there[site.name] = self._call("POST", f"{self._base}/sites", body)["id"]
+
+        def add_station(wanted: tuple[Site, int, str]) -> tuple[str, Added]:
+            site, number, identity = wanted
+            if known := stations.get(identity):
+                path = f"{self._base}/stations/{known}"
+                password = self._call("POST", f"{path}/password")["password"]
+                return identity, Added(password, self._free_since(known))
+            path = f"{self._base}/sites/{there[site.name]}/stations"
+            body = {"name": f"{site.name}, {number}", "identity": identity}
+            return identity, Added(self._call("POST", path, body)["password"])
+
+        with ThreadPoolExecutor(20) as pool:
+            list(pool.map(add_site, [site for site in sites if site.name not in there]))
+            wanted = [
+                (site, number, identity)
+                for site in sites
+                for number, identity in enumerate(site.stations, 1)
+            ]
+            return dict(pool.map(add_station, wanted))
+
+    def clear(self, city: City, sites: list[Site]) -> None:
+        """Takes the city away again, with every session at its stations."""
+        stations = self._stations()
+        ours = {identity for site in sites for identity in site.stations}
+        names = {site.name for site in sites}
+        # The server writes them in capitals.
+        cards = {card.upper() for card in city.cards}
+        with ThreadPoolExecutor(20) as pool:
+            gone = [f"/stations/{id}" for identity, id in stations.items() if identity in ours]
+            list(pool.map(self._delete, gone))
+            # A site with other stations is not only ours.
+            left = {station["site_id"] for station in self._call("GET", f"{self._base}/stations")}
+            gone = [
+                f"/sites/{site['id']}"
+                for site in self._call("GET", f"{self._base}/sites")
+                if site["name"] in names and site["id"] not in left
+            ]
+            gone += [
+                f"/cards/{card['id']}"
+                for card in self._pages("/cards?limit=100")
+                if card["number"] in cards
+            ]
+            list(pool.map(self._delete, gone))
+
+    def _stations(self) -> dict[str, str]:
+        """The IDs of the organisation's stations, by what they call themselves."""
+        stations = self._call("GET", f"{self._base}/stations")
+        return {station["identity"]: station["id"] for station in stations}
+
+    def _free_since(self, station: str) -> datetime | None:
+        """When its last car left. If the server thinks one is still there, it is now."""
+        path = f"{self._base}/charging-sessions?limit=20&station_id={station}"
+        ends = [session["ended_at"] for session in self._call("GET", path)]
+        if None in ends:
+            return datetime.now(UTC)
+        return max(map(datetime.fromisoformat, ends), default=None)
+
+    def _pages(self, path: str) -> list[dict[str, Any]]:
+        found = page = self._call("GET", self._base + path)
         while len(page) == 100:
-            page = self._call("GET", f"{path}&before={page[-1]['id']}")
+            page = self._call("GET", f"{self._base}{path}&before={page[-1]['id']}")
             found += page
         return list(found)
+
+    def _delete(self, path: str) -> None:
+        self._call("DELETE", self._base + path)
+
+    def sessions(self, station: str) -> list[dict[str, Any]]:
+        return self._pages(f"/charging-sessions?limit=100&station_id={station}")
 
     def readings(self, session: str) -> list[dict[str, Any]]:
         return list(self._call("GET", f"{self._base}/charging-sessions/{session}/readings"))

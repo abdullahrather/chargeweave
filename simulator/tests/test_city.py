@@ -1,0 +1,166 @@
+import asyncio
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from itertools import islice, pairwise
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from chargeweave_simulator.api import Api
+from chargeweave_simulator.city import KINDS, SCENARIO, Added, live, read
+from chargeweave_simulator.v16 import Talk16
+from tests.server import running
+
+CITY = read(SCENARIO)
+# A Friday in January, midnight in Hannover.
+FRIDAY = datetime(2027, 1, 7, 23, tzinfo=UTC)
+HOUR = timedelta(hours=1)
+
+
+def share_in_use(kind: str, at: datetime) -> float:
+    """Of 200 charging points, all looked at from midnight on."""
+    busy = 0
+    for number in range(200):
+        for visit in CITY.visits(KINDS[kind], f"S-{number}", 1, FRIDAY):
+            if visit.leaves > at:
+                busy += visit.arrives <= at
+                break
+    return busy / 200
+
+
+def test_places_are_busy_when_people_are_there() -> None:
+    noon, night = FRIDAY + 11 * HOUR, FRIDAY + 26 * HOUR
+    saturday = noon + 24 * HOUR
+    assert share_in_use("work", noon) > 0.6 > 0.2 > share_in_use("work", saturday)
+    assert share_in_use("home", night) > 0.4 > 0.25 > share_in_use("home", noon)
+    assert share_in_use("shop", noon) > 0.2
+    assert share_in_use("shop", night) == 0
+    assert share_in_use("depot", night) > 0.9
+    assert share_in_use("depot", noon) == 0
+
+
+def test_the_same_scenario_is_the_same_city() -> None:
+    def cars(begin: datetime) -> list[object]:
+        return list(islice(CITY.visits(KINDS["motorway"], "S-1", 1, begin), 20))
+
+    assert cars(FRIDAY) == cars(FRIDAY)
+    # Starting again later that day finds the same cars.
+    later = FRIDAY + 9 * HOUR
+    assert cars(later)[0] == next(v for v in cars(FRIDAY) if v.leaves > later)  # type: ignore[attr-defined]
+    assert CITY.sites(3)[:16] == CITY.sites()[:16]
+    other = replace(CITY, seed=2)
+    assert other.sites()[0].latitude != CITY.sites()[0].latitude
+
+
+def test_visits_come_one_after_the_other() -> None:
+    for kind in KINDS.values():
+        visits = list(islice(CITY.visits(kind, "S-1", 1, FRIDAY), 50))
+        assert visits[0].leaves > FRIDAY
+        for one, following in pairwise(visits):
+            assert one.arrives < one.leaves < following.arrives
+
+
+def test_a_shift_makes_it_another_time_of_the_day() -> None:
+    as_if = CITY.visits(KINDS["depot"], "S-1", 1, FRIDAY - 48 * HOUR, shift=48 * HOUR)
+    real = CITY.visits(KINDS["depot"], "S-1", 1, FRIDAY)
+    for one, other in islice(zip(as_if, real, strict=False), 5):
+        assert one.arrives + 48 * HOUR == other.arrives
+        assert one.car == other.car
+
+
+def test_the_scenario() -> None:
+    sites = CITY.sites()
+    identities = [identity for site in sites for identity in site.stations]
+    assert len(identities) == len(set(identities)) == 100
+    assert len({site.name for site in sites}) == len(sites) == 33
+    # Not farther away than it says: 6 km are 0.054 degrees of latitude.
+    assert all(abs(site.latitude - 52.375) < 0.055 for site in sites[:16])
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "words"),
+    [
+        ('kind = "shop"', 'kind = "pub"', "kind of Market has to be one of home"),
+        ("within_km = 9\n", "", "within_km"),
+        ("seed = 1\n", "", "seed"),
+        ("seed = 1\n", "seed = 1\nsize = 3\n", "size"),
+        ('timezone = "Europe/Berlin"\n', "", "timezone is missing"),
+        ("Europe/Berlin", "Europe/Hannover", "Europe/Hannover"),
+        ("seed = 1\n", "seed 1\n", "line"),
+        ('"Market"', '"Van depot"', "same name"),
+        ("drivers = 400", "drivers = 0", "drivers"),
+    ],
+)
+def test_a_wrong_scenario_says_what_is_wrong(
+    tmp_path: Path, old: str, new: str, words: str
+) -> None:
+    text = SCENARIO.read_text()
+    assert old in text
+    path = tmp_path / "wrong.toml"
+    path.write_text(text.replace(old, new))
+    with pytest.raises(ValueError, match=words):
+        read(path)
+
+
+def test_a_file_that_isnt_there(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="can't be read"):
+        read(tmp_path / "none.toml")
+
+
+@pytest.mark.parametrize("known_for", [None, timedelta(hours=1)])
+def test_cars_that_were_there_before_are_reported_late(known_for: timedelta | None) -> None:
+    depot = CITY.sites()[-1]
+    site = replace(depot, stations=depot.stations[:1])
+    now = datetime.now(UTC)
+    # As if it were one in the morning, when the vans have been there for hours.
+    shift = FRIDAY + HOUR - now
+    [visit] = islice(CITY.visits(site.kind, site.stations[0], 1, now, shift), 1)
+
+    async def everything() -> None:
+        async with running(Talk16.subprotocol) as server:
+            until = asyncio.Event()
+            free_since = now - known_for if known_for else None
+            added = {site.stations[0]: Added("secret", free_since)}
+            town = asyncio.create_task(
+                live(server.address, CITY, [site], added, [Talk16], until=until, shift=shift)
+            )
+            start = await server.heard("StartTransaction")
+            began = datetime.fromisoformat(start["timestamp"])
+            arrived = max(visit.arrives, free_since or visit.arrives)
+            assert abs((began - arrived).total_seconds()) < 2
+            assert start["idTag"] == visit.card
+            measured = await server.heard("MeterValues")
+            first = datetime.fromisoformat(measured["meterValue"][0]["timestamp"])
+            assert (first - began).total_seconds() == pytest.approx(900, abs=2)
+            until.set()
+            stop = await server.heard("StopTransaction")
+            assert stop["reason"] == "EVDisconnected"
+            assert stop["meterStop"] > 5_000
+            await town
+
+    asyncio.run(everything())
+
+
+def test_what_was_added_is_taken_away_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    there = {
+        "/stations": [{"id": "1", "identity": "han-1-1-1", "site_id": "2"}],
+        "/sites": [{"id": "2", "name": "Lindenhof 1"}, {"id": "3", "name": "Somebody's"}],
+        # As the server writes them.
+        "/cards?limit=100": [{"id": "4", "number": "HAN-CARD-1"}, {"id": "5", "number": "04A1"}],
+    }
+    gone = set()
+
+    def call(_: Api, method: str, path: str, body: Any = None) -> Any:
+        path = path.removeprefix("/organisations/7")
+        if method == "POST":
+            return {"token": "secret"}
+        if method == "GET":
+            return [one for one in there[path] if one["id"] not in gone]
+        gone.add(path.rpartition("/")[2])
+        return None
+
+    monkeypatch.setattr(Api, "_call", call)
+    city = replace(CITY, prefix="han")
+    Api("http://test", "mira@example.com", "secret", "7").clear(city, city.sites())
+    assert gone == {"1", "2", "4"}

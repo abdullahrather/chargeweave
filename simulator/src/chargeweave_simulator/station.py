@@ -10,9 +10,9 @@ import random
 import time
 from abc import ABC, abstractmethod
 from collections import Counter, deque
-from collections.abc import Awaitable, Callable, Coroutine, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -29,6 +29,8 @@ log = logging.getLogger(__name__)
 
 # Seconds before connecting again. It doubles each time, up to a minute.
 FIRST_WAIT = 1.0
+# How often a station that has been running for a while has read its meter before we came.
+READ_EVERY = timedelta(minutes=15)
 
 type Status = Literal[
     "available", "preparing", "charging", "suspended_by_car", "finishing", "unavailable"
@@ -64,6 +66,16 @@ class Settings:
     @property
     def dc(self) -> bool:
         return self.power_w > 43_000
+
+
+@dataclass
+class Visit:
+    """A car that comes to a charging point, and when."""
+
+    arrives: datetime
+    leaves: datetime
+    car: Car
+    card: str
 
 
 @dataclass
@@ -170,11 +182,18 @@ class Station:
         settings: Settings,
         version: type[Talk],
         chance: random.Random | None = None,
+        *,
+        # Who comes to a charging point, in order. It may be without an end.
+        visits: Callable[[int], Iterable[Visit]] | None = None,
+        # A car that is already here came no earlier.
+        free_since: datetime | None = None,
     ) -> None:
         self.identity = identity
         self.settings = settings
         self.points = [Point(evse) for evse in range(1, settings.points + 1)]
         self._version = version
+        self._visits = visits
+        self._free_since = free_since
         self._chance = chance or random.Random()  # noqa: S311  # for cars, not for secrets
         self.clock = Clock()
         if settings.trouble:
@@ -203,6 +222,11 @@ class Station:
             tasks.create_task(self._charge_cars())
             if self.settings.cars:
                 self._life += [tasks.create_task(self._drivers(point)) for point in self.points]
+            if self._visits:
+                self._life += [
+                    tasks.create_task(self._visitors(point, self._visits(point.evse)))
+                    for point in self.points
+                ]
             if self.settings.trouble:
                 self._life.append(tasks.create_task(self._outages()))
             wait = FIRST_WAIT
@@ -319,12 +343,18 @@ class Station:
         log.info("%s: a car at charging point %d, %.0f %%", self.identity, evse, car.soc)
         self._tell_status(point)
 
-    def start(self, evse: int, card: str, remote_start_id: int | None = None) -> None:
+    def start(
+        self,
+        evse: int,
+        card: str,
+        remote_start_id: int | None = None,
+        ago: timedelta = timedelta(),
+    ) -> None:
         point = self._point(evse)
         session = point.session = Session(point, card, remote_start_id=remote_start_id)
         if self.settings.record:
             self.sessions.append(session)
-        reading = self._read(point, session)
+        reading = self._read(point, session, ago)
         if reading.offline:
             self.troubles["starts without a connection"] += 1
         log.info("%s: charging point %d starts charging", self.identity, evse)
@@ -400,6 +430,36 @@ class Station:
                 await self.hold_card(point.evse, self._chance.choice(self.settings.cards))
             await self._leave(point)
 
+    async def _visitors(self, point: Point, visits: Iterable[Visit]) -> None:
+        """Cars come and leave when the visits say so."""
+        for visit in visits:
+            now = datetime.now(UTC)
+            if visit.leaves <= now:
+                continue
+            if visit.arrives < now:
+                self._be_here(point, visit, now)
+            else:
+                await asyncio.sleep((visit.arrives - now).total_seconds())
+                if point.car or not point.available:
+                    continue  # and drives on
+                self.plug_in(point.evse, visit.car)
+                await self._pause(5, 30)
+                if not point.session:
+                    await self.hold_card(point.evse, visit.card)
+            await asyncio.sleep((visit.leaves - datetime.now(UTC)).total_seconds())
+            if point.car is visit.car:
+                self.unplug(point.evse)
+
+    def _be_here(self, point: Point, visit: Visit, now: datetime) -> None:
+        """The car came before the station was started here. The server hears of it late."""
+        arrived = min(max(visit.arrives, self._free_since or visit.arrives), now)
+        point.car = visit.car
+        self.start(point.evse, visit.card, ago=now - arrived)
+        while arrived < now and (session := point.session):
+            step = min(READ_EVERY, now - arrived)
+            arrived += step
+            self._charge(point, session, step.total_seconds(), now - arrived)
+
     async def _pause(self, least: float, most: float) -> None:
         await asyncio.sleep(self._chance.uniform(least, most) / self.settings.pace)
 
@@ -421,7 +481,9 @@ class Station:
                     self._charge(point, point.session, now - last)
             last = now
 
-    def _charge(self, point: Point, session: Session, seconds: float) -> None:
+    def _charge(
+        self, point: Point, session: Session, seconds: float, ago: timedelta = timedelta()
+    ) -> None:
         assert point.car  # noqa: S101
         before = point.status
         offered, dc = self.settings.power_w, self.settings.dc
@@ -432,14 +494,14 @@ class Station:
         point.power_w = point.car.power(offered, dc=dc)
         if energy == 0 and before == point.status:
             return
-        reading = self._read(point, session)
+        reading = self._read(point, session, ago)
         self._tell(lambda talk: talk.measured(session, reading))
         if before != point.status:
             self._tell_status(point)
 
-    def _read(self, point: Point, session: Session) -> Reading:
+    def _read(self, point: Point, session: Session, ago: timedelta = timedelta()) -> Reading:
         reading = Reading(
-            self.clock.now(),
+            self.clock.now() - ago,
             round(point.meter_wh),
             round(point.power_w),
             round(point.car.soc, 1) if point.car else None,

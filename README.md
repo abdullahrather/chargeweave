@@ -61,7 +61,7 @@ npm run dev                   # http://localhost:3000, in English and German
 
 The API's documentation is at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027, for example to open the link that confirms a new account.
 
-No charger at hand? The [simulator](simulator/README.md) is one, and brings the cars too.
+No charger at hand? The [simulator](simulator/README.md) is one, and brings the cars too. It can also fill an organisation with [a whole city](simulator/README.md#a-whole-city) of them.
 
 A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<identity>` and signs in with its identity and password (Basic authentication, OCPP security profile 1). [HAProxy](server/haproxy.cfg) shares the stations out between two gateways. Outside your own computer, it or another proxy in front of it has to speak TLS.
 
