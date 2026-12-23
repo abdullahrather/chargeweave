@@ -6,9 +6,14 @@ import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
+from pathlib import Path
 from typing import Protocol
 
 from chargeweave.config import Settings
+
+# Sent along with every email, so opening one loads nothing from the internet.
+LOGO_CID = "logo@chargeweave"
+_LOGO = Path(__file__).with_name("email-logo.png").read_bytes()
 
 
 @dataclass(frozen=True)
@@ -16,6 +21,7 @@ class Mail:
     to: str
     subject: str
     body: str
+    html: str
 
 
 class Mailer(Protocol):
@@ -38,6 +44,11 @@ class SmtpMailer:
         message["Date"] = formatdate(localtime=True)
         message["Message-ID"] = make_msgid(domain=message["From"].addresses[0].domain)
         message.set_content(mail.body)
+        page = EmailMessage()
+        page.set_content(mail.html, subtype="html")
+        page.add_related(_LOGO, "image", "png", cid=f"<{LOGO_CID}>", disposition="inline")
+        message.make_alternative()
+        message.attach(page)
         with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=10) as smtp:
             if s.smtp_username:
                 smtp.starttls(context=ssl.create_default_context())

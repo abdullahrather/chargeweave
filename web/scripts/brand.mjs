@@ -47,6 +47,9 @@ await writeFile(
 
 await writeFile(file("web/src/app/apple-icon.png"), await draw(180, 180, `<style>body{background:#0B1020}</style>${sized(onDark, 124)}`));
 
+// Mail programs can't show SVG. Larger than it is shown, for sharp screens.
+await writeFile(file("server/src/chargeweave/email-logo.png"), await draw(108, 108, `<style>body{background:#0B1020}</style>${sized(onDark, 108)}`));
+
 await writeFile(
   file("web/src/app/opengraph-image.png"),
   await draw(

@@ -1,39 +1,39 @@
 """The texts of the account emails, in the person's language. Links open that language too."""
 
-from chargeweave.mail import Mail
+from dataclasses import dataclass
+from html import escape
+
+from chargeweave.mail import LOGO_CID, Mail
 from chargeweave.models import User
+
+
+@dataclass(frozen=True)
+class Button:
+    label: str
+    url: str
 
 
 def confirm_address(user: User, web_url: str, token: str) -> Mail:
     link = f"{web_url}/{user.locale}/verify-email?token={token}"
     if user.locale == "de":
-        return Mail(
+        return _compose(
             user.email,
+            "de",
             "Bestätigen Sie Ihre E-Mail-Adresse",
-            f"""Hallo {user.name},
-
-bitte bestätigen Sie Ihre E-Mail-Adresse für Chargeweave:
-
-{link}
-
-Der Link gilt 24 Stunden. Wenn Sie kein Konto angelegt haben, ignorieren Sie diese E-Mail bitte.
-
-Chargeweave
-""",
+            f"Hallo {user.name},",
+            "bitte bestätigen Sie Ihre E-Mail-Adresse für Chargeweave.",
+            Button("E-Mail-Adresse bestätigen", link),
+            "Der Link gilt 24 Stunden. Wenn Sie kein Konto angelegt haben, ignorieren Sie diese "
+            "E-Mail bitte.",
         )
-    return Mail(
+    return _compose(
         user.email,
+        "en",
         "Confirm your email address",
-        f"""Hi {user.name},
-
-please confirm your email address for Chargeweave:
-
-{link}
-
-The link works for 24 hours. If you didn't create an account, please ignore this email.
-
-Chargeweave
-""",
+        f"Hi {user.name},",
+        "Please confirm your email address for Chargeweave.",
+        Button("Confirm email address", link),
+        "The link works for 24 hours. If you didn't create an account, please ignore this email.",
     )
 
 
@@ -41,70 +41,52 @@ def account_exists(user: User, web_url: str) -> Mail:
     sign_in = f"{web_url}/{user.locale}/sign-in"
     forgot = f"{web_url}/{user.locale}/forgot-password"
     if user.locale == "de":
-        return Mail(
+        return _compose(
             user.email,
+            "de",
             "Sie haben bereits ein Chargeweave-Konto",
-            f"""Hallo {user.name},
-
-jemand wollte mit dieser E-Mail-Adresse ein Konto anlegen, aber es gibt schon eins.
-
-Anmelden: {sign_in}
-Passwort vergessen: {forgot}
-
-Wenn Sie das nicht waren, können Sie diese E-Mail ignorieren.
-
-Chargeweave
-""",
+            f"Hallo {user.name},",
+            "jemand wollte mit dieser E-Mail-Adresse ein Konto anlegen, aber es gibt schon eins.",
+            Button("Anmelden", sign_in),
+            "Wenn Sie Ihr Passwort vergessen haben, wählen Sie ein neues:",
+            Button("Neues Passwort", forgot),
+            "Wenn Sie das nicht waren, können Sie diese E-Mail ignorieren.",
         )
-    return Mail(
+    return _compose(
         user.email,
+        "en",
         "You already have a Chargeweave account",
-        f"""Hi {user.name},
-
-someone tried to create an account with this email address, but there already is one.
-
-Sign in: {sign_in}
-Forgot your password: {forgot}
-
-If this wasn't you, you can ignore this email.
-
-Chargeweave
-""",
+        f"Hi {user.name},",
+        "Someone tried to create an account with this email address, but there already is one.",
+        Button("Sign in", sign_in),
+        "If you forgot your password, choose a new one:",
+        Button("New password", forgot),
+        "If this wasn't you, you can ignore this email.",
     )
 
 
 def reset_password(user: User, web_url: str, token: str) -> Mail:
     link = f"{web_url}/{user.locale}/reset-password?token={token}"
     if user.locale == "de":
-        return Mail(
+        return _compose(
             user.email,
+            "de",
             "Neues Passwort für Chargeweave",
-            f"""Hallo {user.name},
-
-mit diesem Link wählen Sie ein neues Passwort:
-
-{link}
-
-Der Link gilt eine Stunde. Danach müssen Sie sich auf allen Geräten neu anmelden. Wenn Sie kein
-neues Passwort angefordert haben, können Sie diese E-Mail ignorieren.
-
-Chargeweave
-""",
+            f"Hallo {user.name},",
+            "mit diesem Link wählen Sie ein neues Passwort.",
+            Button("Neues Passwort wählen", link),
+            "Der Link gilt eine Stunde. Danach müssen Sie sich auf allen Geräten neu anmelden. "
+            "Wenn Sie kein neues Passwort angefordert haben, können Sie diese E-Mail ignorieren.",
         )
-    return Mail(
+    return _compose(
         user.email,
+        "en",
         "Choose a new Chargeweave password",
-        f"""Hi {user.name},
-
-use this link to choose a new password:
-
-{link}
-
-The link works for one hour. Afterwards you have to sign in again on every device. If you didn't
-ask for a new password, you can ignore this email.
-
-Chargeweave
-""",
+        f"Hi {user.name},",
+        "Use this link to choose a new password.",
+        Button("Choose a new password", link),
+        "The link works for one hour. Afterwards you have to sign in again on every device. "
+        "If you didn't ask for a new password, you can ignore this email.",
     )
 
 
@@ -113,33 +95,89 @@ def invitation(
 ) -> Mail:
     link = f"{web_url}/{locale}/invitation?token={token}"
     if locale == "de":
-        return Mail(
+        return _compose(
             to,
+            "de",
             f"Einladung zu {organisation} auf Chargeweave",
-            f"""Hallo,
-
-{inviter} lädt Sie ein, bei {organisation} auf Chargeweave mitzuarbeiten. So nehmen Sie an:
-
-{link}
-
-Melden Sie sich mit dieser E-Mail-Adresse an oder legen Sie damit ein Konto an. Der Link gilt
-7 Tage. Wenn Sie die Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren.
-
-Chargeweave
-""",
+            "Hallo,",
+            f"{inviter} lädt Sie ein, bei {organisation} auf Chargeweave mitzuarbeiten.",
+            Button("Einladung ansehen", link),
+            "Melden Sie sich mit dieser E-Mail-Adresse an oder legen Sie damit ein Konto an. Der "
+            "Link gilt 7 Tage. Wenn Sie die Einladung nicht erwartet haben, können Sie diese "
+            "E-Mail ignorieren.",
         )
-    return Mail(
+    return _compose(
         to,
+        "en",
         f"Join {organisation} on Chargeweave",
-        f"""Hi,
-
-{inviter} invited you to join {organisation} on Chargeweave. Accept with this link:
-
-{link}
-
-Sign in with this email address, or create an account for it. The link works for 7 days. If you
-didn't expect this invitation, you can ignore this email.
-
-Chargeweave
-""",
+        "Hi,",
+        f"{inviter} invited you to join {organisation} on Chargeweave.",
+        Button("View the invitation", link),
+        "Sign in with this email address, or create an account for it. The link works for 7 days. "
+        "If you didn't expect this invitation, you can ignore this email.",
     )
+
+
+def _compose(to: str, locale: str, subject: str, *parts: str | Button) -> Mail:
+    text = "\n\n".join(
+        part if isinstance(part, str) else f"{part.label}:\n{part.url}" for part in parts
+    )
+    return Mail(to, subject, f"{text}\n\nChargeweave\n", _html(locale, subject, parts))
+
+
+def _html(locale: str, subject: str, parts: tuple[str | Button, ...]) -> str:
+    # Tables and inline styles, because mail programs ignore much of what browsers can do.
+    rows = "\n".join(
+        _PARAGRAPH.format(escape(part))
+        if isinstance(part, str)
+        else _BUTTON.format(label=escape(part.label), url=escape(part.url))
+        for part in parts
+    )
+    return _PAGE.format(locale=locale, subject=escape(subject), rows=rows, logo=LOGO_CID)
+
+
+_PARAGRAPH = '<p class="text" style="margin:0 0 16px;color:#0b1020">{}</p>'
+
+# The address is there as well, for mail programs where the button can't be pressed.
+_BUTTON = """\
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 12px"><tr>
+<td style="border-radius:8px;background:#2350f0">
+<a href="{url}" style="display:inline-block;padding:12px 22px;color:#ffffff;font-weight:600;\
+text-decoration:none">{label}</a>
+</td></tr></table>
+<p class="quiet" style="margin:0 0 24px;color:#4a5268;font-size:13px;\\
+word-break:break-all">{url}</p>"""
+
+_PAGE = """\
+<!doctype html>
+<html lang="{locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="color-scheme" content="light dark">
+<title>{subject}</title>
+<style>
+@media (prefers-color-scheme: dark) {{
+  .page {{ background: #070b17 !important }}
+  .card {{ background: #121930 !important }}
+  .text {{ color: #f2f5fc !important }}
+  .quiet {{ color: #a3aec8 !important }}
+}}
+</style>
+</head>
+<body class="page" style="margin:0;background:#f6f8fc">
+<table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" \
+style="background:#f6f8fc"><tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" \
+style="max-width:560px;font:16px/1.55 Geist,system-ui,-apple-system,'Segoe UI',Arial,sans-serif">
+<tr><td style="padding:20px 32px;border-radius:12px 12px 0 0;background:#0b1020;color:#ffffff;\
+font-size:19px;font-weight:600"><img src="cid:{logo}" width="36" height="36" alt="" \
+style="margin-right:12px;vertical-align:middle">Chargeweave</td></tr>
+<tr><td class="card" style="padding:32px 32px 16px;border-radius:0 0 12px 12px;background:#ffffff">
+{rows}
+</td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>
+"""

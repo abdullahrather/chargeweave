@@ -7,7 +7,7 @@ from email import policy
 from pydantic import PostgresDsn
 
 from chargeweave.config import Settings
-from chargeweave.mail import Mail, SmtpMailer
+from chargeweave.mail import LOGO_CID, Mail, SmtpMailer
 
 
 class SmtpServer(socketserver.StreamRequestHandler):
@@ -33,10 +33,14 @@ def test_sends_over_smtp() -> None:
             smtp_host="127.0.0.1",
             smtp_port=server.server_address[1],
         )
-        mail = Mail("mira@example.com", "Bestätigen", "Grüße,\n\nChargeweave\n")
+        mail = Mail("mira@example.com", "Bestätigen", "Grüße,\n\nChargeweave\n", "<p>Grüße</p>")
         asyncio.run(SmtpMailer(settings).send(mail))
     message = email.message_from_bytes(SmtpServer.received, policy=policy.default)
     assert message["From"] == "Chargeweave <no-reply@chargeweave.example>"
     assert (message["To"], message["Subject"]) == (mail.to, mail.subject)
     assert message["Message-ID"].endswith("@chargeweave.example>")
-    assert message.get_content().replace("\r\n", "\n") == mail.body
+    text, page = message.iter_parts()
+    assert text.get_content().replace("\r\n", "\n") == mail.body
+    html, logo = page.iter_parts()
+    assert html.get_content().strip() == mail.html
+    assert (logo.get_content_type(), logo["Content-ID"]) == ("image/png", f"<{LOGO_CID}>")
