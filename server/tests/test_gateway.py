@@ -110,6 +110,9 @@ def setup(api: Api, owner: Engine, database_url: str) -> Setup:
     site = api.post(f"{base}/sites", 201, token, name="Harbour", address="Kiel")["id"]
     station = api.post(f"{base}/sites/{site}/stations", 201, token, name="One", identity="CW-1")
     api.post(f"{base}/cards", 201, token, number="04A1", label="Van 1")
+    # As if the station had it already. How it gets there is in test_card_lists.py.
+    with owner.begin() as db:
+        db.execute(text("UPDATE stations SET cards_version = 1"))
     settings = Settings(database_url=PostgresDsn(database_url))
     return Setup(api, owner, token, base, station, settings)
 
@@ -453,6 +456,15 @@ def test_a_charging_session_in_1_6(setup: Setup) -> None:
             # The next one gets another number.
             later = start | {"timestamp": "2026-12-23T11:00:00Z"}
             assert (await charger.call("StartTransaction", later))["transactionId"] != number
+
+    setup.run(scenario)
+
+
+def test_a_security_event_in_1_6_is_acknowledged(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            event = {"type": "StartupOfTheDevice", "timestamp": "2026-12-23T10:20:00Z"}
+            assert await Charger(socket).call("SecurityEventNotification", event) == {}
 
     setup.run(scenario)
 

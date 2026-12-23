@@ -171,7 +171,13 @@ async def _talk(dispatcher: Dispatcher, arrivals: Arrivals, connection: Charger)
     version, new_link = VERSIONS[connection.subprotocol]
     station = connection.station
     link = new_link(station, connection)
-    link.settled = lambda: arrivals.settled(connection)
+
+    def first_settled() -> None:
+        link.settled = lambda: None
+        arrivals.settled(connection)
+        dispatcher.ready(link)
+
+    link.settled = first_settled
     try:
         await station.connected(version)
         log.info("station %s connected, OCPP %s", station.id, version)

@@ -13,6 +13,7 @@ type Station = {
   online: boolean;
   ocpp_version: string | null;
   vendor: string | null;
+  keeps_cards: boolean;
   connectors: { evse: number; status: string }[];
 };
 type Session = { id: string; ended_at: string | null; energy_wh: number | null; evse: number; doubt: string | null };
@@ -40,6 +41,7 @@ before(async () => {
   const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Interoperability" }, token);
   base = `/organisations/${id}`;
   site = (await call<{ id: string }>("POST", `${base}/sites`, { name: "Test bench", address: "-" }, token)).id;
+  await call("POST", `${base}/cards`, { number: "04A1B2C3", label: "Van 7" }, token);
 });
 
 after(async () => {
@@ -67,6 +69,8 @@ type Charger = {
   plugIn?(name: string): Promise<unknown>;
   version: string;
   vendor: string;
+  /** Whether it can keep a list of cards. */
+  keepsCards?: boolean;
 };
 
 /** From connecting to a finished session, started and stopped from the website's side. */
@@ -95,6 +99,8 @@ async function charge(identity: string, charger: Charger) {
     });
     assert.equal(ready.ocpp_version, charger.version);
     assert.equal(ready.vendor, charger.vendor);
+
+    if (charger.keepsCards) await until("the station keeps the cards", 30, async () => (await show()).keeps_cards);
 
     assert.equal(await tell({ kind: "start", evse: 1 }), "accepted");
     await charger.plugIn?.(name);
@@ -145,6 +151,7 @@ for (const [version, vendor] of [
     charge(`EVEREST-${version}`, {
       version,
       vendor,
+      keepsCards: true,
       async start(name, address, identity, password) {
         // Its parts talk through a message broker, which it looks for in its own network.
         const broker = `${name}-broker`;

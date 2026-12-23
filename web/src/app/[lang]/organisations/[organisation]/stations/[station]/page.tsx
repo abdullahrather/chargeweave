@@ -195,6 +195,7 @@ function Details({ t, lang, station }: { t: Dictionary; lang: Locale; station: S
     [s.serial, station.serial_number],
     [s.firmware, station.firmware_version],
     [s.protocol, station.ocpp_version],
+    [s.cardList, station.ocpp_version && (station.keeps_cards ? s.cardListKept : s.cardListMissing)],
     [s.lastSeen, station.last_seen_at && <LocalTime key="seen" lang={lang} at={station.last_seen_at} />],
   ];
   return (

@@ -815,6 +815,11 @@ export interface components {
             status: components["schemas"]["Status"] | null;
             /** Error */
             error: string | null;
+            /**
+             * Keeps Cards
+             * @description Whether it has the organisation's current cards itself, so that they can charge without a connection.
+             */
+            keeps_cards: boolean;
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
         };
@@ -1037,6 +1042,11 @@ export interface components {
             status: components["schemas"]["Status"] | null;
             /** Error */
             error: string | null;
+            /**
+             * Keeps Cards
+             * @description Whether it has the organisation's current cards itself, so that they can charge without a connection.
+             */
+            keeps_cards: boolean;
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
         };

@@ -101,6 +101,9 @@ export type Dictionary = {
     serial: string;
     firmware: string;
     protocol: string;
+    cardList: string;
+    cardListKept: string;
+    cardListMissing: string;
     site: string;
     manage: string;
     rename: string;
@@ -380,6 +383,9 @@ export const en: Dictionary = {
     serial: "Serial number",
     firmware: "Firmware",
     protocol: "OCPP version",
+    cardList: "Card list",
+    cardListKept: "Kept on the station, also works offline",
+    cardListMissing: "Not on the station",
     site: "Site",
     manage: "Manage",
     rename: "Save the name",

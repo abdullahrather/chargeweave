@@ -3915,6 +3915,11 @@
             ],
             "title": "Error"
           },
+          "keeps_cards": {
+            "type": "boolean",
+            "title": "Keeps Cards",
+            "description": "Whether it has the organisation's current cards itself, so that they can charge without a connection."
+          },
           "connectors": {
             "items": {
               "$ref": "#/components/schemas/ConnectorOut"
@@ -3939,6 +3944,7 @@
           "firmware_version",
           "status",
           "error",
+          "keeps_cards",
           "connectors"
         ],
         "title": "NewStation"
@@ -4485,6 +4491,11 @@
             ],
             "title": "Error"
           },
+          "keeps_cards": {
+            "type": "boolean",
+            "title": "Keeps Cards",
+            "description": "Whether it has the organisation's current cards itself, so that they can charge without a connection."
+          },
           "connectors": {
             "items": {
               "$ref": "#/components/schemas/ConnectorOut"
@@ -4508,6 +4519,7 @@
           "firmware_version",
           "status",
           "error",
+          "keeps_cards",
           "connectors"
         ],
         "title": "StationOut"

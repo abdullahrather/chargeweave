@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import Line
 from chargeweave.gateway.events import HEARTBEAT_SECONDS, Status
-from chargeweave.models import Connector, Site, Station
+from chargeweave.models import Connector, Organisation, Site, Station
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.security import hash_token
@@ -78,6 +78,10 @@ class StationOut(BaseModel):
     firmware_version: str | None
     status: Status | None = Field(description="Of the station as a whole, if it reports one.")
     error: str | None
+    keeps_cards: bool = Field(
+        description="Whether it has the organisation's current cards itself, so that they can"
+        " charge without a connection."
+    )
     connectors: list[ConnectorOut]
 
 
@@ -291,11 +295,15 @@ async def _describe(
         .order_by(Connector.evse, Connector.connector)
     ):
         connectors[row.station_id].append(ConnectorOut.model_validate(row, from_attributes=True))
+    version = await db.scalar(
+        select(Organisation.cards_version).where(Organisation.id == organisation_id)
+    )
     return [
         StationOut.model_validate(
             {
                 **{name: getattr(station, name, None) for name in StationOut.model_fields},
                 "online": is_online(station),
+                "keeps_cards": version == station.cards_version > 0,
                 "connectors": connectors[station.id],
             }
         )

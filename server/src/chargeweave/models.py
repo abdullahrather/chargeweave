@@ -100,6 +100,8 @@ class Organisation(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str]
     accept_unknown_cards: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Goes up with every change to the cards.
+    cards_version: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -217,6 +219,10 @@ class Station(Base):
     # The connection that speaks for the station now. Clearing it ends that connection.
     connection_id: Mapped[UUID | None]
     last_seen_at: Mapped[datetime | None]
+    # The version of the organisation's cards that the station keeps itself.
+    cards_version: Mapped[int] = mapped_column(server_default=text("0"))
+    # The last number given to a list of cards, or a part of one, for this station.
+    card_list_number: Mapped[int] = mapped_column(server_default=text("0"))
     # From here on, what the station says about itself.
     ocpp_version: Mapped[str | None]
     vendor: Mapped[str | None]
