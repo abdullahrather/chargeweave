@@ -164,6 +164,7 @@ MEMBERS_MAY = {
     "listAlarms",
     "countAlarms",
     "getAlarmSettings",
+    "search",
 }
 OPERATORS_MAY = {
     "createSite",
@@ -284,7 +285,12 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
 def routes(api: Api, organisation: str, ids: dict[str, str]) -> list[tuple[str, str, str]]:
     """Every route of an organisation, as (operation, method, address). Deleting comes last."""
     found = [
-        (operation["operationId"], method.upper(), path.format(organisation_id=organisation, **ids))
+        (
+            operation["operationId"],
+            method.upper(),
+            path.format(organisation_id=organisation, **ids)
+            + ("?q=one" if operation["operationId"] == "search" else ""),
+        )
         for path, methods in api.contract()["paths"].items()
         if "{organisation_id}" in path
         for method, operation in methods.items()

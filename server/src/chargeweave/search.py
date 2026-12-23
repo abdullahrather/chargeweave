@@ -1,0 +1,93 @@
+"""Finds stations, sites and cards by what people remember of them."""
+
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import Select, SQLColumnExpression, String, func, literal, select
+
+from chargeweave.accounts import Line
+from chargeweave.models import Card, Site, Station
+from chargeweave.problems import problems
+from chargeweave.tenancy import InOrganisation
+
+# Of each kind.
+MOST = 6
+
+
+class Hit(BaseModel):
+    kind: Literal["station", "site", "card"]
+    id: UUID
+    name: str
+    about: str = Field(description="The station's site and identity, an address, or a card number.")
+
+
+router = APIRouter(prefix="/organisations/{organisation_id}/search", tags=["Search"])
+
+
+@router.get(
+    "",
+    operation_id="search",
+    summary="Stations, sites and cards that have all the words",
+    description="Looks at names, identities, serial numbers, addresses and card numbers. Viewers"
+    " don't get cards.",
+    responses=problems(401, 404, 422),
+)
+async def search(
+    tenant: InOrganisation, q: Annotated[Line, Query(min_length=1, max_length=100)]
+) -> list[Hit]:
+    words = q.split()
+    station_about = Site.name + " · " + Station.identity
+    kinds = [
+        _find(
+            "station",
+            select(Station.id, Station.name, station_about.label("about"))
+            .join(Site, Site.id == Station.site_id)
+            .where(Station.organisation_id == tenant.id),
+            Station.name,
+            station_about + " " + func.coalesce(Station.serial_number, ""),
+            words,
+        ),
+        _find(
+            "site",
+            select(Site.id, Site.name, Site.address.label("about")).where(
+                Site.organisation_id == tenant.id
+            ),
+            Site.name,
+            Site.address,
+            words,
+        ),
+        _find(
+            "card",
+            select(Card.id, Card.label.label("name"), Card.number.label("about")).where(
+                Card.organisation_id == tenant.id
+            ),
+            Card.label,
+            Card.number,
+            words,
+        ),
+    ]
+    async with tenant.as_member() as (db, role):
+        return [
+            Hit.model_validate(row, from_attributes=True)
+            for query in kinds[: 2 if role == "viewer" else 3]
+            for row in await db.execute(query)
+        ]
+
+
+def _find(
+    kind: str,
+    query: Select[UUID, str, str],
+    name: SQLColumnExpression[str],
+    more: SQLColumnExpression[str],
+    words: list[str],
+) -> Select[UUID, str, str, str]:
+    everything = name + " " + more
+    return (
+        query.add_columns(literal(kind, String).label("kind"))
+        .where(*(everything.icontains(word, autoescape=True) for word in words))
+        # What starts like that is most likely meant.
+        .order_by(name.istartswith(" ".join(words), autoescape=True).desc(), name)
+        .limit(MOST)
+    )
