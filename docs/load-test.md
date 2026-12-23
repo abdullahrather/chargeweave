@@ -39,7 +39,7 @@ The same number of stations, 5,000 at 500 sites with two charging points each, b
 - **The simulator, the gateway and the database shared one laptop** (Intel Core Ultra 9 275HX, 24 cores, 31 GB), so there was no network in between. The simulator was itself up to 665 ms late while the stations connected and up to 465 ms afterwards, which is part of the slowest times.
 - **The stations are simulated.** Real ones are slower to connect again, and lose their connection on bad mobile networks.
 - **It ran for minutes, not days.**
-- **The limit wasn't looked for.** Several gateways side by side aren't supported yet.
+- **The limit wasn't looked for**, and this was one gateway. Several can run side by side, but how many stations they hold together isn't measured yet.
 
 ## Compared with earlier versions
 
