@@ -156,6 +156,7 @@ MEMBERS_MAY = {
     "getSite",
     "listStations",
     "getStation",
+    "listChargingSessions",
 }
 OPERATORS_MAY = {
     "createSite",

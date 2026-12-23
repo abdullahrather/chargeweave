@@ -1,7 +1,11 @@
 """What charging stations report, in the same words for every version of OCPP."""
 
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Literal
+
+from chargeweave.gateway.meter import Reading
 
 # How often a station says it is there when it has nothing else to say.
 HEARTBEAT_SECONDS = 300
@@ -18,6 +22,16 @@ type Status = Literal[
     "unavailable",
     "faulted",
 ]
+
+# A car is there.
+OCCUPIED: tuple[Status, ...] = (
+    "preparing",
+    "occupied",
+    "charging",
+    "suspended_by_car",
+    "suspended_by_station",
+    "finishing",
+)
 
 
 @dataclass(frozen=True)
@@ -44,4 +58,21 @@ class ConnectorStatus:
     error: str | None = None
 
 
-type Event = Booted | StationStatus | ConnectorStatus
+@dataclass(frozen=True)
+class SessionReport:
+    """News of a charging session. In OCPP 2.0.1 any of them can be the first."""
+
+    transaction_id: str
+    at: datetime
+    evse: int | None = None
+    connector: int | None = None
+    # In OCPP 1.6 the server knows every session, because it numbers them.
+    may_be_first: bool = True
+    # What the car is doing, where the message says so.
+    status: Status | None = None
+    ended: bool = False
+    stop_reason: str | None = None
+    readings: Sequence[Reading] = field(default=())
+
+
+type Event = Booted | StationStatus | ConnectorStatus | SessionReport

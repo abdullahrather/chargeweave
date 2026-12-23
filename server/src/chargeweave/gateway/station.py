@@ -3,7 +3,8 @@
 import contextlib
 import hmac
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
+from datetime import datetime
 from uuid import UUID, uuid7
 
 from sqlalchemy import func, select, update
@@ -11,8 +12,16 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import Sessions
-from chargeweave.gateway.events import Booted, ConnectorStatus, Event, StationStatus
-from chargeweave.models import Connector, Station, StationMessage
+from chargeweave.gateway.events import (
+    OCCUPIED,
+    Booted,
+    ConnectorStatus,
+    Event,
+    SessionReport,
+    StationStatus,
+)
+from chargeweave.gateway.meter import Reading
+from chargeweave.models import ChargingSession, Connector, Station, StationMessage
 from chargeweave.security import hash_token
 from chargeweave.tenancy import enter
 
@@ -82,28 +91,118 @@ class ConnectedStation:
                 case StationStatus():
                     await self._change(db, status=event.status, error=event.error)
                 case ConnectorStatus():
-                    new = insert(Connector).values(
-                        organisation_id=self._organisation_id,
-                        station_id=self.id,
-                        evse=event.evse,
-                        connector=event.connector,
-                        status=event.status,
-                        error=event.error,
-                    )
-                    await db.execute(
-                        new.on_conflict_do_update(
-                            index_elements=[
-                                Connector.station_id,
-                                Connector.evse,
-                                Connector.connector,
-                            ],
-                            set_={
-                                "status": new.excluded.status,
-                                "error": new.excluded.error,
-                                "updated_at": func.now(),
-                            },
-                        )
-                    )
+                    await self._set_connector(db, event)
+                case SessionReport():
+                    await self._report(db, event)
+
+    async def start_numbered_session(
+        self, evse: int, connector: int, at: datetime, meter_wh: int
+    ) -> int:
+        """A session in OCPP 1.6, where the server gives it a number.
+
+        A station that got no answer reports the start again, and gets the same number.
+        """
+        async with self._begin() as db:
+            # One at a time per station, so that no number is given out twice.
+            await db.execute(select(Station.id).where(Station.id == self.id).with_for_update())
+            known = await db.scalar(
+                select(ChargingSession.number).where(
+                    ChargingSession.station_id == self.id,
+                    ChargingSession.number.is_not(None),
+                    ChargingSession.evse == evse,
+                    ChargingSession.connector == connector,
+                    ChargingSession.started_at == at,
+                )
+            )
+            if known is not None:
+                return known
+            last = await db.scalar(
+                select(func.max(ChargingSession.number)).where(
+                    ChargingSession.station_id == self.id
+                )
+            )
+            number = (last or 0) + 1
+            db.add(
+                ChargingSession(
+                    organisation_id=self._organisation_id,
+                    station_id=self.id,
+                    transaction_id=str(number),
+                    number=number,
+                    evse=evse,
+                    connector=connector,
+                    started_at=at,
+                    meter_start_wh=meter_wh,
+                    meter_wh=meter_wh,
+                    measured_at=at,
+                )
+            )
+            return number
+
+    async def _set_connector(self, db: AsyncSession, event: ConnectorStatus) -> None:
+        new = insert(Connector).values(
+            organisation_id=self._organisation_id,
+            station_id=self.id,
+            evse=event.evse,
+            connector=event.connector,
+            status=event.status,
+            error=event.error,
+        )
+        await db.execute(
+            new.on_conflict_do_update(
+                index_elements=[Connector.station_id, Connector.evse, Connector.connector],
+                set_={
+                    "status": new.excluded.status,
+                    "error": new.excluded.error,
+                    "updated_at": func.now(),
+                },
+                # "Occupied" says less than what the session has told already.
+                where=(new.excluded.status != "occupied") | Connector.status.not_in(OCCUPIED),
+            )
+        )
+
+    async def _report(self, db: AsyncSession, report: SessionReport) -> None:
+        session = await db.scalar(
+            select(ChargingSession)
+            .where(
+                ChargingSession.station_id == self.id,
+                ChargingSession.transaction_id == report.transaction_id,
+            )
+            .with_for_update()
+        )
+        if session is None:
+            if not report.may_be_first:
+                log.warning("station %s reports on a session nobody knows", self.id)
+                return
+            session = ChargingSession(
+                organisation_id=self._organisation_id,
+                station_id=self.id,
+                transaction_id=report.transaction_id,
+                started_at=report.at,
+            )
+            db.add(session)
+        session.started_at = min(session.started_at, report.at)
+        if report.evse is not None:
+            session.evse = report.evse
+        if report.connector is not None:
+            session.connector = report.connector
+        _measure(session, report.readings)
+        if report.ended:
+            session.ended_at, session.stop_reason = report.at, report.stop_reason
+            session.power_w = None
+
+        status = "finishing" if report.ended else report.status
+        if status and session.evse is not None:
+            # At the end the car may have left already.
+            changeable = OCCUPIED if report.ended else (*OCCUPIED, "available", "reserved")
+            connector = update(Connector).where(
+                Connector.station_id == self.id,
+                Connector.evse == session.evse,
+                Connector.status.in_(changeable),
+                Connector.status != status,
+            )
+            if session.connector is not None:
+                connector = connector.where(Connector.connector == session.connector)
+            await db.execute(connector.values(status=status, updated_at=func.now()))
 
     async def _note_sign_of_life(self, db: AsyncSession) -> None:
         still_ours = await db.scalar(
@@ -128,6 +227,21 @@ class ConnectedStation:
                 content=message.replace("\x00", "\ufffd"),
             )
         )
+
+
+def _measure(session: ChargingSession, readings: Iterable[Reading]) -> None:
+    for reading in readings:
+        if session.meter_start_wh is None:
+            session.meter_start_wh = reading.energy_wh
+        if session.measured_at and reading.at < session.measured_at:
+            continue
+        session.measured_at = reading.at
+        if reading.energy_wh is not None:
+            session.meter_wh = reading.energy_wh
+        if reading.power_w is not None:
+            session.power_w = reading.power_w
+        if reading.soc is not None:
+            session.soc = reading.soc
 
 
 async def sign_in(

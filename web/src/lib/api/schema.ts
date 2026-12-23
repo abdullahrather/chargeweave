@@ -404,6 +404,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/charging-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Charging sessions, newest first, of all stations or one */
+        get: operations["listChargingSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -437,6 +454,58 @@ export interface components {
             details: {
                 [key: string]: string;
             };
+        };
+        /** ChargingSessionOut */
+        ChargingSessionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /**
+             * Station
+             * @description The station's name.
+             */
+            station: string;
+            /** Evse */
+            evse: number | null;
+            /** Connector */
+            connector: number | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * @description Null while it goes on.
+             */
+            ended_at: string | null;
+            /**
+             * Stop Reason
+             * @description In the words of OCPP, such as EVDisconnected.
+             */
+            stop_reason: string | null;
+            /**
+             * Energy Wh
+             * @description What the car got so far.
+             */
+            energy_wh: number | null;
+            /**
+             * Power W
+             * @description The last reading, while it goes on.
+             */
+            power_w: number | null;
+            /**
+             * Soc
+             * @description How full the car's battery is, in percent.
+             */
+            soc: number | null;
         };
         /** ConnectorOut */
         ConnectorOut: {
@@ -2441,6 +2510,60 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listChargingSessions: {
+        parameters: {
+            query?: {
+                station_id?: string | null;
+                /** @description The last session of the page before, for the next one. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargingSessionOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

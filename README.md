@@ -20,6 +20,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
 - **Sites and charging stations,** through the API for now: owners and operators add them, and each station gets a password that is shown once.
 - **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days.
+- **Charging sessions** from both OCPP versions: when a car charged, how much it got, the power right now and how full the battery is. Every card is accepted for now; checking cards comes next.
 - **The website** for accounts and organisations, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
 - **A database login with few rights:** the server can read and write rows but can't change tables, and it refuses to start with a login that row-level security doesn't apply to. Migrations run separately, as the owner.
 
