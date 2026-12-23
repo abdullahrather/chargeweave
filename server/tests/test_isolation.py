@@ -88,6 +88,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO cards (organisation_id, number, label)"
                 " VALUES (:organisation, '04A1', 'Mira')",
                 "INSERT INTO bulk_commands (organisation_id, command) VALUES (:organisation, '{}')",
+                "INSERT INTO circuits (organisation_id, site_id, name, amps)"
+                " SELECT organisation_id, id, 'Main', 63 FROM sites"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO alarms (organisation_id, kind, site_id, since)"
                 " SELECT organisation_id, 'offline', id, now() FROM sites"
                 " WHERE organisation_id = :organisation",
@@ -141,6 +144,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), '{}')",
         "INSERT INTO cards (organisation_id, number, label) VALUES (:theirs, 'x', 'x')",
         "INSERT INTO bulk_commands (organisation_id, command) VALUES (:theirs, '{}')",
+        "INSERT INTO circuits (organisation_id, site_id, name, amps)"
+        " VALUES (:theirs, uuidv7(), 'x', 1)",
         "INSERT INTO alarms (organisation_id, kind, site_id, since)"
         " VALUES (:theirs, 'fault', uuidv7(), now())",
         "INSERT INTO meter_readings (organisation_id, session_id, at)"

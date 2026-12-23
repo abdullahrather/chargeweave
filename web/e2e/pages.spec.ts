@@ -41,6 +41,9 @@ test.beforeAll(async () => {
   await charger.status(2, "Faulted", "GroundFailure");
   await charger.status(3, "Unavailable");
   await charger.status(4, "SuspendedEV");
+  const circuits = `/organisations/${organisation}/sites/${site}/circuits`;
+  const main = await call<{ id: string }>("POST", circuits, { name: "Hauptverteilung Verwaltungsgebäude", amps: 250 }, token);
+  await call("POST", circuits, { name: "Unterverteilung Besucherparkplatz", amps: 63, parent_id: main.id }, token);
 });
 
 test.afterAll(() => charger.close());
@@ -48,7 +51,7 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "sessions", "sessions/{session}", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/new-station", "alarms", "alarms?show=over", "sessions", "sessions/{session}", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];

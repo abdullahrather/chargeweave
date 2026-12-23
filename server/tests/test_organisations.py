@@ -154,6 +154,7 @@ MEMBERS_MAY = {
     "listMembers",
     "listSites",
     "getSite",
+    "listCircuits",
     "listStations",
     "getStation",
     "listChargingSessions",
@@ -170,6 +171,10 @@ OPERATORS_MAY = {
     "createSite",
     "changeSite",
     "deleteSite",
+    "addCircuit",
+    "changeCircuit",
+    "deleteCircuit",
+    "wireStation",
     "createStation",
     "renameStation",
     "replaceStationPassword",
@@ -205,6 +210,9 @@ BODIES: dict[str, Any] = {
     "createSite": {"name": "Taken over", "address": "Kiel"},
     "changeSite": {"name": "Taken over", "address": "Kiel"},
     "createStation": {"name": "Taken over", "identity": "CW-2"},
+    "addCircuit": {"name": "Taken over", "amps": 63},
+    "changeCircuit": {"name": "Taken over", "amps": 63},
+    "wireStation": {"wiring": None},
     "renameStation": {"name": "Taken over"},
     "commandStation": {"kind": "restart"},
     "addCard": {"number": "04B2", "label": "Taken over"},
@@ -278,6 +286,9 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "user_id": members(api, owner, base)[member]["user_id"],
         "invitation_id": pending["id"],
         "site_id": site,
+        "circuit_id": api.post(f"{base}/sites/{site}/circuits", 201, owner, name="Main", amps=63)[
+            "id"
+        ],
         "station_id": station["id"],
     }
 

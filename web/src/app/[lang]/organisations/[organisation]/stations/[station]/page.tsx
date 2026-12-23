@@ -6,7 +6,7 @@ import type { Station } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
 import type { Target } from "@/lib/station-actions";
 import { isClosed, pointsOf, toneOf, type Point } from "@/lib/station-state";
-import { gatewayAddress, getStation, listSessions, listSites, mayOperate } from "@/lib/stations";
+import { gatewayAddress, getStation, listCircuits, listSessions, listSites, mayOperate } from "@/lib/stations";
 import { energy, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
@@ -14,6 +14,7 @@ import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
 import { Commands, type CommandButton } from "../../../commands";
+import { WiringForm } from "../../../circuit-forms";
 import { Copy } from "../../../copy";
 import { NewPasswordButton, RemoveStationButton, RenameStationForm } from "../../../station-forms";
 import { Back, Battery, Online, Rows, Sessions, State } from "../../../station-parts";
@@ -36,6 +37,7 @@ export default async function StationPage({ params }: Props) {
     listSessions(lang, id, { station_id: stationId, limit: 10 }),
     mayOperate(lang, id),
   ]);
+  const circuits = operator ? await listCircuits(lang, id, station.site_id) : [];
   const site = sites.find((site) => site.id === station.site_id);
   const target = { lang, organisation: id, station: station.id };
   const points = pointsOf(station, ongoing);
@@ -105,6 +107,17 @@ export default async function StationPage({ params }: Props) {
               </Link>
             )}
           </section>
+          {operator && (
+            <section className="flex flex-col gap-4">
+              <h2 className={heading}>{t.circuits.connection}</h2>
+              <Fresh>
+                <WiringForm t={t} lang={lang} organisation={id} station={station} circuits={circuits} />
+              </Fresh>
+              <Link href={organisationPath(lang, id, `sites/${station.site_id}/circuits`)} className={`${linkClass} self-start text-sm`}>
+                {t.circuits.title}
+              </Link>
+            </section>
+          )}
           {operator && (
             <section className="flex flex-col gap-4">
               <h2 className={heading}>{t.stations.manage}</h2>

@@ -51,7 +51,7 @@ class CardLists:
         station = link.station
         async with self._sessions.begin() as db:
             await enter(db, station.organisation_id)
-            version, known, number = (
+            found = (
                 await db.execute(
                     select(
                         Organisation.cards_version, Station.cards_version, Station.card_list_number
@@ -59,7 +59,10 @@ class CardLists:
                     .join(Station, Station.organisation_id == Organisation.id)
                     .where(Station.id == station.id)
                 )
-            ).one()
+            ).one_or_none()
+            if found is None:  # The station was deleted, which its next message will show.
+                return False
+            version, known, number = found
             if version == known:
                 return False
             cards = list(

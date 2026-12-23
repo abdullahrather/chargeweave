@@ -2,7 +2,7 @@
 
 import secrets
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -117,6 +117,22 @@ class ConnectorOut(BaseModel):
     updated_at: datetime = Field(description="When its status last changed.")
 
 
+type Phases = Literal["L1L2L3", "L2L3L1", "L3L1L2", "L1L3L2", "L2L1L3", "L3L2L1", "L1", "L2", "L3"]
+
+
+class Wiring(BaseModel):
+    """How a station is connected to the grid."""
+
+    circuit_id: UUID = Field(description="A circuit of the station's site.")
+    amps: Annotated[int, Field(ge=6, le=1000)] = Field(
+        description="The most that each of its charging points can take from each phase."
+    )
+    phases: Phases = Field(
+        description="The phases of the circuit that the station's own L1, L2 and L3 are on, or"
+        " the only one it has. Cars that charge on one phase use the station's L1."
+    )
+
+
 class StationOut(BaseModel):
     id: UUID
     site_id: UUID
@@ -135,6 +151,7 @@ class StationOut(BaseModel):
         description="Whether it has the organisation's current cards itself, so that they can"
         " charge without a connection."
     )
+    wiring: Wiring | None = Field(description="Null while it hangs on no circuit.")
     connectors: list[ConnectorOut]
 
 
@@ -199,7 +216,7 @@ async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
 )
 async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
     async with tenant.as_member() as (db, _):
-        site = await _site(db, tenant.id, site_id)
+        site = await find_site(db, tenant.id, site_id)
         return _describe_site(site)
 
 
@@ -211,7 +228,7 @@ async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
 )
 async def change_site(tenant: InOrganisation, site_id: UUID, body: SiteIn) -> SiteOut:
     async with tenant.as_operator() as db:
-        site = await _site(db, tenant.id, site_id)
+        site = await find_site(db, tenant.id, site_id)
         site.name, site.address = body.name, body.address
         if "position" in body.model_fields_set:
             _place(site, body.position)
@@ -229,7 +246,7 @@ async def change_site(tenant: InOrganisation, site_id: UUID, body: SiteIn) -> Si
 )
 async def delete_site(tenant: InOrganisation, site_id: UUID) -> None:
     async with tenant.as_operator() as db:
-        site = await _site(db, tenant.id, site_id)
+        site = await find_site(db, tenant.id, site_id)
         tenant.record(db, "site.deleted", name=site.name)
         await db.delete(site)
         try:
@@ -255,7 +272,7 @@ async def list_stations(
     if site_id:
         query = query.where(Station.site_id.in_(site_id))
     async with tenant.as_member() as (db, _):
-        return await _describe(db, tenant.id, list(await db.scalars(query)))
+        return await describe_stations(db, tenant.id, list(await db.scalars(query)))
 
 
 @router.post(
@@ -268,7 +285,7 @@ async def list_stations(
 async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn) -> NewStation:
     password, password_hash = _new_password()
     async with tenant.as_operator() as db:
-        await _site(db, tenant.id, site_id)
+        await find_site(db, tenant.id, site_id)
         station = Station(
             organisation_id=tenant.id,
             site_id=site_id,
@@ -286,7 +303,7 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
             raise Problem(
                 409, "identity_taken", "Another station of the organisation has this identity."
             ) from error
-        [described] = await _describe(db, tenant.id, [station])
+        [described] = await describe_stations(db, tenant.id, [station])
         return NewStation(**described.model_dump(), password=password)
 
 
@@ -299,7 +316,7 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
 async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
     async with tenant.as_member() as (db, _):
         station = await find_station(db, tenant.id, station_id)
-        [described] = await _describe(db, tenant.id, [station])
+        [described] = await describe_stations(db, tenant.id, [station])
         return described
 
 
@@ -315,7 +332,7 @@ async def rename_station(tenant: InOrganisation, station_id: UUID, body: Station
         if station.name != body.name:
             tenant.record(db, "station.renamed", before=station.name, after=body.name)
             station.name = body.name
-        [described] = await _describe(db, tenant.id, [station])
+        [described] = await describe_stations(db, tenant.id, [station])
         return described
 
 
@@ -362,7 +379,7 @@ def _describe_site(site: Site) -> SiteOut:
     return SiteOut(id=site.id, name=site.name, address=site.address, position=position)
 
 
-async def _describe(
+async def describe_stations(
     db: AsyncSession, organisation_id: UUID, stations: list[Station]
 ) -> list[StationOut]:
     connectors: dict[UUID, list[ConnectorOut]] = {station.id: [] for station in stations}
@@ -381,6 +398,13 @@ async def _describe(
                 **{name: getattr(station, name, None) for name in StationOut.model_fields},
                 "online": is_online(station),
                 "keeps_cards": version == station.cards_version > 0,
+                "wiring": {
+                    "circuit_id": station.circuit_id,
+                    "amps": station.amps,
+                    "phases": station.phases,
+                }
+                if station.circuit_id
+                else None,
                 "connectors": connectors[station.id],
             }
         )
@@ -403,7 +427,7 @@ def _new_password() -> tuple[str, bytes]:
     return password, hash_token(password)
 
 
-async def _site(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> Site:
+async def find_site(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> Site:
     site = await db.scalar(
         select(Site).where(Site.organisation_id == organisation_id, Site.id == site_id)
     )

@@ -16,6 +16,7 @@ export type Dictionary = {
     last_owner: string;
     already_member: string;
     site_not_empty: string;
+    circuit_in_use: string;
     identity_taken: string;
     station_offline: string;
     session_over: string;
@@ -59,6 +60,32 @@ export type Dictionary = {
     remove: string;
     removeTitle: string;
     removeText: string;
+  };
+  circuits: {
+    title: string;
+    of: string;
+    intro: string;
+    empty: string;
+    limit: string;
+    add: string;
+    name: string;
+    amps: string;
+    ampsHint: string;
+    parent: string;
+    grid: string;
+    change: string;
+    remove: string;
+    removeText: string;
+    loose: string;
+    looseText: string;
+    wired: string;
+    connection: string;
+    circuit: string;
+    none: string;
+    stationAmps: string;
+    stationAmpsHint: string;
+    phases: string;
+    phasesHint: string;
   };
   stations: {
     title: string;
@@ -397,6 +424,7 @@ export const en: Dictionary = {
     last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
     already_member: "This address already belongs to a member.",
     site_not_empty: "Remove the stations at this site first.",
+    circuit_in_use: "Take the stations and circuits off it first.",
     identity_taken: "Another station of yours has this identity already.",
     station_offline: "The station isn't connected right now.",
     session_over: "This charging session is already over.",
@@ -477,6 +505,32 @@ export const en: Dictionary = {
     remove: "Delete the site",
     removeTitle: "Delete {name}?",
     removeText: "Only a site without stations can be deleted.",
+  },
+  circuits: {
+    title: "Circuits",
+    of: "Circuits of {name}",
+    intro: "A circuit's fuse trips when one of its phases carries too much. Enter here what each may carry and what hangs on it. Chargeweave doesn't limit charging by it yet.",
+    empty: "No circuits yet. Start with the site's connection to the grid.",
+    limit: "{amps} A per phase",
+    add: "Add a circuit",
+    name: "Name of the circuit",
+    amps: "Limit in amps",
+    ampsHint: "What each phase may carry, as it says on the fuse.",
+    parent: "Fed by",
+    grid: "The grid",
+    change: "Change",
+    remove: "Delete the circuit",
+    removeText: "Only a circuit that nothing hangs on can be deleted.",
+    loose: "Not on a circuit",
+    looseText: "Open a station to say which circuit it hangs on.",
+    wired: "{amps} A, {phases}",
+    connection: "Connection to the grid",
+    circuit: "Circuit",
+    none: "None",
+    stationAmps: "Amps per charging point",
+    stationAmpsHint: "The most that one charging point takes from each phase.",
+    phases: "Phases",
+    phasesHint: "The circuit's phases that the station's L1, L2 and L3 are on, or the only one it has.",
   },
   stations: {
     title: "Stations",
@@ -809,6 +863,11 @@ export const en: Dictionary = {
       "station.password_replaced": "{actor} gave the station {name} a new password",
       "station.deleted": "{actor} removed the station {name}",
       "station.commanded": "{actor} told the station {name}: {command}",
+      "station.wired": "{actor} changed how the station {name} is connected to the grid",
+      "station.unwired": "{actor} took the station {name} off its circuit",
+      "circuit.added": "{actor} added the circuit {name} with {amps} A to {site}",
+      "circuit.changed": "{actor} set the circuit {name} to {amps} A",
+      "circuit.deleted": "{actor} deleted the circuit {name}",
       "stations.commanded": "{actor} told {count} stations: {command}",
       "card.added": "{actor} added the card {label}",
       "card.changed": "{actor} changed the card {after}",

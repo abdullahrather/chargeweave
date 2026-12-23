@@ -35,6 +35,7 @@ export type Problem = Schemas["ProblemBody"];
 export type Role = Schemas["Role"];
 export type Organisation = Schemas["OrganisationOut"];
 export type Site = Schemas["SiteOut"];
+export type Circuit = Schemas["CircuitOut"];
 export type SiteWithCounts = Schemas["SiteWithCounts"];
 export type Counts = Schemas["Points"];
 export type Station = Schemas["StationOut"];
