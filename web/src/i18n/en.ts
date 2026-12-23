@@ -166,6 +166,28 @@ export type Dictionary = {
     removeTitle: string;
     removeText: string;
   };
+  messages: {
+    title: string;
+    ofSession: string;
+    intro: string;
+    action: string;
+    sender: string;
+    both: string;
+    fromStation: string;
+    fromGateway: string;
+    filter: string;
+    unreadable: string;
+    request: string;
+    answer: string;
+    answered: string;
+    error: string;
+    unanswered: string;
+    none: string;
+    notFound: string;
+    end: string;
+    older: string;
+    all: string;
+  };
   sessions: {
     one: string;
     ended: string;
@@ -480,6 +502,28 @@ export const en: Dictionary = {
     remove: "Delete",
     removeTitle: "Delete the card {label}?",
     removeText: "Its label disappears from past charging sessions too. To keep it there, block the card instead.",
+  },
+  messages: {
+    title: "Messages",
+    ofSession: "Messages about this session",
+    intro: "What this station and Chargeweave said to each other in the last 30 days, in OCPP. Signs of life are left out.",
+    action: "Kind of message",
+    sender: "From",
+    both: "Both",
+    fromStation: "From the station",
+    fromGateway: "From Chargeweave",
+    filter: "Filter",
+    unreadable: "Not a valid message",
+    request: "Message",
+    answer: "Answer after {milliseconds} ms",
+    answered: "Answered",
+    error: "Error",
+    unanswered: "No answer",
+    none: "This station hasn't said anything in the last 30 days.",
+    notFound: "No message matches.",
+    end: "There are no older messages.",
+    older: "Older messages",
+    all: "Show all messages",
   },
   sessions: {
     one: "Charging session",

@@ -39,6 +39,7 @@ export type Station = Schemas["StationOut"];
 export type Connector = Schemas["ConnectorOut"];
 export type ConnectorStatus = Schemas["Status"];
 export type ChargingSession = Schemas["ChargingSessionOut"];
+export type Message = Schemas["MessageOut"];
 export type Reading = Schemas["ReadingOut"];
 export type Card = Schemas["CardOut"];
 export type Command = Schemas["Command"];

@@ -5,7 +5,7 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Reading } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
-import { getSession, listReadings } from "@/lib/stations";
+import { getSession, listReadings, mayOperate } from "@/lib/stations";
 import { duration, energy, percent, power } from "@/lib/units";
 import { Live } from "../../../../live";
 import { LocalTime } from "../../../../local-time";
@@ -28,7 +28,11 @@ export default async function SessionPage({ params }: Props) {
   const t = getDictionary(lang);
   const s = t.sessions;
   const { organisation: id, session: sessionId } = await params;
-  const [session, readings] = await Promise.all([getSession(lang, id, sessionId), listReadings(lang, id, sessionId)]);
+  const [session, readings, operator] = await Promise.all([
+    getSession(lang, id, sessionId),
+    listReadings(lang, id, sessionId),
+    mayOperate(lang, id),
+  ]);
   const going = !session.ended_at;
   const until = session.ended_at ?? readings.at(-1)?.at ?? session.started_at;
   const hours = (Date.parse(until) - Date.parse(session.started_at)) / 3_600_000;
@@ -81,6 +85,11 @@ export default async function SessionPage({ params }: Props) {
               [s.reason, reason],
             ]}
           />
+          {operator && (
+            <Link href={`${organisationPath(lang, id, `stations/${session.station_id}/messages`)}?session=${session.id}`} className={`${linkClass} self-start text-sm`}>
+              {t.messages.ofSession}
+            </Link>
+          )}
         </section>
       </div>
     </div>
