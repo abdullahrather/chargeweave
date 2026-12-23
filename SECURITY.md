@@ -23,6 +23,6 @@ The report is confirmed, then investigated. If it's a real problem, a fix is pre
 
 ## Scope
 
-In scope: the Go server, the website, the API contract and the Docker set-up in this repository.
+In scope: the API server, the website, the API contract and the Docker set-up in this repository.
 
 Out of scope: problems in third-party services or dependencies (report those upstream), and set-ups changed from the documented one.

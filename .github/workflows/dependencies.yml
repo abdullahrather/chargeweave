@@ -5,8 +5,7 @@ name: Dependencies
 on:
   pull_request:
     paths: &paths
-      - server/go.mod
-      - server/go.sum
+      - server/uv.lock
       - "*/package-lock.json"
       - .github/workflows/dependencies.yml
   push:
@@ -23,8 +22,8 @@ permissions:
   contents: read
 
 jobs:
-  go:
-    name: govulncheck
+  python:
+    name: pip-audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -32,11 +31,11 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          version: 0.14.0
+      - run: uv export --locked --no-dev --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt"
+      - run: uvx pip-audit --disable-pip --requirement "$RUNNER_TEMP/requirements.txt"
 
   npm:
     name: npm audit (${{ matrix.project }})

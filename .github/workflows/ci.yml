@@ -20,21 +20,35 @@ jobs:
     defaults:
       run:
         working-directory: server
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: chargeweave
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:chargeweave@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
-      - name: Generated code is up to date
+          version: 0.14.0
+          enable-cache: true
+          cache-dependency-glob: server/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - name: The API contract is up to date
         run: |
-          go generate ./...
-          test -z "$(git status --porcelain)" || { git status --porcelain; git diff; exit 1; }
-      - run: go vet ./...
-      - uses: golangci/golangci-lint-action@v9
-        with:
-          working-directory: server
-      - run: go test -race ./...
+          uv run python -m chargeweave.openapi > ../api/openapi.json
+          git diff --exit-code
+      - run: uv run pytest
 
   # The documented way to run it: everything starts and the API reaches its database.
   compose:

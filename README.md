@@ -24,8 +24,8 @@ npm run dev                   # http://localhost:3000, in English and German
 
 | Folder | What |
 |---|---|
-| `api/` | the API contract (OpenAPI 3.1); the server's types are generated from it |
-| `server/` | the API server, in Go with PostgreSQL |
+| `api/` | the API contract (OpenAPI 3.1), generated from the server's code |
+| `server/` | the API server, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
 
 ## Settings
@@ -35,12 +35,12 @@ The server reads its settings from the environment.
 | Variable | Meaning | Default |
 |---|---|---|
 | `DATABASE_URL` | PostgreSQL connection string | required |
-| `ADDR` | where the server listens | `:8400` |
 
 ## Checks
 
 ```sh
-cd server && go generate ./... && go vet ./... && golangci-lint run && go test ./...
+docker compose up -d postgres   # the server's tests use it
+(cd server && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 

@@ -15,7 +15,7 @@
 ## Checks
 
 - [ ] Tests added or updated, and they pass
-- [ ] `go vet`, `golangci-lint`, and the web lint and typecheck pass
-- [ ] `go generate ./...` run, if the API contract changed
+- [ ] `ruff`, `mypy`, and the web lint and typecheck pass
+- [ ] `api/openapi.json` regenerated, if the API changed
 - [ ] New texts in English and German
 - [ ] README updated, if the change is user-visible

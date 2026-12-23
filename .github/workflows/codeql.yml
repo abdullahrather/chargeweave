@@ -27,16 +27,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { language: go, build: autobuild }
+          - { language: python, build: none }
           - { language: javascript-typescript, build: none }
           - { language: actions, build: none }
     steps:
       - uses: actions/checkout@v6
-      - if: matrix.language == 'go'
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
       - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}

@@ -5,3 +5,8 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
