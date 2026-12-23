@@ -4454,6 +4454,91 @@
           }
         }
       }
+    },
+    "/organisations/{organisation_id}/search": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Stations, sites and cards that have all the words",
+        "description": "Looks at names, identities, serial numbers, addresses and card numbers. Viewers don't get cards.",
+        "operationId": "search",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Hit"
+                  },
+                  "title": "Response Search"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5504,6 +5589,41 @@
           "database"
         ],
         "title": "Health"
+      },
+      "Hit": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "station",
+              "site",
+              "card"
+            ],
+            "title": "Kind"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "about": {
+            "type": "string",
+            "title": "About",
+            "description": "The station's site and identity, an address, or a card number."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "about"
+        ],
+        "title": "Hit"
       },
       "InvitationOut": {
         "properties": {

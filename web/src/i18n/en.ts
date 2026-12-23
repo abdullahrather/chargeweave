@@ -341,6 +341,17 @@ export type Dictionary = {
     save: string;
     saved: string;
   };
+  search: {
+    open: string;
+    control: string;
+    placeholder: string;
+    close: string;
+    results: string;
+    kinds: Record<"page" | Schemas["Hit"]["kind"], string>;
+    count: string;
+    none: string;
+    failed: string;
+  };
 };
 
 export const en: Dictionary = {
@@ -809,5 +820,16 @@ export const en: Dictionary = {
     unknownCardsText: "Otherwise only cards you added can. Blocked and expired cards never can.",
     save: "Save",
     saved: "Saved.",
+  },
+  search: {
+    open: "Search or go to",
+    control: "Ctrl",
+    placeholder: "Name, address, identity or page",
+    close: "Close",
+    results: "What fits",
+    kinds: { page: "Pages", station: "Stations", site: "Sites", card: "Cards" },
+    count: "Found: {count}",
+    none: "Nothing has all these words.",
+    failed: "The search doesn't work right now. Pages can still be opened.",
   },
 };

@@ -469,4 +469,15 @@ export const de: Dictionary = {
     save: "Speichern",
     saved: "Gespeichert.",
   },
+  search: {
+    open: "Suchen oder öffnen",
+    control: "Strg",
+    placeholder: "Name, Adresse, Kennung oder Seite",
+    close: "Schließen",
+    results: "Was passt",
+    kinds: { page: "Seiten", station: "Ladestationen", site: "Standorte", card: "Karten" },
+    count: "Gefunden: {count}",
+    none: "Nichts enthält alle diese Wörter.",
+    failed: "Die Suche geht gerade nicht. Seiten lassen sich trotzdem öffnen.",
+  },
 };
