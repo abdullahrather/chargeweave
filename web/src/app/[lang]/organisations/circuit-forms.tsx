@@ -1,0 +1,130 @@
+"use client";
+
+import { useActionState, useId, useState, type ReactNode } from "react";
+import { fill, type Dictionary } from "@/i18n/dictionaries";
+import type { Locale } from "@/i18n/locales";
+import type { Circuit, Station } from "@/lib/api/client";
+import { addCircuit, changeCircuit, deleteCircuit, wireStation } from "@/lib/circuit-actions";
+import { circuitTree, PHASES, phasesOf } from "@/lib/circuits";
+import { Confirm } from "../confirm";
+import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
+import { inputClass } from "../styles";
+
+type Props = { t: Dictionary; lang: Locale; organisation: string };
+type AtSite = Props & { site: string };
+const formClass = "flex flex-col gap-4";
+
+function Choice({ name, label, hint, children, ...props }: { name: string; label: string; hint?: string; children: ReactNode } & React.ComponentProps<"select">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select id={id} name={name} aria-describedby={hint ? `${id}-hint` : undefined} className={inputClass} {...props}>
+        {children}
+      </select>
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** In the order of the tree, those further down moved in. */
+function CircuitOptions({ circuits }: { circuits: Circuit[] }) {
+  return circuitTree(circuits).map(({ circuit, depth }) => (
+    <option key={circuit.id} value={circuit.id}>
+      {`${"\u2003".repeat(depth)}${circuit.name}`}
+    </option>
+  ));
+}
+
+export function AddCircuitForm({ t, lang, organisation, site, circuits }: AtSite & { circuits: Circuit[] }) {
+  const [state, action, pending] = useActionState(addCircuit, {});
+  const c = t.circuits;
+  return (
+    <form action={action} className={formClass} noValidate>
+      <Hidden lang={lang} organisation={organisation} site={site} />
+      <Field name="name" label={c.name} state={state} />
+      <Field name="amps" label={c.amps} hint={c.ampsHint} inputMode="numeric" state={state} />
+      {circuits.length > 0 && (
+        <Choice key={state.values?.parent} name="parent" label={c.parent} defaultValue={state.values?.parent}>
+          <option value="">{c.grid}</option>
+          <CircuitOptions circuits={circuits} />
+        </Choice>
+      )}
+      <ErrorMessage state={state} />
+      <Submit pending={pending}>{c.add}</Submit>
+    </form>
+  );
+}
+
+export function ChangeCircuit({ t, lang, organisation, site, circuit }: AtSite & { circuit: Circuit }) {
+  const [state, action, pending] = useActionState(changeCircuit, {});
+  const [deleted, remove, removing] = useActionState(deleteCircuit, {});
+  const c = t.circuits;
+  const hidden = <Hidden lang={lang} organisation={organisation} site={site} circuit={circuit.id} />;
+  return (
+    <details className="group">
+      <summary aria-label={`${c.change}: ${circuit.name}`} className="w-fit cursor-pointer text-sm font-medium text-link underline-offset-4 hover:underline">
+        {c.change}
+      </summary>
+      <div className="mt-4 flex max-w-sm animate-enter flex-col gap-4">
+        <form action={action} className={formClass} noValidate>
+          {hidden}
+          <Field name="name" label={c.name} initial={circuit.name} state={state} />
+          <Field name="amps" label={c.amps} inputMode="numeric" initial={String(circuit.amps)} state={state} />
+          <ErrorMessage state={state} />
+          <Submit pending={pending} variant="secondary">
+            {t.sites.save}
+          </Submit>
+          {state.done && !pending && <Done>{t.sites.saved}</Done>}
+        </form>
+        <Confirm button={c.remove} title={fill(t.sites.removeTitle, { name: circuit.name })} text={c.removeText} cancel={t.members.cancel} state={deleted}>
+          <form action={remove}>
+            {hidden}
+            <Submit pending={removing} variant="danger">
+              {c.remove}
+            </Submit>
+          </form>
+        </Confirm>
+      </div>
+    </details>
+  );
+}
+
+export function WiringForm({ t, lang, organisation, station, circuits }: Props & { station: Station; circuits: Circuit[] }) {
+  const [state, action, pending] = useActionState(wireStation, {});
+  const [circuit, setCircuit] = useState(station.wiring?.circuit_id ?? "");
+  const c = t.circuits;
+  const phases = state.values?.phases ?? station.wiring?.phases;
+  return (
+    <form action={action} className={formClass} noValidate>
+      <Hidden lang={lang} organisation={organisation} station={station.id} />
+      <Choice name="circuit" label={c.circuit} value={circuit} onChange={(event) => setCircuit(event.target.value)}>
+        <option value="">{c.none}</option>
+        <CircuitOptions circuits={circuits} />
+      </Choice>
+      {circuit && (
+        <>
+          <Field name="amps" label={c.stationAmps} hint={c.stationAmpsHint} inputMode="numeric" initial={String(station.wiring?.amps ?? 32)} state={state} />
+          <Choice key={phases} name="phases" label={c.phases} hint={c.phasesHint} defaultValue={phases}>
+            {PHASES.map((phases) => (
+              <option key={phases} value={phases}>
+                {phasesOf(phases)}
+              </option>
+            ))}
+          </Choice>
+        </>
+      )}
+      <ErrorMessage state={state} />
+      <Submit pending={pending} variant="secondary">
+        {t.sites.save}
+      </Submit>
+      {state.done && !pending && <Done>{t.sites.saved}</Done>}
+    </form>
+  );
+}

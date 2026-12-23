@@ -81,8 +81,16 @@ export default async function StationsPage({ params, searchParams }: Props) {
                 <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">{site.name}</h2>
                 <p className="text-sm text-muted wrap-anywhere">{site.address}</p>
               </div>
-              {operator && (
-                <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={page(`sites/${site.id}/circuits`)}
+                  aria-label={`${t.circuits.title}: ${site.name}`}
+                  className={buttonClass("secondary", "sm")}
+                >
+                  {t.circuits.title}
+                </Link>
+                {operator && (
+                  <>
                   <Link href={page(`sites/${site.id}`)} aria-label={`${t.sites.edit}: ${site.name}`} className={buttonClass("secondary", "sm")}>
                     {t.sites.edit}
                   </Link>
@@ -93,8 +101,9 @@ export default async function StationsPage({ params, searchParams }: Props) {
                   >
                     {t.stations.add}
                   </Link>
-                </div>
-              )}
+                  </>
+                )}
+              </div>
             </div>
             {here.length > 0 ? (
               <ul className={`${cardClass} divide-y divide-line overflow-hidden`}>
