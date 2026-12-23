@@ -1,0 +1,190 @@
+import asyncio
+import contextlib
+from collections.abc import Awaitable, Callable
+
+import pytest
+
+from chargeweave_simulator import station as module
+from chargeweave_simulator.car import Car
+from chargeweave_simulator.station import Settings, Station, Talk
+from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v201 import Talk201
+from tests.server import Server, running
+
+
+def car(soc: float = 50) -> Car:
+    return Car(battery_wh=50_000, soc=soc, max_w=11_000)
+
+
+def play(
+    version: type[Talk], scenario: Callable[[Server, Station], Awaitable[None]], speed: float = 1
+) -> None:
+    """Runs the scenario with a connected station."""
+
+    async def everything() -> None:
+        async with running(version.subprotocol) as server:
+            station = Station("CW-1", Settings(meter_seconds=0.02, speed=speed), version)
+            task = asyncio.create_task(station.run(server.address, "secret"))
+            try:
+                await server.heard("BootNotification")
+                await scenario(server, station)
+            finally:
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
+
+    asyncio.run(everything())
+
+
+def test_a_session_in_1_6() -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        assert server.sign_ins == [("/ocpp/org/CW-1", "CW-1:secret")]
+        for evse in (1, 2):
+            free = await server.heard("StatusNotification")
+            assert (free["connectorId"], free["status"]) == (evse, "Available")
+        station.plug_in(2, car())
+        assert (await server.heard("StatusNotification"))["status"] == "Preparing"
+        station.start(2, "04A1")
+        start = await server.heard("StartTransaction")
+        assert (start["connectorId"], start["idTag"], start["meterStart"]) == (2, "04A1", 0)
+        assert (await server.heard("StatusNotification"))["status"] == "Charging"
+        measured = await server.heard("MeterValues")
+        assert measured["transactionId"] == 7
+        values = {
+            sample["measurand"]: float(sample["value"])
+            for sample in measured["meterValue"][0]["sampledValue"]
+        }
+        assert values["Power.Active.Import"] == 11_000
+        assert values["Energy.Active.Import.Register"] > 0
+        assert values["SoC"] >= 50
+        # 80 % is what the car wanted.
+        assert (await server.heard("StatusNotification"))["status"] == "SuspendedEV"
+        station.unplug(2)
+        stop = await server.heard("StopTransaction")
+        assert (stop["transactionId"], stop["reason"]) == (7, "EVDisconnected")
+        assert stop["meterStop"] == 15_000
+        await server.heard("StatusNotification", lambda status: status["status"] == "Available")
+
+    play(Talk16, scenario, speed=100_000)
+
+
+def test_a_session_in_2_0_1() -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        station.plug_in(1, car())
+        station.start(1, "04A1")
+        events = [await server.heard("TransactionEvent") for _ in range(2)]
+        station.stop(1, "Remote")
+        events.append(await server.heard("TransactionEvent", lambda e: e["eventType"] == "Ended"))
+        started, updated, ended = events
+        assert started["eventType"] == "Started"
+        assert started["idToken"] == {"idToken": "04A1", "type": "ISO14443"}
+        assert started["evse"] == {"id": 1, "connectorId": 1}
+        assert updated["transactionInfo"]["chargingState"] == "Charging"
+        assert ended["transactionInfo"]["stoppedReason"] == "Remote"
+        assert ended["triggerReason"] == "RemoteStop"
+        assert len({event["transactionInfo"]["transactionId"] for event in events}) == 1
+        assert [started["seqNo"], updated["seqNo"]] == [0, 1]
+        assert ended["seqNo"] > 1
+
+    play(Talk201, scenario)
+
+
+def test_nothing_is_lost_when_the_connection_breaks(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        station.plug_in(1, car())
+        station.start(1, "04A1")
+        await server.heard("StartTransaction")
+        server.answers["StopTransaction"].insert(0, None)  # type: ignore[arg-type]
+        station.unplug(1)
+        await server.heard("BootNotification")
+        assert (await server.heard("StopTransaction"))["transactionId"] == 7
+        assert len(server.sign_ins) == 2
+
+    monkeypatch.setattr(module, "FIRST_WAIT", 0.01)
+    play(Talk16, scenario)
+
+
+def test_what_the_server_asks_for_in_1_6() -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        start = {"connectorId": 1, "idTag": "WEB"}
+        assert await server.tell("RemoteStartTransaction", **start) == {"status": "Accepted"}
+        # A car came for it.
+        assert (await server.heard("StartTransaction"))["idTag"] == "WEB"
+        assert await server.tell("RemoteStartTransaction", **start) == {"status": "Rejected"}
+        await server.heard("MeterValues")
+        off = {"connectorId": 0, "type": "Inoperative"}
+        assert await server.tell("ChangeAvailability", **off) == {"status": "Scheduled"}
+        assert await server.tell("RemoteStopTransaction", transactionId=8) == {"status": "Rejected"}
+        assert await server.tell("RemoteStopTransaction", transactionId=7) == {"status": "Accepted"}
+        assert (await server.heard("StopTransaction"))["reason"] == "Remote"
+        closed = [
+            await server.heard("StatusNotification", lambda s: s["status"] == "Unavailable")
+            for _ in range(2)
+        ]
+        assert {status["connectorId"] for status in closed} == {1, 2}
+        assert await server.tell("UnlockConnector", connectorId=1) == {"status": "Unlocked"}
+        assert await server.tell("UnlockConnector", connectorId=3) == {"status": "NotSupported"}
+
+    play(Talk16, scenario)
+
+
+def test_what_the_server_asks_for_in_2_0_1() -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        start = {"idToken": {"idToken": "WEB", "type": "Central"}, "remoteStartId": 5}
+        assert await server.tell("RequestStartTransaction", **start) == {"status": "Accepted"}
+        started = await server.heard("TransactionEvent")
+        assert started["triggerReason"] == "RemoteStart"
+        assert started["transactionInfo"]["remoteStartId"] == 5
+        session = {"transactionId": started["transactionInfo"]["transactionId"]}
+        assert await server.tell("RequestStopTransaction", **session) == {"status": "Accepted"}
+        await server.heard("TransactionEvent", lambda event: event["eventType"] == "Ended")
+        off = {"operationalStatus": "Inoperative", "evse": {"id": 2}}
+        assert await server.tell("ChangeAvailability", **off) == {"status": "Accepted"}
+        assert (
+            await server.heard(
+                "StatusNotification",
+                lambda s: s["evseId"] == 2 and s["connectorStatus"] != "Available",
+            )
+        )["connectorStatus"] == "Unavailable"
+
+    play(Talk201, scenario)
+
+
+@pytest.mark.parametrize(
+    ("version", "at_once", "message"),
+    [(Talk16, "Hard", "StopTransaction"), (Talk201, "Immediate", "TransactionEvent")],
+)
+def test_a_restart_ends_the_sessions_and_comes_back(
+    version: type[Talk], at_once: str, message: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        station.plug_in(1, car())
+        station.start(1, "04A1")
+        assert await server.tell("Reset", type=at_once) == {"status": "Accepted"}
+        await server.heard(message, lambda m: m.get("eventType", "Ended") == "Ended")
+        await server.heard("BootNotification")
+
+    monkeypatch.setattr(module, "FIRST_WAIT", 0.01)
+    play(version, scenario)
+
+
+def test_a_station_that_isnt_wanted_yet_asks_again() -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        # The first answer was "Pending", with one second to wait.
+        await server.heard("BootNotification")
+        await server.heard("Heartbeat")
+
+    async def everything() -> None:
+        async with running("ocpp1.6") as server:
+            accepted = server.answers["BootNotification"][0]
+            pending = accepted | {"status": "Pending", "interval": 1}
+            server.answers["BootNotification"] = [pending, accepted]
+            station = Station("CW-1", Settings(heartbeat_seconds=0.05), Talk16)
+            task = asyncio.create_task(station.run(server.address, "secret"))
+            await server.heard("BootNotification")
+            await scenario(server, station)
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    asyncio.run(everything())

@@ -5,7 +5,7 @@ name: Dependencies
 on:
   pull_request:
     paths: &paths
-      - server/uv.lock
+      - "*/uv.lock"
       - "*/package-lock.json"
       - .github/workflows/dependencies.yml
   push:
@@ -23,12 +23,16 @@ permissions:
 
 jobs:
   python:
-    name: pip-audit
+    name: pip-audit (${{ matrix.project }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [server, simulator]
     defaults:
       run:
-        working-directory: server
+        working-directory: ${{ matrix.project }}
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2

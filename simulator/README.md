@@ -1,0 +1,41 @@
+# Chargeweave simulator
+
+Charging stations and cars that exist only on your computer. They speak OCPP 1.6 and 2.0.1, so you can try or test a charging network without hardware. The simulator works with any server that takes OCPP over WebSocket with Basic authentication; only the load test needs Chargeweave.
+
+It has its own licence, [Apache-2.0](LICENSE), so you can use it in projects that couldn't use Chargeweave's AGPL-3.0 code. It shares no code with the server.
+
+You need [uv](https://docs.astral.sh/uv/), which installs Python and the libraries.
+
+## One station
+
+Add a station on the website, then run it here with the address, identity and password you were shown:
+
+```sh
+export STATION_PASSWORD=…
+uv run chargeweave-simulator run ws://localhost:8401/ocpp/<organisation id> CW-1 --cars --speed 60
+```
+
+- With `--cars`, cars come, charge and leave by themselves. Without it, a car comes when somebody starts charging from the website.
+- `--speed 60` fills batteries 60 times as fast. The power it reports stays that of the real car.
+- `--version 1.6` speaks the older OCPP. `--messages` shows every message. `--seed 4` always brings the same cars.
+
+Batteries take less power above 80 %. The station does what the server asks: start, stop, unlock, restart and change availability. When the connection breaks, it connects again with growing pauses and then sends what the server hasn't answered, in order.
+
+It doesn't simulate faults, reservations, charging profiles or firmware updates yet.
+
+## Thousands of stations
+
+```sh
+export CHARGEWEAVE_EMAIL=… CHARGEWEAVE_PASSWORD=…
+uv run chargeweave-simulator load <organisation id> --stations 5000
+```
+
+This adds stations to one of your organisations, half of them with each version of OCPP, connects them, lets a fifth of them charge, prints how fast the server answered, and removes the stations again. Don't run it against a network that real people use.
+
+## Checks
+
+```sh
+uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
+```
+
+The tests talk to a small server that is written without the OCPP library, so that it can't repeat the library's mistakes.

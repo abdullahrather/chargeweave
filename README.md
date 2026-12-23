@@ -19,7 +19,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
 - **Sites and charging stations:** owners and operators add them, and each station gets a password that is shown once. Their pages follow what is going on by themselves: which charging points are free, charging or out of order, and each car's energy, power and battery.
-- **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days.
+- **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days. One gateway process held 5,000 simulated stations ([how that was measured](docs/load-test.md)).
 - **Charging sessions** from both OCPP versions: when a car charged, how much it got, the power right now and how full the battery is. Every card is accepted for now; checking cards comes next.
 - **Commands to stations:** owners and operators start and stop charging, unlock a cable, restart a station or take it out of service, and see what the station answered. A command is sent at most once, and not at all when it is older than 30 seconds.
 - **The website** for all of this, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
@@ -50,7 +50,9 @@ npm run dev                   # http://localhost:3000, in English and German
 
 The API's documentation is at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027, for example to open the link that confirms a new account.
 
-A charging station, or a simulator of one, connects to `ws://localhost:8401/ocpp/<organisation id>/<identity>` and signs in with its identity and password (Basic authentication, OCPP security profile 1). Outside your own computer, put a proxy with TLS in front of it.
+No charger at hand? The [simulator](simulator/README.md) is one, and brings the cars too.
+
+A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<identity>` and signs in with its identity and password (Basic authentication, OCPP security profile 1). Outside your own computer, put a proxy with TLS in front of it.
 
 ## What's where
 
@@ -60,6 +62,7 @@ A charging station, or a simulator of one, connects to `ws://localhost:8401/ocpp
 | `api/` | the API contract (OpenAPI 3.1), generated from the server's code |
 | `server/` | the API server and the gateway for charging stations, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
+| `simulator/` | charging stations and cars to try it with, in Python |
 
 ## Settings
 
@@ -83,6 +86,7 @@ The website reads `API_URL`, where it reaches the API (default `http://localhost
 ```sh
 docker compose up -d postgres   # the server's tests use it
 (cd server && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
+(cd simulator && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
@@ -98,4 +102,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems go through [SECURITY.m
 
 ## Licence
 
-[AGPL-3.0](LICENSE). You may use, study, change and share it. If you run a changed version for others over a network, you must offer them its source code.
+[AGPL-3.0](LICENSE). You may use, study, change and share it. If you run a changed version for others over a network, you must offer them its source code. The simulator has a licence of its own, [Apache-2.0](simulator/LICENSE).
