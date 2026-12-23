@@ -14,6 +14,7 @@ export function Confirm({
   cancel,
   state,
   variant = "danger",
+  disabled,
   children,
 }: {
   button: string;
@@ -23,6 +24,7 @@ export function Confirm({
   cancel: string;
   state: FormState;
   variant?: "secondary" | "danger";
+  disabled?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -32,7 +34,7 @@ export function Confirm({
   }, [state]);
   return (
     <>
-      <button type="button" aria-label={label} onClick={() => dialog.current?.showModal()} className={buttonClass(variant, "sm")}>
+      <button type="button" aria-label={label} disabled={disabled} onClick={() => dialog.current?.showModal()} className={buttonClass(variant, "sm")}>
         {button}
       </button>
       <dialog

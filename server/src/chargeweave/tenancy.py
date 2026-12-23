@@ -42,6 +42,7 @@ type Action = Literal[
     "station.password_replaced",
     "station.deleted",
     "station.commanded",
+    "stations.commanded",
     "card.added",
     "card.changed",
     "card.blocked",

@@ -25,7 +25,14 @@ LIFETIME = timedelta(seconds=30)
 # How long a station may take to answer.
 ANSWER_SECONDS = 30.0
 
+# How long a command may have a status before something must have gone wrong.
+LIMITS = {"waiting": LIFETIME, "sent": LIFETIME + timedelta(seconds=ANSWER_SECONDS + 5)}
+
 type CommandStatus = Literal[
+    # The first three only happen to commands for many stations.
+    "queued",  # its turn comes later
+    "cancelled",  # stopped before its turn
+    "offline",  # the station wasn't connected when its turn came
     "waiting",  # not sent yet
     "sent",
     "accepted",
@@ -153,8 +160,7 @@ async def get_station_command(
 def _out(command: StationCommand) -> CommandOut:
     status = command.status
     # The gateway may have gone away in the middle.
-    limit = {"waiting": LIFETIME, "sent": LIFETIME + timedelta(seconds=ANSWER_SECONDS + 5)}
-    if status in limit and datetime.now(UTC) > command.created_at + limit[status]:
+    if status in LIMITS and datetime.now(UTC) > command.created_at + LIMITS[status]:
         status = "unanswered"
     return CommandOut.model_validate(
         {

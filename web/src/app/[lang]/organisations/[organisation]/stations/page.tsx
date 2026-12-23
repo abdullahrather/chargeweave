@@ -36,7 +36,16 @@ export default async function StationsPage({ params }: Props) {
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-xl font-semibold tracking-tight">{t.stations.title}</h1>
         {sites.length > 0 && <Views t={t} stations={page("stations")} current="list" />}
-        {operator && sites.length > 0 && <div className="ml-auto">{addSite("secondary")}</div>}
+        {operator && sites.length > 0 && (
+          <div className="ml-auto flex flex-wrap gap-2">
+            {stations.length > 1 && (
+              <Link href={page("stations/bulk")} className={buttonClass("secondary", "sm")}>
+                {t.bulk.title}
+              </Link>
+            )}
+            {addSite("secondary")}
+          </div>
+        )}
       </div>
       {sites.length === 0 && (
         <section className={`${cardClass} flex flex-col items-start gap-4 p-8`}>

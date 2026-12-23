@@ -13,7 +13,7 @@ export function describeEntry(t: Dictionary, entry: AuditEntry): string {
   for (const field of ROLE_FIELDS[entry.action] ?? []) {
     details[field] = t.roles[details[field] as Role]?.name ?? details[field];
   }
-  if (entry.action === "station.commanded") {
+  if (entry.action === "station.commanded" || entry.action === "stations.commanded") {
     details.command = t.history.commands[details.command as keyof typeof t.history.commands] ?? details.command;
   }
   return fill(t.history.actions[entry.action], { ...details, actor: entry.actor ?? t.history.someone });

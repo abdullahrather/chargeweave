@@ -44,6 +44,7 @@ export type Reading = Schemas["ReadingOut"];
 export type Card = Schemas["CardOut"];
 export type Command = Schemas["Command"];
 export type CommandStatus = Schemas["CommandStatus"];
+export type BulkOrder = Schemas["ForMany"];
 export type Alarm = Schemas["AlarmOut"];
 export type AlarmSettings = Schemas["AlarmSettings"];
 export type AuditEntry = Schemas["AuditEntryOut"];

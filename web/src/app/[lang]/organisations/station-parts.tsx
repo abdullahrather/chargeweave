@@ -4,28 +4,12 @@ import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { ChargingSession, Station } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
-import type { Tone } from "@/lib/station-state";
 import { duration, energy, percent, power } from "@/lib/units";
 import { LocalTime } from "../local-time";
 import { cardClass, linkClass } from "../styles";
+import { State } from "./state";
 
-const dots: Record<Tone, string> = {
-  free: "bg-success",
-  active: "bg-primary",
-  busy: "bg-link",
-  off: "bg-muted",
-  danger: "bg-danger",
-};
-
-/** A state in words, with a dot in its colour. */
-export function State({ tone, children }: { tone: Tone; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-2.5 py-0.5 text-sm">
-      <span aria-hidden className={`size-2 shrink-0 rounded-full ${dots[tone]}`} />
-      {children}
-    </span>
-  );
-}
+export { State };
 
 export function Online({ t, station }: { t: Dictionary; station: Station }) {
   if (station.online) return <State tone="free">{t.stations.online}</State>;
