@@ -1,12 +1,16 @@
 """Alarms are raised, emailed and closed by themselves."""
 
+import asyncio
+import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import Engine, text
 
+from chargeweave import alarms
 from chargeweave.alarms import Watch
 from chargeweave.mail import Mail
 
@@ -251,6 +255,62 @@ def test_an_email_that_fails_is_tried_again(network: Network) -> None:
     network.look()
     [mail] = network.mails()
     assert mail.subject == "Nordlicht Laden: One: not connected"
+
+
+@pytest.mark.parametrize("error", [RuntimeError("deleted just now"), TimeoutError()])
+def test_trouble_with_one_organisation_loses_no_email_of_another(
+    network: Network, monkeypatch: pytest.MonkeyPatch, error: Exception
+) -> None:
+    network.rules(email_minutes=1)
+    for name in ("One", "Two"):
+        network.station(name)
+    network.offline("One", 11)
+    network.look()
+    network.time_passes(1)
+    look_at = Watch._look_at
+    seen: list[Any] = []
+
+    async def trouble_after_the_first(self: Watch, organisation_id: Any) -> Any:
+        seen.append(organisation_id)
+        if str(organisation_id) not in network.base:
+            raise error
+        return await look_at(self, organisation_id)
+
+    monkeypatch.setattr(Watch, "_look_at", trouble_after_the_first)
+    own = network.base.split("/")[-1]
+
+    async def look(sessions: Any) -> None:
+        watch = Watch(sessions, network.api.outbox, "http://web.test/")
+        monkeypatch.setattr(alarms, "_organisations", lambda _: _both(own))
+        await watch.look()
+
+    network.api.in_server(look)
+    assert len(seen) == 2
+    assert len(network.mails()) == 1
+
+
+async def _both(own: str) -> list[UUID]:
+    return [UUID(own), uuid4()]
+
+
+def test_looking_goes_on_after_any_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(alarms, "EVERY", 0.0)
+    looks = 0
+
+    async def look(_: Watch) -> None:
+        nonlocal looks
+        looks += 1
+        raise RuntimeError("something nobody thought of")
+
+    monkeypatch.setattr(Watch, "look", look)
+
+    async def scenario() -> None:
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(0.05):
+                await Watch(None, None, "").run()  # type: ignore[arg-type]
+
+    asyncio.run(scenario())
+    assert looks > 1
 
 
 def test_no_emails_when_turned_off(network: Network) -> None:

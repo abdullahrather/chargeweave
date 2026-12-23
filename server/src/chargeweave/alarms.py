@@ -120,12 +120,21 @@ class Watch:
                 await self.look()
             except UNREACHABLE as error:
                 log.error("alarms were not checked, trying again: %r", error)
+            except Exception:  # whatever it was, alarms must go on
+                log.exception("alarms were not checked, trying again")
             await asyncio.sleep(EVERY)
 
     async def look(self) -> None:
-        async with self._sessions.begin() as db:
-            organisations = list(await db.scalars(select(func.organisations_to_watch())))
-        letters = [await self._look_at(organisation_id) for organisation_id in organisations]
+        letters = []
+        for organisation_id in await _organisations(self._sessions):
+            try:
+                letters.append(await self._look_at(organisation_id))
+            except UNREACHABLE as error:
+                # The letters so far are marked as sent, so they have to go out.
+                log.error("not all alarms were checked: %r", error)
+                break
+            except Exception:  # one organisation must not stop the others
+                log.exception("the alarms of %s were not checked", organisation_id)
         # Side by side, so that a slow mail server holds up the next look less.
         few = asyncio.Semaphore(MAILS_AT_ONCE)
         await asyncio.gather(*(self._send(letter, few) for letter in letters if letter))
@@ -169,6 +178,11 @@ class Watch:
                     .where(Alarm.id.in_([alarm.id for alarm, _, _ in letter.alarms]))
                     .values(emailed_at=None)
                 )
+
+
+async def _organisations(sessions: Sessions) -> list[UUID]:
+    async with sessions.begin() as db:
+        return list(await db.scalars(select(func.organisations_to_watch())))
 
 
 async def _letter(db: AsyncSession, organisation_id: UUID) -> Letter | None:

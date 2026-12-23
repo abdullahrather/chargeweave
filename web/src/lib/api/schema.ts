@@ -732,7 +732,7 @@ export interface components {
         };
         /**
          * AlarmRules
-         * @description Null means never.
+         * @description Null means never, and zero minutes at once.
          */
         AlarmRules: {
             /**

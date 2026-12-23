@@ -4220,7 +4220,7 @@
               {
                 "type": "integer",
                 "maximum": 10080.0,
-                "minimum": 1.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4234,7 +4234,7 @@
               {
                 "type": "integer",
                 "maximum": 10080.0,
-                "minimum": 1.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4262,7 +4262,7 @@
               {
                 "type": "integer",
                 "maximum": 10080.0,
-                "minimum": 1.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4280,7 +4280,7 @@
           "email_minutes"
         ],
         "title": "AlarmRules",
-        "description": "Null means never."
+        "description": "Null means never, and zero minutes at once."
       },
       "AlarmSettings": {
         "properties": {
@@ -4289,7 +4289,7 @@
               {
                 "type": "integer",
                 "maximum": 10080.0,
-                "minimum": 1.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4303,7 +4303,7 @@
               {
                 "type": "integer",
                 "maximum": 10080.0,
-                "minimum": 1.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
@@ -4331,7 +4331,7 @@
               {
                 "type": "integer",
                 "maximum": 10080.0,
-                "minimum": 1.0
+                "minimum": 0.0
               },
               {
                 "type": "null"
