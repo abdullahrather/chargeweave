@@ -6,9 +6,10 @@ import logging
 from collections.abc import AsyncIterator
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID, uuid7
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -98,7 +99,13 @@ class ConnectedStation:
                         firmware_version=event.firmware_version,
                     )
                 case StationStatus():
-                    await self._change(db, status=event.status, error=event.error)
+                    same = Station.status == event.status
+                    await self._change(
+                        db,
+                        status=event.status,
+                        status_since=case((same, Station.status_since), else_=func.now()),
+                        error=event.error,
+                    )
                 case ConnectorStatus():
                     await self._set_connector(db, event)
                 case SessionReport():
@@ -135,14 +142,18 @@ class ConnectedStation:
                 set_={
                     "status": new.excluded.status,
                     "error": new.excluded.error,
-                    "updated_at": func.now(),
+                    # Some stations repeat themselves. It is as old as when they first said it.
+                    "updated_at": case(
+                        (Connector.status == new.excluded.status, Connector.updated_at),
+                        else_=func.now(),
+                    ),
                 },
                 # "Occupied" says less than what the session has told already.
                 where=(new.excluded.status != "occupied") | Connector.status.not_in(OCCUPIED),
             )
         )
 
-    async def _change(self, db: AsyncSession, **values: str | None) -> None:
+    async def _change(self, db: AsyncSession, **values: Any) -> None:
         await db.execute(update(Station).where(Station.id == self.id).values(**values))
 
 

@@ -13,6 +13,7 @@ export function Field({
   state,
   initial,
   optional,
+  inputMode,
   value,
   onChange,
 }: {
@@ -24,6 +25,7 @@ export function Field({
   state: FormState;
   initial?: string;
   optional?: boolean;
+  inputMode?: "numeric";
   /** For a field that something else fills in too. */
   value?: string;
   onChange?: (value: string) => void;
@@ -40,6 +42,7 @@ export function Field({
         id={id}
         name={name}
         type={type}
+        inputMode={inputMode}
         autoComplete={autoComplete}
         required={!optional}
         {...(value === undefined

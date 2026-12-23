@@ -1,5 +1,6 @@
-"""The texts of the account emails, in the person's language. Links open that language too."""
+"""The texts of the emails, in the person's language. Links open that language too."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from html import escape
 
@@ -115,6 +116,48 @@ def invitation(
         Button("View the invitation", link),
         "Sign in with this email address, or create an account for it. The link works for 7 days. "
         "If you didn't expect this invitation, you can ignore this email.",
+    )
+
+
+_ALARMS = {
+    "en": {"offline": "not connected", "fault": "faulty", "unused": "unused for days"},
+    "de": {"offline": "nicht verbunden", "fault": "gestört", "unused": "seit Tagen ungenutzt"},
+}
+# The website shows the rest.
+_MOST_ALARMS = 20
+
+
+def alarms(user: User, organisation: str, found: Sequence[tuple[str, str]], link: str) -> Mail:
+    """`found` are the kinds of alarm and the names of the stations or sites."""
+    locale = "de" if user.locale == "de" else "en"
+    count = len(found)
+    lines = [f"{name}: {_ALARMS[locale][kind]}" for kind, name in found[:_MOST_ALARMS]]
+    more = count - len(lines)
+    if locale == "de":
+        return _compose(
+            user.email,
+            "de",
+            f"{organisation}: {lines[0]}" if count == 1 else f"{organisation}: {count} Alarme",
+            f"Hallo {user.name},",
+            f"bei {organisation} kümmert sich noch niemand um "
+            f"{'diesen Alarm' if count == 1 else 'diese Alarme'}:",
+            *lines,
+            *([f"… und {more} weitere"] if more else []),
+            Button("Alarme ansehen", link),
+            "Wer sich kümmert, übernimmt den Alarm auf der Seite. Dort können Sie diese E-Mails "
+            "auch abbestellen.",
+        )
+    return _compose(
+        user.email,
+        "en",
+        f"{organisation}: {lines[0]}" if count == 1 else f"{organisation}: {count} alarms",
+        f"Hi {user.name},",
+        f"Nobody at {organisation} has taken {'this alarm' if count == 1 else 'these alarms'} yet:",
+        *lines,
+        *([f"… and {more} more"] if more else []),
+        Button("View the alarms", link),
+        "Whoever takes care of an alarm takes it on that page. You can also turn off these emails "
+        "there.",
     )
 
 

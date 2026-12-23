@@ -10,7 +10,7 @@ import contextlib
 import json
 import logging
 from collections import defaultdict
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Iterable, Iterator
 from itertools import batched
 from uuid import UUID
 
@@ -18,6 +18,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import Sessions
 from chargeweave.problems import problems
@@ -29,6 +30,13 @@ CHANNEL = "changes"
 EVERY = 1.0
 # A notification may have 8,000 bytes, and a station takes 74.
 AT_ONCE = 100
+
+
+async def announce(db: AsyncSession, changed: Iterable[tuple[UUID, UUID]]) -> None:
+    """Says at which stations of which organisations something changed, with the transaction."""
+    for part in batched(changed, AT_ONCE, strict=False):
+        names = " ".join(f"{organisation}:{station}" for organisation, station in part)
+        await db.execute(select(func.pg_notify(CHANNEL, names)))
 
 
 class Announcer:
@@ -54,9 +62,7 @@ class Announcer:
 
     async def _announce(self, changed: set[tuple[UUID, UUID]]) -> None:
         async with self._sessions.begin() as db:
-            for part in batched(changed, AT_ONCE, strict=False):
-                names = " ".join(f"{organisation}:{station}" for organisation, station in part)
-                await db.execute(select(func.pg_notify(CHANNEL, names)))
+            await announce(db, changed)
 
 
 class Follower:

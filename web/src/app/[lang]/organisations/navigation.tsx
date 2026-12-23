@@ -43,7 +43,7 @@ export function OrganisationSwitch({ t, lang, current, all }: { t: Dictionary; l
   );
 }
 
-export function Tabs({ label, tabs }: { label: string; tabs: { href: string; label: string; also?: string }[] }) {
+export function Tabs({ label, tabs }: { label: string; tabs: { href: string; label: string; also?: string; count?: number; countLabel?: string }[] }) {
   const pathname = usePathname();
   return (
     <nav aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line">
@@ -52,9 +52,15 @@ export function Tabs({ label, tabs }: { label: string; tabs: { href: string; lab
           key={tab.href}
           href={tab.href}
           aria-current={pathname === tab.href ? "page" : [tab.href, tab.also].some((start) => start && pathname.startsWith(`${start}/`)) ? "true" : undefined}
-          className="border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted -outline-offset-2 transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
+          className="flex shrink-0 items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted -outline-offset-2 transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
         >
           {tab.label}
+          {tab.count !== undefined && (
+            <span className="rounded-full bg-danger-soft px-1.5 text-xs/5 font-semibold text-danger tabular-nums">
+              <span aria-hidden>{tab.count > 99 ? "99+" : tab.count}</span>
+              <span className="sr-only">{tab.countLabel}</span>
+            </span>
+          )}
         </Link>
       ))}
     </nav>

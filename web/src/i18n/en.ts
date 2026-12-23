@@ -140,6 +140,33 @@ export type Dictionary = {
     scroll: string;
     scrollMac: string;
   };
+  alarms: {
+    title: string;
+    waiting: string;
+    views: string;
+    open: string;
+    over: string;
+    none: string;
+    noneText: string;
+    noneOver: string;
+    older: string;
+    wholeSite: string;
+    closed: string;
+    take: string;
+    takenBy: string;
+    notTaken: string;
+    emails: string;
+    emailsOn: string;
+    emailsOff: string;
+    emailsNever: string;
+    turnOn: string;
+    turnOff: string;
+    change: string;
+    rulesText: string;
+    save: string;
+    kinds: Record<Schemas["AlarmOut"]["kind"], string>;
+    rules: Record<keyof Schemas["AlarmRules"], string>;
+  };
   statuses: Record<Schemas["Status"], string>;
   commands: {
     start: string;
@@ -489,6 +516,42 @@ export const en: Dictionary = {
     scroll: "Hold Ctrl and scroll to zoom the map",
     scrollMac: "Hold ⌘ and scroll to zoom the map",
   },
+  alarms: {
+    title: "Alarms",
+    waiting: "{count} nobody has taken",
+    views: "Which alarms to show",
+    open: "Open",
+    over: "Over",
+    none: "No alarms",
+    noneText: "All stations are fine. When something is wrong, it shows up here by itself.",
+    noneOver: "There are no more alarms here.",
+    older: "Older alarms",
+    wholeSite: "The whole site",
+    closed: "Over since",
+    take: "I'll take care of it",
+    takenBy: "{name} takes care of it",
+    notTaken: "Nobody has taken it",
+    emails: "Emails",
+    emailsOn: "You get an email about alarms that nobody has taken for a while.",
+    emailsOff: "You get no emails about alarms.",
+    emailsNever: "Emails about alarms are turned off for the whole organisation.",
+    turnOn: "Send me emails",
+    turnOff: "Turn my emails off",
+    change: "Change when something becomes an alarm",
+    rulesText: "0 minutes means at once, and an empty field never.",
+    save: "Save the rules",
+    kinds: {
+      offline: "Not connected",
+      fault: "Faulty",
+      unused: "Unused for days",
+    },
+    rules: {
+      offline_minutes: "Not connected for this many minutes",
+      fault_minutes: "Faulty for this many minutes",
+      unused_days: "Connected, but unused for this many days",
+      email_minutes: "Send emails if nobody takes an alarm for this many minutes",
+    },
+  },
   statuses: {
     available: "Free",
     preparing: "Getting ready",
@@ -669,6 +732,7 @@ export const en: Dictionary = {
       "card.deleted": "{actor} deleted the card {label}",
       "unknown_cards.accepted": "{actor} let every card charge",
       "unknown_cards.refused": "{actor} let only known cards charge",
+      "alarms.changed": "{actor} changed when something becomes an alarm",
     },
     commands: {
       start: "start charging",
