@@ -4,7 +4,6 @@ import asyncio
 import logging
 from uuid import UUID
 
-import psycopg
 from ocpp.exceptions import NotImplementedError as NotImplementedCallError
 from ocpp.exceptions import NotSupportedError, OCPPError
 from sqlalchemy import func, select, update
@@ -13,11 +12,13 @@ from websockets import ConnectionClosed
 
 from chargeweave.background import Background
 from chargeweave.cards import CHANNEL as CARDS
+from chargeweave.changes import Announcer
 from chargeweave.commands import CHANNEL, COMMAND, LIFETIME, CommandStatus, StopCharging
 from chargeweave.database import Sessions
 from chargeweave.gateway.card_lists import CardLists
 from chargeweave.gateway.link import Link
 from chargeweave.models import ChargingSession, StationCommand
+from chargeweave.notifications import listen
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -36,9 +37,20 @@ class Dispatcher:
         self._links: dict[UUID, Link] = {}
         self._background = Background()
         self._card_lists = CardLists(sessions)
+        self._announcer = Announcer(sessions)
 
     def connected(self, link: Link) -> None:
         self._links[link.station.id] = link
+        link.changed = lambda: self.changed(link)
+        self.changed(link)
+
+    def changed(self, link: Link) -> None:
+        """Something happened at the station that people may be looking at."""
+        self._announcer.changed(link.station.organisation_id, link.station.id)
+
+    async def announce(self) -> None:
+        """Tells open pages what has changed, until it is cancelled."""
+        await self._announcer.run()
 
     def disconnected(self, link: Link) -> None:
         # A newer connection of the station may have taken its place.
@@ -47,37 +59,27 @@ class Dispatcher:
 
     def ready(self, link: Link) -> None:
         """The station has been answered, so it listens too."""
-        self._background.run("sending cards", self._card_lists.bring_up_to_date(link))
+        self._background.run("sending cards", self._send_cards(link))
+
+    async def _send_cards(self, link: Link) -> None:
+        await self._card_lists.bring_up_to_date(link)
+        self.changed(link)
 
     async def finish(self) -> None:
         """Waits until every command that was sent has a result."""
         await self._background.finish()
 
     async def listen(self, database_url: str, ready: asyncio.Event) -> None:
-        """Waits for commands until it is cancelled. Comes back when the database does."""
-        while True:
-            try:
-                async with await psycopg.AsyncConnection.connect(
-                    database_url, autocommit=True, connect_timeout=5, keepalives_idle=30
-                ) as connection:
-                    await connection.execute(f"LISTEN {CHANNEL}")
-                    await connection.execute(f"LISTEN {CARDS}")
-                    ready.set()
-                    async for notification in connection.notifies():
-                        if notification.channel == CARDS:
-                            self._hear_of_cards(UUID(notification.payload))
-                        else:
-                            self._hear(notification.payload)
-            except psycopg.OperationalError as error:
-                log.error("can't hear commands, trying again: %r", error)
-            await asyncio.sleep(1)
+        """Waits for commands until it is cancelled."""
+        await listen(database_url, {CHANNEL: self._hear, CARDS: self._hear_of_cards}, ready)
 
     def _hear(self, payload: str) -> None:
         organisation_id, station_id, command_id = (UUID(part) for part in payload.split())
         if link := self._links.get(station_id):
             self._background.run("a command", self._pass_on(link, organisation_id, command_id))
 
-    def _hear_of_cards(self, organisation_id: UUID) -> None:
+    def _hear_of_cards(self, payload: str) -> None:
+        organisation_id = UUID(payload)
         for link in self._links.values():
             if link.station.organisation_id == organisation_id:
                 self.ready(link)
@@ -124,6 +126,7 @@ class Dispatcher:
                 .where(StationCommand.id == command_id)
                 .values(status=status, answer=answer)
             )
+        self.changed(link)
 
 
 async def _transaction_id(db: AsyncSession, command: StopCharging) -> str | None:

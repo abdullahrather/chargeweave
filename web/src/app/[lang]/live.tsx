@@ -1,21 +1,65 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-/** Reads the page's data again every few seconds, while somebody looks at it. */
-export function Live({ seconds = 5 }: { seconds?: number }) {
+const SECOND = 1000;
+// However much happens, the page is read again at most this often.
+const PAUSE = 2 * SECOND;
+// Without a word from the server, and while it can't be followed.
+const SELDOM = 30 * SECOND;
+const OFTEN = 5 * SECOND;
+
+/**
+ * Reads the page's data again when something happens in the organisation, or only at one of its stations.
+ * Nothing goes on while nobody looks at the page: browsers allow a site only a few open connections.
+ */
+export function Live({ station }: { station?: string }) {
   const router = useRouter();
+  // /<language>/organisations/<id>
+  const organisation = usePathname().split("/").slice(0, 4).join("/");
   useEffect(() => {
-    const again = () => {
-      if (document.visibilityState === "visible") router.refresh();
+    let source: EventSource | undefined;
+    let last = Date.now();
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+
+    const read = () => {
+      clearTimeout(waiting);
+      waiting = undefined;
+      last = Date.now();
+      router.refresh();
     };
-    const timer = setInterval(again, seconds * 1000);
-    document.addEventListener("visibilitychange", again);
+    const hear = ({ data }: MessageEvent<string>) => {
+      const { stations } = JSON.parse(data) as { stations: string[] };
+      if (station && !stations.includes(station)) return;
+      waiting ??= setTimeout(read, Math.max(0, last + PAUSE - Date.now()));
+    };
+    const follow = () => {
+      source?.close();
+      source = undefined;
+      clearTimeout(waiting);
+      waiting = undefined;
+      if (document.visibilityState !== "visible") return;
+      source = new EventSource(`${organisation}/changes`);
+      source.addEventListener("message", hear);
+    };
+    const comeBack = () => {
+      follow();
+      if (source) read();
+    };
+
+    follow();
+    const timer = setInterval(() => {
+      const pause = source?.readyState === EventSource.OPEN ? SELDOM : OFTEN;
+      if (source && Date.now() - last >= pause) read();
+    }, SECOND);
+    document.addEventListener("visibilitychange", comeBack);
     return () => {
+      source?.close();
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", again);
+      clearTimeout(waiting);
+      document.removeEventListener("visibilitychange", comeBack);
     };
-  }, [router, seconds]);
+  }, [router, organisation, station]);
   return null;
 }

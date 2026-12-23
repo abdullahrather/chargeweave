@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from sqlalchemy import Engine, create_engine, text
 
+from chargeweave import changes
 from chargeweave.app import create_app
 from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
@@ -87,7 +88,8 @@ class Api:
         response = self._client.request(method, path, json=body, headers=headers)
         assert self._client.portal
         self._client.portal.call(self._app.state.background.finish)
-        return response.status_code, response.json() if response.content else None
+        is_json = response.content and "event-stream" not in response.headers["content-type"]
+        return response.status_code, response.json() if is_json else None
 
     def come_from(self, address: str) -> None:
         """The next requests come from this network address."""
@@ -135,7 +137,9 @@ class Api:
 
 
 @pytest.fixture
-def api(database_url: str) -> Iterator[Api]:
+def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
+    # The test client only hands over an answer that has ended.
+    monkeypatch.setattr(changes, "MOST_SECONDS", 0.0)
     outbox = Outbox()
     settings = Settings(database_url=PostgresDsn(database_url), web_url="http://web.test/")
     app = create_app(settings, outbox)

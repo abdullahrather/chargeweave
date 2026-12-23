@@ -84,6 +84,7 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
         arrivals = Arrivals()
         ready = asyncio.Event()
         listening = asyncio.create_task(dispatcher.listen(str(settings.database_url), ready))
+        announcing = asyncio.create_task(dispatcher.announce())
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(5):
                 await ready.wait()
@@ -112,6 +113,7 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
         ) as server:
             yield server
         listening.cancel()
+        announcing.cancel()
         # The connections are closed now, so nothing waits for a station any more.
         await dispatcher.finish()
     finally:
@@ -197,6 +199,7 @@ async def _talk(dispatcher: Dispatcher, arrivals: Arrivals, connection: Charger)
         dispatcher.disconnected(link)
         with contextlib.suppress(*UNREACHABLE):
             await station.disconnected()
+        dispatcher.changed(link)
 
 
 def port_of(server: Server) -> int:

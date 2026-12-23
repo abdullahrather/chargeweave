@@ -47,6 +47,8 @@ class Link(ChargePoint):
         self._heartbeat_answer: str | None = None
         # Called when a message has been dealt with.
         self.settled: Callable[[], None] = lambda: None
+        # Called when that may have changed what is known of the station.
+        self.changed: Callable[[], None] = lambda: None
         self.sending_cards = asyncio.Lock()
 
     async def route_message(self, raw_msg: str | bytes) -> None:
@@ -57,6 +59,8 @@ class Link(ChargePoint):
         self._heartbeat_answer = f"[3,{heartbeat}," if heartbeat else None
         await super().route_message(message)
         self.settled()
+        if not heartbeat:
+            self.changed()
 
     @abstractmethod
     async def command(self, command_id: UUID, command: Command) -> str:

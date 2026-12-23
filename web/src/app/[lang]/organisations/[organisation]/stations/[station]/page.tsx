@@ -44,7 +44,7 @@ export default async function StationPage({ params }: Props) {
   const common = { t, lang, organisation: id, station: station.id, name: station.name };
   return (
     <div className="flex flex-col gap-8">
-      <Live />
+      <Live station={stationId} />
       <div className="flex flex-col gap-3">
         <Back href={organisationPath(lang, id, "stations")}>{t.stations.title}</Back>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
