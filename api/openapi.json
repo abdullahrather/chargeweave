@@ -2910,6 +2910,22 @@
             ],
             "title": "Soc",
             "description": "How full the car's battery is, in percent."
+          },
+          "doubt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "end_unknown",
+                  "reports_missing"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Doubt",
+            "description": "end_unknown: the next car came, but the station never reported the end. reports_missing: not all of the station's reports have arrived."
           }
         },
         "type": "object",
@@ -2924,7 +2940,8 @@
           "stop_reason",
           "energy_wh",
           "power_w",
-          "soc"
+          "soc",
+          "doubt"
         ],
         "title": "ChargingSessionOut"
       },

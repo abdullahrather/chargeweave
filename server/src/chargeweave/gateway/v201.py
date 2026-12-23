@@ -1,5 +1,6 @@
 """OCPP 2.0.1: what it calls things, turned into the gateway's events."""
 
+from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
@@ -89,24 +90,32 @@ class Link201(Link, ChargePoint):
         self,
         event_type: str,
         timestamp: str,
+        seq_no: int,
         transaction_info: dict[str, Any],
         evse: dict[str, Any] | None = None,
         meter_value: list[dict[str, Any]] | None = None,
         id_token: dict[str, Any] | None = None,
+        offline: bool = False,
         **_: Any,
     ) -> call_result.TransactionEvent:
         ended = event_type == "Ended"
+        read = readings(meter_value or [])
+        if ended and read and not any(reading.moment == "end" for reading in read):
+            read[-1] = replace(read[-1], moment="end")
         await self.station.apply(
             SessionReport(
                 transaction_info["transaction_id"],
                 parse_time(timestamp),
                 evse=evse["id"] if evse else None,
                 connector=evse.get("connector_id") if evse else None,
+                sequence=seq_no,
+                offline=offline,
                 status=CHARGING_STATES.get(transaction_info.get("charging_state", "")),
+                started=event_type == "Started",
                 ended=ended,
                 # OCPP leaves the reason out when the driver stopped it at the station.
                 stop_reason=transaction_info.get("stopped_reason", "Local") if ended else None,
-                readings=readings(meter_value or []),
+                readings=read,
             )
         )
         return call_result.TransactionEvent(id_token_info=ACCEPTED if id_token else None)

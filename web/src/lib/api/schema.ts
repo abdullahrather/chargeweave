@@ -540,6 +540,11 @@ export interface components {
              * @description How full the car's battery is, in percent.
              */
             soc: number | null;
+            /**
+             * Doubt
+             * @description end_unknown: the next car came, but the station never reported the end. reports_missing: not all of the station's reports have arrived.
+             */
+            doubt: ("end_unknown" | "reports_missing") | null;
         };
         Command: components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
         /** CommandOut */

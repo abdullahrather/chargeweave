@@ -12,6 +12,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import func, select
 
+from chargeweave.charging import GOES_ON
 from chargeweave.inventory import find_station, is_online
 from chargeweave.models import ChargingSession, StationCommand
 from chargeweave.problems import Problem, not_found, problems
@@ -102,7 +103,7 @@ async def command_station(tenant: InOrganisation, station_id: UUID, body: Comman
                 ChargingSession.id == body.session_id,
                 ChargingSession.organisation_id == tenant.id,
                 ChargingSession.station_id == station_id,
-                ChargingSession.ended_at.is_(None),
+                GOES_ON,
             )
         ):
             raise Problem(409, "session_over", "This session isn't going on at the station.")
