@@ -268,7 +268,15 @@ def ignores(session: ChargingSession, limits: Limits) -> bool:
     if limit is None or limit.amps is None or limit.answered_at is None:
         return False
     settled = max(since or limit.answered_at, limit.answered_at) + margin
-    return at > settled and max(session.amps) > limit.amps + IGNORES
+    # It may go by what it was asked for since, although its answer isn't here.
+    unsure = [limit.doubt_amps for limit in limits.values()]
+    unsure += [
+        UNLIMITED if limit.asked_amps is None else limit.asked_amps
+        for limit in limits.values()
+        if limit.asked_at
+    ]
+    may = max(limit.amps, *(amps or 0 for amps in unsure))
+    return at > settled and max(session.amps) > may + IGNORES
 
 
 async def _forget(db: AsyncSession, limits: Iterable[ChargingLimit], now: datetime) -> None:

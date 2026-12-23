@@ -86,6 +86,13 @@ def test_limits_are_renewed_in_time() -> None:
     assert asked < 4 * (13 + 2 * 4)
 
 
+def test_a_limit_that_became_the_fallback_is_not_renewed_at_once() -> None:
+    circuits: dict[Hashable, Circuit] = {"main": Circuit(32)}
+    points = {"a": Point("main", ALL, 32, fallback=32, now=Now(32, HIGH), want=CAR)}
+    assert plan(circuits, [], points, 60) == []
+    assert plan(circuits, [], points, HIGH / 2 + 30) != []
+
+
 def test_a_station_that_is_gone_keeps_its_share_until_its_limit_runs_out() -> None:
     circuits: dict[Hashable, Circuit] = {"main": Circuit(40)}
     points = {name: Point("main", ALL, 32, want=CAR) for name in "ab"}

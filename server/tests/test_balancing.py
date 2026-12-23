@@ -199,6 +199,26 @@ def test_a_station_that_ignores_its_limit_counts_in_full(site: Site) -> None:
     assert site.asked()["b now"] == 8
 
 
+def test_a_station_may_go_by_what_it_was_just_asked_for(site: Site) -> None:
+    """It takes more as soon as it hears it. Its answer comes later, on a busy gateway much."""
+    for name in "ab":
+        site.station(name)
+    site.car("a")
+    site.sql("UPDATE circuits SET amps = 20")
+    assert site.settle() == {"a": 20, "b": 0}
+    site.sql("UPDATE circuits SET amps = 30")
+    site.balance()
+    site.answer("b")
+    assert site.asked() == {"a fallback": 15, "a now": 30}
+    site.takes("a", 30)
+    site.balance()
+    assert site.asked() == {"a fallback": 15, "a now": 30}, "nothing is wrong with it"
+    # That was too much even for what it was asked for last.
+    site.takes("a", 34)
+    site.balance()
+    assert "b fallback" in site.asked()
+
+
 def test_a_station_can_ignore_its_fallback_too(site: Site) -> None:
     for name in "ab":
         site.station(name)
