@@ -120,7 +120,9 @@ def _run_part(town: Town, sites: list[Site], parts: int) -> Result | None:
 async def _live(town: Town, sites: list[Site], parts: int, grid: Grid) -> list[Station]:
     until = asyncio.Event()
     watching = asyncio.create_task(_watch(until))
-    metering = asyncio.create_task(report_all(town.city, sites, town.meters, town.shift))
+    metering = asyncio.create_task(
+        report_all(town.city, sites, town.meters, town.shift, grid.unheard)
+    )
 
     def building(site: Site) -> list[float]:
         return taken(town.city, site, datetime.now(UTC) + town.shift)

@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from chargeweave_simulator.api import Api
-from chargeweave_simulator.grid import Grid
+from chargeweave_simulator.grid import Grid, Overload
 from chargeweave_simulator.station import Session, Settings, Station, Talk
 
 # Nobody has added this one, so it must not charge.
@@ -60,21 +60,30 @@ class Result:
     def _on_the_grid(self) -> list[str]:
         if not self.grid.watched:
             return []
-        sites = len({one.site for one in self.grid.overloads})
-        return [
-            f"{len(self.grid.watched)} sites may only take so much from the grid. The fullest "
-            f"phase carried {self.grid.fullest:.1%} of its limit"
-            + (
-                f", and at {sites} sites it was too much, {len(self.grid.overloads)} times."
-                if sites
-                else ", and never too much."
-            )
-            + (
+        cut_off = [one for one in self.grid.overloads if one.cut_off]
+        others = [one for one in self.grid.overloads if not one.cut_off]
+        found = (
+            f"{len(self.grid.watched)} sites may only take so much from the grid. With everything "
+            f"connected, the fullest phase carried {self.grid.fullest:.1%} of its limit"
+        )
+        found += f", and {_times(others)}." if others else ", and never too much."
+        if self.grid.surge:
+            found += (
                 f" When a building took more, the cars made room within {self.grid.surge} seconds."
-                if self.grid.surge
-                else ""
             )
-        ]
+        if cut_off:
+            most = max(one.amps / one.limit for one in cut_off)
+            longest = max(one.seconds for one in cut_off)
+            found += (
+                " While a station or the building's meter had no connection,"
+                f" {_times(cut_off)}: up to {most:.1%}, and for {longest} seconds at most."
+            )
+        return [found]
+
+
+def _times(overloads: list[Overload]) -> str:
+    sites = len({one.site for one in overloads})
+    return f"it was too much at {sites} sites, {len(overloads)} times"
 
 
 @dataclass(frozen=True)
