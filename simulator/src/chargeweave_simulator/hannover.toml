@@ -11,6 +11,21 @@ outside_c = 6
 # How many cards there are.
 drivers = 400
 
+# What goes wrong. Without this part, nothing does.
+[trouble]
+# In the whole city: every site within some kilometres of one loses its signal for some minutes,
+# this long at most.
+lost_signals_per_day = 12
+lost_signal_km = 2.5
+lost_signal_minutes = 30
+# Of each charging point, and how long at most until it is repaired.
+faults_per_day = 0.05
+fault_hours = 8
+# The share of messages whose answer doesn't arrive, so that the station repeats them.
+lost_answers = 0.01
+# Clocks are up to two minutes wrong until the server tells the time, and run wrong after that.
+wrong_clocks = false
+
 [[place]]
 name = "Lindenhof"
 # One of home, work, shop, motorway and depot. It says who comes, when, for how long, and how

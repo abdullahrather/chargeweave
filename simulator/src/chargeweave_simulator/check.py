@@ -17,10 +17,49 @@ STRANGER = "SIM-STRANGER"
 PATIENCE = 180
 
 
-@dataclass
+@dataclass(frozen=True)
 class Result:
-    report: str
+    stations: int
+    sessions: int
+    readings: int
+    # What the meters counted, and what the server makes of it.
+    energy_wh: int
+    known_energy_wh: float
+    troubles: Counter[str]
     differences: list[str]
+
+    def __add__(self, other: Result) -> Result:
+        return Result(
+            self.stations + other.stations,
+            self.sessions + other.sessions,
+            self.readings + other.readings,
+            self.energy_wh + other.energy_wh,
+            self.known_energy_wh + other.known_energy_wh,
+            self.troubles + other.troubles,
+            self.differences + other.differences,
+        )
+
+    @property
+    def report(self) -> str:
+        lines = [
+            f"{self.stations} stations, {self.sessions} sessions, {self.readings} meter readings.",
+            f"{self.energy_wh / 1000:,.3f} kWh by the meters, "
+            f"{self.known_energy_wh / 1000:,.3f} kWh by the server.",
+            *(f"- {name}: {count}" for name, count in sorted(self.troubles.items())),
+            "",
+            f"{len(self.differences)} differences between the stations' records and the server's."
+            if self.differences
+            else "The server knows every session and every reading as the stations do.",
+        ]
+        return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class Known:
+    """A station as the server knows it, and its last session before the test."""
+
+    id: str
+    last_session: str | None = None
 
 
 async def check(
@@ -42,7 +81,9 @@ async def check(
             cars=True,
             cards=[*api.cards, STRANGER],
             pace=10,
-            trouble=True,
+            outages=True,
+            lost_answers=0.1,
+            wrong_clock=True,
             record=True,
             heartbeat_seconds=5,
         )
@@ -64,7 +105,8 @@ async def check(
         for task in running:
             task.cancel()
         await asyncio.gather(*running, return_exceptions=True)
-    return await asyncio.to_thread(_compare_all, api, stations, added)
+    known = [Known(one["id"]) for one in added]
+    return await asyncio.to_thread(compare_all, api, stations, known)
 
 
 async def _unless_one_fails(work: Awaitable[Any], running: list[asyncio.Task[None]]) -> None:
@@ -74,31 +116,30 @@ async def _unless_one_fails(work: Awaitable[Any], running: list[asyncio.Task[Non
         task.result()
 
 
-def _compare_all(api: Api, stations: list[Station], added: list[dict[str, Any]]) -> Result:
-    differences: list[str] = []
-    troubles: Counter[str] = Counter()
-    sessions = readings = 0
-    for station, one in zip(stations, added, strict=True):
-        troubles += station.troubles
-        troubles["clock corrections"] += station.clock.corrections
-        sessions += len(station.sessions)
-        readings += sum(len(session.readings) for session in station.sessions)
-        known = [
-            (session, api.readings(session["id"])) for session in reversed(api.sessions(one["id"]))
+def compare_all(api: Api, stations: list[Station], known: list[Known]) -> Result:
+    result = Result(0, 0, 0, 0, 0, Counter(), [])
+    for station, theirs in zip(stations, known, strict=True):
+        # Their IDs grow with time.
+        found = [
+            (session, api.readings(session["id"]))
+            for session in reversed(api.sessions(theirs.id, after=theirs.last_session))
         ]
-        differences += [
-            f"{station.identity}: {difference}"
-            for difference in compare(station.sessions, known, station.is_16)
-        ]
-    lines = [
-        f"{len(stations)} stations, {sessions} sessions, {readings} meter readings.",
-        *(f"- {name}: {count}" for name, count in sorted(troubles.items())),
-        "",
-        f"{len(differences)} differences between the stations' records and the server's."
-        if differences
-        else "The server knows every session and every reading as the stations do.",
-    ]
-    return Result("\n".join(lines), differences)
+        result += Result(
+            stations=1,
+            sessions=len(station.sessions),
+            readings=sum(len(session.readings) for session in station.sessions),
+            energy_wh=sum(
+                session.readings[-1].energy_wh - session.readings[0].energy_wh
+                for session in station.sessions
+            ),
+            known_energy_wh=sum(session["energy_wh"] or 0 for session, _ in found),
+            troubles=station.troubles + Counter({"clock corrections": station.clock.corrections}),
+            differences=[
+                f"{station.identity}: {difference}"
+                for difference in compare(station.sessions, found, station.is_16)
+            ],
+        )
+    return result
 
 
 def compare(

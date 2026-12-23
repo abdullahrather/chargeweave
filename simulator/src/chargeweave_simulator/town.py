@@ -1,0 +1,123 @@
+"""Runs a city in as many processes as it needs, since one can't keep up with thousands."""
+
+import asyncio
+import logging
+import multiprocessing
+import os
+import signal
+from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
+from dataclasses import dataclass
+from datetime import timedelta
+from functools import reduce
+from multiprocessing.synchronize import Event
+from operator import add
+
+from chargeweave_simulator.api import Api
+from chargeweave_simulator.check import PATIENCE, Known, Result, compare_all
+from chargeweave_simulator.city import Added, City, Site, live
+from chargeweave_simulator.station import Station, Talk
+
+STATIONS_PER_PROCESS = 700
+
+
+@dataclass(frozen=True)
+class Town:
+    address: str
+    city: City
+    added: dict[str, Added]
+    versions: list[type[Talk]]
+    shift: timedelta
+    per_second: float
+    meter_seconds: float
+    # To compare what happened with what the server knows.
+    api: Api | None
+
+
+def run(town: Town, sites: list[Site], seconds: float | None) -> Result | None:
+    """Until the time is over or somebody ends it."""
+    needed = -(-len(town.added) // STATIONS_PER_PROCESS)
+    processes = min(needed, len(sites), os.cpu_count() or 1)
+    end = multiprocessing.Event()
+    with (
+        ProcessPoolExecutor(processes, initializer=_begin, initargs=(end,)) as pool,
+        _ended_by_signals(end),
+    ):
+        parts = [
+            pool.submit(_run_part, town, sites[number::processes], processes)
+            for number in range(processes)
+        ]
+        try:
+            # A part that fails ends all of them.
+            for part in parts:
+                part.add_done_callback(lambda _: end.set())
+            end.wait(seconds)
+        finally:
+            end.set()
+        results = [part.result() for part in parts]
+    return reduce(add, filter(None, results)) if town.api else None
+
+
+@contextmanager
+def _ended_by_signals(end: Event) -> Iterator[None]:
+    before = {
+        number: signal.signal(number, lambda *_: end.set())
+        for number in (signal.SIGINT, signal.SIGTERM)
+    }
+    try:
+        yield
+    finally:
+        for number, handler in before.items():
+            signal.signal(number, handler)
+
+
+# In the other processes
+
+_end: Event
+
+
+def _begin(end: Event) -> None:
+    global _end
+    _end = end
+    # Lost connections are part of the life here.
+    logging.getLogger("chargeweave_simulator").setLevel(logging.ERROR)
+    # Ctrl+C reaches every process. Only the first one listens, and tells the others.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+
+
+def _run_part(town: Town, sites: list[Site], parts: int) -> Result | None:
+    stations = asyncio.run(_live(town, sites, parts))
+    if not town.api:
+        return None
+    known = [town.added[station.identity] for station in stations]
+    return compare_all(town.api, stations, [Known(one.id, one.last_session) for one in known])
+
+
+async def _live(town: Town, sites: list[Site], parts: int) -> list[Station]:
+    until = asyncio.Event()
+    watching = asyncio.create_task(_watch(until))
+    try:
+        return await live(
+            town.address,
+            town.city,
+            sites,
+            town.added,
+            town.versions,
+            until=until,
+            shift=town.shift,
+            per_second=town.per_second / parts,
+            meter_seconds=town.meter_seconds,
+            patience=PATIENCE if town.api else 30,
+            record=town.api is not None,
+        )
+    finally:
+        watching.cancel()
+
+
+async def _watch(until: asyncio.Event) -> None:
+    """Ends when the first process says so, or isn't there any more."""
+    parent = multiprocessing.parent_process()
+    while not _end.is_set() and parent and parent.is_alive():  # noqa: ASYNC110
+        await asyncio.sleep(0.5)
+    until.set()

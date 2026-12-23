@@ -59,6 +59,7 @@ TRIGGERS = {
     "Remote": TriggerReasonEnumType.remote_stop,
     "ImmediateReset": TriggerReasonEnumType.reset_command,
     "DeAuthorized": TriggerReasonEnumType.deauthorized,
+    "Other": TriggerReasonEnumType.abnormal_condition,
 }
 
 
@@ -88,6 +89,7 @@ class Talk201(Talk, ChargePoint):
         known: dict[Status, ConnectorStatusEnumType] = {
             "available": ConnectorStatusEnumType.available,
             "unavailable": ConnectorStatusEnumType.unavailable,
+            "faulted": ConnectorStatusEnumType.faulted,
         }
         await self.ask(
             call.StatusNotification(

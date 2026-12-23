@@ -61,6 +61,33 @@ def test_visits_come_one_after_the_other() -> None:
             assert one.arrives < one.leaves < following.arrives
 
 
+def test_neighbours_lose_their_signal_at_the_same_time() -> None:
+    one = CITY.sites()[0]
+    city = replace(CITY, trouble=replace(CITY.trouble, lost_signals_per_day=200))
+    here = list(islice(city.silences(one, FRIDAY), 30))
+    assert all(span.ends > FRIDAY for span in here)
+    next_door = replace(one, latitude=one.latitude + 0.001)  # about 110 m
+    there = list(islice(city.silences(next_door, FRIDAY), 30))
+    assert len(set(here) & set(there)) > 20
+    # No site of the smaller city is near this one.
+    assert list(city.silences(replace(one, latitude=one.latitude + 1), FRIDAY)) == []
+    never = replace(city, trouble=replace(CITY.trouble, lost_signals_per_day=0))
+    assert list(never.silences(one, FRIDAY)) == []
+
+
+def test_as_many_faults_as_the_scenario_says() -> None:
+    until = FRIDAY + 100 * 24 * HOUR
+    count = 0
+    for number in range(20):
+        for fault in CITY.faults(f"S-{number}", 1, FRIDAY):
+            if fault.begins > until:
+                break
+            count += 1
+            assert timedelta() < fault.ends - fault.begins <= 8 * HOUR
+    # 0.05 a day at 20 charging points for 100 days.
+    assert 80 < count < 120
+
+
 def test_a_shift_makes_it_another_time_of_the_day() -> None:
     as_if = CITY.visits(KINDS["depot"], "S-1", 1, FRIDAY - 48 * HOUR, shift=48 * HOUR)
     real = CITY.visits(KINDS["depot"], "S-1", 1, FRIDAY)
@@ -121,7 +148,7 @@ def test_cars_that_were_there_before_are_reported_late(known_for: timedelta | No
         async with running(Talk16.subprotocol) as server:
             until = asyncio.Event()
             free_since = now - known_for if known_for else None
-            added = {site.stations[0]: Added("secret", free_since)}
+            added = {site.stations[0]: Added("7", "secret", free_since)}
             town = asyncio.create_task(
                 live(server.address, CITY, [site], added, [Talk16], until=until, shift=shift)
             )

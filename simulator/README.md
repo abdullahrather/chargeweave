@@ -24,7 +24,7 @@ uv run chargeweave-simulator run ws://localhost:8401/ocpp/<organisation id> CW-1
 
 Each car has a battery size, a charger of its own for alternating current, and a curve that says what the battery takes at which level. A cold battery takes less and gets warmer while it charges, and about a tenth of the energy from a slow charger is lost on the way. The models are made up, with numbers of the size real cars have. The station does what the server asks: start, stop, unlock, restart and change availability. When the connection breaks, it connects again with growing pauses and then sends what the server hasn't answered, in order. It keeps the list of cards the server gives it: without a connection, only those may charge.
 
-It doesn't simulate faults, reservations, charging profiles or firmware updates yet.
+It doesn't simulate reservations, charging profiles or firmware updates yet.
 
 ## A whole city
 
@@ -38,7 +38,9 @@ This brings an organisation to life at real speed: 100 stations at 33 sites in a
 - Ctrl+C ends it: the cars leave, and the server hears of it. The sites, stations and cards stay, and the next run finds them again and gives the stations new passwords. `--remove` takes them away again, with the sessions at these stations.
 - `--at 2027-01-08T17:30` behaves as if it were Friday evening. The server is still told the real time.
 - `--size 10` has ten times as many sites.
-- `--scenario` takes a file of your own. [hannover.toml](src/chargeweave_simulator/hannover.toml) explains what goes into one. The same file is always the same city: the same sites, and on the same day the same cars at the same times.
+- Things go wrong now and then: a charging point breaks down and is repaired some hours later, all stations of an area lose their signal for a while, answers get lost. The scenario says how often.
+- `--check --seconds 1800` ends after half an hour and then compares every session and reading with the server's, as [described below](#does-the-server-get-it-right).
+- `--scenario` takes a file of your own. [hannover.toml](src/chargeweave_simulator/hannover.toml) explains what goes into one. The same file is always the same city: the same sites, and on the same day the same cars and the same faults at the same times. It starts one process for every 700 stations.
 
 ## Thousands of stations
 
