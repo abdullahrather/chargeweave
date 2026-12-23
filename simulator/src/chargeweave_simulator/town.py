@@ -17,7 +17,7 @@ from operator import add
 from chargeweave_simulator.api import Api
 from chargeweave_simulator.check import PATIENCE, Known, Result, compare_all
 from chargeweave_simulator.city import Added, City, Site, live
-from chargeweave_simulator.station import Station, Talk
+from chargeweave_simulator.station import Span, Station, Talk
 
 STATIONS_PER_PROCESS = 700
 
@@ -31,6 +31,8 @@ class Town:
     shift: timedelta
     per_second: float
     meter_seconds: float
+    # Stations that lose their connection, besides what the scenario brings.
+    cut: dict[str, Span]
     # To compare what happened with what the server knows.
     api: Api | None
 
@@ -110,6 +112,7 @@ async def _live(town: Town, sites: list[Site], parts: int) -> list[Station]:
             meter_seconds=town.meter_seconds,
             patience=PATIENCE if town.api else 30,
             record=town.api is not None,
+            cut=town.cut,
         )
     finally:
         watching.cancel()

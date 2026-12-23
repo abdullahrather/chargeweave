@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from uuid import UUID
 
 from ocpp.exceptions import NotImplementedError as NotImplementedCallError
@@ -32,11 +33,11 @@ STATUSES: dict[str, CommandStatus] = {
 
 
 class Dispatcher:
-    def __init__(self, sessions: Sessions) -> None:
+    def __init__(self, sessions: Sessions, crowded: Callable[[], bool]) -> None:
         self._sessions = sessions
         self._links: dict[UUID, Link] = {}
         self._background = Background()
-        self._card_lists = CardLists(sessions)
+        self._card_lists = CardLists(sessions, crowded)
         self._announcer = Announcer(sessions)
 
     def connected(self, link: Link) -> None:

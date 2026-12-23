@@ -31,6 +31,8 @@ log = logging.getLogger(__name__)
 
 EVERY = 15.0
 MAILS_AT_ONCE = 10
+# Organisations. Pages need database connections too.
+LOOKS_AT_ONCE = 4
 
 type Kind = Literal["offline", "fault", "unused"]
 
@@ -125,19 +127,29 @@ class Watch:
             await asyncio.sleep(EVERY)
 
     async def look(self) -> None:
-        letters = []
-        for organisation_id in await _organisations(self._sessions):
-            try:
-                letters.append(await self._look_at(organisation_id))
-            except UNREACHABLE as error:
-                # The letters so far are marked as sent, so they have to go out.
-                log.error("not all alarms were checked: %r", error)
-                break
-            except Exception:  # one organisation must not stop the others
-                log.exception("the alarms of %s were not checked", organisation_id)
+        letters: list[Letter] = []
+        reachable = True
+        side_by_side = asyncio.Semaphore(LOOKS_AT_ONCE)
+
+        async def look_at(organisation_id: UUID) -> None:
+            nonlocal reachable
+            async with side_by_side:
+                if not reachable:
+                    return
+                try:
+                    if letter := await self._look_at(organisation_id):
+                        letters.append(letter)
+                except UNREACHABLE as error:
+                    # The letters so far are marked as sent, so they have to go out.
+                    log.error("not all alarms were checked: %r", error)
+                    reachable = False
+                except Exception:  # one organisation must not stop the others
+                    log.exception("the alarms of %s were not checked", organisation_id)
+
+        await asyncio.gather(*map(look_at, await _organisations(self._sessions)))
         # Side by side, so that a slow mail server holds up the next look less.
         few = asyncio.Semaphore(MAILS_AT_ONCE)
-        await asyncio.gather(*(self._send(letter, few) for letter in letters if letter))
+        await asyncio.gather(*(self._send(letter, few) for letter in letters))
 
     async def _look_at(self, organisation_id: UUID) -> Letter | None:
         async with self._sessions.begin() as db:

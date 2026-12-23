@@ -9,11 +9,12 @@ from typing import Any
 import pytest
 from pydantic import PostgresDsn
 from sqlalchemy import Engine, text
+from sqlalchemy.ext.asyncio import AsyncEngine
 from websockets import ConnectionClosed, InvalidStatus, Subprotocol
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.headers import build_authorization_basic
 
-from chargeweave import gateways
+from chargeweave import database, gateways
 from chargeweave.background import clean_up
 from chargeweave.config import Settings
 from chargeweave.database import Sessions
@@ -860,3 +861,32 @@ def test_stations_of_a_gateway_that_is_gone_are_not_connected(
     setup.run(scenario)
     with setup.owner.connect() as db:
         assert db.scalar(text("SELECT count(*) FROM gateways")) == 0
+
+
+def test_a_busy_gateway_still_gives_signs_of_life(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    engines = []
+
+    def noted(*arguments: Any, **options: Any) -> AsyncEngine:
+        engines.append(database.connect(*arguments, **options))
+        return engines[-1]
+
+    monkeypatch.setattr(server, "connect", noted)
+    monkeypatch.setattr(gateways, "EVERY", 0.05)
+
+    def seen_at() -> Any:
+        with setup.owner.connect() as db:
+            return db.scalar(text("SELECT max(seen_at) FROM gateways"))
+
+    async def scenario() -> None:
+        # Reports take every connection there is: 5, and 10 more when it is busy.
+        taken = [await engines[0].connect() for _ in range(15)]
+        await asyncio.sleep(0.2)
+        before = seen_at()
+        await asyncio.sleep(0.3)
+        assert seen_at() > before
+        for connection in taken:
+            await connection.close()
+
+    setup.run(scenario)

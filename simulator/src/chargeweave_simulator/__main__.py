@@ -14,7 +14,7 @@ from chargeweave_simulator.api import Api
 from chargeweave_simulator.check import check
 from chargeweave_simulator.city import SCENARIO, read
 from chargeweave_simulator.load import load
-from chargeweave_simulator.station import Settings, Station, Talk
+from chargeweave_simulator.station import Settings, Span, Station, Talk
 from chargeweave_simulator.town import Town, run
 from chargeweave_simulator.v16 import Talk16
 from chargeweave_simulator.v201 import Talk201
@@ -108,6 +108,14 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="in the end, compare every session and reading with the server's, like check does",
     )
+    town.add_argument(
+        "--cut",
+        type=float,
+        default=0,
+        metavar="SHARE",
+        help="halfway through the --seconds, cut the connections of this share of the stations "
+        "for a minute, such as 0.2",
+    )
     town.add_argument("--remove", action="store_true", help="take the city away again, and exit")
 
     test = commands.add_parser(
@@ -200,14 +208,25 @@ def _city(arguments: argparse.Namespace) -> None:
     shift = timedelta()
     if arguments.at:
         shift = arguments.at.replace(tzinfo=city.timezone) - datetime.now(UTC)
+    added = api.settle(city, sites)
+    cut = {}
+    if arguments.cut:
+        if not arguments.seconds:
+            sys.exit("--cut needs --seconds.")
+        half = datetime.now(UTC) + timedelta(seconds=arguments.seconds / 2)
+        unlucky = random.Random(city.seed).sample(  # noqa: S311
+            sorted(added), round(arguments.cut * len(added))
+        )
+        cut = dict.fromkeys(unlucky, Span(half, half + timedelta(minutes=1)))
     town = Town(
         address=f"{arguments.gateway}/ocpp/{arguments.organisation}",
         city=city,
-        added=api.settle(city, sites),
+        added=added,
         versions=list(VERSIONS.values()),
         shift=shift,
         per_second=arguments.per_second,
         meter_seconds=arguments.meter,
+        cut=cut,
         api=api if arguments.check else None,
     )
     print(f"{len(town.added)} stations at {len(sites)} sites. Ctrl+C ends it.", flush=True)

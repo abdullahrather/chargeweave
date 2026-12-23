@@ -40,6 +40,7 @@ This brings an organisation to life at real speed: 100 stations at 33 sites in a
 - `--size 10` has ten times as many sites.
 - Things go wrong now and then: a charging point breaks down and is repaired some hours later, all stations of an area lose their signal for a while, answers get lost. The scenario says how often.
 - `--check --seconds 1800` ends after half an hour and then compares every session and reading with the server's, as [described below](#does-the-server-get-it-right).
+- `--cut 0.2` cuts the connections of a fifth of the stations for a minute, halfway through the `--seconds`.
 - `--scenario` takes a file of your own. [hannover.toml](src/chargeweave_simulator/hannover.toml) explains what goes into one. The same file is always the same city: the same sites, and on the same day the same cars and the same faults at the same times. It starts one process for every 700 stations.
 
 ## Thousands of stations

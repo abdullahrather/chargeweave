@@ -2,11 +2,15 @@
 
 import asyncio
 import json
+import time
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 from sqlalchemy import text
+from websockets import InvalidStatus
+
+from chargeweave.gateway.server import Arrivals
 
 from .test_gateway import Charger, Setup, setup
 
@@ -185,3 +189,23 @@ def test_a_refused_list_is_sent_again_with_the_next_connection(without_cards: Se
             await kept(without_cards, want=True)
 
     without_cards.run(scenario)
+
+
+def test_stations_that_want_to_connect_go_first(
+    without_cards: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    setup = without_cards
+    monkeypatch.setattr(Arrivals, "MOST", 1)
+    monkeypatch.setattr(Arrivals, "BACK_WITHIN", 1)
+
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            with pytest.raises(InvalidStatus):
+                await setup.connect()
+            refused = time.monotonic()
+            charger, station = Charger(socket), Keeper("ocpp1.6")
+            await charger.call("Heartbeat", {})
+            await station.listen(charger, lambda: station.cards != {})
+            assert time.monotonic() - refused > 0.9
+
+    setup.run(scenario)
