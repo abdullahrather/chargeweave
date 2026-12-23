@@ -1,6 +1,7 @@
 """The database tables. Migrations create them; a test checks that both agree."""
 
 from datetime import datetime
+from decimal import Decimal
 from uuid import UUID
 
 from sqlalchemy import (
@@ -10,6 +11,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     LargeBinary,
+    Numeric,
     Text,
     UniqueConstraint,
     func,
@@ -250,3 +252,40 @@ class StationMessage(Base):
     from_station: Mapped[bool]
     content: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ChargingSession(Base):
+    """One car charging at one connector, from start to end."""
+
+    __tablename__ = "charging_sessions"
+    __table_args__ = (
+        _of_station(),
+        UniqueConstraint("station_id", "transaction_id"),
+        Index("charging_sessions_organisation_id_id_idx", "organisation_id", "id"),
+        Index(
+            "charging_sessions_organisation_id_station_id_id_idx",
+            "organisation_id",
+            "station_id",
+            "id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    station_id: Mapped[UUID]
+    # What the station calls it.
+    transaction_id: Mapped[str]
+    # In OCPP 1.6 the server makes the id: the station's next number.
+    number: Mapped[int | None]
+    # OCPP 2.0.1 may start before the car is plugged in.
+    evse: Mapped[int | None]
+    connector: Mapped[int | None]
+    started_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+    stop_reason: Mapped[str | None]
+    # The station's energy meter counts on and on; the difference is what the car got.
+    meter_start_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    meter_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    power_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    measured_at: Mapped[datetime | None]

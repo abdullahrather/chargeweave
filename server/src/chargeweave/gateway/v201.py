@@ -4,10 +4,23 @@ from typing import Any
 
 from ocpp.routing import on
 from ocpp.v201 import ChargePoint, call_result
-from ocpp.v201.enums import Action, DataTransferStatusEnumType, RegistrationStatusEnumType
+from ocpp.v201.datatypes import IdTokenInfoType
+from ocpp.v201.enums import (
+    Action,
+    AuthorizationStatusEnumType,
+    DataTransferStatusEnumType,
+    RegistrationStatusEnumType,
+)
 
-from chargeweave.gateway.events import HEARTBEAT_SECONDS, Booted, ConnectorStatus, Status
+from chargeweave.gateway.events import (
+    HEARTBEAT_SECONDS,
+    Booted,
+    ConnectorStatus,
+    SessionReport,
+    Status,
+)
 from chargeweave.gateway.link import Link, now
+from chargeweave.gateway.meter import parse_time, readings
 
 STATUSES: dict[str, Status] = {
     "Available": "available",
@@ -16,6 +29,17 @@ STATUSES: dict[str, Status] = {
     "Unavailable": "unavailable",
     "Faulted": "faulted",
 }
+
+
+CHARGING_STATES: dict[str, Status] = {
+    "EVConnected": "preparing",
+    "Charging": "charging",
+    "SuspendedEV": "suspended_by_car",
+    "SuspendedEVSE": "suspended_by_station",
+}
+
+# Every card may charge until there are cards to check it against.
+ACCEPTED = IdTokenInfoType(status=AuthorizationStatusEnumType.accepted)
 
 
 class Link201(Link, ChargePoint):
@@ -47,6 +71,42 @@ class Link201(Link, ChargePoint):
     ) -> call_result.StatusNotification:
         await self.station.apply(ConnectorStatus(evse_id, connector_id, STATUSES[connector_status]))
         return call_result.StatusNotification()
+
+    @on(Action.authorize)
+    def authorise(self, **_: Any) -> call_result.Authorize:
+        return call_result.Authorize(id_token_info=ACCEPTED)
+
+    @on(Action.transaction_event)
+    async def session_event(
+        self,
+        event_type: str,
+        timestamp: str,
+        transaction_info: dict[str, Any],
+        evse: dict[str, Any] | None = None,
+        meter_value: list[dict[str, Any]] | None = None,
+        id_token: dict[str, Any] | None = None,
+        **_: Any,
+    ) -> call_result.TransactionEvent:
+        ended = event_type == "Ended"
+        await self.station.apply(
+            SessionReport(
+                transaction_info["transaction_id"],
+                parse_time(timestamp),
+                evse=evse["id"] if evse else None,
+                connector=evse.get("connector_id") if evse else None,
+                status=CHARGING_STATES.get(transaction_info.get("charging_state", "")),
+                ended=ended,
+                # OCPP leaves the reason out when the driver stopped it at the station.
+                stop_reason=transaction_info.get("stopped_reason", "Local") if ended else None,
+                readings=readings(meter_value or []),
+            )
+        )
+        return call_result.TransactionEvent(id_token_info=ACCEPTED if id_token else None)
+
+    @on(Action.meter_values)
+    def measured(self, **_: Any) -> call_result.MeterValues:
+        """Values outside a session. Those of a session come with its events."""
+        return call_result.MeterValues()
 
     @on(Action.data_transfer)
     def data(self, **_: Any) -> call_result.DataTransfer:

@@ -7,16 +7,29 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ocpp.charge_point import ChargePoint
+from ocpp.exceptions import OCPPError
 from websockets.asyncio.server import ServerConnection
 
 from chargeweave.gateway.station import ConnectedStation
 
-log = logging.getLogger(__name__)
+
+def _without_contents(record: logging.LogRecord) -> bool:
+    """Messages can hold card numbers, and the library writes whole messages into the log."""
+    record.msg = f"message from a station: {str(record.msg).partition('%')[0].strip()}"
+    record.args = ()
+    if record.exc_info and isinstance(record.exc_info[1], OCPPError):
+        record.msg += f" {type(record.exc_info[1]).__name__}"
+        record.exc_info = None
+    return record.levelno > logging.DEBUG
+
+
+_library_log = logging.getLogger("chargeweave.gateway.ocpp")
+_library_log.addFilter(_without_contents)
 
 
 class Link(ChargePoint):
     def __init__(self, station: ConnectedStation, connection: ServerConnection) -> None:
-        super().__init__(str(station.id), connection, logger=log)
+        super().__init__(str(station.id), connection, logger=_library_log)
         self.station = station
         # The start of the answer to the last heartbeat.
         self._heartbeat_answer: str | None = None

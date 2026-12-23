@@ -327,3 +327,195 @@ def test_old_messages_are_deleted(setup: Setup) -> None:
         )
     setup.api.in_server(clean_up)
     assert [from_station for from_station, _ in setup.messages()] == [False]
+
+
+async def sessions(setup: Setup) -> list[dict[str, Any]]:
+    path = f"{setup.base}/charging-sessions?station_id={setup.station['id']}"
+    status, answer = await asyncio.to_thread(setup.api.call, "GET", path, None, setup.token)
+    assert status == 200
+    return [dict(session) for session in answer]
+
+
+def test_a_charging_session_in_1_6(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            charger = Charger(socket)
+            card = await charger.call("Authorize", {"idTag": "04A1"})
+            assert card["idTagInfo"]["status"] == "Accepted"
+            start = {
+                "connectorId": 2,
+                "idTag": "04A1",
+                "meterStart": 5000,
+                "timestamp": "2026-12-23T10:00:00Z",
+            }
+            number = (await charger.call("StartTransaction", start))["transactionId"]
+            # Its answer got lost: the station says it again, and it is still one session.
+            assert (await charger.call("StartTransaction", start))["transactionId"] == number
+            await charger.call(
+                "MeterValues",
+                {
+                    "connectorId": 2,
+                    "transactionId": number,
+                    "meterValue": [
+                        {
+                            "timestamp": "2026-12-23T10:10:00Z",
+                            "sampledValue": [
+                                {"value": "6.5", "unit": "kWh"},
+                                {
+                                    "value": "9000",
+                                    "unit": "W",
+                                    "measurand": "Power.Active.Import",
+                                },
+                            ],
+                        }
+                    ],
+                },
+            )
+            [session] = await sessions(setup)
+            assert (session["station"], session["evse"], session["connector"]) == ("One", 2, 1)
+            assert (session["energy_wh"], session["power_w"]) == (1500, 9000)
+            assert session["ended_at"] is None
+            await charger.call(
+                "StopTransaction",
+                {
+                    "transactionId": number,
+                    "meterStop": 7250,
+                    "timestamp": "2026-12-23T10:20:00Z",
+                    "reason": "EVDisconnected",
+                },
+            )
+            [ended] = await sessions(setup)
+            assert (ended["energy_wh"], ended["power_w"]) == (2250, None)
+            assert ended["ended_at"] == "2026-12-23T10:20:00Z"
+            assert ended["stop_reason"] == "EVDisconnected"
+            # The next one gets another number.
+            later = start | {"timestamp": "2026-12-23T11:00:00Z"}
+            assert (await charger.call("StartTransaction", later))["transactionId"] != number
+
+    setup.run(scenario)
+
+
+def test_a_stop_of_an_unknown_session_is_acknowledged(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            await Charger(socket).call(
+                "StopTransaction",
+                {"transactionId": 77, "meterStop": 1, "timestamp": "2026-12-23T10:20:00Z"},
+            )
+            assert await sessions(setup) == []
+
+    setup.run(scenario)
+
+
+def test_a_charging_session_in_2_0_1(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect("ocpp2.0.1") as socket:
+            charger = Charger(socket)
+
+            async def event(kind: str, minute: int, wh: float, **more: Any) -> Any:
+                info = {"transactionId": "tx-1"} | more.pop("info", {})
+                return await charger.call(
+                    "TransactionEvent",
+                    {
+                        "eventType": kind,
+                        "timestamp": f"2026-12-23T10:{minute:02}:00Z",
+                        "triggerReason": "MeterValuePeriodic",
+                        "seqNo": minute,
+                        "transactionInfo": info,
+                        "meterValue": [
+                            {
+                                "timestamp": f"2026-12-23T10:{minute:02}:00Z",
+                                "sampledValue": [
+                                    {"value": wh},
+                                    {"value": 40.5, "measurand": "SoC", "location": "EV"},
+                                ],
+                            }
+                        ],
+                    }
+                    | more,
+                )
+
+            async def connector(status: str) -> None:
+                await charger.call(
+                    "StatusNotification",
+                    {
+                        "timestamp": "2026-12-23T10:00:00Z",
+                        "evseId": 1,
+                        "connectorId": 1,
+                        "connectorStatus": status,
+                    },
+                )
+
+            async def shown() -> str:
+                return str((await setup.shown())["connectors"][0]["status"])
+
+            await connector("Available")
+            token = {"idToken": "04A1", "type": "ISO14443"}
+            started = await event(
+                "Started",
+                1,
+                100,
+                evse={"id": 1, "connectorId": 1},
+                idToken=token,
+                info={"chargingState": "Charging"},
+            )
+            assert started["idTokenInfo"]["status"] == "Accepted"
+            assert await shown() == "charging"
+            # It says less than we know.
+            await connector("Occupied")
+            assert await shown() == "charging"
+
+            assert await event("Updated", 5, 1100.5, info={"chargingState": "SuspendedEV"}) == {}
+            assert await shown() == "suspended_by_car"
+            [session] = await sessions(setup)
+            assert (session["energy_wh"], session["soc"]) == (1000.5, 40.5)
+
+            await event("Ended", 9, 2100, info={"stoppedReason": "EVDisconnected"})
+            assert await shown() == "finishing"
+            await connector("Available")
+            await event("Ended", 9, 2100, info={"stoppedReason": "EVDisconnected"})
+            assert await shown() == "available"
+            [ended] = await sessions(setup)
+            assert (ended["energy_wh"], ended["stop_reason"]) == (2000, "EVDisconnected")
+            assert ended["started_at"] == "2026-12-23T10:01:00Z"
+
+    setup.run(scenario)
+
+
+def test_sessions_come_in_pages(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            for hour in (8, 9, 10):
+                await Charger(socket).call(
+                    "StartTransaction",
+                    {
+                        "connectorId": 1,
+                        "idTag": "04A1",
+                        "meterStart": hour,
+                        "timestamp": f"2026-12-23T{hour:02}:00:00Z",
+                    },
+                )
+
+    setup.run(scenario)
+    path = f"{setup.base}/charging-sessions?limit=2"
+    first = setup.api.call("GET", path, token=setup.token)[1]
+    second = setup.api.call("GET", f"{path}&before={first[-1]['id']}", token=setup.token)[1]
+    assert [s["started_at"][11:13] for s in first + second] == ["10", "09", "08"]
+
+
+def test_card_numbers_stay_out_of_the_log(setup: Setup, caplog: pytest.LogCaptureFixture) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            charger = Charger(socket)
+            for message in (
+                '[2,"a","Authorize",{"idTag":"SECRET-CARD","x":1}]',
+                '[2,"b","StartTransaction",{"connectorId":1,"idTag":"SECRET-CARD",'
+                '"meterStart":1,"timestamp":"not a time"}]',
+            ):
+                assert (await charger.say(message))[0] == 4
+            await socket.send('{"SECRET-CARD"}')
+            await charger.call("Heartbeat", {})
+
+    setup.run(scenario)
+    assert "message from a station" in caplog.text
+    assert "SECRET-CARD" not in caplog.text

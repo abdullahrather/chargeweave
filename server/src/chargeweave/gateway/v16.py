@@ -1,19 +1,23 @@
 """OCPP 1.6: what it calls things, turned into the gateway's events."""
 
+from decimal import Decimal
 from typing import Any
 
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call_result
-from ocpp.v16.enums import Action, DataTransferStatus, RegistrationStatus
+from ocpp.v16.datatypes import IdTagInfo
+from ocpp.v16.enums import Action, AuthorizationStatus, DataTransferStatus, RegistrationStatus
 
 from chargeweave.gateway.events import (
     HEARTBEAT_SECONDS,
     Booted,
     ConnectorStatus,
+    SessionReport,
     StationStatus,
     Status,
 )
 from chargeweave.gateway.link import Link, now
+from chargeweave.gateway.meter import Reading, parse_time, readings
 
 STATUSES: dict[str, Status] = {
     "Available": "available",
@@ -26,6 +30,10 @@ STATUSES: dict[str, Status] = {
     "Unavailable": "unavailable",
     "Faulted": "faulted",
 }
+
+
+# Every card may charge until there are cards to check it against.
+ACCEPTED = IdTagInfo(status=AuthorizationStatus.accepted)
 
 
 class Link16(Link, ChargePoint):
@@ -62,6 +70,53 @@ class Link16(Link, ChargePoint):
             else ConnectorStatus(connector_id, 1, STATUSES[status], error)
         )
         return call_result.StatusNotification()
+
+    @on(Action.authorize)
+    def authorise(self, **_: Any) -> call_result.Authorize:
+        return call_result.Authorize(id_tag_info=ACCEPTED)
+
+    @on(Action.start_transaction)
+    async def start_session(
+        self, connector_id: int, meter_start: int, timestamp: str, **_: Any
+    ) -> call_result.StartTransaction:
+        number = await self.station.start_numbered_session(
+            connector_id, 1, parse_time(timestamp), meter_start
+        )
+        return call_result.StartTransaction(transaction_id=number, id_tag_info=ACCEPTED)
+
+    @on(Action.meter_values)
+    async def measured(
+        self, meter_value: list[dict[str, Any]], transaction_id: int | None = None, **_: Any
+    ) -> call_result.MeterValues:
+        if transaction_id is not None:
+            read = readings(meter_value)
+            await self.station.apply(
+                SessionReport(str(transaction_id), read[-1].at, may_be_first=False, readings=read)
+            )
+        return call_result.MeterValues()
+
+    @on(Action.stop_transaction)
+    async def stop_session(
+        self,
+        transaction_id: int,
+        meter_stop: int,
+        timestamp: str,
+        reason: str = "Local",
+        transaction_data: list[dict[str, Any]] | None = None,
+        **_: Any,
+    ) -> call_result.StopTransaction:
+        at = parse_time(timestamp)
+        await self.station.apply(
+            SessionReport(
+                str(transaction_id),
+                at,
+                may_be_first=False,
+                ended=True,
+                stop_reason=reason,
+                readings=[*readings(transaction_data or []), Reading(at, Decimal(meter_stop))],
+            )
+        )
+        return call_result.StopTransaction(id_tag_info=ACCEPTED)
 
     @on(Action.data_transfer)
     def data(self, **_: Any) -> call_result.DataTransfer:
