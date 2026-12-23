@@ -19,7 +19,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
 - **Sites and charging stations:** owners and operators add them, and each station gets a password that is shown once. Their pages follow what is going on by themselves: which charging points are free, charging or out of order, and each car's energy, power and battery.
-- **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days. One gateway process held 5,000 simulated stations ([how that was measured](docs/load-test.md)).
+- **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days. One gateway process held 5,000 simulated stations ([how that was measured](docs/load-test.md)). Tested with simulators and [charger programs written by others](interop/README.md), not yet with physical chargers.
 - **Charging sessions** from both OCPP versions: when a car charged, how much it got, the power right now and how full the battery is. Every card is accepted for now; checking cards comes next.
 - **Commands to stations:** owners and operators start and stop charging, unlock a cable, restart a station or take it out of service, and see what the station answered. A command is sent at most once, and not at all when it is older than 30 seconds.
 - **The website** for all of this, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
@@ -27,11 +27,11 @@ An open-source platform for running electric-car charging networks: from the mes
 
 ## Screenshots
 
-| The start page | Members of an organisation |
+| Stations | A station |
 |---|---|
-| ![The start page: what Chargeweave is for, beside a weave of cables with one lit up](docs/screenshots/1-start.webp) | ![Three members with their roles, an open invitation and the form to invite someone](docs/screenshots/2-members.webp) |
-| **History** | **On a phone, in German** |
-| ![The audit log in dark colours: who invited, joined and changed roles, and when](docs/screenshots/3-history.webp) | ![The list of organisations in German on a phone](docs/screenshots/4-phone.webp) |
+| ![Two sites with their stations: how many charging points are free, charging or out of order](docs/screenshots/2-stations.webp) | ![A station in dark colours: one car charging at 62 percent, a free charging point, and buttons to start, stop and unlock](docs/screenshots/3-station.webp) |
+| **The start page** | **On a phone, in German** |
+| ![The start page: what Chargeweave is for, beside a weave of cables with one lit up](docs/screenshots/1-start.webp) | ![The same station in German on a phone](docs/screenshots/4-phone.webp) |
 
 The people, companies and addresses are made up.
 
@@ -63,6 +63,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 | `server/` | the API server and the gateway for charging stations, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
 | `simulator/` | charging stations and cars to try it with, in Python |
+| `interop/` | charging sessions with charger programs written by others |
 
 ## Settings
 
