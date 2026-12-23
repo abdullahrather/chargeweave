@@ -1,15 +1,21 @@
 import type { ReactNode } from "react";
 import { initials } from "./styles";
+import { Weave } from "./weave";
 
 /** A page with one form in the middle, such as signing in. */
 export function FormPage({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">{title}</h1>
-        {intro && <p className="text-muted">{intro}</p>}
+    <div className="grid flex-1 lg:grid-cols-2">
+      <div className="ink relative overflow-hidden max-lg:hidden">
+        <Weave className="absolute inset-0 size-full" />
       </div>
-      {children}
+      <div className="mx-auto flex w-full max-w-sm animate-enter flex-col justify-center gap-6 px-6 py-16 lg:max-w-md">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-3xl font-semibold tracking-tight text-balance">{title}</h1>
+          {intro && <p className="text-muted">{intro}</p>}
+        </div>
+        {children}
+      </div>
     </div>
   );
 }

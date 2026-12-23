@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Geist } from "next/font/google";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
@@ -9,10 +9,18 @@ import type { Me } from "@/lib/api/client";
 import { currentUser } from "@/lib/session";
 import { AccountMenu, LanguageLink, LanguageSwitch } from "./header-parts";
 import { localeOf } from "./locale";
+import { Logo } from "./logo";
 import { buttonClass } from "./styles";
 import "./globals.css";
 
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const geist = Geist({ variable: "--font-geist", subsets: ["latin"] });
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f8fc" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1020" },
+  ],
+};
 
 export function generateStaticParams() {
   return locales.map((lang) => ({ lang }));
@@ -20,7 +28,12 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
   const { title, description } = getDictionary(await localeOf(params)).meta;
-  return { title: { default: title, template: `%s · ${title}` }, description };
+  return {
+    // Where the picture for shared links is. Read when the website is built.
+    metadataBase: new URL(process.env.WEB_URL ?? "http://localhost:3000"),
+    title: { default: title, template: `%s · ${title}` },
+    description,
+  };
 }
 
 export default async function RootLayout({ children, params }: LayoutProps<"/[lang]">) {
@@ -28,7 +41,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const t = getDictionary(lang);
   const other = lang === "de" ? "en" : "de";
   return (
-    <html lang={lang} className={`${inter.variable} h-full antialiased`}>
+    <html lang={lang} className={`${geist.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <a
           href="#content"
@@ -38,7 +51,8 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         </a>
         <header className="border-b border-line">
           <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
-            <Link href={`/${lang}`} className="text-lg font-semibold tracking-tight">
+            <Link href={`/${lang}`} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+              <Logo className="size-8" />
               Chargeweave
             </Link>
             <div className="flex items-center gap-2">

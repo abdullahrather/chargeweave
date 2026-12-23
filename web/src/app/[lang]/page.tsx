@@ -1,19 +1,33 @@
+import Link from "next/link";
 import { getDictionary } from "@/i18n/dictionaries";
 import { localeOf } from "./locale";
+import { buttonClass } from "./styles";
+import { Weave } from "./weave";
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
-  const t = getDictionary(await localeOf(params));
+  const lang = await localeOf(params);
+  const t = getDictionary(lang);
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-start justify-center gap-6 px-6 py-20">
-      <p className="rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted">{t.home.status}</p>
-      <h1 className="text-4xl font-semibold tracking-tight text-balance sm:text-5xl">{t.home.title}</h1>
-      <p className="max-w-2xl text-lg text-muted text-pretty">{t.home.text}</p>
-      <a
-        href="https://github.com/abdullahrather/chargeweave"
-        className="rounded-lg bg-primary px-5 py-3 font-medium text-on-primary"
-      >
-        {t.home.source}
-      </a>
+    <div className="ink relative flex flex-1 items-center overflow-hidden">
+      <Weave className="absolute inset-y-0 right-0 h-full w-1/2 mask-l-from-60% max-lg:hidden" />
+      <div className="relative mx-auto w-full max-w-6xl px-6 py-20">
+        <div className="flex max-w-xl animate-enter flex-col items-start gap-6">
+          <p className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted">
+            <span aria-hidden className="size-2 rounded-full bg-charge" />
+            {t.home.status}
+          </p>
+          <h1 className="text-4xl font-semibold tracking-tighter text-balance sm:text-6xl">{t.home.title}</h1>
+          <p className="text-lg text-muted text-pretty">{t.home.text}</p>
+          <div className="flex flex-wrap gap-3">
+            <Link href={`/${lang}/sign-up`} className={buttonClass()}>
+              {t.nav.signUp}
+            </Link>
+            <a href="https://github.com/abdullahrather/chargeweave" className={buttonClass("secondary")}>
+              {t.home.source}
+            </a>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
