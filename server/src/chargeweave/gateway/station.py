@@ -22,6 +22,7 @@ from chargeweave.gateway.events import (
     StationStatus,
 )
 from chargeweave.gateway.journal import Entry, Journal
+from chargeweave.gateway.permission import Permission, permission
 from chargeweave.gateway.recorder import Recorder
 from chargeweave.models import Connector, Station
 from chargeweave.security import hash_token
@@ -104,13 +105,17 @@ class ConnectedStation:
                     await self._recorder(db).report(event)
 
     async def start_numbered_session(
-        self, evse: int, connector: int, at: datetime, meter_wh: int
+        self, evse: int, connector: int, at: datetime, meter_wh: int, card_number: str
     ) -> int:
         """A session in OCPP 1.6, where the server gives it a number."""
         async with self._begin() as db:
             return await self._recorder(db).start_numbered(
-                evse, connector, at, Decimal(meter_wh), self.next_number
+                evse, connector, at, Decimal(meter_wh), card_number, self.next_number
             )
+
+    async def permission(self, card_number: str) -> Permission:
+        async with self._begin() as db:
+            return await permission(db, self._organisation_id, self.id, card_number)
 
     def _recorder(self, db: AsyncSession) -> Recorder:
         return Recorder(db, self._organisation_id, self.id)

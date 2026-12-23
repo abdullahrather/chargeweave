@@ -10,7 +10,7 @@ import random
 import time
 from abc import ABC, abstractmethod
 from collections import deque
-from collections.abc import Awaitable, Callable, Coroutine
+from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -46,6 +46,8 @@ class Settings:
     meter_seconds: float = 10
     # Cars come and go by themselves.
     cars: bool = False
+    # What their drivers hold to the station.
+    cards: Sequence[str] = ("SIM-1", "SIM-2", "SIM-3")
     # In place of what the server asks for.
     heartbeat_seconds: float | None = None
     # Told how long each answer took.
@@ -129,7 +131,12 @@ class Talk(ChargePoint, ABC):
     async def status(self, evse: int, status: Status) -> None: ...
 
     @abstractmethod
-    async def started(self, session: Session, reading: Reading) -> None: ...
+    async def authorised(self, card: str) -> bool:
+        """Asks the server whether the card may charge."""
+
+    @abstractmethod
+    async def started(self, session: Session, reading: Reading) -> bool:
+        """Returns whether the server lets the session go on."""
 
     @abstractmethod
     async def measured(self, session: Session, reading: Reading) -> None: ...
@@ -254,8 +261,36 @@ class Station:
         session = point.session = Session(point, card, remote_start_id=remote_start_id)
         reading = self._read(point)
         log.info("%s: charging point %d starts charging", self.identity, evse)
-        self._tell(lambda talk: talk.started(session, reading))
+
+        async def tell(talk: Talk) -> None:
+            if not await talk.started(session, reading) and point.session is session:
+                self._refused(card)
+                self.stop(evse, "DeAuthorized")
+
+        self._tell(tell)
         self._tell_status(point)
+
+    async def hold_card(self, evse: int, card: str) -> bool:
+        """Starts charging if the server accepts the card, or can't be asked."""
+        if self._connection:
+            verdict = asyncio.get_running_loop().create_future()
+
+            async def ask(talk: Talk) -> None:
+                accepted = await talk.authorised(card)
+                if not verdict.done():
+                    verdict.set_result(accepted)
+
+            self._tell(ask)
+            if not await verdict:
+                self._refused(card)
+                return False
+        if self._point(evse).session or not self._point(evse).car:
+            return False
+        self.start(evse, card)
+        return True
+
+    def _refused(self, card: str) -> None:
+        log.warning("%s: card %s was refused. The server has to know it.", self.identity, card)
 
     def stop(self, evse: int, reason: str) -> None:
         point = self._point(evse)
@@ -286,7 +321,7 @@ class Station:
             self.plug_in(point.evse, any_car(self._chance))
             await asyncio.sleep(pause(1, 5))
             if not point.session:
-                self.start(point.evse, f"{self._chance.getrandbits(32):08X}")
+                await self.hold_card(point.evse, self._chance.choice(self.settings.cards))
             await self._leave(point)
 
     async def _leave(self, point: Point) -> None:

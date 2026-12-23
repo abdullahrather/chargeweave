@@ -6,7 +6,7 @@ from uuid import UUID, uuid7
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,9 +31,19 @@ class OrganisationName(BaseModel):
     name: Name
 
 
+class OrganisationChange(BaseModel):
+    """What is left out stays as it is."""
+
+    name: Name | None = None
+    accept_unknown_cards: bool | None = None
+
+
 class OrganisationOut(BaseModel):
     id: UUID
     name: str
+    accept_unknown_cards: bool = Field(
+        description="Whether every card may charge, or only those that were added."
+    )
     role: Role = Field(description="The role of the person asking.")
 
 
@@ -85,7 +95,12 @@ async def list_organisations(current: RequireSignIn, sessions: Database) -> list
     async with sessions.begin() as db:
         await ask_as(db, current.user.id)
         rows = await db.execute(
-            select(Organisation.id, Organisation.name, Membership.role)
+            select(
+                Organisation.id,
+                Organisation.name,
+                Organisation.accept_unknown_cards,
+                Membership.role,
+            )
             .join(Membership, Membership.organisation_id == Organisation.id)
             .where(Membership.user_id == current.user.id)
             .order_by(Organisation.name, Organisation.id)
@@ -111,7 +126,7 @@ async def create_organisation(
         await db.flush()
         db.add(Membership(organisation_id=new_id, user_id=current.user.id, role="owner"))
         record(db, new_id, current.user.id, "organisation.created", name=body.name)
-    return OrganisationOut(id=new_id, name=body.name, role="owner")
+    return OrganisationOut(id=new_id, name=body.name, accept_unknown_cards=False, role="owner")
 
 
 @router.get(
@@ -122,24 +137,27 @@ async def create_organisation(
 )
 async def get_organisation(tenant: InOrganisation) -> OrganisationOut:
     async with tenant.as_member() as (db, role):
-        name = await _name(db, tenant.id)
-        return OrganisationOut.model_validate({"id": tenant.id, "name": name, "role": role})
+        organisation = await db.get_one(Organisation, tenant.id)
+        return _out(organisation, role)
 
 
 @router.patch(
     "/organisations/{organisation_id}",
-    operation_id="renameOrganisation",
-    summary="Rename an organisation (owners)",
+    operation_id="changeOrganisation",
+    summary="Change an organisation's name and settings (owners)",
     responses=problems(401, 403, 404, 422),
 )
-async def rename_organisation(tenant: InOrganisation, body: OrganisationName) -> OrganisationOut:
+async def change_organisation(tenant: InOrganisation, body: OrganisationChange) -> OrganisationOut:
     async with tenant.as_owner() as db:
-        before = await _name(db, tenant.id)
-        await db.execute(
-            update(Organisation).where(Organisation.id == tenant.id).values(name=body.name)
-        )
-        tenant.record(db, "organisation.renamed", before=before, after=body.name)
-    return OrganisationOut(id=tenant.id, name=body.name, role="owner")
+        organisation = await db.get_one(Organisation, tenant.id)
+        if body.name is not None and body.name != organisation.name:
+            tenant.record(db, "organisation.renamed", before=organisation.name, after=body.name)
+            organisation.name = body.name
+        accept = body.accept_unknown_cards
+        if accept is not None and accept != organisation.accept_unknown_cards:
+            tenant.record(db, "unknown_cards.accepted" if accept else "unknown_cards.refused")
+            organisation.accept_unknown_cards = accept
+        return _out(organisation, "owner")
 
 
 @router.get(
@@ -330,10 +348,7 @@ async def accept_invitation(
                 role=role,
             )
         member, _ = await _member(db, found.organisation_id, current.user.id)
-        name = await _name(db, found.organisation_id)
-        return OrganisationOut.model_validate(
-            {"id": found.organisation_id, "name": name, "role": member.role}
-        )
+        return _out(await db.get_one(Organisation, found.organisation_id), member.role)
 
 
 @router.get(
@@ -396,3 +411,14 @@ async def _require_another_owner(db: AsyncSession, organisation_id: UUID) -> Non
     )
     if owners == 1:
         raise Problem(409, "last_owner", "The organisation needs at least one owner.")
+
+
+def _out(organisation: Organisation, role: str) -> OrganisationOut:
+    return OrganisationOut.model_validate(
+        {
+            "id": organisation.id,
+            "name": organisation.name,
+            "accept_unknown_cards": organisation.accept_unknown_cards,
+            "role": role,
+        }
+    )

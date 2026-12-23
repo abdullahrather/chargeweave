@@ -12,6 +12,7 @@ export function Field({
   hint,
   state,
   initial,
+  optional,
 }: {
   name: string;
   label: string;
@@ -20,6 +21,7 @@ export function Field({
   hint?: string;
   state: FormState;
   initial?: string;
+  optional?: boolean;
 }) {
   const id = useId();
   const error = state.fields?.[name];
@@ -34,7 +36,7 @@ export function Field({
         name={name}
         type={type}
         autoComplete={autoComplete}
-        required
+        required={!optional}
         defaultValue={state.values?.[name] ?? initial}
         aria-invalid={error ? true : undefined}
         aria-describedby={described || undefined}

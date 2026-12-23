@@ -52,7 +52,11 @@ class Talk16(Talk, ChargePoint):
             )
         )
 
-    async def started(self, session: Session, reading: Reading) -> None:
+    async def authorised(self, card: str) -> bool:
+        answer = await self.ask(call.Authorize(id_tag=card[:20]))
+        return bool(answer.id_tag_info["status"] == "Accepted")
+
+    async def started(self, session: Session, reading: Reading) -> bool:
         answer = await self.ask(
             call.StartTransaction(
                 connector_id=session.point.evse,
@@ -62,6 +66,7 @@ class Talk16(Talk, ChargePoint):
             )
         )
         session.id = str(answer.transaction_id)
+        return bool(answer.id_tag_info["status"] == "Accepted")
 
     async def measured(self, session: Session, reading: Reading) -> None:
         await self.ask(

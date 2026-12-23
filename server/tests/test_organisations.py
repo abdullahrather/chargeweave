@@ -168,9 +168,13 @@ OPERATORS_MAY = {
     "replaceStationPassword",
     "deleteStation",
     "commandStation",
+    "listCards",
+    "addCard",
+    "changeCard",
+    "deleteCard",
 }
 OWNERS_MAY = {
-    "renameOrganisation",
+    "changeOrganisation",
     "setMemberRole",
     "removeMember",
     "listInvitations",
@@ -179,7 +183,7 @@ OWNERS_MAY = {
     "listAuditLog",
 }
 BODIES: dict[str, Any] = {
-    "renameOrganisation": {"name": "Taken over"},
+    "changeOrganisation": {"name": "Taken over"},
     "setMemberRole": {"role": "owner"},
     "invite": {"email": "someone@example.com", "role": "owner"},
     "createSite": {"name": "Taken over", "address": "Kiel"},
@@ -187,6 +191,8 @@ BODIES: dict[str, Any] = {
     "createStation": {"name": "Taken over", "identity": "CW-2"},
     "renameStation": {"name": "Taken over"},
     "commandStation": {"kind": "restart"},
+    "addCard": {"number": "04B2", "label": "Taken over"},
+    "changeCard": {"label": "Taken over"},
 }
 
 
@@ -211,6 +217,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     assert command
     return {
         "command_id": command,
+        "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],
         "invitation_id": pending["id"],
         "site_id": site,

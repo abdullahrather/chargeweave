@@ -38,6 +38,18 @@ export async function renameOrganisation(_: FormState, form: FormData): Promise<
   return { done: true, values };
 }
 
+export async function acceptUnknownCards(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const body = { accept_unknown_cards: text(form, "accept") === "yes" };
+  const { refused } = await send(lang, organisationPath(lang, id, "settings"), (headers) =>
+    api.PATCH("/organisations/{organisation_id}", { headers, params: { path: { organisation_id: id } }, body }),
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true };
+}
+
 export async function invite(_: FormState, form: FormData): Promise<FormState> {
   const lang = localeOfForm(form);
   const id = text(form, "organisation");

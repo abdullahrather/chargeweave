@@ -4,7 +4,7 @@ import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Role } from "@/lib/api/client";
-import { createOrganisation, invite, removeMember, renameOrganisation, revokeInvitation, setRole } from "@/lib/organisation-actions";
+import { acceptUnknownCards, createOrganisation, invite, removeMember, renameOrganisation, revokeInvitation, setRole } from "@/lib/organisation-actions";
 import { Confirm } from "../confirm";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 import { inputClass } from "../styles";
@@ -38,6 +38,27 @@ export function RenameForm({ t, lang, organisation, name }: InOrganisation & { n
       <ErrorMessage state={state} />
       <Submit pending={pending}>{t.settings.submit}</Submit>
       {state.done && !pending && <Done>{t.settings.done}</Done>}
+    </form>
+  );
+}
+
+export function UnknownCardsForm({ t, lang, organisation, accepted }: InOrganisation & { accepted: boolean }) {
+  const [state, action, pending] = useActionState(acceptUnknownCards, {});
+  return (
+    <form action={action} className={formClass}>
+      <Hidden lang={lang} organisation={organisation} />
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-checked:border-primary">
+        <input key={String(accepted)} type="checkbox" name="accept" value="yes" defaultChecked={accepted} className="mt-1 accent-primary" />
+        <span>
+          <span className="block font-medium">{t.settings.unknownCards}</span>
+          <span className="block text-sm text-muted">{t.settings.unknownCardsText}</span>
+        </span>
+      </label>
+      <ErrorMessage state={state} />
+      <Submit pending={pending} variant="secondary">
+        {t.settings.save}
+      </Submit>
+      {state.done && !pending && <Done>{t.settings.saved}</Done>}
     </form>
   );
 }

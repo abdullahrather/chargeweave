@@ -189,8 +189,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Rename an organisation (owners) */
-        patch: operations["renameOrganisation"];
+        /** Change an organisation's name and settings (owners) */
+        patch: operations["changeOrganisation"];
         trace?: never;
     };
     "/organisations/{organisation_id}/members": {
@@ -404,6 +404,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cards that may charge, newest first (owners and operators) */
+        get: operations["listCards"];
+        put?: never;
+        /** Add a card (owners and operators) */
+        post: operations["addCard"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/cards/{card_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change, block or unblock a card (owners and operators) */
+        put: operations["changeCard"];
+        post?: never;
+        /** Delete a card, and its label in past sessions (owners and operators) */
+        delete: operations["deleteCard"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/charging-sessions": {
         parameters: {
             query?: never;
@@ -465,7 +501,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused";
         /** AuditEntryOut */
         AuditEntryOut: {
             /**
@@ -489,6 +525,70 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** CardChange */
+        CardChange: {
+            /**
+             * Label
+             * @description Whose it is, or what for.
+             */
+            label: string;
+            /**
+             * Blocked
+             * @default false
+             */
+            blocked: boolean;
+            /**
+             * Expires At
+             * @description Null if it doesn't.
+             */
+            expires_at?: string | null;
+        };
+        /** CardIn */
+        CardIn: {
+            /**
+             * Label
+             * @description Whose it is, or what for.
+             */
+            label: string;
+            /**
+             * Blocked
+             * @default false
+             */
+            blocked: boolean;
+            /**
+             * Expires At
+             * @description Null if it doesn't.
+             */
+            expires_at?: string | null;
+            /**
+             * Number
+             * @description As the station reads it from the card.
+             */
+            number: string;
+        };
+        /** CardOut */
+        CardOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            /** Label */
+            label: string;
+            /** Blocked */
+            blocked: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /** Expired */
+            expired: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** ChargingSessionOut */
         ChargingSessionOut: {
             /**
@@ -510,6 +610,21 @@ export interface components {
             evse: number | null;
             /** Connector */
             connector: number | null;
+            /**
+             * Card
+             * @description The label of the card it was started with, if known.
+             */
+            card: string | null;
+            /**
+             * Card Number
+             * @description Its number, if the card is not known. Only for owners and operators.
+             */
+            card_number: string | null;
+            /**
+             * Person
+             * @description Who started it on the website.
+             */
+            person: string | null;
             /**
              * Started At
              * Format: date-time
@@ -703,6 +818,16 @@ export interface components {
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
         };
+        /**
+         * OrganisationChange
+         * @description What is left out stays as it is.
+         */
+        OrganisationChange: {
+            /** Name */
+            name?: string | null;
+            /** Accept Unknown Cards */
+            accept_unknown_cards?: boolean | null;
+        };
         /** OrganisationName */
         OrganisationName: {
             /** Name */
@@ -717,6 +842,11 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+            /**
+             * Accept Unknown Cards
+             * @description Whether every card may charge, or only those that were added.
+             */
+            accept_unknown_cards: boolean;
             /** @description The role of the person asking. */
             role: components["schemas"]["Role"];
         };
@@ -1463,7 +1593,7 @@ export interface operations {
             };
         };
     };
-    renameOrganisation: {
+    changeOrganisation: {
         parameters: {
             query?: never;
             header?: never;
@@ -1474,7 +1604,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrganisationName"];
+                "application/json": components["schemas"]["OrganisationChange"];
             };
         };
         responses: {
@@ -2630,6 +2760,261 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StationPassword"];
                 };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listCards: {
+        parameters: {
+            query?: {
+                /** @description Part of the label or the number. */
+                search?: string;
+                /** @description The last card of the page before, for the next one. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    addCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    changeCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    deleteCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {

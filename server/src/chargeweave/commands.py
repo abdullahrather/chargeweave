@@ -6,7 +6,7 @@ connected to sends it on and saves the answer.
 
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, TypeAdapter
@@ -67,6 +67,11 @@ class SetAvailability(BaseModel):
     evse: Evse | None = Field(None, description="Null for the whole station.")
 
 
+def card_number(command_id: UUID) -> str:
+    """Stands in for a card when someone presses start: 20 characters are what OCPP 1.6 takes."""
+    return command_id.hex[-20:].upper()
+
+
 type Command = Annotated[
     StartCharging | StopCharging | Unlock | Restart | SetAvailability, Field(discriminator="kind")
 ]
@@ -107,10 +112,14 @@ async def command_station(tenant: InOrganisation, station_id: UUID, body: Comman
             )
         ):
             raise Problem(409, "session_over", "This session isn't going on at the station.")
+        command_id = uuid7()
         command = StationCommand(
+            id=command_id,
             organisation_id=tenant.id,
             station_id=station_id,
             command=body.model_dump(mode="json"),
+            asked_by=tenant.user.id,
+            card_number=card_number(command_id) if isinstance(body, StartCharging) else None,
         )
         db.add(command)
         tenant.record(db, "station.commanded", name=station.name, command=body.kind)

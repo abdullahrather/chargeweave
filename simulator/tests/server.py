@@ -35,6 +35,8 @@ class Server:
         self.answers: dict[str, list[dict[str, Any] | str | None]] = {
             action: [answer] for action, answer in ANSWERS.items()
         }
+        info = "idTagInfo" if protocol == "ocpp1.6" else "idTokenInfo"
+        self.answers["Authorize"] = [{info: {"status": "Accepted"}}]
         self.connection: ServerConnection | None = None
         self._news = asyncio.Condition()
         self._told: dict[str, asyncio.Future[dict[str, Any]]] = {}

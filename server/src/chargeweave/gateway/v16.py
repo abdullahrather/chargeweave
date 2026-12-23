@@ -16,7 +16,14 @@ from ocpp.v16.enums import (
     ResetType,
 )
 
-from chargeweave.commands import Command, Restart, SetAvailability, StartCharging, Unlock
+from chargeweave.commands import (
+    Command,
+    Restart,
+    SetAvailability,
+    StartCharging,
+    Unlock,
+    card_number,
+)
 from chargeweave.gateway.events import (
     HEARTBEAT_SECONDS,
     Booted,
@@ -25,7 +32,7 @@ from chargeweave.gateway.events import (
     StationStatus,
     Status,
 )
-from chargeweave.gateway.link import Link, now
+from chargeweave.gateway.link import Link, format_time, now
 from chargeweave.gateway.meter import Reading, parse_time, readings
 
 STATUSES: dict[str, Status] = {
@@ -41,11 +48,12 @@ STATUSES: dict[str, Status] = {
 }
 
 
-# Every card may charge until there are cards to check it against.
-ACCEPTED = IdTagInfo(status=AuthorizationStatus.accepted)
-
-# Starts sessions for people who press the button on the website.
-OUR_CARD = "CHARGEWEAVE"
+VERDICTS = {
+    "accepted": AuthorizationStatus.accepted,
+    "blocked": AuthorizationStatus.blocked,
+    "expired": AuthorizationStatus.expired,
+    "unknown": AuthorizationStatus.invalid,
+}
 
 
 class Link16(Link, ChargePoint):
@@ -84,17 +92,26 @@ class Link16(Link, ChargePoint):
         return call_result.StatusNotification()
 
     @on(Action.authorize)
-    def authorise(self, **_: Any) -> call_result.Authorize:
-        return call_result.Authorize(id_tag_info=ACCEPTED)
+    async def authorise(self, id_tag: str) -> call_result.Authorize:
+        return call_result.Authorize(id_tag_info=await self._verdict(id_tag))
 
     @on(Action.start_transaction)
     async def start_session(
-        self, connector_id: int, meter_start: int, timestamp: str, **_: Any
+        self, connector_id: int, id_tag: str, meter_start: int, timestamp: str, **_: Any
     ) -> call_result.StartTransaction:
         number = await self.station.start_numbered_session(
-            connector_id, 1, parse_time(timestamp), meter_start
+            connector_id, 1, parse_time(timestamp), meter_start, id_tag
         )
-        return call_result.StartTransaction(transaction_id=number, id_tag_info=ACCEPTED)
+        return call_result.StartTransaction(
+            transaction_id=number, id_tag_info=await self._verdict(id_tag)
+        )
+
+    async def _verdict(self, id_tag: str) -> IdTagInfo:
+        found = await self.station.permission(id_tag)
+        return IdTagInfo(
+            status=VERDICTS[found.verdict],
+            expiry_date=format_time(found.expires_at) if found.expires_at else None,
+        )
 
     @on(Action.meter_values)
     async def measured(
@@ -131,7 +148,7 @@ class Link16(Link, ChargePoint):
                 ],
             )
         )
-        return call_result.StopTransaction(id_tag_info=ACCEPTED)
+        return call_result.StopTransaction()
 
     @on(Action.data_transfer)
     def data(self, **_: Any) -> call_result.DataTransfer:
@@ -149,7 +166,9 @@ class Link16(Link, ChargePoint):
         match command:
             case StartCharging():
                 return await self._ask(
-                    call.RemoteStartTransaction(id_tag=OUR_CARD, connector_id=command.evse)
+                    call.RemoteStartTransaction(
+                        id_tag=card_number(command_id), connector_id=command.evse
+                    )
                 )
             case Unlock():
                 return await self._ask(call.UnlockConnector(connector_id=command.evse))

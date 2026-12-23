@@ -22,17 +22,21 @@ class Api:
         token = self._call("POST", "/auth/sign-in", {"email": email, "password": password})["token"]
         self._headers["Authorization"] = f"Bearer {token}"
         self._base = f"/organisations/{organisation}"
+        self.card = f"LOAD-{int(time.time())}"
+        self._card_id: str | None = None
 
     def add(self, count: int) -> tuple[str, list[dict[str, Any]]]:
         site = self._call("POST", f"{self._base}/sites", {"name": "Load test", "address": "-"})
         path = f"{self._base}/sites/{site['id']}/stations"
-        run = f"load-{int(time.time())}"
+        run = self.card.lower()
 
         def add_one(number: int) -> dict[str, Any]:
             name = f"{run}-{number}"
             return dict(self._call("POST", path, {"name": name, "identity": name}))
 
         try:
+            card = {"number": self.card, "label": "Load test"}
+            self._card_id = self._call("POST", f"{self._base}/cards", card)["id"]
             with ThreadPoolExecutor(20) as pool:
                 return site["id"], list(pool.map(add_one, range(count)))
         except BaseException:
@@ -45,6 +49,8 @@ class Api:
             paths = [f"{self._base}/stations/{station['id']}" for station in stations]
             list(pool.map(lambda path: self._call("DELETE", path), paths))
         self._call("DELETE", f"{self._base}/sites/{site}")
+        if self._card_id:
+            self._call("DELETE", f"{self._base}/cards/{self._card_id}")
 
     def _call(self, method: str, path: str, body: Any = None) -> Any:
         request = urllib.request.Request(  # noqa: S310  # the address is the user's own
@@ -63,6 +69,7 @@ async def load(
     stations: list[dict[str, Any]],
     versions: list[type[Talk]],
     *,
+    card: str,
     per_second: float,
     charging: float,
     seconds: float,
@@ -89,7 +96,7 @@ async def load(
             station = Station(added["identity"], settings, versions[number % len(versions)])
             if number < charging * len(stations):
                 station.plug_in(1, Car(battery_wh=1e9, soc=10, max_w=11_000))
-                station.start(1, "LOADTEST")
+                station.start(1, card)
             running.append(asyncio.create_task(station.run(address, added["password"])))
             await asyncio.sleep(max(0, started + number / per_second - time.perf_counter()))
         while len(answers["BootNotification"]) < len(stations):

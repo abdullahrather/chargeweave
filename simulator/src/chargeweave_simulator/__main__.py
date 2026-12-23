@@ -46,6 +46,11 @@ def _parser() -> argparse.ArgumentParser:
     one.add_argument("--kilowatts", type=float, default=22, help="of each point (%(default)s)")
     one.add_argument("--cars", action="store_true", help="cars come and go by themselves")
     one.add_argument(
+        "--card",
+        action="append",
+        help="a card the cars' drivers use; can be given again (SIM-1, SIM-2 and SIM-3)",
+    )
+    one.add_argument(
         "--speed", type=float, default=1, help="batteries fill this many times as fast"
     )
     one.add_argument("--meter", type=float, default=10, help="seconds between readings")
@@ -78,6 +83,8 @@ def _run(arguments: argparse.Namespace) -> None:
         meter_seconds=arguments.meter,
         cars=arguments.cars,
     )
+    if arguments.card:
+        settings.cards = arguments.card
     chance = random.Random(arguments.seed)  # noqa: S311
     station = Station(arguments.identity, settings, VERSIONS[arguments.version], chance)
     asyncio.run(station.run(arguments.address, _secret("STATION_PASSWORD")))
@@ -98,6 +105,7 @@ def _load(arguments: argparse.Namespace) -> None:
                 f"{arguments.gateway}/ocpp/{arguments.organisation}",
                 stations,
                 list(VERSIONS.values()),
+                card=api.card,
                 per_second=arguments.per_second,
                 charging=arguments.charging,
                 seconds=arguments.seconds,

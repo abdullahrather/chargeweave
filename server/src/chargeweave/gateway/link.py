@@ -80,7 +80,11 @@ type NewLink = Callable[[ConnectedStation, ServerConnection], Link]
 
 
 def now() -> str:
-    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return format_time(datetime.now(UTC))
+
+
+def format_time(at: datetime) -> str:
+    return at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _heartbeat_id(message: str) -> str | None:

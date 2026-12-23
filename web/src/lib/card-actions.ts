@@ -1,0 +1,55 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { api } from "./api/client";
+import { localeOfForm, text, type FormState } from "./form-state";
+import { organisationPath } from "./organisations";
+import { send } from "./send";
+
+export async function addCard(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const values = { number: text(form, "number"), label: text(form, "label"), expires_at: text(form, "expires_at") };
+  const { refused } = await send(
+    lang,
+    organisationPath(lang, id, "cards"),
+    (headers) =>
+      api.POST("/organisations/{organisation_id}/cards", {
+        headers,
+        params: { path: { organisation_id: id } },
+        // The day chosen is the last one.
+        body: { ...values, blocked: false, expires_at: values.expires_at ? `${values.expires_at}T23:59:59Z` : null },
+      }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values: { label: values.label } };
+}
+
+export async function blockCard(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, back, path } = cardOf(form);
+  const body = { label: text(form, "label"), blocked: text(form, "blocked") === "yes", expires_at: text(form, "expires_at") || null };
+  const { refused } = await send(lang, back, (headers) =>
+    api.PUT("/organisations/{organisation_id}/cards/{card_id}", { headers, params: { path }, body }),
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true };
+}
+
+export async function deleteCard(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, back, path } = cardOf(form);
+  const { refused } = await send(lang, back, (headers) =>
+    api.DELETE("/organisations/{organisation_id}/cards/{card_id}", { headers, params: { path } }),
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true };
+}
+
+function cardOf(form: FormData) {
+  const lang = localeOfForm(form);
+  const path = { organisation_id: text(form, "organisation"), card_id: text(form, "card") };
+  return { lang, path, back: organisationPath(lang, path.organisation_id, "cards") };
+}

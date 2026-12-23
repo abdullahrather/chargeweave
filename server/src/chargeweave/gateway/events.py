@@ -77,6 +77,8 @@ class SessionReport:
     started: bool = False
     ended: bool = False
     stop_reason: str | None = None
+    # The card it was started with.
+    card_number: str | None = None
     readings: Sequence[Reading] = field(default=())
 
 

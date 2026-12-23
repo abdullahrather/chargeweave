@@ -36,6 +36,9 @@ BOOT_201 = {
     },
 }
 
+# Stands for the number a command gets.
+CARD = "THE-COMMAND"
+
 
 class Charger:
     """The station's end of a connection."""
@@ -106,6 +109,7 @@ def setup(api: Api, owner: Engine, database_url: str) -> Setup:
     base = f"/organisations/{api.organisation(token)}"
     site = api.post(f"{base}/sites", 201, token, name="Harbour", address="Kiel")["id"]
     station = api.post(f"{base}/sites/{site}/stations", 201, token, name="One", identity="CW-1")
+    api.post(f"{base}/cards", 201, token, number="04A1", label="Van 1")
     settings = Settings(database_url=PostgresDsn(database_url))
     return Setup(api, owner, token, base, station, settings)
 
@@ -634,7 +638,7 @@ async def start_session(charger: Charger, version: str) -> None:
         (
             "ocpp1.6",
             [
-                ("RemoteStartTransaction", {"idTag": "CHARGEWEAVE", "connectorId": 2}),
+                ("RemoteStartTransaction", {"idTag": CARD, "connectorId": 2}),
                 ("UnlockConnector", {"connectorId": 2}),
                 ("Reset", {"type": "Soft"}),
                 ("Reset", {"type": "Hard"}),
@@ -647,7 +651,7 @@ async def start_session(charger: Charger, version: str) -> None:
             [
                 (
                     "RequestStartTransaction",
-                    {"idToken": {"idToken": "CHARGEWEAVE", "type": "Central"}, "evseId": 2},
+                    {"idToken": {"idToken": CARD, "type": "Central"}, "evseId": 2},
                 ),
                 ("UnlockConnector", {"evseId": 2, "connectorId": 1}),
                 ("Reset", {"type": "OnIdle"}),
@@ -679,7 +683,12 @@ def test_commands_reach_the_station(
                 given = await tell(setup, **command)
                 got_action, got = await obey(charger, word)
                 got.pop("remoteStartId", None)
-                assert (got_action, got) == (action, payload)
+                # Each command to start has a number of its own in place of a card's.
+                number = given["id"].replace("-", "")[-20:].upper()
+                assert (got_action, json.dumps(got)) == (
+                    action,
+                    json.dumps(payload).replace(CARD, number),
+                )
                 assert await outcome(setup, given) == ("accepted", word)
 
     setup.run(scenario)

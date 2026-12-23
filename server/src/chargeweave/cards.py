@@ -1,0 +1,153 @@
+"""Cards that may charge at an organisation's stations."""
+
+from datetime import UTC, datetime
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from chargeweave.accounts import Line
+from chargeweave.models import Card
+from chargeweave.organisations import Name
+from chargeweave.problems import Problem, not_found, problems
+from chargeweave.tenancy import InOrganisation
+
+# What stations send when a card is held to them. OCPP doesn't care about upper and lower case.
+# 1.6 takes 20 characters, 2.0.1 36.
+CardNumber = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, to_upper=True, min_length=1, max_length=36, pattern=r"^[!-~]*$"
+    ),
+]
+
+
+class CardChange(BaseModel):
+    label: Name = Field(description="Whose it is, or what for.")
+    blocked: bool = False
+    expires_at: AwareDatetime | None = Field(None, description="Null if it doesn't.")
+
+
+class CardIn(CardChange):
+    number: CardNumber = Field(description="As the station reads it from the card.")
+
+
+class CardOut(BaseModel):
+    id: UUID
+    number: str
+    label: str
+    blocked: bool
+    expires_at: datetime | None
+    expired: bool
+    created_at: datetime
+
+
+router = APIRouter(prefix="/organisations/{organisation_id}/cards", tags=["Cards"])
+
+
+# A card's number is all it takes to copy it, so not everyone sees them.
+@router.get(
+    "",
+    operation_id="listCards",
+    summary="The cards that may charge, newest first (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def list_cards(
+    tenant: InOrganisation,
+    search: Annotated[Line, Query(description="Part of the label or the number.")] = "",
+    before: Annotated[
+        UUID | None, Query(description="The last card of the page before, for the next one.")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[CardOut]:
+    query = (
+        select(Card).where(Card.organisation_id == tenant.id).order_by(Card.id.desc()).limit(limit)
+    )
+    if search:
+        query = query.where(
+            or_(
+                Card.label.icontains(search, autoescape=True),
+                Card.number.contains(search.upper(), autoescape=True),
+            )
+        )
+    if before:
+        query = query.where(Card.id < before)
+    async with tenant.as_operator() as db:
+        return [_out(card) for card in await db.scalars(query)]
+
+
+@router.post(
+    "",
+    status_code=201,
+    operation_id="addCard",
+    summary="Add a card (owners and operators)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
+    async with tenant.as_operator() as db:
+        card = Card(organisation_id=tenant.id, **body.model_dump())
+        db.add(card)
+        tenant.record(db, "card.added", label=body.label)
+        try:
+            await db.flush()
+        except IntegrityError as error:
+            raise Problem(409, "card_known", "A card with this number is there already.") from error
+        return _out(card)
+
+
+@router.put(
+    "/{card_id}",
+    operation_id="changeCard",
+    summary="Change, block or unblock a card (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -> CardOut:
+    async with tenant.as_operator() as db:
+        card = await _card(db, tenant.id, card_id)
+        if card.blocked != body.blocked:
+            tenant.record(
+                db, "card.blocked" if body.blocked else "card.unblocked", label=body.label
+            )
+        if (card.label, card.expires_at) != (body.label, body.expires_at):
+            tenant.record(db, "card.changed", before=card.label, after=body.label)
+        card.label, card.blocked, card.expires_at = body.label, body.blocked, body.expires_at
+        return _out(card)
+
+
+@router.delete(
+    "/{card_id}",
+    status_code=204,
+    operation_id="deleteCard",
+    summary="Delete a card, and its label in past sessions (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def delete_card(tenant: InOrganisation, card_id: UUID) -> None:
+    async with tenant.as_operator() as db:
+        card = await _card(db, tenant.id, card_id)
+        tenant.record(db, "card.deleted", label=card.label)
+        await db.delete(card)
+
+
+def _out(card: Card) -> CardOut:
+    return CardOut(
+        id=card.id,
+        number=card.number,
+        label=card.label,
+        blocked=card.blocked,
+        expires_at=card.expires_at,
+        expired=card.expires_at is not None and card.expires_at <= datetime.now(UTC),
+        created_at=card.created_at,
+    )
+
+
+async def _card(db: AsyncSession, organisation_id: UUID, card_id: UUID) -> Card:
+    card = await db.scalar(
+        select(Card).where(Card.organisation_id == organisation_id, Card.id == card_id)
+    )
+    if card is None:
+        raise not_found()
+    return card

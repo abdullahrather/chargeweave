@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { duration, energy, percent, power } from "./units";
+import { day, duration, energy, percent, power } from "./units";
 
 const plain = (text: string) => text.replaceAll("\u00a0", " ");
 
@@ -16,4 +16,9 @@ it("writes how long something took", () => {
   expect(plain(duration("2027-01-01T10:00:00Z", "2027-01-01T10:59:40Z"))).toBe("1 h 0 min");
   // A charger's clock may be wrong.
   expect(plain(duration("2027-01-01T10:00:00Z", "2027-01-01T09:00:00Z"))).toBe("0 min");
+});
+
+it("writes a day", () => {
+  expect(day("en", "2027-01-01T23:59:59Z")).toBe("1 Jan 2027");
+  expect(day("de", "2027-01-01T23:59:59Z")).toBe("01.01.2027");
 });

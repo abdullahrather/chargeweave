@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getOrganisation } from "@/lib/organisations";
 import { localeOf } from "../../../locale";
-import { RenameForm } from "../../forms";
+import { RenameForm, UnknownCardsForm } from "../../forms";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/settings">;
 
@@ -17,9 +17,15 @@ export default async function SettingsPage({ params }: Props) {
   const organisation = await getOrganisation(lang, (await params).organisation);
   if (organisation.role !== "owner") notFound();
   return (
-    <section className="flex max-w-sm flex-col gap-4">
-      <h1 className="text-xl font-semibold tracking-tight">{t.settings.title}</h1>
-      <RenameForm t={t} lang={lang} organisation={organisation.id} name={organisation.name} />
-    </section>
+    <div className="flex max-w-sm flex-col gap-10">
+      <section className="flex flex-col gap-4">
+        <h1 className="text-xl font-semibold tracking-tight">{t.settings.title}</h1>
+        <RenameForm t={t} lang={lang} organisation={organisation.id} name={organisation.name} />
+      </section>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold tracking-tight">{t.cards.title}</h2>
+        <UnknownCardsForm t={t} lang={lang} organisation={organisation.id} accepted={organisation.accept_unknown_cards} />
+      </section>
+    </div>
   );
 }

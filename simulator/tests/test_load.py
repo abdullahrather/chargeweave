@@ -23,8 +23,11 @@ def test_stations_that_were_added_are_removed_when_adding_fails(
                     raise TimeoutError
                 here.add(number)
                 return {"id": number}
+            case "POST", "cards":
+                here.add("card")
+                return {"id": "card"}
             case "GET", _:
-                return [{"id": name} for name in here - {"site"}]
+                return [{"id": name} for name in here - {"site", "card"}]
             case "DELETE", name:
                 here.remove(name)
         return None

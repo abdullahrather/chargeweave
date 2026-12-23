@@ -99,6 +99,7 @@ class Organisation(Base):
     # Made by the server, which has to enter the organisation before it can save it.
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str]
+    accept_unknown_cards: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -154,6 +155,27 @@ class AuditEntry(Base):
     actor_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     action: Mapped[str]
     details: Mapped[dict[str, str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Card(Base):
+    """A card that may charge."""
+
+    __tablename__ = "cards"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "number"),
+        Index("cards_organisation_id_id_idx", "organisation_id", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    # In upper case.
+    number: Mapped[str]
+    label: Mapped[str]
+    blocked: Mapped[bool] = mapped_column(server_default=text("false"))
+    expires_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -284,6 +306,8 @@ class ChargingSession(Base):
     transaction_id: Mapped[str]
     # In OCPP 1.6 the server makes the id: the station's next number.
     number: Mapped[int | None]
+    # What it was started with: a card, or the number a command to start was given.
+    card_number: Mapped[str | None]
     # OCPP 2.0.1 may start before the car is plugged in.
     evse: Mapped[int | None]
     connector: Mapped[int | None]
@@ -334,6 +358,14 @@ class StationCommand(Base):
     __table_args__ = (
         _of_station(),
         Index("station_commands_organisation_id_station_id_idx", "organisation_id", "station_id"),
+        Index("station_commands_asked_by_idx", "asked_by"),
+        Index(
+            "station_commands_card_number_idx",
+            "station_id",
+            "card_number",
+            unique=True,
+            postgresql_where=text("card_number IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -342,4 +374,7 @@ class StationCommand(Base):
     command: Mapped[dict[str, Any]] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(server_default="waiting")
     answer: Mapped[str | None]
+    asked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # A command to start stands in for a card, with a number of its own.
+    card_number: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

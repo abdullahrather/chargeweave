@@ -32,7 +32,13 @@ class Recorder:
         self._station_id = station_id
 
     async def start_numbered(
-        self, evse: int, connector: int, at: datetime, meter_wh: Decimal, number: int | None = None
+        self,
+        evse: int,
+        connector: int,
+        at: datetime,
+        meter_wh: Decimal,
+        card_number: str,
+        number: int | None = None,
     ) -> int:
         """A session in OCPP 1.6, where the server gives it a number.
 
@@ -67,6 +73,7 @@ class Recorder:
                 evse=evse,
                 connector=connector,
                 started=True,
+                card_number=card_number,
                 readings=[Reading(at, meter_wh, moment="begin")],
             ),
             number,
@@ -236,6 +243,9 @@ def _merge(session: ChargingSession, report: SessionReport) -> None:
         session.started_at, session.start_reported = min(known, report.at), True
     elif not session.start_reported:
         session.started_at = min(session.started_at, report.at)
+    # The card that stops a session may be another one of the same driver.
+    if report.card_number is not None and not report.ended:
+        session.card_number = report.card_number.upper()
     if report.evse is not None:
         session.evse = report.evse
     if report.connector is not None:

@@ -89,6 +89,44 @@ def test_a_session_in_2_0_1() -> None:
     play(Talk201, scenario)
 
 
+@pytest.mark.parametrize("version", [Talk16, Talk201])
+def test_a_refused_card_doesnt_charge(version: type[Talk]) -> None:
+    info = "idTagInfo" if version is Talk16 else "idTokenInfo"
+
+    async def scenario(server: Server, station: Station) -> None:
+        server.answers["Authorize"] = [
+            {info: {"status": "Blocked"}},
+            {info: {"status": "Accepted"}},
+        ]
+        station.plug_in(1, car())
+        assert not await station.hold_card(1, "04A1")
+        assert station.points[0].session is None
+        assert await station.hold_card(1, "04B2")
+        assert station.points[0].session
+
+    play(version, scenario)
+
+
+@pytest.mark.parametrize("version", [Talk16, Talk201])
+def test_a_session_the_server_refuses_ends(version: type[Talk]) -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        invalid = {"status": "Invalid"}
+        server.answers["StartTransaction"] = [{"transactionId": 8, "idTagInfo": invalid}]
+        server.answers["TransactionEvent"].insert(0, {"idTokenInfo": invalid})
+        station.plug_in(1, car())
+        station.start(1, "04A1")
+        if version is Talk16:
+            stop = await server.heard("StopTransaction")
+            assert (stop["transactionId"], stop["reason"]) == (8, "DeAuthorized")
+        else:
+            end = await server.heard("TransactionEvent", lambda m: m["eventType"] == "Ended")
+            assert end["transactionInfo"]["stoppedReason"] == "DeAuthorized"
+            assert end["triggerReason"] == "Deauthorized"
+        assert station.points[0].session is None
+
+    play(version, scenario)
+
+
 def test_nothing_is_lost_when_the_connection_breaks(monkeypatch: pytest.MonkeyPatch) -> None:
     async def scenario(server: Server, station: Station) -> None:
         station.plug_in(1, car())
