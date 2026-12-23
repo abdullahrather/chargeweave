@@ -6,10 +6,14 @@ import contextlib
 import logging
 import os
 import random
+import signal
 import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from chargeweave_simulator.api import Api
 from chargeweave_simulator.check import check
+from chargeweave_simulator.city import SCENARIO, live, read
 from chargeweave_simulator.load import load
 from chargeweave_simulator.station import Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
@@ -78,6 +82,27 @@ def _parser() -> argparse.ArgumentParser:
     many.add_argument("--heartbeat", type=float, help="seconds, in place of the server's")
     many.add_argument("--meter", type=float, default=60, help="seconds between readings")
     many.add_argument("--seconds", type=float, default=120, help="to measure (%(default)s)")
+
+    town = commands.add_parser(
+        "city",
+        help="run a whole city of stations at real speed",
+        description="Adds the sites, stations and cards of a scenario to an organisation, or finds "
+        "them there again, and lets cars come and go as they would at this time of the day, until "
+        "Ctrl+C. Signs in like load does.",
+    )
+    town.set_defaults(do=_city)
+    _add_server(town)
+    town.add_argument("--scenario", type=Path, default=SCENARIO, help="a file (%(default)s)")
+    town.add_argument("--size", type=int, default=1, help="this many times as many sites")
+    town.add_argument(
+        "--at",
+        type=datetime.fromisoformat,
+        help="as if it were this time there, such as 2027-01-08T17:30; the server is told the "
+        "real time",
+    )
+    town.add_argument("--per-second", type=float, default=100, help="connect (%(default)s)")
+    town.add_argument("--meter", type=float, default=60, help="seconds between readings")
+    town.add_argument("--remove", action="store_true", help="take the city away again, and exit")
 
     test = commands.add_parser(
         "check",
@@ -151,6 +176,42 @@ def _load(arguments: argparse.Namespace) -> None:
         print(report)
     finally:
         api.remove()
+
+
+def _city(arguments: argparse.Namespace) -> None:
+    logging.getLogger("chargeweave_simulator").setLevel(logging.ERROR)
+    try:
+        city = read(arguments.scenario)
+    except ValueError as error:
+        sys.exit(str(error))
+    sites = city.sites(arguments.size)
+    api = _sign_in(arguments)
+    if arguments.remove:
+        api.clear(city, sites)
+        return
+    shift = timedelta()
+    if arguments.at:
+        shift = arguments.at.replace(tzinfo=city.timezone) - datetime.now(UTC)
+    added = api.settle(city, sites)
+
+    async def run() -> None:
+        until = asyncio.Event()
+        for signal_number in (signal.SIGINT, signal.SIGTERM):
+            asyncio.get_running_loop().add_signal_handler(signal_number, until.set)
+        print(f"{len(added)} stations at {len(sites)} sites. Ctrl+C ends it.", flush=True)
+        await live(
+            f"{arguments.gateway}/ocpp/{arguments.organisation}",
+            city,
+            sites,
+            added,
+            list(VERSIONS.values()),
+            until=until,
+            shift=shift,
+            per_second=arguments.per_second,
+            meter_seconds=arguments.meter,
+        )
+
+    asyncio.run(run())
 
 
 def _check(arguments: argparse.Namespace) -> None:

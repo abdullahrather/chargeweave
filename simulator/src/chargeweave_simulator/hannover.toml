@@ -1,0 +1,67 @@
+# A made-up network in and around Hannover: 100 charging stations at 33 sites.
+
+# What stations and cards are called: HAN-1-1-1 is the first station at the first site of the
+# first place, HAN-CARD-1 the first card.
+prefix = "HAN"
+# Another number is another city: other cars, at other times, and sites at other positions.
+seed = 1
+timezone = "Europe/Berlin"
+# Degrees Celsius. In the cold, fast charging takes longer.
+outside_c = 6
+# How many cards there are.
+drivers = 400
+
+[[place]]
+name = "Lindenhof"
+# One of home, work, shop, motorway and depot. It says who comes, when, for how long, and how
+# much power the stations have.
+kind = "home"
+address = "Hannover"
+latitude = 52.375
+longitude = 9.735
+# The sites are scattered around the position.
+within_km = 6
+sites = 16
+# At each site. Each has two charging points, unless it says otherwise.
+stations = 2
+
+[[place]]
+name = "Office park"
+kind = "work"
+address = "Hannover"
+latitude = 52.39
+longitude = 9.77
+within_km = 8
+sites = 5
+stations = 4
+
+[[place]]
+name = "Market"
+kind = "shop"
+address = "Hannover"
+latitude = 52.375
+longitude = 9.735
+within_km = 9
+sites = 8
+stations = 2
+
+[[place]]
+name = "Rest area"
+kind = "motorway"
+address = "On the A2"
+latitude = 52.425
+longitude = 9.72
+within_km = 14
+sites = 2
+stations = 6
+
+[[place]]
+name = "Van depot"
+kind = "depot"
+address = "Hannover"
+latitude = 52.42
+longitude = 9.66
+within_km = 5
+sites = 2
+stations = 10
+points = 1

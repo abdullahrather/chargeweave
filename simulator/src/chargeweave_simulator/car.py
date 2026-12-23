@@ -35,13 +35,14 @@ class Model:
     curve: Line
 
 
-MODELS = [
+VAN = Model("Ox Van 75", 75e3, 11e3, ((0, 80e3), (10, 100e3), (60, 90e3), (80, 45e3), (100, 5e3)))
+MODELS = (
     Model("Finch 40", 40e3, 7.4e3, ((0, 40e3), (10, 48e3), (50, 46e3), (80, 25e3), (100, 3e3))),
     Model("Heron 58", 58e3, 11e3, ((0, 90e3), (8, 125e3), (35, 110e3), (80, 48e3), (100, 4e3))),
     Model("Heron 77", 77e3, 11e3, ((0, 110e3), (8, 170e3), (35, 150e3), (80, 62e3), (100, 5e3))),
     Model("Falcon 93", 93e3, 22e3, ((0, 180e3), (8, 260e3), (50, 235e3), (80, 90e3), (100, 6e3))),
-    Model("Ox Van 75", 75e3, 11e3, ((0, 80e3), (10, 100e3), (60, 90e3), (80, 45e3), (100, 5e3))),
-]
+    VAN,
+)
 
 
 @dataclass
@@ -59,7 +60,7 @@ class Car:
         """What the car takes from the station."""
         if self.is_done:
             return 0
-        battery = _at(self.model.curve, self.soc) * _at(BY_TEMPERATURE, self.battery_c)
+        battery = height(self.model.curve, self.soc) * height(BY_TEMPERATURE, self.battery_c)
         if dc:
             return min(offered_w, battery)
         return min(offered_w, self.model.ac_w, battery / CONVERTED)
@@ -88,7 +89,7 @@ class Car:
         return given
 
 
-def _at(line: Line, x: float) -> float:
+def height(line: Line, x: float) -> float:
     """The height of the line there. It goes on level at both ends."""
     if x <= line[0][0]:
         return line[0][1]
