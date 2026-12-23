@@ -1,0 +1,31 @@
+# Local development: `docker compose up -d`, then the API answers on http://localhost:8400.
+
+services:
+  server:
+    build: server
+    environment:
+      DATABASE_URL: postgres://chargeweave:chargeweave@postgres:5432/chargeweave
+    ports:
+      - '127.0.0.1:8400:8400'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: chargeweave
+      POSTGRES_USER: chargeweave
+      POSTGRES_PASSWORD: chargeweave
+    volumes:
+      - postgres:/var/lib/postgresql
+    ports:
+      - '127.0.0.1:5436:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chargeweave']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  postgres:
