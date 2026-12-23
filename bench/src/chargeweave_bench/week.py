@@ -6,13 +6,13 @@ Cars and buildings are the simulator's. What the cars may take is worked out by 
 import math
 import random
 from collections.abc import Callable, Hashable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 
 from chargeweave.balancing import needs
 from chargeweave.optimising import Stay, optimise
-from chargeweave.sharing import LEAST, Circuit, Load, Phase, overloaded, share
+from chargeweave.sharing import LEAST, Circuit, Load, Phase, carried, overloaded, share
 from chargeweave.sharing import Car as Sharer
 from chargeweave_simulator.building import taken
 from chargeweave_simulator.car import CONVERTED, STORED, VOLTS, Car
@@ -161,8 +161,31 @@ def optimised(moment: Moment) -> dict[Place, int]:
         for id, guest in moment.guests.items()
     }
     circuits: dict[Hashable, Circuit] = {"main": Circuit(moment.limit)}
-    plan = optimise(circuits, [moment.building] + [[later]] * (AHEAD - 1), stays, prices)
+    building = [moment.building, *[[later]] * (AHEAD - 1)]
+    plan = optimise(circuits, building, stays, prices)
+    _check(circuits, building, stays, plan)
     return {id: round(amps[0]) for id, amps in plan.items()}
+
+
+def _check(
+    circuits: Mapping[Hashable, Circuit],
+    building: Sequence[Sequence[Load]],
+    stays: Mapping[Place, Stay],
+    plan: Mapping[Place, Sequence[float]],
+) -> None:
+    """No plan may be above a limit, now or later. It shares no code with the optimiser."""
+    for number, others in enumerate(building):
+        # In thousandths of an amp, because loads are whole numbers.
+        loads = [replace(load, amps=load.amps * 1000) for load in others]
+        loads += [
+            Load(stay.circuit, stay.phases, round(plan[id][number] * 1000))
+            for id, stay in stays.items()
+        ]
+        for (circuit, phase), amps in carried(circuits, loads).items():
+            if amps > circuits[circuit].amps * 1000 + len(stays):
+                raise ArithmeticError(
+                    f"{amps / 1000} A planned on {phase}, {number} quarters ahead"
+                )
 
 
 RULES: dict[str, Rule] = {

@@ -121,6 +121,7 @@ def _places(circuits: Mapping[Any, Circuit], what: Stay | Load) -> list[tuple[Ha
     places: list[tuple[Hashable, Phase]] = []
     circuit: Hashable | None = what.circuit
     while circuit is not None:
-        places += [(circuit, phase) for phase in what.phases]
+        # In the same order every time, or equally good plans would be picked by chance.
+        places += [(circuit, phase) for phase in sorted(what.phases)]
         circuit = circuits[circuit].parent
     return places

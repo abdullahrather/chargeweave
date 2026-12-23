@@ -70,6 +70,27 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest
 
+  # Compares the optimiser with simpler rules. Here only its tests, not the whole weeks.
+  bench:
+    name: Bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: bench
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: true
+          cache-dependency-glob: bench/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run pytest
+
   # The documented way to run it, with a browser going through the website.
   compose:
     name: Compose

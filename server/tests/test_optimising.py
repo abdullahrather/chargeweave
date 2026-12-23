@@ -1,5 +1,7 @@
 """When cars should charge. The first cases are small enough to work out by hand."""
 
+import subprocess
+import sys
 from collections.abc import Hashable
 
 import pytest
@@ -101,6 +103,27 @@ stays_of = st.builds(
     st.floats(0, 60),
     st.floats(0.1, 5),
 )
+
+
+def test_the_plan_is_the_same_in_every_process() -> None:
+    # Sets of texts have another order in each, and there are many plans that cost the same.
+    code = """
+from chargeweave.optimising import Stay, optimise
+from chargeweave.sharing import Circuit
+wires = [{"L1", "L2", "L3"}, {"L2", "L3"}, {"L1"}, {"L1", "L3"}, {"L2"}, {"L3"}]
+cars = {id: Stay("main", frozenset(on), 16, 9, 4) for id, on in enumerate(wires * 2)}
+print(optimise({"main": Circuit(40)}, [], cars, [0.3, 0.2, 0.2, 0.3] * 4))
+"""
+    plans = {
+        subprocess.run(  # noqa: S603  # our own code
+            [sys.executable, "-c", code],
+            env={"PYTHONHASHSEED": str(seed)},
+            check=True,
+            capture_output=True,
+        ).stdout
+        for seed in range(4)
+    }
+    assert len(plans) == 1
 
 
 @settings(max_examples=150, deadline=None)

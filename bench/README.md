@@ -1,0 +1,61 @@
+# Is the optimiser worth it?
+
+Electricity costs something else every quarter of an hour. The optimiser works out when each car at a site should charge, so that it costs little and everyone leaves with enough. This compares it with simpler rules on simulated cars and real prices.
+
+In four weeks that nothing was tuned on, a kWh cost **26.7 % less** at the exchange than when all cars charge at once and share what there is. Most of that comes from waiting for cheap hours at all: a simple rule already saves 24.1 %. The optimiser isn't part of the server's load management yet.
+
+## Results
+
+2,998 cars at homes, offices and depots, in one week each of January, April, July and October 2026:
+
+| Rule | Price of a kWh | Compared with equal shares | Cars that left short |
+|---|---|---|---|
+| Equal shares: everyone at once, as load management does today | 12.22 ct | | 207 |
+| Cheapest quarters first, ready 90 minutes early | 9.27 ct | −24.1 % | 186 |
+| **Optimiser, ready 45 minutes early** | **8.96 ct** | **−26.7 %** | **192** |
+| Cheapest quarters first, without a reserve | 8.56 ct | −30.0 % | 1,153 |
+
+- **The last rule is the cheapest, and no good:** more than a third of the cars leave without what they wanted.
+- **The exchange price is only a part of the bill.** With 15 ct per kWh on top for the grid, taxes and everything else, the optimiser saves 12.0 % and the simple rule 10.8 %.
+- **No limit was exceeded,** neither by what cars were told to take nor by any plan for the hours ahead. Code that the optimiser doesn't share checks that.
+
+| Optimiser compared with equal shares | Cars | Price of a kWh | Left short, equal shares | Left short, optimiser |
+|---|---|---|---|---|
+| Homes | 1,702 | −21.3 % | 199 | 159 |
+| Offices | 900 | −41.8 % | 8 | 30 |
+| Depots | 396 | −22.3 % | 0 | 3 |
+
+At offices and depots a few more cars leave short than with equal shares, but they lack less: 28 kWh together instead of 81. At homes fewer do.
+
+## How it is measured
+
+- **Prices:** German day-ahead prices for every quarter of an hour, from the Bundesnetzagentur. The rules only know what was published at that moment: tomorrow's from 13:00 on. For later quarters they expect the mean of the seven days before.
+- **Cars and buildings** are those of the [simulator](../simulator/README.md#a-whole-city), at the 16 homes, 5 offices and 2 depots of its city, with their limits. Cars charge slower as they get full.
+- **Drivers** say how much they need and when they leave, and are up to half an hour wrong about that, either way.
+- **Every rule only proposes.** What the cars get is decided by the server's load management every five minutes, the same code as in operation.
+- **A car leaves short** if it lacks more than 0.5 kWh of what it wanted.
+- **The reserve** was found on four other weeks with other cars. For both rules it is the shortest, in steps of 15 minutes, with which no more cars left short than with equal shares. On those weeks the optimiser saved 16.4 %, the simple rule 15.2 %.
+
+What counts as success was written down before the first run: at least 10 % cheaper than equal shares, cheaper than the simple rule, no more cars short, and no limit exceeded. One thing was added after tuning, before the four weeks were looked at: that the simple rule gets a reserve too. Without one it was cheaper than the optimiser on the tuning weeks as well, by leaving 1,264 of 2,880 cars short.
+
+## What it doesn't show
+
+- **Nothing was measured at real stations.** Cars, drivers and buildings are simulated, and real drivers may be wrong by more than half an hour, or say nothing.
+- **Four weeks aren't a year,** and other years have other prices. The saving was between 18.8 % in January and 47.9 % in April.
+- **The exchange price is what a supplier pays,** not what a site pays. It matters to those whose contract follows it.
+- **Shops and fast chargers are left out.** Nobody there has time to wait.
+- **There is no solar power and no battery** in it yet.
+
+## Run it
+
+```sh
+cd bench
+uv run chargeweave-bench            # the weeks for tuning, about a minute and a half on 24 cores
+uv run chargeweave-bench --judge    # the four weeks above
+```
+
+The same version gives the same numbers every time.
+
+## Sources and licence
+
+Prices in `src/chargeweave_bench/data/prices.csv`: [Bundesnetzagentur | SMARD.de](https://www.smard.de), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), only the weeks that are compared. `uv run python -m chargeweave_bench.prices` fetches them again. The code is under [AGPL-3.0](../LICENSE), like the server.
