@@ -8,11 +8,11 @@ const onDark = await readFile(file("brand/logo-on-dark.svg"), "utf8");
 
 const browser = await chromium.launch();
 
-async function draw(width, height, body) {
+async function draw(width, height, body, fonts = 0) {
   const page = await browser.newPage({ viewport: { width, height } });
   await page.setContent(`<style>*{margin:0;box-sizing:border-box}body{display:grid;place-items:center;height:100vh}</style>${body}`, { waitUntil: "networkidle" });
-  const fonts = await page.evaluate(async () => [...(await document.fonts.ready)].map((font) => font.status));
-  if (body.includes("fonts.googleapis.com") && !fonts.includes("loaded")) throw new Error("The font didn't load");
+  const loaded = await page.evaluate(async () => [...(await document.fonts.ready)].filter((font) => font.status === "loaded").length);
+  if (loaded < fonts) throw new Error("The font didn't load");
   const image = await page.screenshot({ omitBackground: true });
   await page.close();
   return image;
@@ -55,6 +55,7 @@ await writeFile(
     `<link href="https://fonts.googleapis.com/css2?family=Geist:wght@600&display=block" rel="stylesheet">
     <style>body{background:#0B1020;color:#fff;font:600 116px Geist;letter-spacing:-.045em}div{display:flex;align-items:center;gap:40px}</style>
     <div>${sized(onDark, 190)}Chargeweave</div>`,
+    1,
   ),
 );
 await writeFile(file("web/src/app/opengraph-image.alt.txt"), "Chargeweave");
