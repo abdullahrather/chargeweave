@@ -132,8 +132,11 @@ class Link201(Link, ChargePoint):
         offline: bool = False,
         **_: Any,
     ) -> call_result.TransactionEvent:
-        ended = event_type == "Ended"
+        started, ended = event_type == "Started", event_type == "Ended"
         read = readings(meter_value or [])
+        # Saying which reading is the first or the last is optional.
+        if started and read and not any(reading.moment == "begin" for reading in read):
+            read[0] = replace(read[0], moment="begin")
         if ended and read and not any(reading.moment == "end" for reading in read):
             read[-1] = replace(read[-1], moment="end")
         await self.station.apply(
@@ -145,7 +148,7 @@ class Link201(Link, ChargePoint):
                 sequence=seq_no,
                 offline=offline,
                 status=CHARGING_STATES.get(transaction_info.get("charging_state", "")),
-                started=event_type == "Started",
+                started=started,
                 ended=ended,
                 # OCPP leaves the reason out when the driver stopped it at the station.
                 stop_reason=transaction_info.get("stopped_reason", "Local") if ended else None,

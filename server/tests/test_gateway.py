@@ -481,6 +481,29 @@ def test_a_stop_of_an_unknown_session_is_acknowledged(setup: Setup) -> None:
     setup.run(scenario)
 
 
+def test_the_meter_at_the_start_counts_when_the_clock_is_set_back_in_2_0_1(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect("ocpp2.0.1") as socket:
+            charger = Charger(socket)
+            reports = [("Started", 30, 1000), ("Updated", 10, 1400), ("Ended", 15, 1900)]
+            for number, (kind, minute, wh) in enumerate(reports):
+                at = f"2026-12-23T10:{minute}:00Z"
+                event = {
+                    "eventType": kind,
+                    "timestamp": at,
+                    "triggerReason": "MeterValuePeriodic",
+                    "seqNo": number,
+                    "transactionInfo": {"transactionId": "tx-1"},
+                    "evse": {"id": 1, "connectorId": 1},
+                    "meterValue": [{"timestamp": at, "sampledValue": [{"value": wh}]}],
+                }
+                await charger.call("TransactionEvent", event)
+
+    setup.run(scenario)
+    [session] = asyncio.run(sessions(setup))
+    assert session["energy_wh"] == 900
+
+
 def test_a_charging_session_in_2_0_1(setup: Setup) -> None:
     async def scenario() -> None:
         async with setup.connect("ocpp2.0.1") as socket:
