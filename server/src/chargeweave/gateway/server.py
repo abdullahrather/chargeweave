@@ -146,6 +146,7 @@ async def _let_in(
             station = await sign_in(sessions, journal, organisation_id, identity, credentials[1])
         except UNREACHABLE:
             log.exception("database unreachable, a station has to wait")
+            arrivals.settled(connection)
             return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "Try again later\n")
     if station is None:
         arrivals.settled(connection)

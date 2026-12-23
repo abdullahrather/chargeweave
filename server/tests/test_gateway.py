@@ -15,6 +15,7 @@ from websockets.headers import build_authorization_basic
 
 from chargeweave.background import clean_up
 from chargeweave.config import Settings
+from chargeweave.gateway import server
 from chargeweave.gateway.server import Arrivals, gateway, port_of
 
 from .conftest import Api
@@ -161,6 +162,26 @@ def test_only_so_many_connect_at_once(setup: Setup, monkeypatch: pytest.MonkeyPa
             await Charger(socket).call("BootNotification", BOOT_16)
             async with setup.connect():
                 pass
+
+    setup.run(scenario)
+
+
+def test_a_missing_database_does_not_use_up_the_places(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Arrivals, "MOST", 1)
+
+    async def unreachable(*_: Any) -> None:
+        raise TimeoutError
+
+    async def scenario() -> None:
+        with monkeypatch.context() as away:
+            away.setattr(server, "sign_in", unreachable)
+            with pytest.raises(InvalidStatus) as refused:
+                await setup.connect()
+        assert refused.value.response.status_code == 503
+        async with setup.connect():
+            pass
 
     setup.run(scenario)
 
