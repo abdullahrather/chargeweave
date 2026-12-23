@@ -32,7 +32,7 @@ class Recorder:
         self._station_id = station_id
 
     async def start_numbered(
-        self, evse: int, connector: int, at: datetime, meter_wh: Decimal
+        self, evse: int, connector: int, at: datetime, meter_wh: Decimal, number: int | None = None
     ) -> int:
         """A session in OCPP 1.6, where the server gives it a number.
 
@@ -53,12 +53,13 @@ class Recorder:
         )
         if known is not None:
             return known
-        last = await self._db.scalar(
-            select(func.max(ChargingSession.number)).where(
-                ChargingSession.station_id == self._station_id
+        if number is None:
+            last = await self._db.scalar(
+                select(func.max(ChargingSession.number)).where(
+                    ChargingSession.station_id == self._station_id
+                )
             )
-        )
-        number = (last or 0) + 1
+            number = (last or 0) + 1
         await self._record(
             SessionReport(
                 str(number),
