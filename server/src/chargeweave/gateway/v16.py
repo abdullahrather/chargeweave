@@ -125,7 +125,10 @@ class Link16(Link, ChargePoint):
                 may_be_first=False,
                 ended=True,
                 stop_reason=reason,
-                readings=[*readings(transaction_data or []), Reading(at, Decimal(meter_stop))],
+                readings=[
+                    *readings(transaction_data or []),
+                    Reading(at, Decimal(meter_stop), moment="end"),
+                ],
             )
         )
         return call_result.StopTransaction(id_tag_info=ACCEPTED)

@@ -68,8 +68,13 @@ class SessionReport:
     connector: int | None = None
     # In OCPP 1.6 the server knows every session, because it numbers them.
     may_be_first: bool = True
+    # Its place among the session's reports, from OCPP 2.0.1 on.
+    sequence: int | None = None
+    # The station kept it while it had no connection, so it is about the past.
+    offline: bool = False
     # What the car is doing, where the message says so.
     status: Status | None = None
+    started: bool = False
     ended: bool = False
     stop_reason: str | None = None
     readings: Sequence[Reading] = field(default=())

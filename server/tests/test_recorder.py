@@ -1,0 +1,231 @@
+"""Sessions come out the same, however their reports arrive."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from random import Random
+from typing import Any, Literal
+from uuid import UUID
+
+import pytest
+from sqlalchemy import Engine, text
+
+from chargeweave.database import Sessions
+from chargeweave.gateway.events import SessionReport
+from chargeweave.gateway.meter import Reading
+from chargeweave.gateway.recorder import Recorder
+from chargeweave.tenancy import enter
+
+from .conftest import Api
+
+TEN = datetime(2026, 12, 23, 10, tzinfo=UTC)
+
+
+def at(minute: float) -> datetime:
+    return TEN + timedelta(minutes=minute)
+
+
+@dataclass
+class Bench:
+    api: Api
+    owner: Engine
+    token: str
+    organisation: str
+    station: str
+
+    def record(self, work: Callable[[Recorder], Awaitable[None]]) -> None:
+        async def main(sessions: Sessions) -> None:
+            async with sessions.begin() as db:
+                await enter(db, UUID(self.organisation))
+                await work(Recorder(db, UUID(self.organisation), UUID(self.station)))
+
+        self.api.in_server(main)
+
+    def report(self, *reports: SessionReport) -> None:
+        async def work(recorder: Recorder) -> None:
+            for report in reports:
+                await recorder.report(report)
+
+        self.record(work)
+
+    def sessions(self) -> list[dict[str, Any]]:
+        """Newest first."""
+        path = f"/organisations/{self.organisation}/charging-sessions"
+        status, answer = self.api.call("GET", path, token=self.token)
+        assert status == 200
+        return list(answer)
+
+    def readings(self, session_id: str) -> list[Any]:
+        with self.owner.connect() as db:
+            rows = db.execute(
+                text(
+                    "SELECT at, energy_wh, power_w, soc FROM meter_readings"
+                    " WHERE session_id = :id ORDER BY at"
+                ),
+                {"id": session_id},
+            )
+            return [tuple(row) for row in rows]
+
+
+@pytest.fixture
+def bench(api: Api, owner: Engine) -> Bench:
+    token = api.account("mira@example.com")
+    organisation = api.organisation(token)
+    base = f"/organisations/{organisation}"
+    site = api.post(f"{base}/sites", 201, token, name="Harbour", address="Kiel")["id"]
+    station = api.post(f"{base}/sites/{site}/stations", 201, token, name="One", identity="CW-1")
+    return Bench(api, owner, token, organisation, station["id"])
+
+
+def whole_session(name: str, random: Random) -> list[SessionReport]:
+    """Everything a station says about one session, in order. Its clock may be wrong."""
+    register = Decimal(random.randrange(1_000_000))
+    reports = []
+    last = random.randrange(3, 12)
+    for number in range(last + 1):
+        # Now and then the clock is set, forwards or back.
+        when = at(number * 5 + random.choice([0, 0, 0, -37, 90]))
+        moment: Literal["begin", "end"] | None = (
+            "begin" if number == 0 else "end" if number == last else None
+        )
+        reading = Reading(
+            when,
+            register,
+            power_w=random.choice([None, Decimal(11000), Decimal(7400)]),
+            soc=random.choice([None, Decimal(number * 5)]),
+            moment=moment,
+        )
+        reports.append(
+            SessionReport(
+                name,
+                when,
+                evse=1 if number else None,
+                connector=1 if number else None,
+                sequence=number,
+                offline=random.random() < 0.3,
+                started=number == 0,
+                ended=number == last,
+                stop_reason="EVDisconnected" if number == last else None,
+                readings=[reading],
+            )
+        )
+        register += random.randrange(1000)
+    return reports
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_the_order_of_reports_and_repeats_change_nothing(bench: Bench, seed: int) -> None:
+    random = Random(seed)  # noqa: S311  # repeatable, no secret
+    reports = whole_session("in-order", random)
+    first, last = reports[0].readings[0].energy_wh, reports[-1].readings[0].energy_wh
+    assert first is not None
+    assert last is not None
+    jumbled = [replace(report, transaction_id="jumbled") for report in reports]
+    jumbled += random.sample(jumbled, 3)
+    random.shuffle(jumbled)
+
+    bench.report(*reports)
+    bench.report(*jumbled)
+
+    two, one = bench.sessions()
+    assert one["energy_wh"] == float(last - first)
+    assert one["started_at"] == reports[0].at.strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert (one["ended_at"] is None, one["stop_reason"]) == (False, "EVDisconnected")
+    assert one["doubt"] is None
+    assert two | {"id": ""} == one | {"id": ""}
+    assert bench.readings(two["id"]) == bench.readings(one["id"])
+
+
+def test_a_missing_report_is_noticed_until_it_arrives(bench: Bench) -> None:
+    start, second, *rest = whole_session("tx", Random(1))  # noqa: S311
+    bench.report(second, *rest)
+    assert bench.sessions()[0]["doubt"] == "reports_missing"
+    bench.report(start)
+    assert bench.sessions()[0]["doubt"] is None
+
+    start, second, *rest = whole_session("gap", Random(2))  # noqa: S311
+    bench.report(start, *rest)
+    assert bench.sessions()[0]["doubt"] == "reports_missing"
+    bench.report(second)
+    assert bench.sessions()[0]["doubt"] is None
+
+
+def test_the_next_car_ends_a_session_whose_end_never_came(bench: Bench) -> None:
+    async def two_cars(recorder: Recorder) -> None:
+        # The second start has an earlier time: the station lost its clock when it lost power.
+        assert await recorder.start_numbered(1, 1, at(0), Decimal(100)) == 1
+        await recorder.report(
+            SessionReport(
+                "1",
+                at(10),
+                may_be_first=False,
+                readings=[Reading(at(10), Decimal(900), Decimal(11000))],
+            )
+        )
+        assert await recorder.start_numbered(1, 1, at(-500), Decimal(1200)) == 2
+        # Another charging point has nothing to do with it.
+        assert await recorder.start_numbered(2, 1, at(1), Decimal(50)) == 3
+
+    bench.record(two_cars)
+    other, new, old = bench.sessions()
+    assert (old["doubt"], old["ended_at"], old["power_w"]) == (
+        "end_unknown",
+        "2026-12-23T10:10:00Z",
+        None,
+    )
+    assert (new["ended_at"], new["doubt"], other["ended_at"]) == (None, None, None)
+    path = f"/organisations/{bench.organisation}/charging-sessions?ongoing=true"
+    assert bench.api.call("GET", path, token=bench.token)[1] == [other, new]
+
+    # It comes after all.
+    bench.report(
+        SessionReport(
+            "1",
+            at(12),
+            may_be_first=False,
+            ended=True,
+            stop_reason="PowerLoss",
+            readings=[Reading(at(12), Decimal(1100), moment="end")],
+        )
+    )
+    old = bench.sessions()[2]
+    assert (old["doubt"], old["ended_at"], old["energy_wh"], old["stop_reason"]) == (
+        None,
+        "2026-12-23T10:12:00Z",
+        1000,
+        "PowerLoss",
+    )
+
+
+def test_a_connector_shows_the_present(bench: Bench) -> None:
+    def shown() -> str:
+        with bench.owner.connect() as db:
+            return str(db.scalar(text("SELECT status FROM connectors")))
+
+    with bench.owner.begin() as db:
+        db.execute(
+            text(
+                "INSERT INTO connectors (organisation_id, station_id, evse, connector, status)"
+                " VALUES (:organisation, :station, 1, 1, 'available')"
+            ),
+            {"organisation": bench.organisation, "station": bench.station},
+        )
+    # While the station had no connection a car came and went.
+    past = SessionReport(
+        "past", at(0), evse=1, sequence=0, started=True, offline=True, status="charging"
+    )
+    bench.report(past)
+    assert shown() == "available"
+
+    now = SessionReport("now", at(9), evse=1, sequence=1, status="suspended_by_car")
+    bench.report(now)
+    assert shown() == "suspended_by_car"
+    # What was said before, and the end of the session before, don't change it any more.
+    bench.report(
+        replace(now, sequence=0, started=True, status="charging"),
+        SessionReport("past", at(5), evse=1, sequence=1, ended=True),
+    )
+    assert shown() == "suspended_by_car"
+    bench.report(SessionReport("now", at(20), evse=1, sequence=2, ended=True))
+    assert shown() == "finishing"

@@ -18,7 +18,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, Range
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -262,7 +262,13 @@ class ChargingSession(Base):
     __table_args__ = (
         _of_station(),
         UniqueConstraint("station_id", "transaction_id"),
-        Index("charging_sessions_organisation_id_id_idx", "organisation_id", "id"),
+        UniqueConstraint("organisation_id", "id"),
+        Index(
+            "charging_sessions_not_ended_idx",
+            "station_id",
+            "evse",
+            postgresql_where=text("ended_at IS NULL"),
+        ),
         Index(
             "charging_sessions_organisation_id_station_id_id_idx",
             "organisation_id",
@@ -290,6 +296,35 @@ class ChargingSession(Base):
     power_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
     measured_at: Mapped[datetime | None]
+    # Whether the station has told us of the start, or only of what came after it.
+    start_reported: Mapped[bool] = mapped_column(server_default=text("false"))
+    # What the station itself calls the meter at the start and at the end.
+    begin_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    end_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    # The numbers of the reports that arrived, which OCPP 2.0.1 counts for each session.
+    received: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE, server_default="{}")
+    # The next car charges there already, and the station never said that this one was done.
+    abandoned: Mapped[bool] = mapped_column(server_default=text("false"))
+
+
+class MeterReading(Base):
+    """What the meter said at one moment of a session."""
+
+    __tablename__ = "meter_readings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "session_id"],
+            ["charging_sessions.organisation_id", "charging_sessions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    organisation_id: Mapped[UUID]
+    session_id: Mapped[UUID] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(primary_key=True)
+    energy_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    power_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
 
 
 class StationCommand(Base):

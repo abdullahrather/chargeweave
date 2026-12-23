@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any
+from typing import Any, Literal
 
 ENERGY = "Energy.Active.Import.Register"
 POWER = "Power.Active.Import"
@@ -19,6 +19,8 @@ class Reading:
     energy_wh: Decimal | None = None
     power_w: Decimal | None = None
     soc: Decimal | None = None
+    # Whether the station says this is the meter at the start or at the end of a session.
+    moment: Literal["begin", "end"] | None = None
 
 
 def parse_time(text: str) -> datetime:
@@ -40,7 +42,15 @@ def _reading(meter_value: dict[str, Any]) -> Reading:
         energy_wh=_total(samples, ENERGY),
         power_w=_total(samples, POWER),
         soc=_total(samples, SOC),
+        moment=_moment(samples),
     )
+
+
+def _moment(samples: list[dict[str, Any]]) -> Literal["begin", "end"] | None:
+    contexts = {sample.get("context") for sample in samples}
+    if "Transaction.Begin" in contexts:
+        return "begin"
+    return "end" if "Transaction.End" in contexts else None
 
 
 def _total(samples: list[dict[str, Any]], measurand: str) -> Decimal | None:
