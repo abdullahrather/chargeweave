@@ -86,6 +86,18 @@ export type Dictionary = {
     stationAmpsHint: string;
     phases: string;
     phasesHint: string;
+    building: string;
+    notMeasured: string;
+    buildingAmps: string;
+    buildingAmpsHint: string;
+    saveBuilding: string;
+    meterText: string;
+    meterAddress: string;
+    meterAddressHint: string;
+    newKey: string;
+    newKeyTitle: string;
+    newKeyText: string;
+    newKeyDone: string;
   };
   stations: {
     title: string;
@@ -509,7 +521,7 @@ export const en: Dictionary = {
   circuits: {
     title: "Circuits",
     of: "Circuits of {name}",
-    intro: "A circuit's fuse trips when one of its phases carries too much. Enter here what each may carry and what hangs on it. Chargeweave doesn't limit charging by it yet.",
+    intro: "A circuit's fuse trips when one of its phases carries too much. Enter here what each may carry and what hangs on it. Chargeweave shares it among the cars.",
     empty: "No circuits yet. Start with the site's connection to the grid.",
     limit: "{amps} A per phase",
     add: "Add a circuit",
@@ -531,6 +543,18 @@ export const en: Dictionary = {
     stationAmpsHint: "The most that one charging point takes from each phase.",
     phases: "Phases",
     phasesHint: "The circuit's phases that the station's L1, L2 and L3 are on, or the only one it has.",
+    building: "Building: up to {amps} A",
+    notMeasured: "Not measured",
+    buildingAmps: "Building at most, in amps",
+    buildingAmpsHint: "What everything else on this circuit takes from each phase, without charging stations and circuits further down. Empty if there is nothing.",
+    saveBuilding: "Save the building",
+    meterText: "Until a meter reports what the building takes, it counts with its maximum. With a meter, cars get what the building leaves.",
+    meterAddress: "Where the meter reports to",
+    meterAddressHint: "On your API server, every 10 to 60 seconds.",
+    newKey: "New key for the meter",
+    newKeyTitle: "Give the meter a new key?",
+    newKeyText: "The old one stops working at once. The building counts with its maximum until you enter the new one in the meter.",
+    newKeyDone: "The meter's key, shown only now:",
   },
   stations: {
     title: "Stations",
@@ -868,6 +892,9 @@ export const en: Dictionary = {
       "circuit.added": "{actor} added the circuit {name} with {amps} A to {site}",
       "circuit.changed": "{actor} set the circuit {name} to {amps} A",
       "circuit.deleted": "{actor} deleted the circuit {name}",
+      "building.changed": "{actor} set the building on the circuit {name} to at most {amps} A",
+      "building.removed": "{actor} took the building off the circuit {name}",
+      "building.key_replaced": "{actor} made a new key for the meter on the circuit {name}",
       "stations.commanded": "{actor} told {count} stations: {command}",
       "card.added": "{actor} added the card {label}",
       "card.changed": "{actor} changed the card {after}",

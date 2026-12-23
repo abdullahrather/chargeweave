@@ -4,11 +4,12 @@ import { useActionState, useId, useState, type ReactNode } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Circuit, Station } from "@/lib/api/client";
-import { addCircuit, changeCircuit, deleteCircuit, wireStation } from "@/lib/circuit-actions";
+import { addCircuit, changeCircuit, deleteCircuit, replaceMeterKey, setBuilding, wireStation } from "@/lib/circuit-actions";
 import { circuitTree, PHASES, phasesOf } from "@/lib/circuits";
 import { Confirm } from "../confirm";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 import { inputClass } from "../styles";
+import { Copy } from "./copy";
 
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 type AtSite = Props & { site: string };
@@ -83,6 +84,7 @@ export function ChangeCircuit({ t, lang, organisation, site, circuit }: AtSite &
           </Submit>
           {state.done && !pending && <Done>{t.sites.saved}</Done>}
         </form>
+        <BuildingForm t={t} lang={lang} organisation={organisation} site={site} circuit={circuit} />
         <Confirm button={c.remove} title={fill(t.sites.removeTitle, { name: circuit.name })} text={c.removeText} cancel={t.members.cancel} state={deleted}>
           <form action={remove}>
             {hidden}
@@ -93,6 +95,56 @@ export function ChangeCircuit({ t, lang, organisation, site, circuit }: AtSite &
         </Confirm>
       </div>
     </details>
+  );
+}
+
+/** What else hangs on the circuit, and the key for the meter that measures it. */
+function BuildingForm({ t, lang, organisation, site, circuit }: AtSite & { circuit: Circuit }) {
+  const [state, action, pending] = useActionState(setBuilding, {});
+  const [made, makeKey, making] = useActionState(replaceMeterKey, {});
+  const c = t.circuits;
+  const hidden = <Hidden lang={lang} organisation={organisation} site={site} circuit={circuit.id} />;
+  const keyButton = (
+    <form action={makeKey}>
+      {hidden}
+      <Submit pending={making} variant="secondary">
+        {c.newKey}
+      </Submit>
+    </form>
+  );
+  return (
+    <>
+      <form action={action} className={formClass} noValidate>
+        {hidden}
+        <Field name="amps" label={c.buildingAmps} hint={c.buildingAmpsHint} inputMode="numeric" initial={String(circuit.building_amps ?? "")} state={state} />
+        <ErrorMessage state={state} />
+        <Submit pending={pending} variant="secondary">
+          {c.saveBuilding}
+        </Submit>
+        {state.done && !pending && <Done>{t.sites.saved}</Done>}
+      </form>
+      {circuit.building_amps !== null && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted">{c.meterText}</p>
+          <Copy t={t} label={c.meterAddress} value={`/organisations/${organisation}/circuits/${circuit.id}/measurements`} hint={c.meterAddressHint} />
+          {circuit.has_meter ? (
+            <Confirm button={c.newKey} title={c.newKeyTitle} text={c.newKeyText} cancel={t.members.cancel} state={made} variant="secondary">
+              {keyButton}
+            </Confirm>
+          ) : (
+            <>
+              {keyButton}
+              <ErrorMessage state={made} />
+            </>
+          )}
+          {made.key && (
+            <div className="animate-enter">
+              <Copy key={made.key} t={t} label={c.newKeyDone} value={made.key} />
+            </div>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 

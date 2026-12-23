@@ -2,6 +2,7 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import Engine, text
 
 from .conftest import Api
 
@@ -30,7 +31,15 @@ def test_circuits_feed_each_other(api: Api, mira: str, base: str, site: str) -> 
     path = f"{base}/sites/{site}/circuits"
     main = api.post(path, 201, mira, name="Main", amps=250)
     row = api.post(path, 201, mira, name="Row A", amps=63, parent_id=main["id"])
-    assert row == {"id": row["id"], "parent_id": main["id"], "name": "Row A", "amps": 63}
+    assert row == {
+        "id": row["id"],
+        "parent_id": main["id"],
+        "name": "Row A",
+        "amps": 63,
+        "building_amps": None,
+        "has_meter": False,
+        "measured": None,
+    }
     assert api.call("GET", path, token=mira) == (200, [main, row])
 
     change = {"name": "Row 1", "amps": 80}
@@ -98,3 +107,48 @@ def test_a_site_takes_its_circuits_along(api: Api, mira: str, base: str, site: s
     api.post(path, 201, mira, name="Row A", amps=63, parent_id=main)
     assert api.call("DELETE", f"{base}/sites/{site}", token=mira)[0] == 204
     assert api.call("GET", path, token=mira)[0] == 404
+
+
+def test_a_meter_reports_what_the_building_takes(
+    api: Api, owner: Engine, mira: str, base: str, site: str
+) -> None:
+    path = f"{base}/sites/{site}/circuits"
+    main = api.post(path, 201, mira, name="Main", amps=63)
+    circuit = f"{base}/circuits/{main['id']}"
+    assert api.post(f"{circuit}/meter-key", 409, mira)["code"] == "no_building"
+    status, changed = api.call("PUT", f"{circuit}/building", {"amps": 40}, mira)
+    assert (status, changed) == (200, main | {"building_amps": 40})
+
+    first, key = (api.post(f"{circuit}/meter-key", 200, mira)["key"] for _ in range(2))
+    report = f"{circuit}/measurements"
+    for wrong in ("", first, mira):
+        assert api.call("POST", report, {"amps": [1, 2, 3]}, wrong)[0] == 401
+    unknown = f"{base}/circuits/{uuid4()}/measurements"
+    assert api.call("POST", unknown, {"amps": [1, 2, 3]}, key)[0] == 401
+    for invalid in ([1, 2], [1, 2, 3, 4], [1, 2, 6301], [1, 2, "x"], None):
+        assert api.call("POST", report, {"amps": invalid}, key)[0] == 422
+
+    api.post(report, 204, key, amps=[1, 2, 3])
+    api.post(report, 204, key, amps=[12.34, 0, -4])
+    [shown] = api.call("GET", path, token=mira)[1]
+    assert shown["has_meter"]
+    assert shown["measured"]["amps"] == [12.3, 0, -4]
+
+    # Old readings go when a new one comes, and all of them when there is no building any more.
+    count = text("SELECT count(*) FROM building_readings")
+    with owner.begin() as db:
+        db.execute(text("UPDATE building_readings SET at = at - interval '25 hours'"))
+    api.post(report, 204, key, amps=[1, 2, 3])
+    with owner.connect() as db:
+        assert db.scalar(count) == 1
+    assert api.call("PUT", f"{circuit}/building", {"amps": None}, mira) == (200, main)
+    assert api.call("POST", report, {"amps": [1, 2, 3]}, key)[0] == 401
+    with owner.connect() as db:
+        assert db.scalar(count) == 0
+    log = api.call("GET", f"{base}/audit-log", token=mira)[1]
+    assert [entry["action"] for entry in log[:4]] == [
+        "building.removed",
+        "building.key_replaced",
+        "building.key_replaced",
+        "building.changed",
+    ]

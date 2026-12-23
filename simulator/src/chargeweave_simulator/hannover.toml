@@ -42,6 +42,9 @@ stations = 2
 # What the site may take from the grid, as a share of what all its charging points could take at
 # once. Without this line there is no limit.
 grid = 0.5
+# How much of that the building takes at most, for lights, lifts and everything else. Its meter
+# reports it, and the cars get what is left. Without this line there is no building.
+building = 0.3
 
 [[place]]
 name = "Office park"
@@ -53,6 +56,7 @@ within_km = 8
 sites = 5
 stations = 4
 grid = 0.4
+building = 0.4
 
 [[place]]
 name = "Market"
@@ -64,6 +68,7 @@ within_km = 9
 sites = 8
 stations = 2
 grid = 0.6
+building = 0.5
 
 [[place]]
 name = "Rest area"

@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
+from chargeweave_simulator.building import Meter
 from chargeweave_simulator.city import Added, City, Site
 from chargeweave_simulator.grid import ROTATIONS
 
@@ -63,9 +64,10 @@ class Api:
         for card in self._card_ids:
             self._call("DELETE", f"{self._base}/cards/{card}")
 
-    def settle(self, city: City, sites: list[Site]) -> dict[str, Added]:
-        """Adds what the organisation doesn't have yet. Stations that are there get a new password,
-        since nobody can look up the old one."""
+    def settle(self, city: City, sites: list[Site]) -> tuple[dict[str, Added], dict[str, Meter]]:
+        """Adds what the organisation doesn't have yet. Stations that are there get a new password
+        and meters a new key, since nobody can look up the old one."""
+        meters: dict[str, Meter] = {}
         there = {site["name"]: site["id"] for site in self._call("GET", f"{self._base}/sites")}
         stations = self._stations()
         cards = {card["number"] for card in self._pages("/cards?limit=100")}
@@ -93,6 +95,11 @@ class Api:
             path = f"{self._base}/sites/{there[site.name]}/circuits"
             wanted = {"name": "Main", "amps": site.grid_amps}
             circuits = self._call("GET", path) or [self._call("POST", path, wanted)]
+            main = f"{self._base}/circuits/{circuits[0]['id']}"
+            self._call("PUT", f"{main}/building", {"amps": site.building_amps or None})
+            if site.building_amps:
+                key = self._call("POST", f"{main}/meter-key")["key"]
+                meters[site.name] = Meter(f"{self._url}{main}/measurements", key)
             for number, identity in enumerate(site.stations):
                 wiring = {
                     "circuit_id": circuits[0]["id"],
@@ -111,7 +118,7 @@ class Api:
             ]
             added = dict(pool.map(add_station, wanted))
             list(pool.map(connect_to_grid, [site for site in sites if site.grid_amps]))
-            return added
+            return added, meters
 
     def clear(self, city: City, sites: list[Site]) -> None:
         """Takes the city away again, with every session at its stations."""

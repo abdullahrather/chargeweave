@@ -174,6 +174,8 @@ OPERATORS_MAY = {
     "addCircuit",
     "changeCircuit",
     "deleteCircuit",
+    "setBuilding",
+    "replaceMeterKey",
     "wireStation",
     "createStation",
     "renameStation",
@@ -203,7 +205,11 @@ OWNERS_MAY = {
     "listAuditLog",
     "setAlarmRules",
 }
+# Meters have a key of their own. Nobody's sign-in is good for it.
+METERS_MAY = {"measureBuilding"}
 BODIES: dict[str, Any] = {
+    "setBuilding": {"amps": 20},
+    "measureBuilding": {"amps": [1, 2, 3]},
     "changeOrganisation": {"name": "Taken over"},
     "setMemberRole": {"role": "owner"},
     "invite": {"email": "someone@example.com", "role": "owner"},
@@ -319,9 +325,12 @@ def test_everyone_can_do_what_their_role_allows(
     before = members(api, mira, base)
     for role, token in people.items():
         for name, method, url in routes(api, base.split("/")[-1], ids):
-            assert name in MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY, f"say who may use {name}"
+            known = MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY | METERS_MAY
+            assert name in known, f"say who may use {name}"
             status = api.call(method, url, body_for(name, ids), token)[0]
-            if name in MEMBERS_MAY:
+            if name in METERS_MAY:
+                assert status == 401, name
+            elif name in MEMBERS_MAY:
                 assert status == 200, name
             elif name in OPERATORS_MAY and role == "operator":
                 assert status in {200, 201, 202, 204, 409}, name
@@ -340,13 +349,15 @@ def test_outsiders_reach_nothing_of_an_organisation(
 
     checked = 0
     for name, method, url in routes(api, base.split("/")[-1], ids):
-        assert api.call(method, url, body_for(name, ids), outsider)[0] == 404, name
+        no = 401 if name in METERS_MAY else 404
+        assert api.call(method, url, body_for(name, ids), outsider)[0] == no, name
         checked += 1
     assert checked >= len(MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY)
     # Their own organisation in the address, with something of the other one.
     for name, method, url in routes(api, own, ids):
         if any(thing in url for thing in ids.values()):
-            assert api.call(method, url, body_for(name, ids), outsider)[0] == 404, name
+            no = 401 if name in METERS_MAY else 404
+            assert api.call(method, url, body_for(name, ids), outsider)[0] == no, name
     unknown = api.call("GET", f"/organisations/{uuid4()}", token=outsider)
     assert unknown == api.call("GET", base, token=outsider)
 

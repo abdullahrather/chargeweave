@@ -18,6 +18,7 @@ from uuid import UUID
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave.building import buildings
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
 from chargeweave.limits import UNLIMITED, Kind, Limit, ask
@@ -127,11 +128,14 @@ class Balancer:
                 asyncio.get_running_loop().call_later(TRY_AGAIN, self._news.set)
                 return
             now = (await db.execute(select(func.now()))).scalar_one()
-            circuits = await db.scalars(
-                select(Circuit).where(
-                    Circuit.organisation_id == organisation_id, Circuit.site_id == site_id
+            circuits = (
+                await db.scalars(
+                    select(Circuit).where(
+                        Circuit.organisation_id == organisation_id, Circuit.site_id == site_id
+                    )
                 )
-            )
+            ).all()
+            building = await buildings(db, circuits)
             fuses: dict[Hashable, Fuse] = {c.id: Fuse(c.amps, c.parent_id) for c in circuits}
             stations = (
                 await db.scalars(
@@ -141,7 +145,7 @@ class Balancer:
                 )
             ).all()
             points = await _points(db, stations, now)
-            for wanted in plan(fuses, [], points, now.timestamp()):
+            for wanted in plan(fuses, building.now, points, now.timestamp(), building.at_most):
                 station_id, evse = wanted.point
                 until = None if wanted.until is None else datetime.fromtimestamp(wanted.until, UTC)
                 kind: Kind = "fallback" if until is None else "now"
