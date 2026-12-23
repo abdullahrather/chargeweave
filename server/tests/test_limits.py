@@ -295,6 +295,10 @@ def test_it_sends_what_it_is_asked_for_last_and_less_before_more(setup: Setup) -
             sent += [await heard(charger), await heard(charger)]
             assert [(one["evse"], one["limit"][0]) for one in sent] == [(1, 8), (2, 10), (1, 20)]
 
+            # The car goes by the one for now, so it takes less at once.
+            await want(setup, Limit(1, "fallback", 7), Limit(1, "now", 9, UNTIL))
+            assert [(await heard(charger))["limit"][0] for _ in range(2)] == [9, 7]
+
     setup.run(scenario)
 
 
