@@ -59,6 +59,7 @@ class LimitSender:
 
     async def _asked(self, link: Link) -> tuple[ChargingLimit, int] | None:
         """What to send next, with the number of phases the station is on."""
+        less = ChargingLimit.asked_amps < ChargingLimit.amps
         async with self._sessions.begin() as db:
             await enter(db, link.station.organisation_id)
             rows = await db.execute(
@@ -72,10 +73,11 @@ class LimitSender:
                     # It isn't asked for what has run out already.
                     ChargingLimit.asked_until.is_(None) | (ChargingLimit.asked_until > func.now()),
                 )
-                # Less comes first, because a circuit may carry too much right now. Then what it may
-                # take in the worst case, before what it may take now.
+                # Less comes first, because a circuit may carry too much, and before that less right
+                # now. Then what it may take in the worst case, before what it may take now.
                 .order_by(
-                    (ChargingLimit.asked_amps < ChargingLimit.amps).is_not(True),
+                    (less & (ChargingLimit.kind == "now")).is_not(True),
+                    less.is_not(True),
                     ChargingLimit.evse,
                     ChargingLimit.kind,
                 )
