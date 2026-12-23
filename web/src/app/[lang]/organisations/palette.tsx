@@ -103,15 +103,14 @@ export function Palette({ t, base, pages }: { t: Dictionary["search"]; base: str
     <>
       <button
         type="button"
-        aria-label={t.open}
         aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         onClick={open}
         className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground sm:w-56"
       >
         <Glass />
-        <span className="max-sm:hidden">{t.open}</span>
-        <kbd className="ml-auto rounded border border-line px-1.5 font-sans text-xs/5 max-sm:hidden">{apple ? "⌘ K" : `${t.control} K`}</kbd>
+        <span className="max-sm:sr-only">{t.open}</span>
+        <kbd aria-hidden className="ml-auto rounded border border-line px-1.5 font-sans text-xs/5 max-sm:hidden">{apple ? "⌘ K" : `${t.control} K`}</kbd>
       </button>
       <dialog
         ref={dialog}

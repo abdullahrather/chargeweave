@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type BrowserContext } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { emptyMap } from "./map";
 import { call, linkFromMail, newAddress, newPerson } from "./people";
 
@@ -29,6 +29,14 @@ async function signedIn(context: BrowserContext, baseURL: string, token: string)
   return context.newPage();
 }
 
+/** By the keys. They do nothing until the page is interactive, which takes a moment on a busy computer. */
+async function open(page: Page) {
+  await expect(async () => {
+    await page.keyboard.press("Control+k");
+    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 500 });
+  }).toPass();
+}
+
 test("everything is a few keys away", async ({ context, baseURL }) => {
   const page = await signedIn(context, baseURL!, owner);
   await page.goto(`/en${base}/members`);
@@ -38,7 +46,7 @@ test("everything is a few keys away", async ({ context, baseURL }) => {
   const selected = page.getByRole("dialog").getByRole("option", { selected: true });
 
   // A page, by the arrows.
-  await page.keyboard.press("Control+k");
+  await open(page);
   await expect(input).toBeFocused();
   await expect(selected).toHaveText("Stations");
   await page.keyboard.press("ArrowDown");
@@ -48,7 +56,7 @@ test("everything is a few keys away", async ({ context, baseURL }) => {
   await expect(page.getByRole("heading", { name: "Alarms", level: 1 })).toBeVisible();
 
   // A station, by words from its name and its site.
-  await page.keyboard.press("Control+k");
+  await open(page);
   await expect(input).toHaveValue("");
   await input.fill("nord deck 2");
   await expect(options).toHaveText(["Deck 2Betriebshof Nord · B-2"]);
@@ -63,7 +71,7 @@ test("everything is a few keys away", async ({ context, baseURL }) => {
   await options.filter({ hasText: "Van 7" }).click();
   await expect(page).toHaveURL(/cards\?search=04A1B2C3$/);
 
-  await page.keyboard.press("Control+k");
+  await open(page);
   await input.fill("nowhere at all");
   await expect(page.getByText("Nothing has all these words.")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -75,13 +83,13 @@ test("Enter before the answer goes to what comes, and a failure says so", async 
   await page.goto(`/en${base}/members`);
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
   const input = page.getByRole("dialog").getByRole("combobox");
-  await page.keyboard.press("Control+k");
+  await open(page);
   await input.fill("hafen deck 1");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "Deck 1", level: 1 })).toBeVisible();
 
   await page.route("**/search?*", (route) => route.abort());
-  await page.keyboard.press("Control+k");
+  await open(page);
   await input.fill("sta");
   await expect(page.getByText("The search doesn't work right now.")).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("option", { name: "Stations", exact: true })).toBeVisible();
@@ -91,7 +99,7 @@ test("viewers find what they may see", async ({ context, baseURL }) => {
   const page = await signedIn(context, baseURL!, viewer);
   await page.goto(`/en${base}/members`);
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
-  await page.keyboard.press("Control+k");
+  await open(page);
   await expect(page.getByRole("dialog").getByRole("option")).toHaveText(["Stations", "Alarms", "Charging sessions", "Members", "Stations on the map", "All organisations"]);
   await page.getByRole("dialog").getByRole("combobox").fill("04a1");
   await expect(page.getByText("Nothing has all these words.")).toBeVisible();
