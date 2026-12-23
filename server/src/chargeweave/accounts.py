@@ -20,7 +20,7 @@ from chargeweave.background import Background
 from chargeweave.database import Database, Sessions
 from chargeweave.mail import Mailer
 from chargeweave.models import EmailToken, Session, User
-from chargeweave.problems import Problem, problems
+from chargeweave.problems import Problem, problems, too_many_tries
 from chargeweave.rate_limits import Limit, allow, network, require
 from chargeweave.security import hash_password, hash_token, new_token, password_matches
 
@@ -32,8 +32,10 @@ RESET_LINK_LIFETIME = timedelta(hours=1)
 ACCOUNT_LIMIT = Limit("account", tries=50, window=timedelta(minutes=15))
 # Per account and network address.
 SIGN_IN_LIMIT = Limit("sign-in", tries=10, window=timedelta(minutes=15))
-# Per email address.
+# Per email address and network address, so nobody can use up the emails of someone else.
 EMAIL_LIMIT = Limit("email", tries=5, window=timedelta(hours=1))
+# Per email address, wherever the requests come from: stops many networks flooding one inbox.
+INBOX_LIMIT = Limit("inbox", tries=20, window=timedelta(hours=1))
 
 type Purpose = Literal["verify_email", "reset_password"]
 type Locale = Literal["en", "de"]
@@ -96,6 +98,13 @@ class SignedIn(BaseModel):
     user: Me
 
 
+async def _may_email(sessions: Sessions, email: str, source: str) -> bool:
+    # In this order: a network that is over its own limit no longer counts towards the inbox's.
+    return await allow(sessions, EMAIL_LIMIT, f"{email}:{source}") and await allow(
+        sessions, INBOX_LIMIT, email
+    )
+
+
 class AccountMail:
     """Emails people about their account, in the background."""
 
@@ -107,8 +116,8 @@ class AccountMail:
         self._background = background
         self._web_url = web_url.rstrip("/")
 
-    def signed_up(self, email: str, *, is_new: bool) -> None:
-        self._background.run("sign-up email", self._signed_up(email, is_new))
+    def signed_up(self, email: str, source: str, *, is_new: bool) -> None:
+        self._background.run("sign-up email", self._signed_up(email, source, is_new))
 
     def verification_wanted(self, email: str) -> None:
         self._background.run("confirmation email", self._verification_wanted(email))
@@ -116,9 +125,9 @@ class AccountMail:
     def reset_wanted(self, email: str) -> None:
         self._background.run("password email", self._reset_wanted(email))
 
-    async def _signed_up(self, email: str, is_new: bool) -> None:
-        # The first email of a new address counts towards its limit too.
-        if not await allow(self._sessions, EMAIL_LIMIT, email):
+    async def _signed_up(self, email: str, source: str, is_new: bool) -> None:
+        # The first email of a new address counts towards the limits too.
+        if not await _may_email(self._sessions, email, source):
             return
         if is_new:
             await self._verification_wanted(email)
@@ -141,14 +150,10 @@ class AccountMail:
             return await db.scalar(select(User).where(User.email == email))
 
     async def _new_link(self, user: User, purpose: Purpose, lifetime: timedelta) -> str:
-        """Makes a link token. Earlier links for the same purpose stop working."""
+        """Makes a link token. Earlier links stay valid: anyone can ask for a new link, and that
+        must not break the one its owner is about to open."""
         token, token_hash = new_token()
         async with self._sessions.begin() as db:
-            await db.execute(
-                delete(EmailToken).where(
-                    EmailToken.user_id == user.id, EmailToken.purpose == purpose
-                )
-            )
             db.add(
                 EmailToken(
                     token_hash=token_hash,
@@ -213,7 +218,7 @@ router = APIRouter(tags=["Accounts"])
     responses=problems(422, 429),
     dependencies=limited,
 )
-async def sign_up(body: SignUp, sessions: Database, mails: AccountMails) -> None:
+async def sign_up(body: SignUp, request: Request, sessions: Database, mails: AccountMails) -> None:
     password_hash = await hash_password(body.password)
     async with sessions.begin() as db:
         new_id = await db.scalar(
@@ -224,7 +229,7 @@ async def sign_up(body: SignUp, sessions: Database, mails: AccountMails) -> None
             .on_conflict_do_nothing(index_elements=[User.email])
             .returning(User.id)
         )
-    mails.signed_up(body.email, is_new=new_id is not None)
+    mails.signed_up(body.email, network(request), is_new=new_id is not None)
 
 
 @router.post(
@@ -251,8 +256,11 @@ async def verify_email(body: TokenOnly, sessions: Database) -> None:
     responses=problems(422, 429),
     dependencies=limited,
 )
-async def resend_verification(body: EmailOnly, sessions: Database, mails: AccountMails) -> None:
-    await require(sessions, EMAIL_LIMIT, body.email)
+async def resend_verification(
+    body: EmailOnly, request: Request, sessions: Database, mails: AccountMails
+) -> None:
+    if not await _may_email(sessions, body.email, network(request)):
+        raise too_many_tries()
     mails.verification_wanted(body.email)
 
 
@@ -316,8 +324,11 @@ async def sign_out(current: RequireSignIn, sessions: Database) -> None:
     responses=problems(422, 429),
     dependencies=limited,
 )
-async def forgot_password(body: EmailOnly, sessions: Database, mails: AccountMails) -> None:
-    await require(sessions, EMAIL_LIMIT, body.email)
+async def forgot_password(
+    body: EmailOnly, request: Request, sessions: Database, mails: AccountMails
+) -> None:
+    if not await _may_email(sessions, body.email, network(request)):
+        raise too_many_tries()
     mails.reset_wanted(body.email)
 
 
@@ -351,7 +362,10 @@ async def get_me(current: RequireSignIn) -> Me:
 
 
 async def _use_link(db: AsyncSession, token: str, purpose: Purpose) -> UUID:
-    """Uses up a link and returns whose it was. If the transaction fails, the link stays valid."""
+    """Uses up a link, and any others for the same purpose, and returns whose it was.
+
+    If the transaction fails, they stay valid.
+    """
     user_id: UUID | None = await db.scalar(
         delete(EmailToken)
         .where(
@@ -363,4 +377,7 @@ async def _use_link(db: AsyncSession, token: str, purpose: Purpose) -> UUID:
     )
     if user_id is None:
         raise Problem(400, "invalid_token", "This link is unknown, used or expired.")
+    await db.execute(
+        delete(EmailToken).where(EmailToken.user_id == user_id, EmailToken.purpose == purpose)
+    )
     return user_id

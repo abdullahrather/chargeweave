@@ -87,18 +87,25 @@ def test_says_what_is_wrong_with_each_field(api: Api) -> None:
     assert not api.outbox.sent
 
 
-def test_an_expired_link_does_not_work_and_a_new_one_replaces_it(api: Api, owner: Engine) -> None:
+def test_an_expired_link_does_not_work(api: Api, owner: Engine) -> None:
     api.sign_up(MIRA)
-    first = api.outbox.last_token(MIRA)
+    expired = api.outbox.last_token(MIRA)
     with owner.begin() as db:
         db.execute(text("UPDATE email_tokens SET expires_at = now()"))
-    api.post("/auth/verify-email", 400, token=first)
-
+    api.post("/auth/verify-email", 400, token=expired)
     api.post("/auth/resend-verification", 202, email=MIRA)
-    second = api.outbox.last_token(MIRA)
-    api.post("/auth/resend-verification", 202, email=MIRA)
-    api.post("/auth/verify-email", 400, token=second)
     api.post("/auth/verify-email", 204, token=api.outbox.last_token(MIRA))
+
+
+def test_asking_for_a_new_link_does_not_break_the_last_one(api: Api) -> None:
+    api.account(MIRA)
+    api.post("/auth/forgot-password", 202, email=MIRA)
+    first = api.outbox.last_token(MIRA)
+    api.post("/auth/forgot-password", 202, email=MIRA)
+    second = api.outbox.last_token(MIRA)
+    api.post("/auth/reset-password", 204, token=first, password=PASSWORD)
+    # Using one link ends the others.
+    api.post("/auth/reset-password", 400, token=second, password=PASSWORD)
 
 
 def test_a_new_password_signs_out_every_device(api: Api) -> None:
@@ -158,15 +165,30 @@ def test_guessing_a_password_is_slowed_down(api: Api) -> None:
     assert answer["code"] == "rate_limited"
 
 
-def test_emails_to_one_address_are_limited(api: Api) -> None:
+def test_emails_to_one_address_are_limited_per_network(api: Api) -> None:
     api.sign_up(MIRA)
     for _ in range(4):
         api.post("/auth/forgot-password", 202, email=MIRA)
-    api.post("/auth/forgot-password", 429, email=MIRA)
+    for path in ("/auth/forgot-password", "/auth/resend-verification"):
+        api.post(path, 429, email=MIRA)
     # Signing up again must look the same as always, but sends nothing more.
-    sent = len(api.outbox.sent)
-    api.sign_up(MIRA)
-    assert len(api.outbox.sent) == sent
+    for _ in range(20):
+        api.sign_up(MIRA)
+    assert len(api.outbox.sent) == 5
+
+    # Someone who used up their tries has not locked out the owner of the address.
+    api.come_from("203.0.113.7")
+    api.post("/auth/forgot-password", 202, email=MIRA)
+    assert len(api.outbox.sent) == 6
+
+
+def test_many_networks_can_not_flood_an_inbox(api: Api) -> None:
+    api.account(MIRA)
+    for n in range(19):
+        api.come_from(f"203.0.113.{n}")
+        api.post("/auth/forgot-password", 202, email=MIRA)
+    api.come_from("198.51.100.1")
+    api.post("/auth/forgot-password", 429, email=MIRA)
 
 
 def test_tries_are_limited_per_network_address(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:

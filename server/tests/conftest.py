@@ -80,15 +80,18 @@ class Api:
         self._client = client
         self.outbox = outbox
 
-    def call(
-        self, method: str, path: str, body: Any = None, token: str = "", **headers: str
-    ) -> tuple[int, Any]:
+    def call(self, method: str, path: str, body: Any = None, token: str = "") -> tuple[int, Any]:
+        headers = {}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         response = self._client.request(method, path, json=body, headers=headers)
         assert self._client.portal
         self._client.portal.call(self._app.state.background.finish)
         return response.status_code, response.json() if response.content else None
+
+    def come_from(self, address: str) -> None:
+        """The next requests come from this network address."""
+        self._client._transport.client = (address, 50000)  # type: ignore[attr-defined]
 
     def post(self, path: str, want: int, auth: str = "", **body: Any) -> Any:
         status, answer = self.call("POST", path, body, auth)
