@@ -3,9 +3,11 @@ from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from itertools import islice, pairwise
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+from chargeweave_simulator.api import Api
 from chargeweave_simulator.city import KINDS, SCENARIO, Added, live, read
 from chargeweave_simulator.v16 import Talk16
 from tests.server import running
@@ -138,3 +140,27 @@ def test_cars_that_were_there_before_are_reported_late(known_for: timedelta | No
             await town
 
     asyncio.run(everything())
+
+
+def test_what_was_added_is_taken_away_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    there = {
+        "/stations": [{"id": "1", "identity": "han-1-1-1", "site_id": "2"}],
+        "/sites": [{"id": "2", "name": "Lindenhof 1"}, {"id": "3", "name": "Somebody's"}],
+        # As the server writes them.
+        "/cards?limit=100": [{"id": "4", "number": "HAN-CARD-1"}, {"id": "5", "number": "04A1"}],
+    }
+    gone = set()
+
+    def call(_: Api, method: str, path: str, body: Any = None) -> Any:
+        path = path.removeprefix("/organisations/7")
+        if method == "POST":
+            return {"token": "secret"}
+        if method == "GET":
+            return [one for one in there[path] if one["id"] not in gone]
+        gone.add(path.rpartition("/")[2])
+        return None
+
+    monkeypatch.setattr(Api, "_call", call)
+    city = replace(CITY, prefix="han")
+    Api("http://test", "mira@example.com", "secret", "7").clear(city, city.sites())
+    assert gone == {"1", "2", "4"}

@@ -101,7 +101,8 @@ class Api:
         stations = self._stations()
         ours = {identity for site in sites for identity in site.stations}
         names = {site.name for site in sites}
-        cards = set(city.cards)
+        # The server writes them in capitals.
+        cards = {card.upper() for card in city.cards}
         with ThreadPoolExecutor(20) as pool:
             gone = [f"/stations/{id}" for identity, id in stations.items() if identity in ours]
             list(pool.map(self._delete, gone))
