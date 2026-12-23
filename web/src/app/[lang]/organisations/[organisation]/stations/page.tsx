@@ -91,16 +91,16 @@ export default async function StationsPage({ params, searchParams }: Props) {
                 </Link>
                 {operator && (
                   <>
-                  <Link href={page(`sites/${site.id}`)} aria-label={`${t.sites.edit}: ${site.name}`} className={buttonClass("secondary", "sm")}>
-                    {t.sites.edit}
-                  </Link>
-                  <Link
-                    href={page(`sites/${site.id}/new-station`)}
-                    aria-label={`${t.stations.add}: ${site.name}`}
-                    className={buttonClass("secondary", "sm")}
-                  >
-                    {t.stations.add}
-                  </Link>
+                    <Link href={page(`sites/${site.id}`)} aria-label={`${t.sites.edit}: ${site.name}`} className={buttonClass("secondary", "sm")}>
+                      {t.sites.edit}
+                    </Link>
+                    <Link
+                      href={page(`sites/${site.id}/new-station`)}
+                      aria-label={`${t.stations.add}: ${site.name}`}
+                      className={buttonClass("secondary", "sm")}
+                    >
+                      {t.stations.add}
+                    </Link>
                   </>
                 )}
               </div>
