@@ -4,6 +4,7 @@ import asyncio
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 
 from chargeweave_simulator.city import Site
 from chargeweave_simulator.station import Station
@@ -19,16 +20,36 @@ SURGE = 30
 
 
 @dataclass
+class Overload:
+    """A time in which a phase carried too much."""
+
+    site: str
+    phase: str
+    limit: int
+    # The most in that time.
+    amps: float
+    since: datetime
+    seconds: int = 1
+
+    def __str__(self) -> str:
+        return (
+            f"{self.site}: up to {self.amps:.1f} A on {self.phase} of {self.limit},"
+            f" for {self.seconds} s from {self.since:%H:%M:%S} UTC"
+        )
+
+
+@dataclass
 class Grid:
     """Watches sites that have a limit, once all their stations have been told theirs."""
 
     watched: set[str] = field(default_factory=set)
     # The most that any phase carried, as a share of what it may.
     fullest: float = 0
-    overloads: list[str] = field(default_factory=list)
+    overloads: list[Overload] = field(default_factory=list)
     # The most seconds in a row that the cars at a site with a building needed to make room.
     surge: int = 0
     _seconds: Counter[tuple[str, str]] = field(default_factory=Counter)
+    _running: dict[tuple[str, str], Overload] = field(default_factory=dict)
 
     def __add__(self, other: Grid) -> Grid:
         return Grid(
@@ -72,8 +93,18 @@ class Grid:
                 self.surge = max(self.surge, self._seconds[place])
                 continue
             self.fullest = max(self.fullest, amps / site.grid_amps)
-            if amps > site.grid_amps + NEARLY:
-                self.overloads.append(f"{site.name}: {amps:.1f} A on {phase} of {site.grid_amps}")
+            if not self._seconds[place]:
+                self._running.pop(place, None)
+            elif running := self._running.get(place):
+                running.seconds = self._seconds[place]
+                running.amps = max(running.amps, amps)
+            else:
+                since = datetime.now(UTC) - timedelta(seconds=self._seconds[place] - 1)
+                running = Overload(
+                    site.name, phase, site.grid_amps, amps, since, self._seconds[place]
+                )
+                self._running[place] = running
+                self.overloads.append(running)
 
 
 def carried(stations: Sequence[Station]) -> dict[str, float]:
