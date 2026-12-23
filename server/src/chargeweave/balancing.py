@@ -268,15 +268,21 @@ def ignores(session: ChargingSession, limits: Limits) -> bool:
     if limit is None or limit.amps is None or limit.answered_at is None:
         return False
     settled = max(since or limit.answered_at, limit.answered_at) + margin
-    # It may go by what it was asked for since, although its answer isn't here.
-    unsure = [limit.doubt_amps for limit in limits.values()]
-    unsure += [
-        UNLIMITED if limit.asked_amps is None else limit.asked_amps
-        for limit in limits.values()
-        if limit.asked_at
-    ]
-    may = max(limit.amps, *(amps or 0 for amps in unsure))
+    may = max(limit.amps, _may_have_heard(limits, at - margin))
     return at > settled and max(session.amps) > may + IGNORES
+
+
+def _may_have_heard(limits: Limits, at: datetime) -> int:
+    """The most that the station was asked for without an answer. It counts with that already."""
+    amps = [0]
+    if fallback := limits.get("fallback"):
+        amps.append(fallback.doubt_amps or 0)
+        if fallback.asked_at:
+            amps.append(UNLIMITED if fallback.asked_amps is None else fallback.asked_amps)
+    if limit := limits.get("now"):
+        asked, doubt = (limit.asked_amps, limit.asked_until), (limit.doubt_amps, limit.doubt_until)
+        amps += [amount for amount, until in (asked, doubt) if amount and until and until > at]
+    return max(amps)
 
 
 async def _forget(db: AsyncSession, limits: Iterable[ChargingLimit], now: datetime) -> None:

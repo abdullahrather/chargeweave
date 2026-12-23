@@ -213,7 +213,24 @@ def test_a_station_may_go_by_what_it_was_just_asked_for(site: Site) -> None:
     site.takes("a", 30)
     site.balance()
     assert site.asked() == {"a fallback": 15, "a now": 30}, "nothing is wrong with it"
-    # That was too much even for what it was asked for last.
+    # What it was asked for has run out by then.
+    until = (
+        "UPDATE charging_limits SET asked_until = now() - interval '1 minute' WHERE kind = 'now'"
+    )
+    site.sql(until + " AND asked_at IS NOT NULL")
+    site.balance()
+    assert "b fallback" in site.asked()
+
+
+def test_a_station_may_not_take_more_than_it_was_ever_asked_for(site: Site) -> None:
+    for name in "ab":
+        site.station(name)
+    site.car("a")
+    site.sql("UPDATE circuits SET amps = 20")
+    assert site.settle() == {"a": 20, "b": 0}
+    site.sql("UPDATE circuits SET amps = 30")
+    site.balance()
+    site.answer("b")
     site.takes("a", 34)
     site.balance()
     assert "b fallback" in site.asked()
