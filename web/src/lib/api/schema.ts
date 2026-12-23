@@ -508,6 +508,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/power": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a site's circuits carry right now */
+        get: operations["getSitePower"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/cards": {
         parameters: {
             query?: never;
@@ -1259,6 +1276,24 @@ export interface components {
             /** @description The last reading of the building's meter. */
             measured: components["schemas"]["Measured"] | null;
         };
+        /** CircuitPower */
+        CircuitPower: {
+            /**
+             * Circuit Id
+             * Format: uuid
+             */
+            circuit_id: string;
+            /**
+             * Used
+             * @description What L1, L2 and L3 carry, by the last readings: cars, buildings and all circuits further down.
+             */
+            used: number[];
+            /**
+             * Given
+             * @description What they could carry if everyone took all they may. Below `used` only when something takes more than it may.
+             */
+            given: number[];
+        };
         Command: components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
         /** CommandOut */
         CommandOut: {
@@ -1543,6 +1578,33 @@ export interface components {
         };
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
+        /** PointPower */
+        PointPower: {
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /** Evse */
+            evse: number;
+            /** @description `asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take. */
+            state: components["schemas"]["State"];
+            /**
+             * Limit
+             * @description The amps it may take from each phase. Null without a limit it agreed to.
+             */
+            limit: number | null;
+            /**
+             * In Use
+             * @description Whether a car is there.
+             */
+            in_use: boolean;
+            /**
+             * Amps
+             * @description What its car takes from the circuit's L1, L2 and L3. Null without a car, or if the station doesn't say.
+             */
+            amps: number[] | null;
+        };
         /**
          * Points
          * @description Charging points of connected stations by what they do, and stations that aren't connected.
@@ -1718,6 +1780,13 @@ export interface components {
             address: string;
             position: components["schemas"]["Position"] | null;
         };
+        /** SitePower */
+        SitePower: {
+            /** Circuits */
+            circuits: components["schemas"]["CircuitPower"][];
+            /** Points */
+            points: components["schemas"]["PointPower"][];
+        };
         /** SiteWithCounts */
         SiteWithCounts: {
             /**
@@ -1747,6 +1816,8 @@ export interface components {
             /** Evse */
             evse: number;
         };
+        /** @enum {string} */
+        State: "follows" | "asked" | "waits" | "offline" | "refuses" | "ignores";
         /** StationIn */
         StationIn: {
             /** Name */
@@ -4041,6 +4112,56 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getSitePower: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePower"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

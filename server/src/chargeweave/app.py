@@ -23,6 +23,7 @@ from chargeweave import (
     inventory,
     messages,
     organisations,
+    power,
     search,
 )
 from chargeweave.background import Background, clean_up_hourly
@@ -92,6 +93,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(organisations.router)
     app.include_router(inventory.router)
     app.include_router(circuits.router)
+    app.include_router(power.router)
     app.include_router(cards.router)
     app.include_router(charging.router)
     app.include_router(commands.router)

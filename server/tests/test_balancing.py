@@ -198,6 +198,101 @@ def test_a_station_that_ignores_its_limit_counts_in_full(site: Site) -> None:
     assert site.asked()["b now"] == 8
 
 
+def test_a_station_can_ignore_its_fallback_too(site: Site) -> None:
+    for name in "ab":
+        site.station(name)
+        site.car(name)
+    assert site.settle() == {}, "20 A each is the fallback already"
+    site.takes("a", 32)
+    site.balance()
+    assert site.asked() == {"b fallback": 8, "b now": 8}
+
+
+def test_what_the_circuits_carry(site: Site) -> None:
+    row = site.api.post(
+        f"{site.base}/sites/{site.id}/circuits",
+        201,
+        site.token,
+        name="Row",
+        amps=35,
+        parent_id=site.circuit,
+    )["id"]
+    for name in "abc":
+        site.station(name)
+    site.wire("b", {"circuit_id": row, "amps": 32, "phases": "L2L3L1"})
+    site.wire("c", {"circuit_id": row, "amps": 32, "phases": "L3"})
+    path = f"{site.base}/circuits/{site.circuit}"
+    site.api.call("PUT", f"{path}/building", {"amps": 4}, site.token)
+
+    def shown() -> tuple[dict[str, Any], dict[str, Any]]:
+        status, power = site.api.call("GET", f"{site.base}/sites/{site.id}/power", None, site.token)
+        assert status == 200
+        names = {id: name for name, id in site.stations.items()}
+        circuits = {
+            "Row" if one["circuit_id"] == row else "Main": (one["used"], one["given"])
+            for one in power["circuits"]
+        }
+        points = {
+            names[one["station_id"]]: (one["state"], one["limit"], one["amps"])
+            for one in power["points"]
+        }
+        cars = {
+            row.name
+            for row in site.sql(
+                "SELECT name FROM charging_sessions JOIN stations ON stations.id = station_id"
+            )
+        }
+        assert {names[one["station_id"]] for one in power["points"] if one["in_use"]} == cars
+        return circuits, points
+
+    # Nobody has agreed to anything, so all count in full.
+    circuits, points = shown()
+    assert circuits == {"Main": ([0, 0, 0], [68, 68, 100]), "Row": ([0, 0, 0], [32, 32, 64])}
+    assert points == dict.fromkeys("abc", ("asked", None, None))
+
+    for name in "ab":
+        site.car(name)
+    site.settle()
+    site.sql("UPDATE charging_sessions SET amps = ARRAY[10, 9.5, 8], measured_at = now()")
+    key = site.api.post(f"{path}/meter-key", 200, site.token)["key"]
+    site.api.post(f"{path}/measurements", 204, key, amps=[1, 2, 3])
+    limits = {name: one[1] for name, one in shown()[1].items()}
+    a, b, c = limits["a"], limits["b"], limits["c"]
+    circuits, points = shown()
+    assert circuits == {
+        "Main": ([19, 21.5, 20.5], [a + b + 2, a + b + 3, a + b + c + 4]),
+        "Row": ([8, 10, 9.5], [b, b, b + c]),
+    }
+    assert points == {
+        "a": ("follows", a, [10, 9.5, 8]),
+        "b": ("follows", b, [8, 10, 9.5]),
+        "c": ("follows", c, None),
+    }
+
+    site.sql("UPDATE stations SET connection_id = NULL WHERE name = 'c'")
+    site.sql(
+        "UPDATE charging_limits SET refusal = 'Rejected', answered_at = now()"
+        " WHERE station_id = CAST(:id AS uuid)",
+        id=site.stations["b"],
+    )
+    site.sql(
+        "INSERT INTO charging_limits (organisation_id, station_id, evse, kind, amps, until)"
+        " SELECT organisation_id, id, 1, 'now', 0, now() + interval '9 minutes'"
+        " FROM stations WHERE name = 'a'"
+        " ON CONFLICT (station_id, evse, kind) DO UPDATE SET amps = 0, until = excluded.until"
+    )
+    circuits, points = shown()
+    assert {name: one[0] for name, one in points.items()} == {
+        "a": "waits",
+        "b": "refuses",
+        "c": "offline",
+    }
+    assert circuits["Row"][1] == [32, 32, 32 + c], "one that refuses counts in full"
+    site.takes("a", 9)
+    site.sql("UPDATE charging_limits SET answered_at = now() WHERE kind = 'now'")
+    assert shown()[1]["a"][0] == "ignores"
+
+
 def test_what_a_car_does_not_take_goes_to_the_others(site: Site) -> None:
     for name in "ab":
         site.station(name)

@@ -53,7 +53,9 @@ test("the circuits of a site and what hangs on them", async ({ page, baseURL }) 
   const key = await toCopy("The meter's key, shown only now:").innerText();
   await call("POST", address, { amps: [12.5, 0, 3] }, key);
   await page.reload();
-  await expect(page.getByText("12.5 / 0 / 3 A")).toBeVisible();
+  await expect(page.getByText("12.5\u00a0A / 0\u00a0A / 3\u00a0A")).toBeVisible();
+  await expect(main.getByRole("listitem").filter({ hasText: /^L1/ }).first()).toHaveText(/^L112\.5\sA, could be up to 46\sA$/);
+  await expect(main.getByText("Not connected")).toBeVisible();
   await page.getByLabel("Change: Main").click();
 
   await button("Delete the circuit").click();

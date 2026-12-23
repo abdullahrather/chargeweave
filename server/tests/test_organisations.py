@@ -155,6 +155,7 @@ MEMBERS_MAY = {
     "listSites",
     "getSite",
     "listCircuits",
+    "getSitePower",
     "listStations",
     "getStation",
     "listChargingSessions",

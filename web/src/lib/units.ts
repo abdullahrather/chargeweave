@@ -29,3 +29,7 @@ export function duration(from: string, to: string): string {
 export function day(lang: Locale, at: string): string {
   return new Intl.DateTimeFormat(tags[lang], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(at));
 }
+
+export function amps(lang: Locale, value: number): string {
+  return `${new Intl.NumberFormat(tags[lang], { maximumFractionDigits: 1 }).format(value)}\u00a0A`;
+}
