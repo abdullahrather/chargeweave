@@ -5,6 +5,7 @@ import type { Locale } from "@/i18n/locales";
 import type { Alarm } from "@/lib/api/client";
 import { ALARMS_PAGE, getAlarmSettings, listAlarms } from "@/lib/alarms";
 import { getOrganisation, organisationPath } from "@/lib/organisations";
+import { atSite } from "@/lib/site-pages";
 import { Live } from "../../../live";
 import { LocalTime } from "../../../local-time";
 import { localeOf, queryValue } from "../../../locale";
@@ -105,7 +106,7 @@ function AlarmRow({ t, lang, organisation, alarm, operator }: { t: Dictionary; l
     <li className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
       <div className="min-w-0 flex-1 basis-64">
         <Link
-          href={alarm.station_id ? page(`stations/${alarm.station_id}`) : `${page("stations")}#site-${alarm.site_id}`}
+          href={alarm.station_id ? page(`stations/${alarm.station_id}`) : atSite(page("stations"), alarm.site_id)}
           className={`${linkClass} wrap-anywhere`}
         >
           {name}

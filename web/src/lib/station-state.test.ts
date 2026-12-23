@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { ChargingSession, ConnectorStatus, Station } from "./api/client";
-import { countPoints, isClosed, pointsOf } from "./station-state";
+import { hasTrouble, isClosed, pointsOf } from "./station-state";
 
 function station(connectors: [evse: number, connector: number, status: ConnectorStatus][], online = true): Station {
   return {
@@ -41,12 +41,10 @@ it("gives a charging point its newest session that goes on", () => {
   expect(points.map((point) => point.session?.id)).toEqual(["b", undefined]);
 });
 
-it("counts nothing at a station that isn't connected but the station", () => {
-  const stations = [
-    station([[1, 1, "available"], [2, 1, "charging"], [3, 1, "unavailable"], [4, 1, "faulted"], [5, 1, "finishing"]]),
-    station([[1, 1, "available"]], false),
-  ];
-  expect(countPoints(stations)).toEqual({ free: 1, charging: 1, busy: 1, outOfOrder: 2, offline: 1 });
+it("sees trouble at a charging point without another cable that works", () => {
+  expect(hasTrouble(station([[1, 1, "faulted"], [1, 2, "available"]]))).toBe(false);
+  expect(hasTrouble(station([[1, 1, "available"], [2, 1, "unavailable"]]))).toBe(true);
+  expect(hasTrouble({ ...station([]), status: "faulted" })).toBe(true);
 });
 
 it("knows a closed station from its own state or all of its connectors", () => {

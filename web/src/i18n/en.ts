@@ -62,6 +62,10 @@ export type Dictionary = {
   };
   stations: {
     title: string;
+    pages: string;
+    previous: string;
+    next: string;
+    range: string;
     none: string;
     noneText: string;
     noneViewer: string;
@@ -207,6 +211,10 @@ export type Dictionary = {
     progress: string;
     stop: string;
     stopped: string;
+    everyone: string;
+    noneSoFar: string;
+    first: string;
+    more: string;
     statuses: Record<Schemas["CommandStatus"], string>;
   };
   cards: {
@@ -472,6 +480,10 @@ export const en: Dictionary = {
   },
   stations: {
     title: "Stations",
+    pages: "More sites",
+    previous: "Previous sites",
+    next: "Next sites",
+    range: "Sites {first} to {last} of {count}",
     none: "No sites yet",
     noneText: "Start with a site, then add the charging stations there.",
     noneViewer: "Nobody has added a site yet.",
@@ -637,6 +649,10 @@ export const en: Dictionary = {
     progress: "Progress",
     stop: "Stop here",
     stopped: "Stopped half-way",
+    everyone: "All",
+    noneSoFar: "No stations here right now.",
+    first: "From the start",
+    more: "More stations",
     statuses: {
       queued: "Waiting for their turn",
       waiting: "Being told",

@@ -120,6 +120,10 @@ export const de: Dictionary = {
   },
   stations: {
     title: "Ladestationen",
+    pages: "Weitere Standorte",
+    previous: "Vorherige Standorte",
+    next: "Nächste Standorte",
+    range: "Standorte {first} bis {last} von {count}",
     none: "Noch keine Standorte",
     noneText: "Beginnen Sie mit einem Standort und fügen Sie dann die Ladestationen dort hinzu.",
     noneViewer: "Bisher hat niemand einen Standort hinzugefügt.",
@@ -285,6 +289,10 @@ export const de: Dictionary = {
     progress: "Fortschritt",
     stop: "Hier anhalten",
     stopped: "Unterwegs angehalten",
+    everyone: "Alle",
+    noneSoFar: "Hier ist gerade keine Ladestation.",
+    first: "Von Anfang an",
+    more: "Weitere Ladestationen",
     statuses: {
       queued: "Noch nicht an der Reihe",
       waiting: "Wird angesprochen",

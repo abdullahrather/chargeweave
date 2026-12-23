@@ -6,6 +6,8 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+AT_SITE = 10
+
 
 class Api:
     """The few calls the tests need: add stations, remove them, and read what is known of them."""
@@ -19,33 +21,41 @@ class Api:
         self._run = f"{int(time.time())}"
         self.cards: list[str] = []
         self._card_ids: list[str] = []
+        self._sites: list[str] = []
 
-    def add(self, title: str, count: int, cards: int = 1) -> tuple[str, list[dict[str, Any]]]:
-        site = self._call("POST", f"{self._base}/sites", {"name": title, "address": "-"})
-        path = f"{self._base}/sites/{site['id']}/stations"
+    def add(self, title: str, count: int, cards: int = 1) -> list[dict[str, Any]]:
+        """Adds the stations, ten at each site, and cards."""
 
         def add_one(number: int) -> dict[str, Any]:
             name = f"sim-{self._run}-{number}"
+            path = f"{self._base}/sites/{self._sites[number // AT_SITE]}/stations"
             return dict(self._call("POST", path, {"name": name, "identity": name}))
 
         try:
+            for number in range(1, (count - 1) // AT_SITE + 2):
+                site = {"name": f"{title} {number}", "address": "-"}
+                self._sites.append(self._call("POST", f"{self._base}/sites", site)["id"])
             for number in range(cards):
                 name = f"SIM-{self._run}-{number}"
                 card = self._call("POST", f"{self._base}/cards", {"number": name, "label": name})
                 self.cards.append(name)
                 self._card_ids.append(card["id"])
             with ThreadPoolExecutor(20) as pool:
-                return site["id"], list(pool.map(add_one, range(count)))
+                return list(pool.map(add_one, range(count)))
         except BaseException:
-            self.remove(site["id"])
+            self.remove()
             raise
 
-    def remove(self, site: str) -> None:
-        stations = self._call("GET", f"{self._base}/stations?site_id={site}")
+    def remove(self) -> None:
+        """Removes what was added."""
+
+        def remove_one(site: str) -> None:
+            for station in self._call("GET", f"{self._base}/stations?site_id={site}"):
+                self._call("DELETE", f"{self._base}/stations/{station['id']}")
+            self._call("DELETE", f"{self._base}/sites/{site}")
+
         with ThreadPoolExecutor(20) as pool:
-            paths = [f"{self._base}/stations/{station['id']}" for station in stations]
-            list(pool.map(lambda path: self._call("DELETE", path), paths))
-        self._call("DELETE", f"{self._base}/sites/{site}")
+            list(pool.map(remove_one, self._sites))
         for card in self._card_ids:
             self._call("DELETE", f"{self._base}/cards/{card}")
 

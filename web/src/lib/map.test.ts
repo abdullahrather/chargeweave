@@ -48,7 +48,7 @@ it("copes with the poles", () => {
 });
 
 it("adds up what charging points do", () => {
-  const counts = { free: 1, charging: 2, busy: 0, outOfOrder: 3, offline: 1 };
-  expect(sumCounts([counts, counts])).toEqual({ free: 2, charging: 4, busy: 0, outOfOrder: 6, offline: 2 });
-  expect(sumCounts([])).toEqual({ free: 0, charging: 0, busy: 0, outOfOrder: 0, offline: 0 });
+  const counts = { free: 1, charging: 2, busy: 0, out_of_order: 3, offline: 1 };
+  expect(sumCounts([counts, counts])).toEqual({ free: 2, charging: 4, busy: 0, out_of_order: 6, offline: 2 });
+  expect(sumCounts([])).toEqual({ free: 0, charging: 0, busy: 0, out_of_order: 0, offline: 0 });
 });

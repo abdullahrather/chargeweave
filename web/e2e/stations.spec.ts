@@ -374,8 +374,42 @@ test("one command for several stations", async ({ page, baseURL }) => {
   await expect(row("Deck 1")).toContainText("Agreed");
   await expect(row("Deck 2")).toContainText("Refused");
   await expect(row("Deck 3")).toContainText("Not connected");
+  await page.getByRole("link", { name: "1 Refused" }).click();
+  await expect(row("Deck 1")).toHaveCount(0);
+  await expect(row("Deck 2")).toBeVisible();
   expect(asked.sort()).toEqual(["Deck 1", "Deck 2"]);
   await page.getByRole("link", { name: "Several at once" }).click();
   await expect(page.getByText("3 of 3 done")).toBeVisible();
   Object.values(chargers).forEach((charger) => charger.close());
+});
+
+test("many stations are shown a few sites at a time", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const sites: string[] = [];
+  for (const name of ["Site 2", "Site 10"]) {
+    const site = (await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name, address: "Kiel" }, token)).id;
+    sites.push(site);
+    const add = (_: unknown, n: number) =>
+      call("POST", `/organisations/${id}/sites/${site}/stations`, { name: `Bay ${n}`, identity: `S${sites.length}-${n}` }, token);
+    await Promise.all(Array.from({ length: 51 }, add));
+  }
+  const heading = (name: string) => page.getByRole("heading", { name, exact: true });
+
+  await page.goto(`/en/organisations/${id}/stations`);
+  await expect(heading("Site 2")).toBeVisible();
+  await expect(heading("Site 10")).toHaveCount(0);
+  // The numbers are those of all sites.
+  await expect(page.getByRole("definition").filter({ hasText: "102" })).toBeVisible();
+  await page.getByRole("link", { name: "Next sites" }).click();
+  await expect(page.getByText("Sites 2 to 2 of 2")).toBeVisible();
+  await expect(heading("Site 10")).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Next sites" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Previous sites" }).click();
+  await expect(heading("Site 2")).toBeInViewport();
+
+  // The search knows the page a site is on.
+  await page.keyboard.press("Control+k");
+  await page.getByRole("dialog").getByRole("combobox").fill("site 10");
+  await page.getByRole("option", { name: "Site 10 Kiel" }).click();
+  await expect(heading("Site 10")).toBeInViewport();
 });

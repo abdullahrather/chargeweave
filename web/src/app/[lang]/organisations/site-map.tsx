@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
+import type { Counts } from "@/lib/api/client";
 import { groupPlaces, sumCounts, type Group, type Place } from "@/lib/map";
-import type { Counts } from "@/lib/station-state";
+import { atSite } from "@/lib/site-pages";
 import { cardClass, linkClass } from "../styles";
 import { BaseMap, boundsOf, Marker, type Shown } from "./base-map";
 
@@ -13,7 +14,7 @@ const LOOKS: Look[] = [
   { key: "free", dot: "bg-success", ring: "stroke-success" },
   { key: "charging", dot: "bg-primary", ring: "stroke-primary" },
   { key: "busy", dot: "bg-foreground", ring: "stroke-foreground" },
-  { key: "outOfOrder", dot: "bg-danger", ring: "stroke-danger" },
+  { key: "out_of_order", dot: "bg-danger", ring: "stroke-danger" },
   { key: "offline", dot: "bg-muted", ring: "stroke-muted" },
 ];
 const CLOSEST = 18;
@@ -57,7 +58,7 @@ export function SiteMap({ t, places, stations, children }: { t: Dictionary; plac
               {chosen.map((place) => (
                 <li key={place.id} className="flex flex-col items-start gap-2 p-4 pr-12">
                   <About t={t} place={place} />
-                  <Link href={`${stations}#site-${place.id}`} aria-label={`${t.map.here}: ${place.name}`} className={`${linkClass} text-sm`}>
+                  <Link href={atSite(stations, place.id)} aria-label={`${t.map.here}: ${place.name}`} className={`${linkClass} text-sm`}>
                     {t.map.here}
                   </Link>
                 </li>
@@ -97,7 +98,7 @@ function About({ t, place }: { t: Dictionary; place: Place }) {
     free: t.stations.free,
     charging: t.stations.charging,
     busy: t.statuses.occupied,
-    outOfOrder: t.stations.outOfOrder,
+    out_of_order: t.stations.outOfOrder,
     offline: t.stations.offlineCount,
   };
   const looks = LOOKS.filter(({ key }) => place.counts[key] > 0);

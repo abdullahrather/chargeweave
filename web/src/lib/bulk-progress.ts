@@ -30,6 +30,12 @@ export function progressOf(counts: Partial<Record<CommandStatus, number>>) {
   return { all, done, queued, statuses, words: { done: String(done), all: String(all) } };
 }
 
+/** What a status on the page stands for. */
+export function behind(status: string): CommandStatus[] | undefined {
+  if (status === "sent") return ["waiting", "sent"];
+  return Object.hasOwn(STATUS_TONES, status) ? [status as CommandStatus] : undefined;
+}
+
 export function describeOrder(t: Dictionary, order: BulkOrder): string {
   if (order.kind === "restart") return order.at_once ? t.bulk.restartAtOnce : t.commands.restart;
   return order.available ? t.commands.reopen : t.commands.close;

@@ -1440,7 +1440,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/SiteWithCount"
+                    "$ref": "#/components/schemas/SiteWithCounts"
                   },
                   "title": "Response Listsites"
                 }
@@ -1834,7 +1834,7 @@
         "tags": [
           "Sites and stations"
         ],
-        "summary": "All charging stations, or those at one site",
+        "summary": "All charging stations, or those at some sites",
         "operationId": "listStations",
         "security": [
           {
@@ -1859,8 +1859,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "format": "uuid"
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 100
                 },
                 {
                   "type": "null"
@@ -4314,6 +4318,59 @@
               "format": "uuid",
               "title": "Organisation Id"
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CommandStatus"
+                  },
+                  "maxItems": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those that are so far.",
+              "title": "Status"
+            },
+            "description": "Only those that are so far."
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last station of the page before, for the next one.",
+              "title": "After"
+            },
+            "description": "The last station of the page before, for the next one."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
           }
         ],
         "responses": {
@@ -6030,6 +6087,40 @@
         ],
         "title": "OrganisationOut"
       },
+      "Points": {
+        "properties": {
+          "free": {
+            "type": "integer",
+            "title": "Free",
+            "default": 0
+          },
+          "charging": {
+            "type": "integer",
+            "title": "Charging",
+            "default": 0
+          },
+          "busy": {
+            "type": "integer",
+            "title": "Busy",
+            "description": "In use, but no energy flows.",
+            "default": 0
+          },
+          "out_of_order": {
+            "type": "integer",
+            "title": "Out Of Order",
+            "default": 0
+          },
+          "offline": {
+            "type": "integer",
+            "title": "Offline",
+            "description": "Stations, not charging points.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "Points",
+        "description": "Charging points of connected stations by what they do, and stations that aren't connected."
+      },
       "Position": {
         "properties": {
           "latitude": {
@@ -6385,7 +6476,7 @@
         ],
         "title": "SiteOut"
       },
-      "SiteWithCount": {
+      "SiteWithCounts": {
         "properties": {
           "id": {
             "type": "string",
@@ -6414,6 +6505,9 @@
             "type": "integer",
             "title": "Stations",
             "description": "How many stations are there."
+          },
+          "points": {
+            "$ref": "#/components/schemas/Points"
           }
         },
         "type": "object",
@@ -6422,9 +6516,10 @@
           "name",
           "address",
           "position",
-          "stations"
+          "stations",
+          "points"
         ],
-        "title": "SiteWithCount"
+        "title": "SiteWithCounts"
       },
       "StartCharging": {
         "properties": {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useDeferredValue, useState, type ReactNode } from "react";
+import { memo, useActionState, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { stopBulk, tellStations } from "@/lib/bulk-actions";
@@ -21,26 +21,31 @@ export function ChooseStations({ t, lang, organisation, sites }: Props & { sites
   const [state, setState] = useState("");
   const b = t.bulk;
 
-  const words = useDeferredValue(search).toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
-  const shown = sites
-    .map((site) => ({
-      ...site,
-      stations: site.stations.filter((station) => {
-        const text = `${site.name} ${station.name} ${station.about}`.toLocaleLowerCase(lang);
-        return (!state || station.state === state) && words.every((word) => text.includes(word));
-      }),
-    }))
-    .filter(({ stations }) => stations.length > 0);
+  const wanted = useDeferredValue(search);
+  const shown = useMemo(() => {
+    const words = wanted.toLocaleLowerCase(lang).split(/\s+/).filter(Boolean);
+    return sites
+      .map((site) => ({
+        ...site,
+        stations: site.stations.filter((station) => {
+          const text = `${site.name} ${station.name} ${station.about}`.toLocaleLowerCase(lang);
+          return (!state || station.state === state) && words.every((word) => text.includes(word));
+        }),
+      }))
+      .filter(({ stations }) => stations.length > 0);
+  }, [sites, wanted, state, lang]);
   const all = shown.flatMap(({ stations }) => stations);
 
-  const choose = (stations: Choice[], on: boolean) => {
-    const next = new Set(chosen);
-    for (const { id } of stations) {
-      if (on) next.add(id);
-      else next.delete(id);
-    }
-    setChosen(next);
-  };
+  const choose = useCallback((stations: Choice[], on: boolean) => {
+    setChosen((before) => {
+      const next = new Set(before);
+      for (const { id } of stations) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }, []);
   const count = String(chosen.size);
   const order = { t, lang, organisation, stations: [...chosen] };
 
@@ -68,26 +73,7 @@ export function ChooseStations({ t, lang, organisation, sites }: Props & { sites
             <span className="font-medium">{fill(b.all, { count: String(all.length) })}</span>
           </Choose>
           {shown.map((site) => (
-            <fieldset key={site.id} className={`${cardClass} [contain-intrinsic-size:auto_12rem] [content-visibility:auto]`}>
-              <legend className="sr-only">{site.name}</legend>
-              <Choose stations={site.stations} chosen={chosen} choose={choose} className="border-b border-line px-5 py-3">
-                <span className="font-semibold tracking-tight wrap-anywhere">{site.name}</span>
-              </Choose>
-              <ul className="divide-y divide-line">
-                {site.stations.map((station) => (
-                  <li key={station.id}>
-                    <Choose stations={[station]} chosen={chosen} choose={choose} className="px-5 py-3 hover:bg-hover">
-                      <span className="min-w-0 flex-1">
-                        <span className="block wrap-anywhere">{station.name}</span>
-                        {station.about && <span className="block text-sm text-muted wrap-anywhere">{station.about}</span>}
-                      </span>
-                      {station.state === "offline" && <State tone="off">{t.stations.offline}</State>}
-                      {station.state === "wrong" && <State tone="danger">{t.stations.outOfOrder}</State>}
-                    </Choose>
-                  </li>
-                ))}
-              </ul>
-            </fieldset>
+            <ChooseAtSite key={site.id} t={t} site={site} chosen={chosen} choose={choose} />
           ))}
         </>
       ) : (
@@ -112,6 +98,37 @@ export function ChooseStations({ t, lang, organisation, sites }: Props & { sites
   );
 }
 
+type Choosing = { chosen: ReadonlySet<string>; choose: (stations: Choice[], on: boolean) => void };
+
+/** Drawn again only when something about this site changes: there can be thousands of stations. */
+const ChooseAtSite = memo(
+  function ChooseAtSite({ t, site, chosen, choose }: Choosing & { t: Dictionary; site: SiteChoices }) {
+    return (
+      <fieldset className={`${cardClass} [contain-intrinsic-size:auto_12rem] [content-visibility:auto]`}>
+        <legend className="sr-only">{site.name}</legend>
+        <Choose stations={site.stations} chosen={chosen} choose={choose} className="border-b border-line px-5 py-3">
+          <span className="font-semibold tracking-tight wrap-anywhere">{site.name}</span>
+        </Choose>
+        <ul className="divide-y divide-line">
+          {site.stations.map((station) => (
+            <li key={station.id}>
+              <Choose stations={[station]} chosen={chosen} choose={choose} className="px-5 py-3 hover:bg-hover">
+                <span className="min-w-0 flex-1">
+                  <span className="block wrap-anywhere">{station.name}</span>
+                  {station.about && <span className="block text-sm text-muted wrap-anywhere">{station.about}</span>}
+                </span>
+                {station.state === "offline" && <State tone="off">{t.stations.offline}</State>}
+                {station.state === "wrong" && <State tone="danger">{t.stations.outOfOrder}</State>}
+              </Choose>
+            </li>
+          ))}
+        </ul>
+      </fieldset>
+    );
+  },
+  (before, now) => before.site === now.site && now.site.stations.every(({ id }) => before.chosen.has(id) === now.chosen.has(id)),
+);
+
 /** A checkbox for one station or several, half checked if only some of them are chosen. */
 function Choose({
   stations,
@@ -119,10 +136,8 @@ function Choose({
   choose,
   className = "",
   children,
-}: {
+}: Choosing & {
   stations: Choice[];
-  chosen: ReadonlySet<string>;
-  choose: (stations: Choice[], on: boolean) => void;
   className?: string;
   children: ReactNode;
 }) {

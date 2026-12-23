@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     LargeBinary,
     Numeric,
+    SQLColumnExpression,
     Text,
     UniqueConstraint,
     func,
@@ -20,6 +21,11 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, Range
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+def sorted_as_read(name: SQLColumnExpression[str]) -> SQLColumnExpression[str]:
+    """For ORDER BY: "Bay 2" comes before "Bay 10"."""
+    return name.collate("natural_order")
 
 
 class Base(DeclarativeBase):

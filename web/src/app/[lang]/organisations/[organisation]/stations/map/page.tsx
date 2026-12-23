@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import type { Station } from "@/lib/api/client";
 import type { Place } from "@/lib/map";
 import { organisationPath } from "@/lib/organisations";
-import { countPoints } from "@/lib/station-state";
-import { listSites, listStations, mayOperate } from "@/lib/stations";
+import { listSites, mayOperate } from "@/lib/stations";
 import { Live } from "../../../../live";
 import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
@@ -22,13 +20,11 @@ export default async function MapPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [sites, stations, operator] = await Promise.all([listSites(lang, id), listStations(lang, id), mayOperate(lang, id)]);
+  const [sites, operator] = await Promise.all([listSites(lang, id), mayOperate(lang, id)]);
   const page = (name: string) => organisationPath(lang, id, name);
 
-  const at = new Map<string, Station[]>(sites.map((site) => [site.id, []]));
-  for (const station of stations) at.get(station.site_id)?.push(station);
-  const places: Place[] = sites.flatMap(({ id, name, address, position }) =>
-    position ? { id, name, address, position, counts: countPoints(at.get(id) ?? []) } : [],
+  const places: Place[] = sites.flatMap(({ id, name, address, position, points }) =>
+    position ? { id, name, address, position, counts: points } : [],
   );
   const missing = sites.filter(({ position }) => !position);
 

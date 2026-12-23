@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -39,6 +40,8 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     assert 16 <= len(password) <= 40  # what OCPP allows
     assert api.call("GET", f"{base}/stations", token=mira) == (200, [one, two])
     assert api.call("GET", f"{base}/stations?site_id={depot['id']}", token=mira) == (200, [two])
+    both = f"{base}/stations?site_id={depot['id']}&site_id={harbour['id']}"
+    assert api.call("GET", both, token=mira) == (200, [one, two])
     assert api.call("GET", f"{base}/stations/{one['id']}", token=mira) == (200, one)
     listed = api.call("GET", f"{base}/sites", token=mira)[1]
     assert [(s["name"], s["stations"]) for s in listed] == [("Depot", 1), ("Harbour", 1)]
@@ -58,12 +61,24 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     assert api.call("GET", site, token=mira)[0] == 404
 
 
+def test_names_are_sorted_as_people_read_them(api: Api, mira: str, base: str) -> None:
+    names = ["bay 2", "Bay 10", "Bucht 1", "Übergabe", "Zufahrt"]
+    for name in reversed(names):
+        site = api.post(f"{base}/sites", 201, mira, name=name, address="Kiel")["id"]
+        identity = f"CW-{names.index(name)}"
+        api.post(f"{base}/sites/{site}/stations", 201, mira, name=name, identity=identity)
+    for path in ("sites", "stations"):
+        assert [row["name"] for row in api.call("GET", f"{base}/{path}", token=mira)[1]] == names
+
+
 def test_a_site_has_a_position_on_the_map(api: Api, mira: str, base: str) -> None:
     kiel = {"latitude": 54.3233, "longitude": 10.1394}
     site = api.post(f"{base}/sites", 201, mira, name="Depot", address="Kiel", position=kiel)
     path = f"{base}/sites/{site['id']}"
     assert site["position"] == kiel
-    assert api.call("GET", f"{base}/sites", token=mira)[1] == [site | {"stations": 0}]
+    nothing = dict.fromkeys(("free", "charging", "busy", "out_of_order", "offline"), 0)
+    listed = api.call("GET", f"{base}/sites", token=mira)[1]
+    assert listed == [site | {"stations": 0, "points": nothing}]
 
     # Who doesn't know about positions doesn't remove them.
     named = {"name": "Yard", "address": "Kiel"}
@@ -72,6 +87,49 @@ def test_a_site_has_a_position_on_the_map(api: Api, mira: str, base: str) -> Non
         assert api.call("PATCH", path, named | {"position": wrong}, mira)[0] == 422
     assert api.call("PATCH", path, named | {"position": {"latitude": 1}}, mira)[0] == 422
     assert api.call("PATCH", path, named | {"position": None}, mira)[1]["position"] is None
+
+
+def test_what_the_charging_points_of_a_site_do(
+    api: Api, owner: Engine, mira: str, base: str
+) -> None:
+    def station(site: str, identity: str, online: bool, *connectors: tuple[int, int, str]) -> None:
+        path = f"{base}/sites/{site}/stations"
+        new = api.post(path, 201, mira, name=identity, identity=identity)["id"]
+        with owner.begin() as db:
+            seen = "UPDATE stations SET connection_id = uuidv7(), last_seen_at = :at WHERE id = :id"
+            at = datetime.now(UTC) - (timedelta() if online else inventory.SILENCE)
+            db.execute(text(seen), {"at": at, "id": new})
+            for evse, connector, status in connectors:
+                db.execute(
+                    text(
+                        "INSERT INTO connectors (organisation_id, station_id, evse, connector,"
+                        " status) SELECT organisation_id, id, :evse, :connector, :status"
+                        " FROM stations WHERE id = :id"
+                    ),
+                    {"id": new, "evse": evse, "connector": connector, "status": status},
+                )
+
+    harbour, depot = (
+        api.post(f"{base}/sites", 201, mira, name=name, address="Kiel")["id"]
+        for name in ("Harbour", "Depot")
+    )
+    # Two cables at one charging point: the one in use speaks for it, and the free one before the
+    # one that doesn't work.
+    station(harbour, "A", True, (1, 1, "available"), (1, 2, "charging"), (2, 1, "suspended_by_car"))
+    station(harbour, "B", True, (1, 1, "faulted"), (1, 2, "available"), (2, 1, "unavailable"))
+    station(harbour, "C", True, (1, 1, "faulted"))
+    station(harbour, "D", False, (1, 1, "available"))
+    station(harbour, "E", True)
+    api.post(f"{base}/sites/{depot}/stations", 201, mira, name="F", identity="F")
+
+    listed = api.call("GET", f"{base}/sites", token=mira)[1]
+    assert {site["name"]: (site["stations"], site["points"]) for site in listed} == {
+        "Harbour": (
+            5,
+            {"free": 1, "charging": 1, "busy": 1, "out_of_order": 2, "offline": 1},
+        ),
+        "Depot": (1, {"free": 0, "charging": 0, "busy": 0, "out_of_order": 0, "offline": 1}),
+    }
 
 
 def test_a_site_that_is_deleted_meanwhile_is_not_found(

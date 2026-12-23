@@ -86,9 +86,13 @@ def test_a_few_at_a_time(fleet: Fleet) -> None:
     assert fleet.counts(told) == {"accepted": 15, "rejected": 10}
     assert fleet.get("")[0]["finished_at"]
     # In the order of the page they were chosen on.
-    assert [row["name"] for row in fleet.get(f"/{told['id']}/stations")] == [
-        f"S{n:02}" for n in range(25)
-    ]
+    names = [f"S{n:02}" for n in range(25)]
+    path = f"/{told['id']}/stations"
+    assert [row["name"] for row in fleet.get(path)] == names
+    refused = fleet.get(f"{path}?status=rejected&status=offline&limit=6")
+    assert [row["name"] for row in refused] == names[10:16]
+    rest = fleet.get(f"{path}?status=rejected&after={refused[-1]['station_id']}")
+    assert [row["name"] for row in rest] == names[16:20]
 
 
 def test_stopping_leaves_out_who_still_waits_for_their_turn(fleet: Fleet) -> None:
