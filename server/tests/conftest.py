@@ -51,7 +51,7 @@ def _app_url() -> str:
 def database_url(owner: Engine) -> str:
     """An empty database, for the role the server uses."""
     with owner.begin() as connection:
-        connection.execute(text("TRUNCATE users, rate_limits CASCADE"))
+        connection.execute(text("TRUNCATE users, organisations, rate_limits CASCADE"))
     return _app_url()
 
 
@@ -98,10 +98,23 @@ class Api:
         assert status == want, answer
         return answer
 
+    def contract(self) -> Any:
+        return self.call("GET", "/openapi.json")[1]
+
     def in_server(self, work: Callable[[Sessions], Awaitable[None]]) -> None:
         """Runs a job of the server with its own database connection."""
         assert self._client.portal
         self._client.portal.call(work, self._app.state.sessions)
+
+    def organisation(self, token: str, name: str = "Nordlicht Laden") -> str:
+        return str(self.post("/organisations", 201, auth=token, name=name)["id"])
+
+    def join(self, owner: str, organisation: str, email: str, role: str) -> str:
+        """Makes an account that is a member with the role, and returns a signed-in token."""
+        token = self.account(email)
+        self.post(f"/organisations/{organisation}/invitations", 202, owner, email=email, role=role)
+        self.post("/invitations/accept", 200, token, token=self.outbox.last_token(email))
+        return token
 
     def me(self, token: str) -> int:
         return self.call("GET", "/me", token=token)[0]

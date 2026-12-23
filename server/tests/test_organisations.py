@@ -1,0 +1,247 @@
+import asyncio
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import Engine, text
+
+from chargeweave import organisations
+from chargeweave.background import clean_up
+
+from .conftest import Api
+
+MIRA = "mira@example.com"
+JONAS = "jonas@example.com"
+
+
+@pytest.fixture
+def mira(api: Api) -> str:
+    return api.account(MIRA)
+
+
+@pytest.fixture
+def base(api: Api, mira: str) -> str:
+    """The address of an organisation that Mira owns."""
+    return f"/organisations/{api.organisation(mira)}"
+
+
+def members(api: Api, token: str, base: str) -> dict[str, dict[str, Any]]:
+    status, answer = api.call("GET", f"{base}/members", token=token)
+    assert status == 200, answer
+    return {member["email"]: member for member in answer}
+
+
+def join(api: Api, owner: str, base: str, email: str, role: str) -> str:
+    return api.join(owner, base.removeprefix("/organisations/"), email, role)
+
+
+def test_creating_and_renaming_an_organisation(api: Api, mira: str) -> None:
+    assert api.call("GET", "/organisations", token=mira) == (200, [])
+    created = api.post("/organisations", 201, mira, name=" Nordlicht Laden ")
+    assert (created["name"], created["role"]) == ("Nordlicht Laden", "owner")
+    assert api.call("GET", "/organisations", token=mira) == (200, [created])
+
+    base = f"/organisations/{created['id']}"
+    assert api.call("PATCH", base, {"name": ""}, mira)[1]["fields"] == {"name": "required"}
+    status, renamed = api.call("PATCH", base, {"name": "Südwind Laden"}, mira)
+    assert (status, renamed) == (200, created | {"name": "Südwind Laden"})
+    assert api.call("GET", base, token=mira) == (200, renamed)
+
+
+def test_an_invitation_makes_a_member(api: Api, mira: str, base: str) -> None:
+    jonas = api.account(JONAS)
+    api.post(f"{base}/invitations", 202, mira, email=" JONAS@example.com", role="operator")
+    mail = api.outbox.sent[-1]
+    assert (mail.to, mail.subject) == (JONAS, "Join Nordlicht Laden on Chargeweave")
+    assert "http://web.test/en/invitation?token=" in mail.body
+    [pending] = api.call("GET", f"{base}/invitations", token=mira)[1]
+    assert (pending["email"], pending["role"]) == (JONAS, "operator")
+
+    link = api.outbox.last_token(JONAS)
+    # The link alone isn't enough: it is for the invited address.
+    assert api.post("/invitations/accept", 403, mira, token=link)["code"] == "wrong_account"
+    joined = api.post("/invitations/accept", 200, jonas, token=link)
+    assert joined["role"] == "operator"
+    api.post("/invitations/accept", 400, jonas, token=link)
+
+    assert members(api, jonas, base)[JONAS]["role"] == "operator"
+    assert api.call("GET", f"{base}/invitations", token=mira) == (200, [])
+    again = api.post(f"{base}/invitations", 409, mira, email=JONAS, role="viewer")
+    assert again["code"] == "already_member"
+
+
+def test_a_new_invitation_replaces_the_last_one(api: Api, mira: str, base: str) -> None:
+    jonas = api.account(JONAS)
+    api.post(f"{base}/invitations", 202, mira, email=JONAS, role="owner")
+    first = api.outbox.last_token(JONAS)
+    api.post(f"{base}/invitations", 202, mira, email=JONAS, role="viewer")
+    api.post("/invitations/accept", 400, jonas, token=first)
+    second = api.outbox.last_token(JONAS)
+    assert api.post("/invitations/accept", 200, jonas, token=second)["role"] == "viewer"
+
+
+def test_revoked_and_expired_invitations_do_not_work(
+    api: Api, owner: Engine, mira: str, base: str
+) -> None:
+    jonas = api.account(JONAS)
+    api.post(f"{base}/invitations", 202, mira, email=JONAS, role="viewer")
+    [pending] = api.call("GET", f"{base}/invitations", token=mira)[1]
+    revoke = f"{base}/invitations/{pending['id']}"
+    assert api.call("DELETE", revoke, token=mira)[0] == 204
+    assert api.call("DELETE", revoke, token=mira)[0] == 404
+    api.post("/invitations/accept", 400, jonas, token=api.outbox.last_token(JONAS))
+
+    api.post(f"{base}/invitations", 202, mira, email=JONAS, role="viewer")
+    with owner.begin() as db:
+        db.execute(text("UPDATE invitations SET expires_at = now()"))
+    api.post("/invitations/accept", 400, jonas, token=api.outbox.last_token(JONAS))
+    api.in_server(clean_up)
+    with owner.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM invitations")) == 0
+
+
+def test_changing_roles_and_removing_members(api: Api, mira: str, base: str) -> None:
+    jonas = join(api, mira, base, JONAS, "viewer")
+    member = f"{base}/members/{members(api, mira, base)[JONAS]['user_id']}"
+    assert api.call("PATCH", member, {"role": "king"}, mira)[0] == 422
+    assert api.call("PATCH", member, {"role": "operator"}, mira)[0] == 204
+    assert members(api, jonas, base)[JONAS]["role"] == "operator"
+
+    assert api.call("DELETE", member, token=mira)[0] == 204
+    assert api.call("DELETE", member, token=mira)[0] == 404
+    # Gone for them at once, though they are still signed in.
+    assert api.call("GET", base, token=jonas)[0] == 404
+    assert api.call("GET", "/organisations", token=jonas) == (200, [])
+
+
+def test_there_is_always_an_owner(api: Api, mira: str, base: str) -> None:
+    jonas = join(api, mira, base, JONAS, "viewer")
+    ids = {email: member["user_id"] for email, member in members(api, mira, base).items()}
+    me = f"{base}/members/{ids[MIRA]}"
+    for method, body in (("PATCH", {"role": "viewer"}), ("DELETE", None)):
+        status, answer = api.call(method, me, body, mira)
+        assert (status, answer["code"]) == (409, "last_owner")
+
+    api.call("PATCH", f"{base}/members/{ids[JONAS]}", {"role": "owner"}, mira)
+    assert api.call("DELETE", me, token=mira)[0] == 204
+    assert list(members(api, jonas, base)) == [JONAS]
+
+
+def test_two_owners_can_not_leave_at_once(
+    api: Api, mira: str, base: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    jonas = join(api, mira, base, JONAS, "owner")
+    ids = {email: member["user_id"] for email, member in members(api, mira, base).items()}
+    check = organisations._require_another_owner
+
+    async def slow_check(*args: Any) -> None:
+        await check(*args)
+        await asyncio.sleep(0.3)  # long enough for the other request to get here too
+
+    monkeypatch.setattr(organisations, "_require_another_owner", slow_check)
+    with ThreadPoolExecutor() as threads:
+        answers = threads.map(
+            lambda who: api.call("DELETE", f"{base}/members/{ids[who[0]]}", token=who[1])[0],
+            [(MIRA, mira), (JONAS, jonas)],
+        )
+    assert sorted(answers) == [204, 409]
+
+
+# What each role may do. A route that isn't listed fails the test below.
+MEMBERS_MAY = {"getOrganisation", "listMembers"}
+OWNERS_MAY = {
+    "renameOrganisation",
+    "setMemberRole",
+    "removeMember",
+    "listInvitations",
+    "invite",
+    "revokeInvitation",
+    "listAuditLog",
+}
+BODIES: dict[str, Any] = {
+    "renameOrganisation": {"name": "Taken over"},
+    "setMemberRole": {"role": "owner"},
+    "invite": {"email": "someone@example.com", "role": "owner"},
+}
+
+
+def routes(api: Api, organisation: str, user: str, invitation: str) -> Iterator[tuple[str, ...]]:
+    """Every route of an organisation, as (operation, method, address)."""
+    for path, methods in api.contract()["paths"].items():
+        if "{organisation_id}" in path:
+            for method, operation in methods.items():
+                url = path.format(
+                    organisation_id=organisation, user_id=user, invitation_id=invitation
+                )
+                yield operation["operationId"], method.upper(), url
+
+
+def test_only_owners_manage_the_organisation(api: Api, mira: str, base: str) -> None:
+    people = {
+        role: join(api, mira, base, f"{role}@example.com", role) for role in ("operator", "viewer")
+    }
+    api.post(f"{base}/invitations", 202, mira, email=JONAS, role="viewer")
+    [pending] = api.call("GET", f"{base}/invitations", token=mira)[1]
+    before = members(api, mira, base)
+    for token in people.values():
+        for name, method, url in routes(
+            api, base.split("/")[-1], before[MIRA]["user_id"], pending["id"]
+        ):
+            assert name in MEMBERS_MAY | OWNERS_MAY, f"say who may use {name}"
+            want = 200 if name in MEMBERS_MAY else 403
+            assert api.call(method, url, BODIES.get(name), token)[0] == want, name
+    assert members(api, mira, base) == before
+
+
+def test_outsiders_reach_nothing_of_an_organisation(api: Api, mira: str, base: str) -> None:
+    join(api, mira, base, JONAS, "operator")
+    api.post(f"{base}/invitations", 202, mira, email="lena@example.com", role="viewer")
+    [pending] = api.call("GET", f"{base}/invitations", token=mira)[1]
+    theirs = members(api, mira, base)[JONAS]["user_id"]
+    outsider = api.account("outsider@example.com")
+    own = api.organisation(outsider, "Outsider")
+
+    checked = 0
+    for name, method, url in routes(api, base.split("/")[-1], theirs, pending["id"]):
+        assert api.call(method, url, BODIES.get(name), outsider)[0] == 404, name
+        checked += 1
+    assert checked >= len(MEMBERS_MAY | OWNERS_MAY)
+    # Their own organisation in the address, with a member and an invitation of the other one.
+    for name, method, url in routes(api, own, theirs, pending["id"]):
+        if theirs in url or pending["id"] in url:
+            assert api.call(method, url, BODIES.get(name), outsider)[0] == 404, name
+    unknown = api.call("GET", f"/organisations/{uuid4()}", token=outsider)
+    assert unknown == api.call("GET", base, token=outsider)
+
+
+def test_the_audit_log_says_who_did_what(api: Api, mira: str, base: str) -> None:
+    jonas = join(api, mira, base, JONAS, "viewer")
+    api.call("PATCH", base, {"name": "Südwind Laden"}, mira)
+    jonas_id = members(api, mira, base)[JONAS]["user_id"]
+    api.call("PATCH", f"{base}/members/{jonas_id}", {"role": "operator"}, mira)
+    api.call("DELETE", f"{base}/members/{jonas_id}", token=jonas)
+
+    log = api.call("GET", f"{base}/audit-log", token=mira)[1]
+    assert [(entry["action"], entry["details"]) for entry in log] == [
+        ("member.left", {"email": JONAS}),
+        ("member.role_changed", {"email": JONAS, "before": "viewer", "after": "operator"}),
+        ("organisation.renamed", {"before": "Nordlicht Laden", "after": "Südwind Laden"}),
+        ("member.joined", {"email": JONAS, "role": "viewer"}),
+        ("member.invited", {"email": JONAS, "role": "viewer"}),
+        ("organisation.created", {"name": "Nordlicht Laden"}),
+    ]
+    assert {entry["actor"] for entry in log} == {"Mira"}
+    page = api.call("GET", f"{base}/audit-log?limit=2&before={log[1]['id']}", token=mira)[1]
+    assert page == log[2:4]
+
+
+def test_invitations_are_limited(api: Api, mira: str, base: str) -> None:
+    for _ in range(5):
+        api.post(f"{base}/invitations", 202, mira, email=JONAS, role="viewer")
+    api.post(f"{base}/invitations", 429, mira, email=JONAS, role="viewer")
+    # The test client is one person: 50 invitations a day.
+    for n in range(44):
+        api.post(f"{base}/invitations", 202, mira, email=f"{n}@example.com", role="viewer")
+    api.post(f"{base}/invitations", 429, mira, email="last@example.com", role="viewer")

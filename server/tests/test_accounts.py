@@ -1,4 +1,6 @@
+import re
 from datetime import timedelta
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import Engine, text
@@ -227,13 +229,14 @@ PUBLIC = {
 
 
 def test_everything_else_needs_a_sign_in(api: Api) -> None:
-    contract = api.call("GET", "/openapi.json")[1]
+    contract = api.contract()
     checked = 0
     for path, methods in contract["paths"].items():
         for method, operation in methods.items():
             if operation["operationId"] not in PUBLIC:
                 for token in ("", "unknown"):
-                    status, answer = api.call(method.upper(), path, token=token)
+                    url = re.sub(r"{\w+}", str(uuid4()), path)
+                    status, answer = api.call(method.upper(), url, token=token)
                     assert (status, answer["code"]) == (401, "unauthenticated"), path
                 checked += 1
     assert checked

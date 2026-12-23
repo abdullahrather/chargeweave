@@ -106,3 +106,40 @@ ask for a new password, you can ignore this email.
 Chargeweave
 """,
     )
+
+
+def invitation(
+    to: str, locale: str, inviter: str, organisation: str, web_url: str, token: str
+) -> Mail:
+    link = f"{web_url}/{locale}/invitation?token={token}"
+    if locale == "de":
+        return Mail(
+            to,
+            f"Einladung zu {organisation} auf Chargeweave",
+            f"""Hallo,
+
+{inviter} lädt Sie ein, bei {organisation} auf Chargeweave mitzuarbeiten. So nehmen Sie an:
+
+{link}
+
+Melden Sie sich mit dieser E-Mail-Adresse an oder legen Sie damit ein Konto an. Der Link gilt
+7 Tage. Wenn Sie die Einladung nicht erwartet haben, können Sie diese E-Mail ignorieren.
+
+Chargeweave
+""",
+        )
+    return Mail(
+        to,
+        f"Join {organisation} on Chargeweave",
+        f"""Hi,
+
+{inviter} invited you to join {organisation} on Chargeweave. Accept with this link:
+
+{link}
+
+Sign in with this email address, or create an account for it. The link works for 7 days. If you
+didn't expect this invitation, you can ignore this email.
+
+Chargeweave
+""",
+    )

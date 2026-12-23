@@ -1,0 +1,398 @@
+"""Organisations, their members and invitations, and the audit log."""
+
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
+from uuid import UUID, uuid7
+
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, func, select, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from chargeweave.accounts import AccountMails, Email, Line, RequireSignIn, Token, may_email
+from chargeweave.database import Database
+from chargeweave.models import AuditEntry, Invitation, Membership, Organisation, User
+from chargeweave.problems import Problem, not_found, problems, too_many_tries
+from chargeweave.rate_limits import Limit, network, require
+from chargeweave.security import hash_token, new_token
+from chargeweave.tenancy import InOrganisation, Role, ask_as, enter, record, show_invitation
+
+INVITATION_LIFETIME = timedelta(days=7)
+
+# Per person.
+CREATE_LIMIT = Limit("create-organisation", tries=10, window=timedelta(days=1))
+INVITE_LIMIT = Limit("invite", tries=50, window=timedelta(days=1))
+
+Name = Annotated[Line, Field(min_length=1)]
+
+
+class OrganisationName(BaseModel):
+    name: Name
+
+
+class OrganisationOut(BaseModel):
+    id: UUID
+    name: str
+    role: Role = Field(description="The role of the person asking.")
+
+
+class MemberOut(BaseModel):
+    user_id: UUID
+    name: str
+    email: str
+    role: Role
+
+
+class RoleOnly(BaseModel):
+    role: Role
+
+
+class Invite(BaseModel):
+    email: Email
+    role: Role
+
+
+class InvitationOut(BaseModel):
+    id: UUID
+    email: str
+    role: Role
+    expires_at: datetime
+
+
+class AcceptInvitation(BaseModel):
+    token: Token
+
+
+class AuditEntryOut(BaseModel):
+    id: UUID
+    at: datetime
+    actor: str | None = Field(description="Their name; null once their account is deleted.")
+    action: str
+    details: dict[str, str]
+
+
+router = APIRouter(tags=["Organisations"])
+
+
+@router.get(
+    "/organisations",
+    operation_id="listOrganisations",
+    summary="The organisations the person is in",
+    responses=problems(401),
+)
+async def list_organisations(current: RequireSignIn, sessions: Database) -> list[OrganisationOut]:
+    async with sessions.begin() as db:
+        await ask_as(db, current.user.id)
+        rows = await db.execute(
+            select(Organisation.id, Organisation.name, Membership.role)
+            .join(Membership, Membership.organisation_id == Organisation.id)
+            .where(Membership.user_id == current.user.id)
+            .order_by(Organisation.name, Organisation.id)
+        )
+        return [OrganisationOut.model_validate(row, from_attributes=True) for row in rows]
+
+
+@router.post(
+    "/organisations",
+    status_code=201,
+    operation_id="createOrganisation",
+    summary="Create an organisation and become its owner",
+    responses=problems(401, 422, 429),
+)
+async def create_organisation(
+    body: OrganisationName, current: RequireSignIn, sessions: Database
+) -> OrganisationOut:
+    await require(sessions, CREATE_LIMIT, str(current.user.id))
+    new_id = uuid7()
+    async with sessions.begin() as db:
+        await enter(db, new_id)
+        db.add(Organisation(id=new_id, name=body.name))
+        await db.flush()
+        db.add(Membership(organisation_id=new_id, user_id=current.user.id, role="owner"))
+        record(db, new_id, current.user.id, "organisation.created", name=body.name)
+    return OrganisationOut(id=new_id, name=body.name, role="owner")
+
+
+@router.get(
+    "/organisations/{organisation_id}",
+    operation_id="getOrganisation",
+    summary="One organisation",
+    responses=problems(401, 404, 422),
+)
+async def get_organisation(tenant: InOrganisation) -> OrganisationOut:
+    async with tenant.as_member() as (db, role):
+        name = await _name(db, tenant.id)
+        return OrganisationOut.model_validate({"id": tenant.id, "name": name, "role": role})
+
+
+@router.patch(
+    "/organisations/{organisation_id}",
+    operation_id="renameOrganisation",
+    summary="Rename an organisation (owners)",
+    responses=problems(401, 403, 404, 422),
+)
+async def rename_organisation(tenant: InOrganisation, body: OrganisationName) -> OrganisationOut:
+    async with tenant.as_owner() as db:
+        before = await _name(db, tenant.id)
+        await db.execute(
+            update(Organisation).where(Organisation.id == tenant.id).values(name=body.name)
+        )
+        tenant.record(db, "organisation.renamed", before=before, after=body.name)
+    return OrganisationOut(id=tenant.id, name=body.name, role="owner")
+
+
+@router.get(
+    "/organisations/{organisation_id}/members",
+    operation_id="listMembers",
+    summary="Who is in the organisation",
+    responses=problems(401, 404, 422),
+)
+async def list_members(tenant: InOrganisation) -> list[MemberOut]:
+    async with tenant.as_member() as (db, _):
+        rows = await db.execute(
+            select(Membership.user_id, User.name, User.email, Membership.role)
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.organisation_id == tenant.id)
+            .order_by(User.name, User.id)
+        )
+        return [MemberOut.model_validate(row, from_attributes=True) for row in rows]
+
+
+@router.patch(
+    "/organisations/{organisation_id}/members/{user_id}",
+    status_code=204,
+    operation_id="setMemberRole",
+    summary="Change a member's role (owners)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleOnly) -> None:
+    async with tenant.as_owner() as db:
+        member, email = await _member(db, tenant.id, user_id)
+        if member.role == body.role:
+            return
+        if member.role == "owner":
+            await _require_another_owner(db, tenant.id)
+        tenant.record(db, "member.role_changed", email=email, before=member.role, after=body.role)
+        member.role = body.role
+
+
+@router.delete(
+    "/organisations/{organisation_id}/members/{user_id}",
+    status_code=204,
+    operation_id="removeMember",
+    summary="Remove a member (owners), or leave",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def remove_member(tenant: InOrganisation, user_id: UUID) -> None:
+    if user_id == tenant.user.id:
+        async with tenant.as_member(alone=True) as (db, _):
+            await _remove(db, tenant, user_id)
+    else:
+        async with tenant.as_owner() as db:
+            await _remove(db, tenant, user_id)
+
+
+async def _remove(db: AsyncSession, tenant: InOrganisation, user_id: UUID) -> None:
+    member, email = await _member(db, tenant.id, user_id)
+    if member.role == "owner":
+        await _require_another_owner(db, tenant.id)
+    tenant.record(db, "member.left" if user_id == tenant.user.id else "member.removed", email=email)
+    await db.delete(member)
+
+
+@router.get(
+    "/organisations/{organisation_id}/invitations",
+    operation_id="listInvitations",
+    summary="Invitations nobody has accepted yet (owners)",
+    responses=problems(401, 403, 404, 422),
+)
+async def list_invitations(tenant: InOrganisation) -> list[InvitationOut]:
+    async with tenant.as_owner() as db:
+        rows = await db.scalars(
+            select(Invitation)
+            .where(Invitation.organisation_id == tenant.id, Invitation.expires_at > func.now())
+            .order_by(Invitation.email)
+        )
+        return [InvitationOut.model_validate(row, from_attributes=True) for row in rows]
+
+
+@router.post(
+    "/organisations/{organisation_id}/invitations",
+    status_code=202,
+    operation_id="invite",
+    summary="Invite someone by email (owners); a new invitation replaces the last one",
+    responses=problems(401, 403, 404, 409, 422, 429),
+)
+async def invite(
+    tenant: InOrganisation,
+    body: Invite,
+    request: Request,
+    sessions: Database,
+    mails: AccountMails,
+) -> None:
+    await require(sessions, INVITE_LIMIT, str(tenant.user.id))
+    if not await may_email(sessions, body.email, network(request)):
+        raise too_many_tries()
+    token, token_hash = new_token()
+    async with tenant.as_owner() as db:
+        if await db.scalar(
+            select(Membership.user_id)
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.organisation_id == tenant.id, User.email == body.email)
+        ):
+            raise Problem(409, "already_member", "This address belongs to a member already.")
+        new = insert(Invitation).values(
+            organisation_id=tenant.id,
+            email=body.email,
+            role=body.role,
+            token_hash=token_hash,
+            expires_at=datetime.now(UTC) + INVITATION_LIFETIME,
+        )
+        await db.execute(
+            new.on_conflict_do_update(
+                index_elements=[Invitation.organisation_id, Invitation.email],
+                set_={
+                    "role": new.excluded.role,
+                    "token_hash": new.excluded.token_hash,
+                    "expires_at": new.excluded.expires_at,
+                },
+            )
+        )
+        tenant.record(db, "member.invited", email=body.email, role=body.role)
+        name = await _name(db, tenant.id)
+    mails.invited(body.email, tenant.user, name, token)
+
+
+@router.delete(
+    "/organisations/{organisation_id}/invitations/{invitation_id}",
+    status_code=204,
+    operation_id="revokeInvitation",
+    summary="Take an invitation back (owners)",
+    responses=problems(401, 403, 404, 422),
+)
+async def revoke_invitation(tenant: InOrganisation, invitation_id: UUID) -> None:
+    async with tenant.as_owner() as db:
+        email = await db.scalar(
+            delete(Invitation)
+            .where(Invitation.organisation_id == tenant.id, Invitation.id == invitation_id)
+            .returning(Invitation.email)
+        )
+        if email is None:
+            raise not_found()
+        tenant.record(db, "invitation.revoked", email=email)
+
+
+@router.post(
+    "/invitations/accept",
+    operation_id="acceptInvitation",
+    summary="Join an organisation with the link from the invitation",
+    responses=problems(400, 401, 403, 422),
+)
+async def accept_invitation(
+    body: AcceptInvitation, current: RequireSignIn, sessions: Database
+) -> OrganisationOut:
+    token_hash = hash_token(body.token)
+    unusable = Problem(400, "invalid_token", "This link is unknown, used or expired.")
+    async with sessions.begin() as db:
+        await show_invitation(db, token_hash)
+        found = await db.scalar(
+            select(Invitation).where(
+                Invitation.token_hash == token_hash, Invitation.expires_at > func.now()
+            )
+        )
+        if found is None:
+            raise unusable
+        if found.email != current.user.email:
+            raise Problem(403, "wrong_account", "This invitation is for another email address.")
+
+        await enter(db, found.organisation_id)
+        # Deleting it decides: it may have been used or taken back since it was read.
+        role = await db.scalar(
+            delete(Invitation).where(Invitation.token_hash == token_hash).returning(Invitation.role)
+        )
+        if role is None:
+            raise unusable
+        # Someone who is a member by now keeps their role.
+        joined = await db.scalar(
+            insert(Membership)
+            .values(organisation_id=found.organisation_id, user_id=current.user.id, role=role)
+            .on_conflict_do_nothing()
+            .returning(Membership.role)
+        )
+        if joined:
+            record(
+                db,
+                found.organisation_id,
+                current.user.id,
+                "member.joined",
+                email=current.user.email,
+                role=role,
+            )
+        member, _ = await _member(db, found.organisation_id, current.user.id)
+        name = await _name(db, found.organisation_id)
+        return OrganisationOut.model_validate(
+            {"id": found.organisation_id, "name": name, "role": member.role}
+        )
+
+
+@router.get(
+    "/organisations/{organisation_id}/audit-log",
+    operation_id="listAuditLog",
+    summary="Who did what, newest first (owners)",
+    responses=problems(401, 403, 404, 422),
+)
+async def list_audit_log(
+    tenant: InOrganisation,
+    before: Annotated[
+        UUID | None, Query(description="The last entry of the page before, for the next one.")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[AuditEntryOut]:
+    entries = (
+        select(
+            AuditEntry.id,
+            AuditEntry.created_at.label("at"),
+            User.name.label("actor"),
+            AuditEntry.action,
+            AuditEntry.details,
+        )
+        .outerjoin(User, User.id == AuditEntry.actor_id)
+        .where(AuditEntry.organisation_id == tenant.id)
+        .order_by(AuditEntry.id.desc())
+        .limit(limit)
+    )
+    if before:
+        entries = entries.where(AuditEntry.id < before)
+    async with tenant.as_owner() as db:
+        rows = await db.execute(entries)
+        return [AuditEntryOut.model_validate(row, from_attributes=True) for row in rows]
+
+
+async def _name(db: AsyncSession, organisation_id: UUID) -> str:
+    query = select(Organisation.name).where(Organisation.id == organisation_id)
+    return (await db.execute(query)).scalar_one()
+
+
+async def _member(db: AsyncSession, organisation_id: UUID, user_id: UUID) -> tuple[Membership, str]:
+    """The membership, and the person's email address for the audit log."""
+    row = (
+        await db.execute(
+            select(Membership, User.email)
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.organisation_id == organisation_id, Membership.user_id == user_id)
+        )
+    ).one_or_none()
+    if row is None:
+        raise not_found()
+    return row[0], row[1]
+
+
+async def _require_another_owner(db: AsyncSession, organisation_id: UUID) -> None:
+    owners = await db.scalar(
+        select(func.count())
+        .select_from(Membership)
+        .where(Membership.organisation_id == organisation_id, Membership.role == "owner")
+    )
+    if owners == 1:
+        raise Problem(409, "last_owner", "The organisation needs at least one owner.")

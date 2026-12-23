@@ -98,7 +98,7 @@ class SignedIn(BaseModel):
     user: Me
 
 
-async def _may_email(sessions: Sessions, email: str, source: str) -> bool:
+async def may_email(sessions: Sessions, email: str, source: str) -> bool:
     # In this order: a network that is over its own limit no longer counts towards the inbox's.
     return await allow(sessions, EMAIL_LIMIT, f"{email}:{source}") and await allow(
         sessions, INBOX_LIMIT, email
@@ -125,9 +125,20 @@ class AccountMail:
     def reset_wanted(self, email: str) -> None:
         self._background.run("password email", self._reset_wanted(email))
 
+    def invited(self, email: str, inviter: Me, organisation: str, token: str) -> None:
+        self._background.run("invitation email", self._invited(email, inviter, organisation, token))
+
+    async def _invited(self, email: str, inviter: Me, organisation: str, token: str) -> None:
+        # In the invited person's language if they have an account, else in the inviter's.
+        user = await self._find(email)
+        locale = user.locale if user else inviter.locale
+        await self._mailer.send(
+            emails.invitation(email, locale, inviter.name, organisation, self._web_url, token)
+        )
+
     async def _signed_up(self, email: str, source: str, is_new: bool) -> None:
         # The first email of a new address counts towards the limits too.
-        if not await _may_email(self._sessions, email, source):
+        if not await may_email(self._sessions, email, source):
             return
         if is_new:
             await self._verification_wanted(email)
@@ -259,7 +270,7 @@ async def verify_email(body: TokenOnly, sessions: Database) -> None:
 async def resend_verification(
     body: EmailOnly, request: Request, sessions: Database, mails: AccountMails
 ) -> None:
-    if not await _may_email(sessions, body.email, network(request)):
+    if not await may_email(sessions, body.email, network(request)):
         raise too_many_tries()
     mails.verification_wanted(body.email)
 
@@ -327,7 +338,7 @@ async def sign_out(current: RequireSignIn, sessions: Database) -> None:
 async def forgot_password(
     body: EmailOnly, request: Request, sessions: Database, mails: AccountMails
 ) -> None:
-    if not await _may_email(sessions, body.email, network(request)):
+    if not await may_email(sessions, body.email, network(request)):
         raise too_many_tries()
     mails.reset_wanted(body.email)
 
