@@ -11,7 +11,7 @@ from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import exists, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
@@ -21,6 +21,38 @@ from chargeweave.gateway.meter import Reading
 from chargeweave.models import ChargingSession, Connector, MeterReading, Station
 
 log = logging.getLogger(__name__)
+
+# Nearly all reports are the next reading of a session that goes on. Doing everything for them in
+# one statement lets a gateway take several times as many. It only takes reports that are newer than
+# all before them, so that the result is the same as in Recorder._record.
+_NEXT_READING = text("""
+    WITH session AS (
+        UPDATE charging_sessions SET
+            received = received + CASE WHEN CAST(:sequence AS integer) IS NULL THEN '{}'
+                ELSE int4multirange(int4range(:sequence, :sequence + 1)) END,
+            meter_wh = coalesce(CAST(:energy_wh AS numeric), meter_wh),
+            power_w = coalesce(CAST(:power_w AS numeric), power_w),
+            soc = coalesce(CAST(:soc AS numeric), soc),
+            measured_at = :read_at
+        WHERE station_id = :station AND transaction_id = :transaction
+            AND start_reported AND ended_at IS NULL AND NOT abandoned
+            AND meter_start_wh IS NOT NULL AND end_wh IS NULL
+            AND measured_at < :read_at AND evse IS NOT NULL
+            AND evse = coalesce(CAST(:evse AS integer), evse)
+            AND coalesce(connector, 0) = coalesce(CAST(:connector AS integer), connector, 0)
+            AND (CAST(:sequence AS integer) IS NULL OR coalesce(upper(received), 0) <= :sequence)
+        RETURNING id, organisation_id, evse, connector
+    ), reading AS (
+        INSERT INTO meter_readings (organisation_id, session_id, at, energy_wh, power_w, soc)
+        SELECT organisation_id, id, :read_at, :energy_wh, :power_w, :soc FROM session
+    ), connector AS (
+        UPDATE connectors SET status = :status, updated_at = now() FROM session
+        WHERE connectors.station_id = :station AND connectors.evse = session.evse
+            AND connectors.connector = coalesce(session.connector, connectors.connector)
+            AND connectors.status = ANY(:changeable) AND connectors.status <> :status
+    )
+    SELECT id FROM session
+""")
 
 
 class Recorder:
@@ -81,7 +113,35 @@ class Recorder:
         return number
 
     async def report(self, report: SessionReport) -> None:
-        await self._record(report, None)
+        if not await self._is_next_reading(report):
+            await self._record(report, None)
+
+    async def _is_next_reading(self, report: SessionReport) -> bool:
+        """Records the report if it is nothing but the next reading. Returns whether it was."""
+        if report.started or report.ended or report.card_number or len(report.readings) != 1:
+            return False
+        [reading] = report.readings
+        if reading.moment:
+            return False
+        # A report from the past says nothing about the connector now.
+        status = None if report.offline else report.status
+        found = await self._db.scalar(
+            _NEXT_READING,
+            {
+                "station": self._station_id,
+                "transaction": report.transaction_id,
+                "sequence": report.sequence,
+                "evse": report.evse,
+                "connector": report.connector,
+                "read_at": reading.at,
+                "energy_wh": reading.energy_wh,
+                "power_w": reading.power_w,
+                "soc": reading.soc,
+                "status": status,
+                "changeable": list(CHANGEABLE),
+            },
+        )
+        return found is not None
 
     async def _record(self, report: SessionReport, number: int | None) -> None:
         session = await self._db.scalar(
@@ -132,7 +192,7 @@ class Recorder:
             # The car may have left already.
             await self._set_connector(session, "finishing", OCCUPIED)
         elif report.status and newest and session.ended_at is None:
-            await self._set_connector(session, report.status, (*OCCUPIED, "available", "reserved"))
+            await self._set_connector(session, report.status, CHANGEABLE)
 
     async def _mark_received(self, session: ChargingSession, sequence: int) -> None:
         one = func.int4multirange(func.int4range(sequence, sequence + 1))
@@ -234,6 +294,8 @@ class Recorder:
         await self._db.execute(connector.values(status=status, updated_at=func.now()))
 
 
+# The states of a connector that a session knows better than the connector itself.
+CHANGEABLE = (*OCCUPIED, "available", "reserved")
 VALUES = ("energy_wh", "power_w", "soc")
 
 

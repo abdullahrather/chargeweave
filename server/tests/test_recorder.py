@@ -236,6 +236,41 @@ def test_a_connector_shows_the_present(bench: Bench) -> None:
     assert shown() == "finishing"
 
 
+@pytest.mark.parametrize("seed", range(5))
+def test_the_short_way_for_usual_readings_changes_nothing(
+    bench: Bench, seed: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    random = Random(seed)  # noqa: S311
+    reports = whole_session("short", random)
+    short_way = Recorder._is_next_reading
+    taken = []
+
+    async def watched(recorder: Recorder, report: SessionReport) -> bool:
+        taken.append(await short_way(recorder, report))
+        return taken[-1]
+
+    async def never(*_: Any) -> bool:
+        return False
+
+    def outcome() -> tuple[dict[str, Any], list[Any]]:
+        session = bench.sessions()[0]
+        return session | {"id": None}, bench.readings(session["id"])
+
+    # After each report, also before the end is known.
+    monkeypatch.setattr(Recorder, "_is_next_reading", watched)
+    short = []
+    for report in reports:
+        bench.report(report)
+        short.append(outcome())
+    assert any(taken)
+    with bench.owner.begin() as db:
+        db.execute(text("DELETE FROM charging_sessions"))
+    monkeypatch.setattr(Recorder, "_is_next_reading", never)
+    for report, expected in zip(reports, short, strict=True):
+        bench.report(report)
+        assert outcome() == expected
+
+
 def test_a_session_shows_its_curve(bench: Bench) -> None:
     def reading(minute: float, energy: int, power: int | None, soc: int | None) -> Reading:
         watts = None if power is None else Decimal(power)
