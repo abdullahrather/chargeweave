@@ -14,7 +14,7 @@ from uuid import UUID
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert
 
-from chargeweave.changes import announce
+from chargeweave.changes import POWER, announce
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.models import Gateway
 
@@ -89,4 +89,6 @@ class Lookout:
             )
             stations = {(row.organisation_id, row.station_id) for row in rows}
             await announce(db, stations)
+            # The other cars at their sites may get what theirs no longer do.
+            await announce(db, stations, POWER)
         log.error("gateway %s is gone, and %d stations with it", gateway_id, len(stations))

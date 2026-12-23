@@ -234,9 +234,12 @@ def test_everything_else_needs_a_sign_in(api: Api) -> None:
     for path, methods in contract["paths"].items():
         for method, operation in methods.items():
             if operation["operationId"] not in PUBLIC:
+                # A meter's key is looked up together with saving what it says.
+                measured = operation["operationId"] == "measureBuilding"
+                body = {"amps": [1, 2, 3]} if measured else None
                 for token in ("", "unknown"):
                     url = re.sub(r"{\w+}", str(uuid4()), path)
-                    status, answer = api.call(method.upper(), url, token=token)
+                    status, answer = api.call(method.upper(), url, body, token)
                     assert (status, answer["code"]) == (401, "unauthenticated"), path
                 checked += 1
     assert checked

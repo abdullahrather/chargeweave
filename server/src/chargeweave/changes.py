@@ -27,16 +27,20 @@ from chargeweave.tenancy import InOrganisation
 log = logging.getLogger(__name__)
 
 CHANNEL = "changes"
+# Only what matters for sharing power, for balancing.py: most news are just meter readings.
+POWER = "power"
 EVERY = 1.0
 # A notification may have 8,000 bytes, and a station takes 74.
 AT_ONCE = 100
 
 
-async def announce(db: AsyncSession, changed: Iterable[tuple[UUID, UUID]]) -> None:
+async def announce(
+    db: AsyncSession, changed: Iterable[tuple[UUID, UUID]], channel: str = CHANNEL
+) -> None:
     """Says at which stations of which organisations something changed, with the transaction."""
     for part in batched(changed, AT_ONCE, strict=False):
         names = " ".join(f"{organisation}:{station}" for organisation, station in part)
-        await db.execute(select(func.pg_notify(CHANNEL, names)))
+        await db.execute(select(func.pg_notify(channel, names)))
 
 
 class Announcer:
@@ -45,24 +49,31 @@ class Announcer:
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
         self._changed: set[tuple[UUID, UUID]] = set()
+        self._power: set[tuple[UUID, UUID]] = set()
 
-    def changed(self, organisation_id: UUID, station_id: UUID) -> None:
+    def changed(self, organisation_id: UUID, station_id: UUID, *, power: bool = False) -> None:
         self._changed.add((organisation_id, station_id))
+        if power:
+            self._power.add((organisation_id, station_id))
 
     async def run(self) -> None:
         while True:
             await asyncio.sleep(EVERY)
             if self._changed:
                 changed, self._changed = self._changed, set()
+                power, self._power = self._power, set()
                 try:
-                    await self._announce(changed)
+                    await self._announce(changed, power)
                 except SQLAlchemyError as error:
                     # The pages also look by themselves now and then.
                     log.error("changes were not announced: %r", error)
 
-    async def _announce(self, changed: set[tuple[UUID, UUID]]) -> None:
+    async def _announce(
+        self, changed: set[tuple[UUID, UUID]], power: set[tuple[UUID, UUID]]
+    ) -> None:
         async with self._sessions.begin() as db:
             await announce(db, changed)
+            await announce(db, power, POWER)
 
 
 class Follower:

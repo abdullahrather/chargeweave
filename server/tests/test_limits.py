@@ -1,8 +1,9 @@
 """Stations are asked to keep limits, and what they agreed to is known."""
 
 import asyncio
+import contextlib
 import json
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -11,8 +12,11 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from chargeweave.database import connect
+from chargeweave import gateways
+from chargeweave.changes import POWER
+from chargeweave.database import Sessions, connect
 from chargeweave.limits import Limit, ask
+from chargeweave.notifications import listen
 from chargeweave.tenancy import enter
 
 from .test_gateway import Charger, Setup, setup
@@ -267,5 +271,73 @@ def test_a_station_may_take_watts_only(
             await charger.call("Heartbeat", {})
             await want(setup, NOW)
             assert (await heard(charger, units=units))["limit"] == limit
+
+    setup.run(scenario)
+
+
+@contextlib.asynccontextmanager
+async def told_about_power(setup: Setup) -> AsyncIterator[Callable[[], Awaitable[bool]]]:
+    """Whether load management has heard of the station since it was last asked."""
+    heard: list[str] = []
+    ready = asyncio.Event()
+    channels = {POWER: heard.append}
+    listening = asyncio.create_task(listen(str(setup.settings.database_url), channels, ready))
+    await ready.wait()
+
+    async def told() -> bool:
+        await asyncio.sleep(1.2)  # they are announced once a second at most
+        found = bool(heard)
+        heard.clear()
+        return found
+
+    try:
+        yield told
+    finally:
+        listening.cancel()
+
+
+def test_load_management_hears_what_makes_room_for_other_cars(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with told_about_power(setup) as told:
+            async with setup.connect() as socket:
+                charger = Charger(socket)
+                await charger.call("Heartbeat", {})
+                assert await told(), "it is here"
+
+                async def told_after(limit: Limit, answer: str = "Accepted") -> bool:
+                    await want(setup, limit)
+                    await heard(charger, answer)
+                    return await told()
+
+                later = UNTIL + timedelta(minutes=5)
+                assert await told_after(FALLBACK)
+                assert await told_after(NOW)
+                assert not await told_after(Limit(1, "now", 16, later)), "only renewed"
+                assert not await told_after(Limit(1, "now", 20, later)), "it took room"
+                assert await told_after(Limit(1, "now", 10, later))
+                assert await told_after(Limit(1, "now", 12, later), "Rejected")
+            assert await told(), "it is gone"
+
+    setup.run(scenario)
+
+
+def test_load_management_hears_when_a_gateway_is_gone(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gateways, "PATIENCE", 0.2)
+
+    async def look(sessions: Sessions) -> None:
+        lookout = gateways.Lookout(sessions)
+        await lookout.look()
+        await asyncio.sleep(0.3)
+        await lookout.look()
+
+    async def scenario() -> None:
+        async with told_about_power(setup) as told, setup.connect() as socket:
+            await Charger(socket).call("Heartbeat", {})
+            assert await told()
+            assert not await told()
+            await asyncio.to_thread(setup.api.in_server, look)
+            assert await told()
 
     setup.run(scenario)

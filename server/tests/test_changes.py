@@ -2,14 +2,17 @@
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 
 from chargeweave import changes
-from chargeweave.changes import CHANNEL, Announcer, Changes
+from chargeweave.changes import CHANNEL, POWER, Announcer, Changes
 from chargeweave.database import Sessions
+from chargeweave.gateway.events import ConnectorStatus, SessionReport
+from chargeweave.gateway.station import ConnectedStation
 from chargeweave.notifications import listen
 
 from .conftest import Api
@@ -42,18 +45,23 @@ def test_changes_are_announced_together_and_in_parts(
     monkeypatch.setattr(changes, "EVERY", 0.05)
     heard: list[str] = []
     many = {(HERE, uuid4()) for _ in range(250)}
+    power: list[str] = []
+    _, important = next(iter(many))
 
     async def scenario(sessions: Sessions) -> None:
         ready = asyncio.Event()
-        listening = asyncio.create_task(listen(database_url, {CHANNEL: heard.append}, ready))
+        listening = asyncio.create_task(
+            listen(database_url, {CHANNEL: heard.append, POWER: power.append}, ready)
+        )
         await ready.wait()
         announcer = Announcer(sessions)
         for _ in range(3):
             for organisation, station in many:
                 announcer.changed(organisation, station)
+        announcer.changed(HERE, important, power=True)
         announcing = asyncio.create_task(announcer.run())
         async with asyncio.timeout(5):
-            while len(heard) < 3:  # noqa: ASYNC110
+            while len(heard) < 3 or not power:  # noqa: ASYNC110
                 await asyncio.sleep(0.02)
         announcing.cancel()
         listening.cancel()
@@ -61,6 +69,7 @@ def test_changes_are_announced_together_and_in_parts(
     api.in_server(scenario)
     assert {tuple(map(UUID, name.split(":"))) for part in heard for name in part.split()} == many
     assert len(heard) == 3
+    assert power == [f"{HERE}:{important}"]
 
 
 def test_the_stream_tells_what_happens_at_the_gateway(
@@ -89,3 +98,21 @@ def follow(setup: Setup) -> str:
     answer = client.get(f"{setup.base}/changes", headers=headers)
     assert answer.headers["content-type"].startswith("text/event-stream")
     return str(answer.text)
+
+
+def test_only_what_matters_for_power_is_told_to_load_management() -> None:
+    station = ConnectedStation(None, None, HERE, uuid4())  # type: ignore[arg-type]
+    matters = station._matters_for_power
+    at = datetime(2026, 12, 23, tzinfo=UTC)
+    reading = SessionReport("1", at)
+    assert matters(reading), "the first that is heard of a car"
+    assert not matters(reading)
+    charging = SessionReport("1", at, status="charging")
+    assert matters(charging)
+    assert not matters(charging)
+    assert not matters(reading), "it doesn't say that this has changed"
+    assert matters(SessionReport("1", at, status="suspended_by_car"))
+    assert matters(SessionReport("2", at, started=True))
+    assert matters(SessionReport("1", at, ended=True))
+    assert not matters(SessionReport("2", at))
+    assert matters(ConnectorStatus(1, 1, "available"))

@@ -453,8 +453,9 @@ def test_a_busy_building_does_not_wake_the_other_sites(
     site.station("a")
     looked: list[UUID] = []
 
-    async def note(_: Balancer, __: UUID, site_id: UUID) -> None:
+    async def note(_: Balancer, __: UUID, site_id: UUID) -> bool:
         looked.append(site_id)
+        return False
 
     monkeypatch.setattr(Balancer, "balance", note)
     organisation, other = site.base.split("/")[-1], uuid4()
@@ -473,6 +474,67 @@ def test_a_busy_building_does_not_wake_the_other_sites(
 
     site.api.in_server(work)
     assert looked == [UUID(site.id), other, other]
+
+
+def test_what_is_urgent_is_looked_at_first(monkeypatch: pytest.MonkeyPatch) -> None:
+    """When there is too much to do, a building that takes more doesn't wait behind the rest."""
+    monkeypatch.setattr(balancing, "AT_ONCE", 1)
+    organisation, station = uuid4(), uuid4()
+    usual, changed, building = uuid4(), uuid4(), uuid4()
+    looked: list[UUID] = []
+
+    async def find(balancer: Balancer) -> None:
+        balancer._sites = {station: (organisation, changed)}
+        balancer._next = {(organisation, usual): 0.0}
+        balancer.hear_of_stations(f"{organisation}:{station}")
+        balancer.hear_of_site(f"{organisation} {building}")
+
+    async def note(balancer: Balancer, _: UUID, site_id: UUID) -> bool:
+        looked.append(site_id)
+        if looked == [building]:
+            # In the middle of looking at it, so once more afterwards.
+            balancer.hear_of_site(f"{organisation} {building}")
+        await asyncio.sleep(0)
+        return False
+
+    monkeypatch.setattr(Balancer, "_find_stations", find)
+    monkeypatch.setattr(Balancer, "balance", note)
+
+    async def work() -> None:
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(0.3):
+                await Balancer(None).run()  # type: ignore[arg-type]
+
+    asyncio.run(work())
+    assert looked == [building, building, changed, usual]
+
+
+def test_a_site_is_quiet_when_nothing_can_change(site: Site) -> None:
+    def quiet() -> bool:
+        found: list[bool] = []
+
+        async def work(sessions: Any) -> None:
+            organisation = UUID(site.base.split("/")[-1])
+            found.append(await Balancer(sessions).balance(organisation, UUID(site.id)))
+
+        site.api.in_server(work)
+        return found[0]
+
+    site.station("a")
+    assert not quiet(), "it is asked for its fallback"
+    assert not quiet(), "it hasn't answered"
+    site.answer()
+    assert not quiet(), "it is asked to take nothing without a car"
+    site.answer()
+    assert quiet()
+    site.car("a")
+    site.settle()
+    assert not quiet(), "with a car, its needs and its turn change"
+    site.sql("DELETE FROM charging_sessions")
+    site.settle()
+    assert quiet()
+    site.sql("UPDATE stations SET connection_id = NULL")
+    assert not quiet(), "it may come back"
 
 
 def test_the_process_shares_power_until_it_is_stopped(site: Site, database_url: str) -> None:

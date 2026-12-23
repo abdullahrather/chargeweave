@@ -21,6 +21,7 @@ from chargeweave.gateway.events import (
     Event,
     SessionReport,
     StationStatus,
+    Status,
 )
 from chargeweave.gateway.journal import Entry, Journal
 from chargeweave.gateway.permission import Permission, permission
@@ -47,6 +48,10 @@ class ConnectedStation:
         self.connection_id = uuid7()
         # The number of the next session in OCPP 1.6, if it was given out before.
         self.next_number: int | None = None
+        # Whether something happened that matters for sharing power, until it is announced.
+        self.power_changed = False
+        # What each car was last said to be doing.
+        self._doing: dict[str, Status | None] = {}
 
     @contextlib.asynccontextmanager
     async def _begin(self) -> AsyncIterator[AsyncSession]:
@@ -69,6 +74,7 @@ class ConnectedStation:
             )
 
     async def disconnected(self) -> None:
+        self.power_changed = True
         async with self._begin() as db:
             await db.execute(
                 update(Station)
@@ -88,7 +94,20 @@ class ConnectedStation:
         if not await self._journal.save(entry):
             raise ConnectionEndedError
 
+    def _matters_for_power(self, event: Event) -> bool:
+        """Most reports are just the next meter reading. Those can wait for the next look."""
+        if not isinstance(event, SessionReport):
+            return True
+        known = event.transaction_id in self._doing
+        same = event.status in {None, self._doing.get(event.transaction_id)}
+        if event.ended:
+            self._doing.pop(event.transaction_id, None)
+        elif not (known and same):
+            self._doing[event.transaction_id] = event.status
+        return event.started or event.ended or not (known and same)
+
     async def apply(self, event: Event) -> None:
+        self.power_changed |= self._matters_for_power(event)
         async with self._begin() as db:
             match event:
                 case Booted():
@@ -116,6 +135,7 @@ class ConnectedStation:
         self, evse: int, connector: int, at: datetime, meter_wh: int, card_number: str
     ) -> int:
         """A session in OCPP 1.6, where the server gives it a number."""
+        self.power_changed = True
         async with self._begin() as db:
             return await self._recorder(db).start_numbered(
                 evse, connector, at, Decimal(meter_wh), card_number, self.next_number

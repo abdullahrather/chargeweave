@@ -4,9 +4,7 @@ A circuit has a fuse, which trips when one of its three phases carries too much.
 is in amps per phase. A site can have several circuits side by side, and circuits below others.
 """
 
-import hmac
 from collections.abc import Sequence
-from decimal import Decimal
 from typing import Annotated
 from uuid import UUID
 
@@ -14,12 +12,12 @@ from fastapi import APIRouter, Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg.errors import ForeignKeyViolation
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.balancing import balance_soon
-from chargeweave.building import KEPT, Measured, counts_as, highest_lately, last_measured
+from chargeweave.building import KEPT, RECENT, Measured, last_measured
 from chargeweave.database import Database
 from chargeweave.inventory import (
     StationOut,
@@ -32,7 +30,7 @@ from chargeweave.models import BuildingReading, Circuit, sorted_as_read
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.security import hash_token, new_token
-from chargeweave.tenancy import InOrganisation, enter
+from chargeweave.tenancy import InOrganisation
 
 type Amps = Annotated[int, Field(ge=1, le=6300)]
 
@@ -207,25 +205,24 @@ async def replace_meter_key(tenant: InOrganisation, circuit_id: UUID) -> MeterKe
     return MeterKey(key=key)
 
 
-async def _measured_circuit(
-    organisation_id: UUID,
-    circuit_id: UUID,
-    sessions: Database,
+def _key_hash(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_key)],
-) -> Circuit:
-    """The circuit in the address, if the key is the one of its meter."""
-    async with sessions.begin() as db:
-        await enter(db, organisation_id)
-        circuit = await db.scalar(
-            select(Circuit).where(
-                Circuit.organisation_id == organisation_id, Circuit.id == circuit_id
-            )
-        )
+) -> bytes:
+    if credentials is None:
+        raise _wrong_key()
     # As with stations, the server makes the keys, so a fast hash is enough.
-    given = hash_token(credentials.credentials) if credentials else b""
-    if circuit is None or not hmac.compare_digest(circuit.meter_key_hash or b"-", given):
-        raise Problem(401, "unauthenticated", "The key isn't right.")
-    return circuit
+    return hash_token(credentials.credentials)
+
+
+def _wrong_key() -> Problem:
+    return Problem(401, "unauthenticated", "The key isn't right.")
+
+
+_SAVE_READING = text("""
+    SELECT site_id, takes_more FROM save_building_reading(
+        :organisation, :circuit, :key_hash, CAST(:amps AS numeric[]), :recent, :kept
+    )
+""")
 
 
 @router.post(
@@ -236,28 +233,31 @@ async def _measured_circuit(
     responses=problems(401, 422),
 )
 async def measure_building(
+    organisation_id: UUID,
+    circuit_id: UUID,
     body: MeasurementIn,
     sessions: Database,
-    circuit: Annotated[Circuit, Depends(_measured_circuit)],
+    key_hash: Annotated[bytes, Depends(_key_hash)],
 ) -> None:
-    reading = BuildingReading
     async with sessions.begin() as db:
-        await enter(db, circuit.organisation_id)
-        before = (await highest_lately(db, [circuit.id])).get(circuit.id)
-        db.add(
-            reading(
-                organisation_id=circuit.organisation_id,
-                circuit_id=circuit.id,
-                amps=[Decimal(str(amps)) for amps in body.amps],
+        saved = (
+            await db.execute(
+                _SAVE_READING,
+                {
+                    "organisation": organisation_id,
+                    "circuit": circuit_id,
+                    "key_hash": key_hash,
+                    "amps": body.amps,
+                    "recent": RECENT,
+                    "kept": KEPT,
+                },
             )
-        )
-        await db.execute(
-            delete(reading).where(reading.circuit_id == circuit.id, reading.at < func.now() - KEPT)
-        )
-        now = [counts_as(amps) for amps in body.amps]
+        ).one_or_none()
+        if saved is None:
+            raise _wrong_key()
         # When it takes less, that shows at the next look at all sites.
-        if before is None or any(more > less for more, less in zip(now, before, strict=True)):
-            await balance_soon(db, circuit.organisation_id, circuit.site_id)
+        if saved.takes_more:
+            await balance_soon(db, organisation_id, saved.site_id)
 
 
 class WiringIn(BaseModel):

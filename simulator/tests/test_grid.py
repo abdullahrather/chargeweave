@@ -47,9 +47,13 @@ def test_too_much_is_noticed_once_the_stations_have_limits() -> None:
     for evse in (1, 2):
         one.set_limit(evse, 0, Limit(evse, 12, None))
     grid.look(site, [one])
-    assert grid.overloads == [f"Office 1: 12.0 A on L{phase} of 10" for phase in (1, 2, 3)]
+    assert [(one.phase, one.amps, one.seconds) for one in grid.overloads] == [
+        (f"L{phase}", 12, 1) for phase in (1, 2, 3)
+    ]
+    grid.look(site, [one])
+    assert [one.seconds for one in grid.overloads] == [2, 2, 2], "still the same time"
     assert grid.fullest == 1.2
-    both = grid + Grid({"Office 2"}, 0.5, [])
+    both = grid + Grid({"Office 2"}, 0.5)
     assert (both.watched, both.fullest, len(both.overloads)) == ({"Office 1", "Office 2"}, 1.2, 3)
 
 
@@ -74,7 +78,8 @@ def test_cars_may_take_a_moment_to_make_room_for_the_building() -> None:
         grid.look(site, [one], (9, 0, 0))
     assert (grid.overloads, grid.fullest, grid.surge) == ([], 1, SURGE)
     grid.look(site, [one], (9, 0, 0))
-    assert grid.overloads == ["Office 1: 21.0 A on L1 of 20"]
+    [overload] = grid.overloads
+    assert str(overload).startswith("Office 1: up to 21.0 A on L1 of 20, for 31 s from ")
     grid.look(site, [one], (8, 0, 0))
     grid.look(site, [one], (9, 0, 0))
     assert len(grid.overloads) == 1
@@ -92,4 +97,15 @@ def test_a_building_takes_no_more_than_it_can() -> None:
     assert max(map(max, day)) > 0.9 * site.building_amps
     assert all(0 < amps <= site.building_amps for phases in day for amps in phases)
     assert max(map(max, night)) <= 0.3 * site.building_amps + 0.05
-    assert taken(city, site, noon) == taken(city, site, noon + timedelta(minutes=2)) == day[0]
+
+
+def test_buildings_switch_every_three_minutes_but_not_all_at_once() -> None:
+    city = read(SCENARIO)
+    noon = datetime(2027, 1, 8, 12, tzinfo=city.timezone)
+    seconds = [noon + timedelta(seconds=second) for second in range(181)]
+    switched = set()
+    for site in [site for site in city.sites() if site.building_amps]:
+        amps = [taken(city, site, at) for at in seconds]
+        [at] = [at for at in range(180) if amps[at] != amps[at + 1]]
+        switched.add(at)
+    assert len(switched) > 5

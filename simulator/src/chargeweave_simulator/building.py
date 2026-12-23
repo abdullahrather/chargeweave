@@ -36,8 +36,11 @@ def taken(city: City, site: Site, at: datetime) -> list[float]:
     """The amps on L1, L2 and L3. More by day, and never more than the building can take."""
     if not site.building_amps:
         return [0, 0, 0]
-    slot = int(at.timestamp() // SWITCHED.total_seconds())
-    chance = random.Random(f"{city.seed}-building-{site.name}-{slot}")  # noqa: S311
+    name = f"{city.seed}-building-{site.name}"
+    # Not in all buildings at the same moment.
+    turn = random.Random(name).random()  # noqa: S311
+    slot = int(at.timestamp() / SWITCHED.total_seconds() + turn)
+    chance = random.Random(f"{name}-{slot}")  # noqa: S311
     most = (
         site.building_amps
         if 6 <= at.astimezone(city.timezone).hour < 21
