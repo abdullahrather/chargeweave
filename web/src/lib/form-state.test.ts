@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getDictionary } from "@/i18n/dictionaries";
-import { failed, safeNext } from "./form-state";
+import { failed, readLimit, safeNext } from "./form-state";
 
 describe("safeNext", () => {
   it.each([
@@ -29,4 +29,8 @@ describe("failed", () => {
   it("asks to wait after too many tries", () => {
     expect(failed(getDictionary("en"), 429).error).toMatch(/wait a while/);
   });
+});
+
+it("reads limits: whole numbers, or nothing for never", () => {
+  expect(["", " 15 ", "0", "1.5", "-3", "ten", "1234567"].map(readLimit)).toEqual([null, 15, 0, undefined, undefined, undefined, undefined]);
 });

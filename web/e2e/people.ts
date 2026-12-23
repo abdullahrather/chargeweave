@@ -33,7 +33,7 @@ export async function linkFromMail(address: string, page: string): Promise<strin
     const found = await (await fetch(`${mailpit}/api/v1/search?query=${query}`)).json();
     for (const { ID } of found.messages) {
       const message = await (await fetch(`${mailpit}/api/v1/message/${ID}`)).json();
-      const link = new RegExp(`https?://\\S+/${page}\\?token=\\S+`).exec(message.Text)?.[0];
+      const link = new RegExp(`https?://\\S+/${page}(?:\\?\\S+)?(?=\\s)`).exec(message.Text)?.[0];
       if (link) return link.replace(/^https?:\/\/[^/]+/, "");
     }
     await new Promise((resolve) => setTimeout(resolve, 200));

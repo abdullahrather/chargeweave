@@ -70,7 +70,7 @@ class ConnectorOut(BaseModel):
     connector: int = Field(description="The cable or socket of the charging point.")
     status: Status
     error: str | None
-    updated_at: datetime
+    updated_at: datetime = Field(description="When its status last changed.")
 
 
 class StationOut(BaseModel):

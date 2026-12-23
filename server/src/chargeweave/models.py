@@ -100,6 +100,11 @@ class Organisation(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str]
     accept_unknown_cards: Mapped[bool] = mapped_column(server_default=text("false"))
+    # When something becomes an alarm, and when an alarm nobody takes is emailed. Null for never.
+    alarm_offline_minutes: Mapped[int | None] = mapped_column(server_default=text("10"))
+    alarm_fault_minutes: Mapped[int | None] = mapped_column(server_default=text("2"))
+    alarm_unused_days: Mapped[int | None]
+    alarm_email_minutes: Mapped[int | None] = mapped_column(server_default=text("15"))
     # Goes up with every change to the cards.
     cards_version: Mapped[int] = mapped_column(server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -119,6 +124,8 @@ class Membership(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     role: Mapped[str]
+    # Whether they want emails about alarms. Viewers get none.
+    alarm_emails: Mapped[bool] = mapped_column(server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -232,6 +239,7 @@ class Station(Base):
     serial_number: Mapped[str | None]
     firmware_version: Mapped[str | None]
     status: Mapped[str | None]
+    status_since: Mapped[datetime | None]
     error: Mapped[str | None]
 
 
@@ -259,6 +267,7 @@ class Connector(Base):
     connector: Mapped[int] = mapped_column(primary_key=True)
     status: Mapped[str]
     error: Mapped[str | None]
+    # When the status last changed.
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -386,3 +395,48 @@ class StationCommand(Base):
     # A command to start stands in for a card, with a number of its own.
     card_number: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Alarm(Base):
+    """Something that is wrong at a station, or at a whole site. The server closes it once it is
+    over."""
+
+    __tablename__ = "alarms"
+    __table_args__ = (
+        _of_station(),
+        ForeignKeyConstraint(
+            ["organisation_id", "site_id"],
+            ["sites.organisation_id", "sites.id"],
+            ondelete="CASCADE",
+        ),
+        Index("alarms_organisation_id_id_idx", "organisation_id", "id"),
+        Index("alarms_organisation_id_station_id_idx", "organisation_id", "station_id"),
+        Index("alarms_organisation_id_site_id_idx", "organisation_id", "site_id"),
+        Index("alarms_taken_by_idx", "taken_by"),
+        # Each thing that is wrong has one open alarm.
+        Index(
+            "alarms_open_idx",
+            "organisation_id",
+            "kind",
+            "site_id",
+            "station_id",
+            unique=True,
+            postgresql_nulls_not_distinct=True,
+            postgresql_where=text("closed_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    kind: Mapped[str]
+    site_id: Mapped[UUID]
+    # Null for the whole site.
+    station_id: Mapped[UUID | None]
+    detail: Mapped[str | None]
+    since: Mapped[datetime]
+    raised_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    closed_at: Mapped[datetime | None]
+    # Who takes care of it.
+    taken_at: Mapped[datetime | None]
+    taken_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    emailed_at: Mapped[datetime | None]

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from chargeweave import (
     accounts,
+    alarms,
     cards,
     changes,
     charging,
@@ -34,6 +35,8 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     background = Background()
     followed = changes.Changes()
+    mailer = mailer or SmtpMailer(settings)
+    watch = alarms.Watch(sessions, mailer, str(settings.web_url))
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -42,6 +45,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
             hearing = {changes.CHANNEL: followed.hear}
             working = [
                 asyncio.create_task(clean_up_hourly(sessions)),
+                asyncio.create_task(watch.run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
             yield
@@ -63,9 +67,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.state.sessions = sessions
     app.state.background = background
     app.state.changes = followed
-    app.state.account_mail = accounts.AccountMail(
-        sessions, mailer or SmtpMailer(settings), background, settings.web_url
-    )
+    app.state.account_mail = accounts.AccountMail(sessions, mailer, background, settings.web_url)
     app.add_exception_handler(Problem, answer_problem)
     app.add_exception_handler(RequestValidationError, answer_invalid)
     app.include_router(health.router)
@@ -77,4 +79,5 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(commands.router)
     app.include_router(messages.router)
     app.include_router(changes.router)
+    app.include_router(alarms.router)
     return app

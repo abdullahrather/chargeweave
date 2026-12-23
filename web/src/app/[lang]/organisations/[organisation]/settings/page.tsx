@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
+import { getAlarmSettings } from "@/lib/alarms";
 import { getOrganisation } from "@/lib/organisations";
 import { localeOf } from "../../../locale";
+import { AlarmRulesForm } from "../../alarm-forms";
 import { RenameForm, UnknownCardsForm } from "../../forms";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/settings">;
@@ -25,6 +27,10 @@ export default async function SettingsPage({ params }: Props) {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold tracking-tight">{t.cards.title}</h2>
         <UnknownCardsForm t={t} lang={lang} organisation={organisation.id} accepted={organisation.accept_unknown_cards} />
+      </section>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold tracking-tight">{t.alarms.title}</h2>
+        <AlarmRulesForm t={t} lang={lang} organisation={organisation.id} settings={await getAlarmSettings(lang, organisation.id)} />
       </section>
     </div>
   );

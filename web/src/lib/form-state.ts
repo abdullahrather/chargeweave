@@ -17,6 +17,13 @@ export function text(form: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+/** A whole number, null for an empty field, or undefined for anything else. */
+export function readLimit(value: string): number | null | undefined {
+  const digits = value.trim();
+  if (!digits) return null;
+  return /^\d{1,6}$/.test(digits) ? Number(digits) : undefined;
+}
+
 export function localeOfForm(form: FormData): Locale {
   const lang = text(form, "lang");
   return hasLocale(lang) ? lang : defaultLocale;

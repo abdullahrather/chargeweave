@@ -161,6 +161,9 @@ MEMBERS_MAY = {
     "listReadings",
     "followChanges",
     "getStationCommand",
+    "listAlarms",
+    "countAlarms",
+    "getAlarmSettings",
 }
 OPERATORS_MAY = {
     "createSite",
@@ -176,6 +179,8 @@ OPERATORS_MAY = {
     "addCard",
     "changeCard",
     "deleteCard",
+    "takeAlarm",
+    "emailMeAlarms",
 }
 OWNERS_MAY = {
     "changeOrganisation",
@@ -185,6 +190,7 @@ OWNERS_MAY = {
     "invite",
     "revokeInvitation",
     "listAuditLog",
+    "setAlarmRules",
 }
 BODIES: dict[str, Any] = {
     "changeOrganisation": {"name": "Taken over"},
@@ -197,6 +203,13 @@ BODIES: dict[str, Any] = {
     "commandStation": {"kind": "restart"},
     "addCard": {"number": "04B2", "label": "Taken over"},
     "changeCard": {"label": "Taken over"},
+    "emailMeAlarms": {"email_me": False},
+    "setAlarmRules": {
+        "offline_minutes": 1,
+        "fault_minutes": 1,
+        "unused_days": 1,
+        "email_minutes": 1,
+    },
 }
 
 
@@ -226,10 +239,19 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             ),
             {"organisation": base.split("/")[-1], "station": station["id"]},
         )
+        alarm = db.scalar(
+            text(
+                "INSERT INTO alarms (organisation_id, kind, site_id, station_id, since)"
+                " VALUES (:organisation, 'fault', :site, :station, now()) RETURNING id::text"
+            ),
+            {"organisation": base.split("/")[-1], "site": site, "station": station["id"]},
+        )
     assert command
     assert session
+    assert alarm
     return {
         "session_id": session,
+        "alarm_id": alarm,
         "command_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],

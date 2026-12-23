@@ -289,3 +289,46 @@ test("the map's sites stay when its background doesn't load", async ({ page, bas
   await page.locator(".maplibregl-marker").getByRole("button", { name: "Hafenparkhaus" }).click();
   await expect(page.getByRole("region", { name: "Hafenparkhaus" })).toBeVisible();
 });
+
+test("a fault becomes an alarm, somebody takes it, and it closes by itself", async ({ page, baseURL }) => {
+  // The server looks for alarms every 15 seconds.
+  test.setTimeout(90_000);
+  const soon = { timeout: 25_000 };
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const base = `/organisations/${id}`;
+  const site = await call<{ id: string }>("POST", `${base}/sites`, { name: "Hafenparkhaus", address: "Kaistraße 4" }, token);
+  const { password } = await call<{ password: string }>("POST", `${base}/sites/${site.id}/stations`, { name: "Deck 1", identity: "CW-1" }, token);
+
+  await page.goto(`/en${base}/settings`);
+  const faulty = field(page, "Faulty for this many minutes");
+  await expect(faulty).toHaveValue("2");
+  await faulty.fill("soon");
+  const save = page.locator("form").filter({ has: faulty }).getByRole("button", { name: "Save the rules" });
+  await save.click();
+  await expect(page.getByText("This doesn't look right.")).toBeVisible();
+  await faulty.fill("0");
+  await field(page, "Send emails if nobody takes an alarm for this many minutes").fill("0");
+  await save.click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Alarms", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No alarms" })).toBeVisible();
+  const charger = await Charger.connect(id, "CW-1", password);
+  await charger.status(1, "Faulted", "GroundFailure");
+  await expect(page.getByText("The station reports: GroundFailure")).toBeVisible(soon);
+  await expect(page.getByRole("link", { name: "Alarms 1 nobody has taken" })).toBeVisible();
+  const { email } = await call<{ email: string }>("GET", "/me", undefined, token);
+  expect(await linkFromMail(email, "alarms")).toContain(`/en${base}/alarms`);
+
+  await button(page, "I'll take care of it: Deck 1").click();
+  await expect(page.getByText("Mira Kowalski takes care of it")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Alarms", exact: true })).toBeVisible();
+  await button(page, "Turn my emails off").click();
+  await expect(page.getByText("You get no emails about alarms.")).toBeVisible();
+
+  await charger.status(1, "Available");
+  await expect(page.getByRole("heading", { name: "No alarms" })).toBeVisible(soon);
+  await page.getByRole("link", { name: "Over", exact: true }).click();
+  await expect(page.getByText("Over since")).toBeVisible();
+  charger.close();
+});

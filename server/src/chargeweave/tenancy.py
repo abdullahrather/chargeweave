@@ -49,6 +49,7 @@ type Action = Literal[
     "card.deleted",
     "unknown_cards.accepted",
     "unknown_cards.refused",
+    "alarms.changed",
 ]
 
 
