@@ -39,6 +39,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Charging"])
 async def list_charging_sessions(
     tenant: InOrganisation,
     station_id: UUID | None = None,
+    ongoing: Annotated[bool, Query(description="Only those that go on right now.")] = False,
     before: Annotated[
         UUID | None, Query(description="The last session of the page before, for the next one.")
     ] = None,
@@ -65,6 +66,8 @@ async def list_charging_sessions(
     )
     if station_id:
         query = query.where(ChargingSession.station_id == station_id)
+    if ongoing:
+        query = query.where(ChargingSession.ended_at.is_(None))
     if before:
         query = query.where(ChargingSession.id < before)
     async with tenant.as_member() as (db, _):

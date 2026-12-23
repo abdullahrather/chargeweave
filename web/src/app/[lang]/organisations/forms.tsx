@@ -1,21 +1,17 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Role } from "@/lib/api/client";
-import type { FormState } from "@/lib/form-state";
 import { createOrganisation, invite, removeMember, renameOrganisation, revokeInvitation, setRole } from "@/lib/organisation-actions";
-import { Done, ErrorMessage, Field, Submit } from "../form-parts";
-import { buttonClass, inputClass } from "../styles";
+import { Confirm } from "../confirm";
+import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
+import { inputClass } from "../styles";
 
 type Props = { t: Dictionary; lang: Locale };
 type InOrganisation = Props & { organisation: string };
 const formClass = "flex flex-col gap-4";
-
-function Hidden(values: Record<string, string>) {
-  return Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
-}
 
 function roles(t: Dictionary) {
   return Object.entries(t.roles) as [Role, { name: string; text: string }][];
@@ -139,58 +135,5 @@ export function RemoveButton({ t, lang, organisation, user, name, self }: InOrga
         </Submit>
       </form>
     </Confirm>
-  );
-}
-
-function Confirm({
-  button,
-  label,
-  title,
-  text,
-  cancel,
-  state,
-  children,
-}: {
-  button: string;
-  label?: string;
-  title: string;
-  text: string;
-  cancel: string;
-  state: FormState;
-  children: ReactNode;
-}) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const id = useId();
-  useEffect(() => {
-    if (state.done) dialog.current?.close();
-  }, [state]);
-  return (
-    <>
-      <button type="button" aria-label={label} onClick={() => dialog.current?.showModal()} className={buttonClass("danger", "sm")}>
-        {button}
-      </button>
-      <dialog
-        ref={dialog}
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-text`}
-        className="m-auto w-full max-w-md rounded-xl border border-line bg-surface p-6 text-foreground shadow-lg backdrop:bg-black/50 open:animate-enter max-sm:max-w-[calc(100vw-2rem)]"
-      >
-        <div className="flex flex-col gap-4">
-          <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight wrap-anywhere">
-            {title}
-          </h2>
-          <p id={`${id}-text`} className="text-muted">
-            {text}
-          </p>
-          <ErrorMessage state={state} />
-          <div className="flex flex-wrap justify-end gap-3">
-            <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>
-              {cancel}
-            </button>
-            {children}
-          </div>
-        </div>
-      </dialog>
-    </>
   );
 }

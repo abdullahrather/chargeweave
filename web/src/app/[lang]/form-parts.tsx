@@ -54,6 +54,10 @@ export function Field({
   );
 }
 
+export function Hidden(values: Record<string, string>) {
+  return Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />);
+}
+
 export function Submit({
   pending,
   variant,

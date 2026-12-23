@@ -4,5 +4,5 @@ import { localeOf } from "../../locale";
 
 export default async function OrganisationPage({ params }: PageProps<"/[lang]/organisations/[organisation]">) {
   const { organisation } = await params;
-  redirect(organisationPath(await localeOf(params), organisation, "members"));
+  redirect(organisationPath(await localeOf(params), organisation, "stations"));
 }

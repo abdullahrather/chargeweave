@@ -103,7 +103,7 @@ class Setup:
 def setup(api: Api, owner: Engine, database_url: str) -> Setup:
     token = api.account("mira@example.com")
     base = f"/organisations/{api.organisation(token)}"
-    site = api.post(f"{base}/sites", 201, token, name="Harbour", address="")["id"]
+    site = api.post(f"{base}/sites", 201, token, name="Harbour", address="Kiel")["id"]
     station = api.post(f"{base}/sites/{site}/stations", 201, token, name="One", identity="CW-1")
     settings = Settings(database_url=PostgresDsn(database_url))
     return Setup(api, owner, token, base, station, settings)
@@ -329,8 +329,8 @@ def test_old_messages_are_deleted(setup: Setup) -> None:
     assert [from_station for from_station, _ in setup.messages()] == [False]
 
 
-async def sessions(setup: Setup) -> list[dict[str, Any]]:
-    path = f"{setup.base}/charging-sessions?station_id={setup.station['id']}"
+async def sessions(setup: Setup, only: str = "") -> list[dict[str, Any]]:
+    path = f"{setup.base}/charging-sessions?station_id={setup.station['id']}{only}"
     status, answer = await asyncio.to_thread(setup.api.call, "GET", path, None, setup.token)
     assert status == 200
     return [dict(session) for session in answer]
@@ -375,6 +375,7 @@ def test_a_charging_session_in_1_6(setup: Setup) -> None:
             assert (session["station"], session["evse"], session["connector"]) == ("One", 2, 1)
             assert (session["energy_wh"], session["power_w"]) == (1500, 9000)
             assert session["ended_at"] is None
+            assert await sessions(setup, "&ongoing=true") == [session]
             await charger.call(
                 "StopTransaction",
                 {
@@ -385,6 +386,7 @@ def test_a_charging_session_in_1_6(setup: Setup) -> None:
                 },
             )
             [ended] = await sessions(setup)
+            assert await sessions(setup, "&ongoing=true") == []
             assert (ended["energy_wh"], ended["power_w"]) == (2250, None)
             assert ended["ended_at"] == "2026-12-23T10:20:00Z"
             assert ended["stop_reason"] == "EVDisconnected"

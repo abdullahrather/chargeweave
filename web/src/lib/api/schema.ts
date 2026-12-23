@@ -2668,6 +2668,8 @@ export interface operations {
         parameters: {
             query?: {
                 station_id?: string | null;
+                /** @description Only those that go on right now. */
+                ongoing?: boolean;
                 /** @description The last session of the page before, for the next one. */
                 before?: string | null;
                 limit?: number;

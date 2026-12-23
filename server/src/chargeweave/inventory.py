@@ -35,7 +35,7 @@ Identity = Annotated[
 
 class SiteIn(BaseModel):
     name: Name
-    address: Line
+    address: Annotated[Line, Field(min_length=1)]
 
 
 class SiteOut(BaseModel):

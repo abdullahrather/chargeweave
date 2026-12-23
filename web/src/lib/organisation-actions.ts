@@ -3,36 +3,11 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
-import { api, type Problem, type Role } from "./api/client";
-import { failed, localeOfForm, reach, text, type FormState } from "./form-state";
+import { api, type Role } from "./api/client";
+import { localeOfForm, reach, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
+import { send } from "./send";
 import { authorization, signInFirst } from "./session";
-
-type Answer<T> = { data?: T; error?: Problem; response: Response };
-
-/** Sends a change to the API as the signed-in person. Gives the data, or what the form shows. */
-async function send<T>(
-  lang: Locale,
-  back: string,
-  call: (headers: { Authorization: string }) => Promise<Answer<T>>,
-  values?: Record<string, string>,
-): Promise<{ data?: T; refused?: FormState }> {
-  const t = getDictionary(lang);
-  const headers = await authorization(lang, back);
-  const answer = await reach(() => call(headers));
-  if (!answer) return { refused: { error: t.errors.generic, values } };
-  const { data, error, response } = answer;
-  if (response.ok) return { data };
-  if (response.status === 401) signInFirst(lang, back);
-  if (response.status === 409) {
-    const text = error?.code === "last_owner" ? t.members.lastOwner : t.members.alreadyMember;
-    return { refused: { error: text, values } };
-  }
-  // Someone else removed it, or changed what this person may do.
-  if (response.status === 403 || response.status === 404) return { refused: { error: t.errors.gone, values } };
-  return { refused: failed(t, response.status, error, values) };
-}
 
 export async function createOrganisation(_: FormState, form: FormData): Promise<FormState> {
   const lang = localeOfForm(form);
@@ -44,7 +19,7 @@ export async function createOrganisation(_: FormState, form: FormData): Promise<
     values,
   );
   if (!data) return refused ?? {};
-  redirect(organisationPath(lang, data.id, "members"));
+  redirect(organisationPath(lang, data.id, "stations"));
 }
 
 export async function renameOrganisation(_: FormState, form: FormData): Promise<FormState> {
@@ -133,7 +108,7 @@ export async function acceptInvitation(_: FormState, form: FormData): Promise<Fo
   const result = await reach(() => api.POST("/invitations/accept", { headers, body: { token } }));
   if (!result) return { error: t.errors.generic };
   const { data, response } = result;
-  if (data) redirect(organisationPath(lang, data.id, "members"));
+  if (data) redirect(organisationPath(lang, data.id, "stations"));
   if (response.status === 401) signInFirst(lang, back);
   if (response.status === 403) return { error: t.invitation.wrongAccount };
   if (response.status === 400 || response.status === 422) return { error: t.invitation.failed };

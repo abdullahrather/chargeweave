@@ -18,11 +18,11 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Accounts:** sign up, confirm the email address, sign in and out, and reset a forgotten password, with designed emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
-- **Sites and charging stations,** through the API for now: owners and operators add them, and each station gets a password that is shown once.
+- **Sites and charging stations:** owners and operators add them, and each station gets a password that is shown once. Their pages follow what is going on by themselves: which charging points are free, charging or out of order, and each car's energy, power and battery.
 - **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days.
 - **Charging sessions** from both OCPP versions: when a car charged, how much it got, the power right now and how full the battery is. Every card is accepted for now; checking cards comes next.
 - **Commands to stations:** owners and operators start and stop charging, unlock a cable, restart a station or take it out of service, and see what the station answered. A command is sent at most once, and not at all when it is older than 30 seconds.
-- **The website** for accounts and organisations, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
+- **The website** for all of this, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
 - **A database login with few rights:** the server can read and write rows but can't change tables, and it refuses to start with a login that row-level security doesn't apply to. Migrations run separately, as the owner.
 
 ## Screenshots
@@ -74,7 +74,7 @@ The server reads its settings from the environment.
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | sign-in for the mail server; with them, the connection has to be encrypted | none |
 | `FORWARDED_ALLOW_IPS` | proxies whose `X-Forwarded-For` is trusted; rate limits need the visitor's real address | `127.0.0.1` |
 
-The website reads `API_URL`, where it reaches the API (default `http://localhost:8400`). Set `WEB_URL` when building it too, so shared links show their picture. Run it behind a proxy that sets `X-Forwarded-For`: without one, visitors can make the header up and get around the rate limits.
+The website reads `API_URL`, where it reaches the API (default `http://localhost:8400`), and `GATEWAY_URL`, the address it tells people to enter in their chargers (default `ws://localhost:8401`). Set `WEB_URL` when building it too, so shared links show their picture. Run it behind a proxy that sets `X-Forwarded-For`: without one, visitors can make the header up and get around the rate limits.
 
 `python -m chargeweave.migrate` creates and updates the tables; Docker Compose runs it before the server starts. It also needs `MIGRATION_DATABASE_URL`, for the owner of the database, and creates the role `chargeweave_app` if it is missing.
 

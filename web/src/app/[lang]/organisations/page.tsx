@@ -28,7 +28,7 @@ export default async function OrganisationsPage({ params }: Props) {
           {list.map((organisation) => (
             <li key={organisation.id}>
               <Link
-                href={organisationPath(lang, organisation.id, "members")}
+                href={organisationPath(lang, organisation.id, "stations")}
                 className="flex items-center gap-4 px-5 py-4 -outline-offset-2 transition-colors hover:bg-hover"
               >
                 <Avatar name={organisation.name} />

@@ -1,0 +1,212 @@
+import type { Metadata } from "next";
+import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import type { Locale } from "@/i18n/locales";
+import type { Station } from "@/lib/api/client";
+import { organisationPath } from "@/lib/organisations";
+import type { Target } from "@/lib/station-actions";
+import { isClosed, pointsOf, toneOf, type Point } from "@/lib/station-state";
+import { gatewayAddress, getStation, listSessions, listSites, mayOperate } from "@/lib/stations";
+import { energy, power } from "@/lib/units";
+import { Fresh } from "../../../../fresh";
+import { Live } from "../../../../live";
+import { LocalTime } from "../../../../local-time";
+import { localeOf } from "../../../../locale";
+import { cardClass } from "../../../../styles";
+import { Commands, type CommandButton } from "../../../commands";
+import { Copy } from "../../../copy";
+import { NewPasswordButton, RemoveStationButton, RenameStationForm } from "../../../station-forms";
+import { Back, Battery, Online, Sessions, State } from "../../../station-parts";
+
+type Props = PageProps<"/[lang]/organisations/[organisation]/stations/[station]">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { organisation, station } = await params;
+  return { title: (await getStation(await localeOf(params), organisation, station)).name };
+}
+
+export default async function StationPage({ params }: Props) {
+  const lang = await localeOf(params);
+  const t = getDictionary(lang);
+  const { organisation: id, station: stationId } = await params;
+  const [station, sites, ongoing, latest, operator] = await Promise.all([
+    getStation(lang, id, stationId),
+    listSites(lang, id),
+    listSessions(lang, id, { station_id: stationId, ongoing: true, limit: 100 }),
+    listSessions(lang, id, { station_id: stationId, limit: 10 }),
+    mayOperate(lang, id),
+  ]);
+  const site = sites.find((site) => site.id === station.site_id);
+  const target = { lang, organisation: id, station: station.id };
+  const points = pointsOf(station, ongoing);
+  const closed = isClosed(station);
+  const heading = "text-lg font-semibold tracking-tight";
+  const common = { t, lang, organisation: id, station: station.id, name: station.name };
+  return (
+    <div className="flex flex-col gap-8">
+      <Live />
+      <div className="flex flex-col gap-3">
+        <Back href={organisationPath(lang, id, "stations")}>{t.stations.title}</Back>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{station.name}</h1>
+          <Online t={t} station={station} />
+        </div>
+        {site && (
+          <p className="text-muted wrap-anywhere">
+            {site.name}, {site.address}
+          </p>
+        )}
+        {station.online && operator && (
+          <Commands
+            t={t}
+            target={target}
+            buttons={[{ label: closed ? t.commands.reopen : t.commands.close, command: { kind: "set_availability", available: closed } }]}
+            restart={{ station: station.name }}
+          />
+        )}
+        {station.online && station.error && <p className="text-danger wrap-anywhere">{fill(t.stations.error, { error: station.error })}</p>}
+      </div>
+      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="flex min-w-0 flex-col gap-8">
+          {!station.last_seen_at ? (
+            <section className={`${cardClass} flex flex-col gap-5 p-6`}>
+              <div className="flex flex-col gap-1">
+                <h2 className={heading}>{t.stations.connect}</h2>
+                <p className="text-muted">{t.stations.connectText}</p>
+              </div>
+              <Copy t={t} label={t.stations.address} value={gatewayAddress(id)} hint={t.stations.addressHint} />
+              <Copy t={t} label={t.stations.identity} value={station.identity} />
+            </section>
+          ) : points.length > 0 ? (
+            <ul className="grid gap-4 md:grid-cols-2">
+              {points.map((point) => (
+                <li key={point.evse}>
+                  <PointCard t={t} lang={lang} station={station} point={point} target={operator ? target : undefined} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{t.stations.noPoints}</p>
+          )}
+          {latest.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className={heading}>{t.sessions.title}</h2>
+              <Sessions t={t} lang={lang} organisation={id} sessions={latest} ofOneStation />
+            </section>
+          )}
+        </div>
+        <div className="flex min-w-0 flex-col gap-8">
+          <section className="flex flex-col gap-3">
+            <h2 className={heading}>{t.stations.details}</h2>
+            <Details t={t} lang={lang} station={station} />
+          </section>
+          {operator && (
+            <section className="flex flex-col gap-4">
+              <h2 className={heading}>{t.stations.manage}</h2>
+              <Fresh>
+                <RenameStationForm {...common} />
+                <div className="flex flex-wrap gap-2">
+                  <NewPasswordButton {...common} />
+                  <RemoveStationButton {...common} />
+                </div>
+              </Fresh>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PointCard({ t, lang, station, point, target }: { t: Dictionary; lang: Locale; station: Station; point: Point; target?: Target }) {
+  const { evse, status, connectors, session } = point;
+  const several = connectors.length > 1;
+  const works = status !== "unavailable" && status !== "faulted";
+  const buttons: CommandButton[] = [
+    ...(session
+      ? [{ label: t.commands.stop, command: { kind: "stop", session_id: session.id } as const, main: true }]
+      : works
+        ? [{ label: t.commands.start, command: { kind: "start", evse } as const, main: true }]
+        : []),
+    ...connectors.map(({ connector }) => ({
+      label: several ? fill(t.commands.unlockOf, { number: String(connector) }) : t.commands.unlock,
+      command: { kind: "unlock", evse, connector } as const,
+    })),
+  ];
+  return (
+    <section className={`${cardClass} flex h-full flex-col gap-4 p-5`}>
+      <div className="flex items-center gap-4">
+        <Battery t={t} lang={lang} session={session} />
+        <div className="flex min-w-0 flex-col items-start gap-1.5">
+          <h2 className="font-semibold tracking-tight">{fill(t.stations.point, { number: String(evse) })}</h2>
+          {station.online ? <State tone={toneOf(status)}>{t.statuses[status]}</State> : <State tone="off">{t.stations.offline}</State>}
+        </div>
+      </div>
+      {session && (
+        <dl className="grid grid-cols-2 gap-3 text-sm">
+          <Fact label={t.sessions.energy}>{session.energy_wh === null ? "–" : energy(lang, session.energy_wh)}</Fact>
+          {session.power_w !== null && <Fact label={t.sessions.power}>{power(lang, session.power_w)}</Fact>}
+          <Fact label={t.stations.since}>
+            <LocalTime lang={lang} at={session.started_at} />
+          </Fact>
+        </dl>
+      )}
+      {station.online &&
+        connectors
+          .filter(({ error }) => error)
+          .map(({ connector, error }) => (
+            <p key={connector} className="text-sm text-danger wrap-anywhere">
+              {fill(t.stations.error, { error: error! })}
+            </p>
+          ))}
+      {several && station.online && (
+        <ul className="flex flex-col gap-1 text-sm">
+          {connectors.map(({ connector, status }) => (
+            <li key={connector} className="flex justify-between gap-4">
+              <span className="text-muted">{fill(t.stations.cable, { number: String(connector) })}</span>
+              {t.statuses[status]}
+            </li>
+          ))}
+        </ul>
+      )}
+      {target && station.online && (
+        <div className="mt-auto">
+          <Commands t={t} target={target} buttons={buttons} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-medium tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
+function Details({ t, lang, station }: { t: Dictionary; lang: Locale; station: Station }) {
+  const s = t.stations;
+  const facts: [string, React.ReactNode][] = [
+    [s.identity, station.identity],
+    [s.vendor, station.vendor],
+    [s.model, station.model],
+    [s.serial, station.serial_number],
+    [s.firmware, station.firmware_version],
+    [s.protocol, station.ocpp_version],
+    [s.lastSeen, station.last_seen_at && <LocalTime key="seen" lang={lang} at={station.last_seen_at} />],
+  ];
+  return (
+    <dl className={`${cardClass} divide-y divide-line text-sm`}>
+      {facts
+        .filter(([, value]) => value)
+        .map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-6 px-4 py-2.5">
+            <dt className="shrink-0 text-muted">{label}</dt>
+            <dd className="min-w-0 text-right wrap-anywhere">{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}

@@ -1,0 +1,136 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { api, type Command, type CommandStatus } from "./api/client";
+import { localeOfForm, text, type FormState } from "./form-state";
+import { defaultLocale, hasLocale } from "@/i18n/locales";
+import { organisationPath } from "./organisations";
+import { send } from "./send";
+
+export type AddedStation = { id: string; name: string; identity: string; password: string };
+export type StationForm = FormState & { added?: AddedStation };
+export type PasswordForm = FormState & { password?: string };
+
+export async function saveSite(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const site = text(form, "site");
+  const body = { name: text(form, "name"), address: text(form, "address") };
+  const page = site ? `sites/${encodeURIComponent(site)}` : "sites/new";
+  const { refused } = await send(
+    lang,
+    organisationPath(lang, id, page),
+    (headers) =>
+      site
+        ? api.PATCH("/organisations/{organisation_id}/sites/{site_id}", {
+            headers,
+            params: { path: { organisation_id: id, site_id: site } },
+            body,
+          })
+        : api.POST("/organisations/{organisation_id}/sites", { headers, params: { path: { organisation_id: id } }, body }),
+    body,
+  );
+  if (refused) return refused;
+  if (!site) redirect(organisationPath(lang, id, "stations"));
+  refresh();
+  return { done: true, values: body };
+}
+
+export async function deleteSite(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const path = { organisation_id: id, site_id: text(form, "site") };
+  const { refused } = await send(lang, organisationPath(lang, id, "stations"), (headers) =>
+    api.DELETE("/organisations/{organisation_id}/sites/{site_id}", { headers, params: { path } }),
+  );
+  if (refused) return refused;
+  redirect(organisationPath(lang, id, "stations"));
+}
+
+export async function addStation(_: StationForm, form: FormData): Promise<StationForm> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const site = text(form, "site");
+  const body = { name: text(form, "name"), identity: text(form, "identity") };
+  const { data, refused } = await send(
+    lang,
+    organisationPath(lang, id, `sites/${encodeURIComponent(site)}/new-station`),
+    (headers) =>
+      api.POST("/organisations/{organisation_id}/sites/{site_id}/stations", {
+        headers,
+        params: { path: { organisation_id: id, site_id: site } },
+        body,
+      }),
+    body,
+  );
+  if (!data) return refused ?? {};
+  return { done: true, added: { id: data.id, name: data.name, identity: data.identity, password: data.password } };
+}
+
+export async function renameStation(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const { back, path } = stationOf(form);
+  const body = { name: text(form, "name") };
+  const { refused } = await send(
+    lang,
+    back,
+    (headers) => api.PATCH("/organisations/{organisation_id}/stations/{station_id}", { headers, params: { path }, body }),
+    body,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values: body };
+}
+
+export async function replacePassword(_: PasswordForm, form: FormData): Promise<PasswordForm> {
+  const lang = localeOfForm(form);
+  const { back, path } = stationOf(form);
+  const { data, refused } = await send(lang, back, (headers) =>
+    api.POST("/organisations/{organisation_id}/stations/{station_id}/password", { headers, params: { path } }),
+  );
+  if (!data) return refused ?? {};
+  refresh();
+  return { done: true, password: data.password };
+}
+
+export async function deleteStation(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const { back, path } = stationOf(form);
+  const { refused } = await send(lang, back, (headers) =>
+    api.DELETE("/organisations/{organisation_id}/stations/{station_id}", { headers, params: { path } }),
+  );
+  if (refused) return refused;
+  redirect(organisationPath(lang, path.organisation_id, "stations"));
+}
+
+function stationOf(form: FormData) {
+  const path = { organisation_id: text(form, "organisation"), station_id: text(form, "station") };
+  return { path, back: stationPath(localeOfForm(form), path.organisation_id, path.station_id) };
+}
+
+function stationPath(lang: string, organisation: string, station: string): string {
+  return organisationPath(hasLocale(lang) ? lang : defaultLocale, organisation, `stations/${encodeURIComponent(station)}`);
+}
+
+export type Target = { lang: string; organisation: string; station: string };
+export type Told = { id: string; status: CommandStatus } | { error: string };
+
+/** Gives a station a command. What becomes of it is asked for with commandResult. */
+export async function tellStation(target: Target, command: Command): Promise<Told> {
+  const lang = hasLocale(target.lang) ? target.lang : defaultLocale;
+  const path = { organisation_id: target.organisation, station_id: target.station };
+  const { data, refused } = await send(lang, stationPath(lang, target.organisation, target.station), (headers) =>
+    api.POST("/organisations/{organisation_id}/stations/{station_id}/commands", { headers, params: { path }, body: command }),
+  );
+  return data ? { id: data.id, status: data.status } : { error: refused?.error ?? "" };
+}
+
+export async function commandResult(target: Target, id: string): Promise<Told> {
+  const lang = hasLocale(target.lang) ? target.lang : defaultLocale;
+  const path = { organisation_id: target.organisation, station_id: target.station, command_id: id };
+  const { data, refused } = await send(lang, stationPath(lang, target.organisation, target.station), (headers) =>
+    api.GET("/organisations/{organisation_id}/stations/{station_id}/commands/{command_id}", { headers, params: { path } }),
+  );
+  return data ? { id: data.id, status: data.status } : { error: refused?.error ?? "" };
+}
