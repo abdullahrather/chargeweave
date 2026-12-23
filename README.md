@@ -18,7 +18,8 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Accounts:** sign up, confirm the email address, sign in and out, and reset a forgotten password, with designed emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
-- **The website** for all of this, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
+- **Sites and charging stations,** through the API for now: owners and operators add them, and each station gets a password that is shown once.
+- **The website** for accounts and organisations, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
 - **A database login with few rights:** the server can read and write rows but can't change tables, and it refuses to start with a login that row-level security doesn't apply to. Migrations run separately, as the owner.
 
 ## Screenshots

@@ -34,6 +34,13 @@ type Action = Literal[
     "member.removed",
     "member.left",
     "invitation.revoked",
+    "site.created",
+    "site.changed",
+    "site.deleted",
+    "station.created",
+    "station.renamed",
+    "station.password_replaced",
+    "station.deleted",
 ]
 
 
@@ -82,6 +89,14 @@ class Tenant:
         async with self.as_member(alone=True) as (db, role):
             if role != "owner":
                 raise Problem(403, "forbidden", "Only owners can do this.")
+            yield db
+
+    @contextlib.asynccontextmanager
+    async def as_operator(self) -> AsyncIterator[AsyncSession]:
+        """A transaction for those who run the network: operators and owners."""
+        async with self.as_member() as (db, role):
+            if role == "viewer":
+                raise Problem(403, "forbidden", "Only owners and operators can do this.")
             yield db
 
     async def _enter(self, db: AsyncSession) -> str:

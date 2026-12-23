@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from sqlalchemy import Connection, Engine, create_engine, text
-from sqlalchemy.exc import DBAPIError, ProgrammingError
+from sqlalchemy.exc import DBAPIError, IntegrityError, ProgrammingError
 
 from chargeweave.app import create_app
 from chargeweave.config import Settings
@@ -58,6 +58,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
             email="jonas@example.com",
             role="viewer",
         )
+        base = f"/organisations/{organisation}"
+        site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="")["id"]
+        api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
     for table, column in tenant_tables(owner).items():
         rows = text(f"SELECT DISTINCT {column}::text FROM {table}")
         with owner.connect() as db:
@@ -93,6 +96,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, 'x', 'owner', 'x', now())",
         "INSERT INTO audit_log (organisation_id, action, details) VALUES (:theirs, 'x', '{}')",
         "UPDATE memberships SET organisation_id = :theirs",
+        "INSERT INTO sites (organisation_id, name, address) VALUES (:theirs, 'x', '')",
+        "INSERT INTO stations (organisation_id, site_id, name, identity, password_hash)"
+        " VALUES (:theirs, uuidv7(), 'x', 'x', '')",
     ],
 )
 def test_nothing_can_be_written_into_another_organisation(
@@ -104,6 +110,24 @@ def test_nothing_can_be_written_into_another_organisation(
         enter(app_db, ours)
         with pytest.raises(DBAPIError, match="row-level security"):
             app_db.execute(text(statement), {"theirs": uuid4()})
+
+
+def test_a_station_can_not_be_at_the_site_of_another_organisation(
+    api: Api, app_db: Connection
+) -> None:
+    mira = api.account("mira@example.com")
+    ours, theirs = api.organisation(mira), api.organisation(mira)
+    site = api.post(f"/organisations/{theirs}/sites", 201, mira, name="Harbour", address="")["id"]
+    with app_db.begin():
+        enter(app_db, ours)
+        with pytest.raises(IntegrityError, match="foreign key"):
+            app_db.execute(
+                text(
+                    "INSERT INTO stations (organisation_id, site_id, name, identity, password_hash)"
+                    " VALUES (:ours, :site, 'x', 'x', '')"
+                ),
+                {"ours": ours, "site": site},
+            )
 
 
 def test_the_audit_log_can_not_be_changed(api: Api, app_db: Connection) -> None:
