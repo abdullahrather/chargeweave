@@ -43,6 +43,8 @@ class ConnectedStation:
         self._organisation_id = organisation_id
         self.id = station_id
         self._connection_id = uuid7()
+        # The number of the next session in OCPP 1.6, if it was given out before.
+        self.next_number: int | None = None
 
     @contextlib.asynccontextmanager
     async def _begin(self) -> AsyncIterator[AsyncSession]:
@@ -106,7 +108,9 @@ class ConnectedStation:
     ) -> int:
         """A session in OCPP 1.6, where the server gives it a number."""
         async with self._begin() as db:
-            return await self._recorder(db).start_numbered(evse, connector, at, Decimal(meter_wh))
+            return await self._recorder(db).start_numbered(
+                evse, connector, at, Decimal(meter_wh), self.next_number
+            )
 
     def _recorder(self, db: AsyncSession) -> Recorder:
         return Recorder(db, self._organisation_id, self.id)
