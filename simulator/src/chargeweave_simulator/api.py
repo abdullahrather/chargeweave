@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from chargeweave_simulator.city import Added, City, Site
+from chargeweave_simulator.grid import ROTATIONS
 
 AT_SITE = 10
 
@@ -88,6 +89,19 @@ class Api:
             added = self._call("POST", path, body)
             return identity, Added(added["id"], added["password"])
 
+        def connect_to_grid(site: Site) -> None:
+            path = f"{self._base}/sites/{there[site.name]}/circuits"
+            wanted = {"name": "Main", "amps": site.grid_amps}
+            circuits = self._call("GET", path) or [self._call("POST", path, wanted)]
+            for number, identity in enumerate(site.stations):
+                wiring = {
+                    "circuit_id": circuits[0]["id"],
+                    "amps": site.station_amps,
+                    "phases": ROTATIONS[number % len(ROTATIONS)],
+                }
+                path = f"{self._base}/stations/{added[identity].id}/wiring"
+                self._call("PUT", path, {"wiring": wiring})
+
         with ThreadPoolExecutor(20) as pool:
             list(pool.map(add_site, [site for site in sites if site.name not in there]))
             wanted = [
@@ -95,7 +109,9 @@ class Api:
                 for site in sites
                 for number, identity in enumerate(site.stations, 1)
             ]
-            return dict(pool.map(add_station, wanted))
+            added = dict(pool.map(add_station, wanted))
+            list(pool.map(connect_to_grid, [site for site in sites if site.grid_amps]))
+            return added
 
     def clear(self, city: City, sites: list[Site]) -> None:
         """Takes the city away again, with every session at its stations."""

@@ -8,15 +8,16 @@ import signal
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
-from functools import reduce
+from functools import partial, reduce
 from multiprocessing.synchronize import Event
 from operator import add
 
 from chargeweave_simulator.api import Api
 from chargeweave_simulator.check import PATIENCE, Known, Result, compare_all
 from chargeweave_simulator.city import Added, City, Site, live
+from chargeweave_simulator.grid import Grid
 from chargeweave_simulator.station import Span, Station, Talk
 
 STATIONS_PER_PROCESS = 700
@@ -89,14 +90,16 @@ def _begin(end: Event) -> None:
 
 
 def _run_part(town: Town, sites: list[Site], parts: int) -> Result | None:
-    stations = asyncio.run(_live(town, sites, parts))
+    grid = Grid()
+    stations = asyncio.run(_live(town, sites, parts, grid))
     if not town.api:
         return None
     known = [town.added[station.identity] for station in stations]
-    return compare_all(town.api, stations, [Known(one.id, one.last_session) for one in known])
+    compared = compare_all(town.api, stations, [Known(one.id, one.last_session) for one in known])
+    return replace(compared, grid=grid)
 
 
-async def _live(town: Town, sites: list[Site], parts: int) -> list[Station]:
+async def _live(town: Town, sites: list[Site], parts: int, grid: Grid) -> list[Station]:
     until = asyncio.Event()
     watching = asyncio.create_task(_watch(until))
     try:
@@ -113,6 +116,7 @@ async def _live(town: Town, sites: list[Site], parts: int) -> list[Station]:
             patience=PATIENCE if town.api else 30,
             record=town.api is not None,
             cut=town.cut,
+            watch=partial(grid.watch, sites) if town.api else None,
         )
     finally:
         watching.cancel()
