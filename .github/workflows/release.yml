@@ -1,0 +1,61 @@
+name: Release
+
+# Every pull request merged into main gets the next version tag and a GitHub release.
+#   default             -> patch  (v0.1.0 -> v0.1.1)
+#   label release:minor -> minor  (v0.1.1 -> v0.2.0), for a finished phase
+#   label release:major -> major  (v0.9.0 -> v1.0.0)
+#   label skip-release  -> no release (Dependabot's pull requests are skipped too)
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+# One release at a time. By default a newer merge would cancel a release that is still waiting.
+concurrency:
+  group: release
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  release:
+    name: Release
+    if: >-
+      github.event.pull_request.merged == true &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !contains(github.event.pull_request.labels.*.name, 'skip-release')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+      MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+    steps:
+      - name: Check out, with the tags
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Work out the next version
+        id: version
+        run: |
+          latest=$(git tag --list 'v*.*.*' --sort=-v:refname | head -n1)
+          latest=${latest:-v0.0.0}
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          if   echo "$LABELS" | grep -q '"release:major"'; then major=$((major + 1)); minor=0; patch=0
+          elif echo "$LABELS" | grep -q '"release:minor"'; then minor=$((minor + 1)); patch=0
+          else patch=$((patch + 1)); fi
+          next="v${major}.${minor}.${patch}"
+          echo "$latest -> $next"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Create the tag and the release
+        run: |
+          gh release create "${{ steps.version.outputs.next }}" \
+            --target "$MERGE_SHA" \
+            --title "${{ steps.version.outputs.next }}: $PR_TITLE" \
+            --generate-notes
