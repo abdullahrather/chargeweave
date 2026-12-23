@@ -1,39 +1,36 @@
 @import "tailwindcss";
 
-:root {
-  --background: oklch(0.985 0.004 240);
-  --surface: oklch(1 0 0);
-  --foreground: oklch(0.21 0.03 255);
-  --muted: oklch(0.46 0.03 255);
-  --line: oklch(0.91 0.01 250);
-  --input: oklch(0.62 0.02 250);
-  --hover: oklch(0.955 0.008 245);
-  --danger: oklch(0.5 0.19 27);
-  --danger-soft: oklch(0.96 0.02 20);
-  --success: oklch(0.4 0.1 155);
-  --success-soft: oklch(0.955 0.035 155);
-  --primary: oklch(0.47 0.15 262);
-  --on-primary: oklch(1 0 0);
-  color-scheme: light;
+/* The colours for light and dark. `.ink` is a dark area in both, so the names are set there again:
+   that is where the browser picks one of the two. */
+:root,
+.ink {
+  --background: light-dark(#f6f8fc, #0b1020);
+  --surface: light-dark(#ffffff, #121930);
+  --foreground: light-dark(#0b1020, #f2f5fc);
+  --muted: light-dark(#4a5268, #a3aec8);
+  --line: light-dark(#dfe4ee, #26304c);
+  --input: light-dark(#7c869d, #6b7796);
+  --hover: light-dark(#ebeff8, #1b2440);
+  --danger: light-dark(#b3141f, #ff9a96);
+  --danger-soft: light-dark(#fdecec, #3a1722);
+  --success: light-dark(#0d6138, #7fe3ae);
+  --success-soft: light-dark(#e2f6ea, #0f3328);
+  --primary: light-dark(#2350f0, #c8f31d);
+  --primary-hover: light-dark(#1b41cc, #d9fb55);
+  --on-primary: light-dark(#ffffff, #0b1020);
+  --link: light-dark(#2350f0, #9db4ff);
+  --mark: light-dark(#2350f0, #ffffff);
+  --mark-charge: light-dark(#0b1020, #c8f31d);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.17 0.02 255);
-    --surface: oklch(0.21 0.025 255);
-    --foreground: oklch(0.96 0.005 250);
-    --muted: oklch(0.75 0.02 250);
-    --line: oklch(0.31 0.03 255);
-    --input: oklch(0.56 0.03 255);
-    --hover: oklch(0.26 0.03 255);
-    --danger: oklch(0.78 0.13 22);
-    --danger-soft: oklch(0.27 0.06 22);
-    --success: oklch(0.84 0.12 155);
-    --success-soft: oklch(0.27 0.05 155);
-    --primary: oklch(0.8 0.12 230);
-    --on-primary: oklch(0.19 0.03 255);
-    color-scheme: dark;
-  }
+:root {
+  color-scheme: light dark;
+}
+
+.ink {
+  color-scheme: dark;
+  background: var(--background);
+  color: var(--foreground);
 }
 
 @theme inline {
@@ -49,9 +46,18 @@
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-on-primary: var(--on-primary);
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --animate-enter: enter 200ms ease-out;
+  --color-link: var(--link);
+  --color-mark: var(--mark);
+  --color-mark-charge: var(--mark-charge);
+  --color-weave: #17224c;
+  --color-charge: #c8f31d;
+  --font-sans: var(--font-geist), system-ui, sans-serif;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-enter: enter 220ms var(--ease-out);
+  /* Once: what moves by itself for more than five seconds needs a way to stop it (WCAG 2.2.2). */
+  --animate-charge: charge 3.2s cubic-bezier(0.45, 0, 0.55, 1) 300ms;
 }
 
 @keyframes enter {
@@ -61,13 +67,19 @@
   }
 }
 
+@keyframes charge {
+  to {
+    transform: translateY(736px);
+  }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);
 }
 
 :focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--link);
   outline-offset: 3px;
 }
 

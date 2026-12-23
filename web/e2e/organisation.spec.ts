@@ -16,6 +16,8 @@ test("from signing up to working together in an organisation", async ({ page, br
   const mira = newAddress("mira");
   await page.goto("/en");
   await page.getByRole("link", { name: "Sign in" }).click();
+  // The start page has a link to create an account too.
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
   await page.getByRole("link", { name: "Create account" }).click();
   await field(page, "Name").fill("Mira Kowalski");
   await field(page, "Email address").fill(mira);

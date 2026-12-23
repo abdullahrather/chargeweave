@@ -43,6 +43,19 @@ for (const look of [
   });
 }
 
+test("the icons and the picture for shared links are there", async ({ page, request }) => {
+  await page.goto("/en");
+  const found = await page.locator('link[rel*="icon"], meta[property="og:image"]').evaluateAll((tags) =>
+    tags.map((tag) => new URL(tag.getAttribute("href") ?? tag.getAttribute("content")!, location.href)).map((url) => url.pathname + url.search),
+  );
+  expect(found).toHaveLength(4);
+  for (const path of found) {
+    const response = await request.get(path);
+    expect(response.status(), path).toBe(200);
+    expect(response.headers()["content-type"], path).toMatch(/^image\//);
+  }
+});
+
 test("the menus work with the keyboard", async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
   // On a slow device React holds focus events back until the part of the page they go to is
