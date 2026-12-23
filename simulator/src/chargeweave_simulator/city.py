@@ -19,13 +19,11 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from chargeweave_simulator.car import MODELS, VAN, Car, Line, Model, height
-from chargeweave_simulator.station import Settings, Station, Talk, Visit
+from chargeweave_simulator.station import Settings, Span, Station, Talk, Visit
 
 SCENARIO = Path(__file__).with_name("hannover.toml")
 # Nobody stays longer than this.
 LONGEST = timedelta(hours=16)
-# How many seconds the last reports may take.
-PATIENCE = 30
 
 
 @dataclass(frozen=True)
@@ -109,6 +107,20 @@ class Place:
 
 
 @dataclass(frozen=True)
+class Trouble:
+    # In the whole city.
+    lost_signals_per_day: float = 0
+    # How far around a site, and for how long at most.
+    lost_signal_km: float = 3
+    lost_signal_minutes: float = 30
+    # Of each charging point.
+    faults_per_day: float = 0
+    fault_hours: float = 6
+    lost_answers: float = 0
+    wrong_clocks: bool = False
+
+
+@dataclass(frozen=True)
 class Site:
     name: str
     kind: Kind
@@ -128,6 +140,7 @@ class City:
     outside_c: float
     drivers: int
     places: list[Place]
+    trouble: Trouble = Trouble()
 
     @property
     def cards(self) -> list[str]:
@@ -168,9 +181,7 @@ class City:
         """
         chance = random.Random(f"{self.seed}-{station}-{evse}")  # noqa: S311
         most = max(cars for line in (kind.workdays, kind.weekends) for _, cars in line)
-        # From the same moment for a whole day, so that starting again finds the same cars.
-        today = (begin + shift).astimezone(self.timezone).replace(hour=0, minute=0, second=0)
-        at = (today.replace(microsecond=0) - timedelta(days=1)).astimezone(UTC)
+        at = self._yesterday(begin + shift)
         while True:
             at += timedelta(hours=chance.expovariate(most))
             here = at.astimezone(self.timezone)
@@ -191,6 +202,41 @@ class City:
             if at - shift > begin:
                 yield Visit(arrives - shift, at - shift, car, card)
 
+    def _yesterday(self, at: datetime) -> datetime:
+        """Its first moment. What happens is worked out from there, so that starting again on the
+        same day finds the same."""
+        today = at.astimezone(self.timezone).replace(hour=0, minute=0, second=0, microsecond=0)
+        return (today - timedelta(days=1)).astimezone(UTC)
+
+    def faults(
+        self, station: str, evse: int, begin: datetime, shift: timedelta = timedelta()
+    ) -> Iterator[Span]:
+        """When a charging point is broken, one after the other."""
+        chance = random.Random(f"{self.seed}-fault-{station}-{evse}")  # noqa: S311
+        at = self._yesterday(begin + shift)
+        while rate := self.trouble.faults_per_day:
+            at += timedelta(days=chance.expovariate(rate))
+            begins = at
+            at += timedelta(hours=self.trouble.fault_hours * chance.uniform(0.1, 1))
+            if at - shift > begin:
+                yield Span(begins - shift, at - shift)
+
+    def silences(
+        self, site: Site, begin: datetime, shift: timedelta = timedelta()
+    ) -> Iterator[Span]:
+        """When there is no signal at the site. All sites nearby lose it at the same time."""
+        chance = random.Random(f"{self.seed}-signal")  # noqa: S311
+        at, centres = self._yesterday(begin + shift), self.sites()
+        if all(_km(site, centre) > self.trouble.lost_signal_km for centre in centres):
+            return
+        while rate := self.trouble.lost_signals_per_day:
+            at += timedelta(days=chance.expovariate(rate))
+            centre = chance.choice(centres)
+            minutes = self.trouble.lost_signal_minutes * chance.uniform(0.1, 1)
+            ends = at + timedelta(minutes=minutes)
+            if ends - shift > begin and _km(site, centre) <= self.trouble.lost_signal_km:
+                yield Span(at - shift, ends - shift)
+
     def _until_done(self, car: Car, kind: Kind) -> timedelta:
         car, minutes = copy(car), 0
         while not car.is_done and minutes < LONGEST.total_seconds() / 60:
@@ -200,12 +246,20 @@ class City:
         return timedelta(minutes=minutes)
 
 
+def _km(one: Site, other: Site) -> float:
+    """Good enough within a city."""
+    north = one.latitude - other.latitude
+    east = (one.longitude - other.longitude) * math.cos(math.radians(one.latitude))
+    return 111.2 * math.hypot(north, east)
+
+
 def read(path: Path) -> City:
     """Raises ValueError, which says what is wrong with the file."""
     try:
         with path.open("rb") as file:
             told: dict[str, Any] = tomllib.load(file)
         places = [Place(**place) for place in told.pop("place", [])]
+        told["trouble"] = Trouble(**told.get("trouble", {}))
         told |= {"places": places, "timezone": ZoneInfo(told["timezone"])}
         city = City(**told)
     except OSError as error:
@@ -235,8 +289,10 @@ def read(path: Path) -> City:
 class Added:
     """What a station needs to connect, and since when nothing is known of it."""
 
+    id: str
     password: str
     free_since: datetime | None = None
+    last_session: str | None = None
 
 
 async def live(
@@ -250,8 +306,13 @@ async def live(
     shift: timedelta = timedelta(),
     per_second: float = 100,
     meter_seconds: float = 60,
-) -> None:
-    """Runs the city. In the end the cars leave, and the server hears of it."""
+    patience: float = 30,
+    record: bool = False,
+) -> list[Station]:
+    """Runs the sites. In the end the cars leave, and the server hears of it.
+
+    The last reports may take as many seconds as there is patience.
+    """
     begin = datetime.now(UTC)
     stations = [
         Station(
@@ -261,10 +322,15 @@ async def live(
                 power_w=site.kind.kilowatts * 1000,
                 outside_c=city.outside_c,
                 meter_seconds=meter_seconds,
+                lost_answers=city.trouble.lost_answers,
+                wrong_clock=city.trouble.wrong_clocks,
+                record=record,
             ),
             versions[number % len(versions)],
             random.Random(f"{city.seed}-{identity}"),  # noqa: S311
             visits=partial(city.visits, site.kind, identity, begin=begin, shift=shift),
+            faults=partial(city.faults, identity, begin=begin, shift=shift),
+            silences=city.silences(site, begin, shift),
             free_since=added[identity].free_since,
         )
         for number, (site, identity) in enumerate(
@@ -286,7 +352,7 @@ async def live(
             if task.done():
                 task.result()
         with contextlib.suppress(TimeoutError):
-            async with asyncio.timeout(PATIENCE):
+            async with asyncio.timeout(patience):
                 await asyncio.gather(
                     *(station.come_to_rest() for station in stations[: len(running)])
                 )
@@ -294,3 +360,4 @@ async def live(
         for task in (ending, *running):
             task.cancel()
         await asyncio.gather(ending, *running, return_exceptions=True)
+    return stations

@@ -32,6 +32,7 @@ STATUSES: dict[Status, ChargePointStatus] = {
     "suspended_by_car": ChargePointStatus.suspended_ev,
     "finishing": ChargePointStatus.finishing,
     "unavailable": ChargePointStatus.unavailable,
+    "faulted": ChargePointStatus.faulted,
 }
 
 
@@ -57,7 +58,11 @@ class Talk16(Talk, ChargePoint):
     async def status(self, evse: int, status: Status) -> None:
         await self.ask(
             call.StatusNotification(
-                connector_id=evse, error_code=ChargePointErrorCode.no_error, status=STATUSES[status]
+                connector_id=evse,
+                error_code=ChargePointErrorCode.ground_failure
+                if status == "faulted"
+                else ChargePointErrorCode.no_error,
+                status=STATUSES[status],
             )
         )
 

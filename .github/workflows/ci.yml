@@ -112,6 +112,9 @@ jobs:
           one="$(docker compose ps -q gateway | head -1)" other="$(docker compose ps -q gateway | tail -1)"
           (sleep 15; docker kill "$one"; sleep 12; docker start "$one"; sleep 5; docker kill "$other") &
           uv run --project simulator chargeweave-simulator check "$ORGANISATION" --seconds 45
+          wait
+          # And in a city that starts in the middle of a working day.
+          uv run --project simulator chargeweave-simulator city "$ORGANISATION" --size 8 --seconds 30 --meter 5 --check --at 2027-01-08T11:00
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

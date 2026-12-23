@@ -14,7 +14,7 @@ from chargeweave_simulator import station as module
 from chargeweave_simulator.car import MODELS, Car
 from chargeweave_simulator.check import compare
 from chargeweave_simulator.clock import Clock
-from chargeweave_simulator.station import Point, Reading, Session, Settings, Station, Talk
+from chargeweave_simulator.station import Point, Reading, Session, Settings, Span, Station, Talk
 from chargeweave_simulator.v16 import Talk16
 from chargeweave_simulator.v201 import Talk201
 from tests.server import running
@@ -111,8 +111,7 @@ def test_without_a_connection_only_listed_cards_charge(
 def test_a_lost_answer_repeats_the_same_message() -> None:
     async def scenario() -> None:
         async with running("ocpp2.0.1") as server:
-            station = Station("CW-1", Settings(trouble=True), Talk201)
-            station._chance.random = lambda: 0.0  # type: ignore[method-assign]
+            station = Station("CW-1", Settings(lost_answers=1), Talk201)
             task = asyncio.create_task(station.run(server.address, "secret"))
             station.plug_in(1, Car(MODELS[1], soc=50))
             station.start(1, "04A1")
@@ -163,3 +162,59 @@ def test_the_comparison_finds_what_differs() -> None:
     # What a station of 1.6 can't have said at the start, the server can't know either.
     [difference] = compare([session], [(row, readings)], is_16=True)
     assert "4 readings differ" in difference
+
+
+@pytest.mark.parametrize("version", [Talk16, Talk201])
+def test_a_fault_ends_the_session(version: type[Talk]) -> None:
+    async def scenario() -> None:
+        async with running(version.subprotocol) as server:
+            now = datetime.now(UTC)
+            fault = Span(now + timedelta(seconds=0.3), now + timedelta(seconds=0.8))
+            station = Station("CW-1", Settings(points=1), version, faults=lambda _: [fault])
+            task = asyncio.create_task(station.run(server.address, "secret"))
+            station.plug_in(1, Car(MODELS[1], soc=50))
+            station.start(1, "04A1")
+            name = "status" if version is Talk16 else "connectorStatus"
+            if version is Talk16:
+                assert (await server.heard("StopTransaction"))["reason"] == "Other"
+            else:
+                end = await server.heard("TransactionEvent", lambda m: m["eventType"] == "Ended")
+                assert end["transactionInfo"]["stoppedReason"] == "Other"
+            broken = await server.heard("StatusNotification", lambda m: m[name] == "Faulted")
+            if version is Talk16:
+                assert broken["errorCode"] == "GroundFailure"
+            assert not await station.hold_card(1, "04A1")
+            assert station.remote_start(1, "04A1") == "Rejected"
+            station.unplug(1)
+            server.messages.clear()
+            # Repaired.
+            await server.heard("StatusNotification", lambda m: m[name] == "Available")
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    asyncio.run(scenario())
+
+
+def test_without_a_signal_nothing_arrives_until_it_is_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def scenario() -> None:
+        async with running("ocpp2.0.1") as server:
+            now = datetime.now(UTC)
+            past = Span(now - timedelta(hours=2), now - timedelta(hours=1))
+            silence = Span(now + timedelta(seconds=0.3), now + timedelta(seconds=0.8))
+            station = Station("CW-1", Settings(), Talk201, silences=[past, silence])
+            task = asyncio.create_task(station.run(server.address, "secret"))
+            await server.heard("BootNotification")
+            await asyncio.sleep(0.5)
+            station.plug_in(1, Car(MODELS[1], soc=50))
+            station.start(1, "04A1")
+            start = await server.heard("TransactionEvent")
+            assert start["offline"]
+            assert datetime.now(UTC) > silence.ends
+            assert station.troubles["times without a signal"] == 1
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+
+    monkeypatch.setattr(module, "FIRST_WAIT", 0.01)
+    asyncio.run(scenario())

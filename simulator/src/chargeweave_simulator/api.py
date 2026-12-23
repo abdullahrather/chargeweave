@@ -82,10 +82,11 @@ class Api:
             if known := stations.get(identity):
                 path = f"{self._base}/stations/{known}"
                 password = self._call("POST", f"{path}/password")["password"]
-                return identity, Added(password, self._free_since(known))
+                return identity, self._find(known, password)
             path = f"{self._base}/sites/{there[site.name]}/stations"
             body = {"name": f"{site.name}, {number}", "identity": identity}
-            return identity, Added(self._call("POST", path, body)["password"])
+            added = self._call("POST", path, body)
+            return identity, Added(added["id"], added["password"])
 
         with ThreadPoolExecutor(20) as pool:
             list(pool.map(add_site, [site for site in sites if site.name not in there]))
@@ -125,26 +126,38 @@ class Api:
         stations = self._call("GET", f"{self._base}/stations")
         return {station["identity"]: station["id"] for station in stations}
 
-    def _free_since(self, station: str) -> datetime | None:
-        """When its last car left. If the server thinks one is still there, it is now."""
+    def _find(self, station: str, password: str) -> Added:
         path = f"{self._base}/charging-sessions?limit=20&station_id={station}"
-        ends = [session["ended_at"] for session in self._call("GET", path)]
-        if None in ends:
-            return datetime.now(UTC)
-        return max(map(datetime.fromisoformat, ends), default=None)
+        sessions = self._call("GET", path)
+        ends = [session["ended_at"] for session in sessions]
+        # If the server thinks that a car is still there, it leaves now.
+        now = datetime.now(UTC)
+        return Added(
+            station,
+            password,
+            now if None in ends else max(map(datetime.fromisoformat, ends), default=None),
+            sessions[0]["id"] if sessions else None,
+        )
 
-    def _pages(self, path: str) -> list[dict[str, Any]]:
-        found = page = self._call("GET", self._base + path)
-        while len(page) == 100:
+    def _pages(self, path: str, until: str | None = None) -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = []
+        page = self._call("GET", self._base + path)
+        while True:
+            for one in page:
+                if one["id"] == until:
+                    return found
+                found.append(one)
+            if len(page) < 100:
+                return found
             page = self._call("GET", f"{self._base}{path}&before={page[-1]['id']}")
-            found += page
-        return list(found)
 
     def _delete(self, path: str) -> None:
         self._call("DELETE", self._base + path)
 
-    def sessions(self, station: str) -> list[dict[str, Any]]:
-        return self._pages(f"/charging-sessions?limit=100&station_id={station}")
+    def sessions(self, station: str, after: str | None = None) -> list[dict[str, Any]]:
+        """The newest first, down to the one after the given one."""
+        path = f"/charging-sessions?limit=100&station_id={station}"
+        return self._pages(path, until=after)
 
     def readings(self, session: str) -> list[dict[str, Any]]:
         return list(self._call("GET", f"{self._base}/charging-sessions/{session}/readings"))

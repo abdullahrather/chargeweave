@@ -6,16 +6,16 @@ import contextlib
 import logging
 import os
 import random
-import signal
 import sys
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from chargeweave_simulator.api import Api
 from chargeweave_simulator.check import check
-from chargeweave_simulator.city import SCENARIO, live, read
+from chargeweave_simulator.city import SCENARIO, read
 from chargeweave_simulator.load import load
 from chargeweave_simulator.station import Settings, Station, Talk
+from chargeweave_simulator.town import Town, run
 from chargeweave_simulator.v16 import Talk16
 from chargeweave_simulator.v201 import Talk201
 
@@ -102,6 +102,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     town.add_argument("--per-second", type=float, default=100, help="connect (%(default)s)")
     town.add_argument("--meter", type=float, default=60, help="seconds between readings")
+    town.add_argument("--seconds", type=float, help="end after this long")
+    town.add_argument(
+        "--check",
+        action="store_true",
+        help="in the end, compare every session and reading with the server's, like check does",
+    )
     town.add_argument("--remove", action="store_true", help="take the city away again, and exit")
 
     test = commands.add_parser(
@@ -143,7 +149,9 @@ def _run(arguments: argparse.Namespace) -> None:
         speed=arguments.speed,
         meter_seconds=arguments.meter,
         cars=arguments.cars,
-        trouble=arguments.trouble,
+        outages=arguments.trouble,
+        lost_answers=0.1 if arguments.trouble else 0,
+        wrong_clock=arguments.trouble,
     )
     if arguments.card:
         settings.cards = arguments.card
@@ -192,26 +200,22 @@ def _city(arguments: argparse.Namespace) -> None:
     shift = timedelta()
     if arguments.at:
         shift = arguments.at.replace(tzinfo=city.timezone) - datetime.now(UTC)
-    added = api.settle(city, sites)
-
-    async def run() -> None:
-        until = asyncio.Event()
-        for signal_number in (signal.SIGINT, signal.SIGTERM):
-            asyncio.get_running_loop().add_signal_handler(signal_number, until.set)
-        print(f"{len(added)} stations at {len(sites)} sites. Ctrl+C ends it.", flush=True)
-        await live(
-            f"{arguments.gateway}/ocpp/{arguments.organisation}",
-            city,
-            sites,
-            added,
-            list(VERSIONS.values()),
-            until=until,
-            shift=shift,
-            per_second=arguments.per_second,
-            meter_seconds=arguments.meter,
-        )
-
-    asyncio.run(run())
+    town = Town(
+        address=f"{arguments.gateway}/ocpp/{arguments.organisation}",
+        city=city,
+        added=api.settle(city, sites),
+        versions=list(VERSIONS.values()),
+        shift=shift,
+        per_second=arguments.per_second,
+        meter_seconds=arguments.meter,
+        api=api if arguments.check else None,
+    )
+    print(f"{len(town.added)} stations at {len(sites)} sites. Ctrl+C ends it.", flush=True)
+    result = run(town, sites, arguments.seconds)
+    if result:
+        print(result.report)
+        if result.differences:
+            sys.exit("\n".join(result.differences[:100]))
 
 
 def _check(arguments: argparse.Namespace) -> None:

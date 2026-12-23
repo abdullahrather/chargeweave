@@ -33,7 +33,13 @@ FIRST_WAIT = 1.0
 READ_EVERY = timedelta(minutes=15)
 
 type Status = Literal[
-    "available", "preparing", "charging", "suspended_by_car", "finishing", "unavailable"
+    "available",
+    "preparing",
+    "charging",
+    "suspended_by_car",
+    "finishing",
+    "unavailable",
+    "faulted",
 ]
 
 
@@ -54,8 +60,12 @@ class Settings:
     cards: Sequence[str] = ("SIM-1", "SIM-2", "SIM-3")
     # Cars and trouble come this many times as fast.
     pace: float = 1
-    # The connection breaks now and then, answers get lost, and the clock is wrong.
-    trouble: bool = False
+    # The connection breaks now and then.
+    outages: bool = False
+    # The share of messages whose answer doesn't arrive, so that the station repeats itself.
+    lost_answers: float = 0
+    # Until the server tells the time, and again little by little after that.
+    wrong_clock: bool = False
     # Keeps every session, to compare it with what the server knows.
     record: bool = False
     # In place of what the server asks for.
@@ -76,6 +86,14 @@ class Visit:
     leaves: datetime
     car: Car
     card: str
+
+
+@dataclass(frozen=True)
+class Span:
+    """From when to when something is broken."""
+
+    begins: datetime
+    ends: datetime
 
 
 @dataclass
@@ -100,6 +118,7 @@ class Point:
     meter_wh: float = 0
     power_w: float = 0
     available: bool = True
+    faulted: bool = False
     car: Car | None = None
     session: Session | None = None
     has_charged: bool = False  # the car that is here
@@ -109,9 +128,15 @@ class Point:
         return self.car is not None and self.car.is_done
 
     @property
+    def works(self) -> bool:
+        return self.available and not self.faulted
+
+    @property
     def status(self) -> Status:
         if self.session and self.car:
             return "suspended_by_car" if self.car.is_done else "charging"
+        if self.faulted:
+            return "faulted"
         if not self.available:
             return "unavailable"
         if not self.car:
@@ -185,6 +210,9 @@ class Station:
         *,
         # Who comes to a charging point, in order. It may be without an end.
         visits: Callable[[int], Iterable[Visit]] | None = None,
+        # When a charging point is broken, and when the station has no signal, both in order.
+        faults: Callable[[int], Iterable[Span]] | None = None,
+        silences: Iterable[Span] = (),
         # A car that is already here came no earlier.
         free_since: datetime | None = None,
     ) -> None:
@@ -193,10 +221,12 @@ class Station:
         self.points = [Point(evse) for evse in range(1, settings.points + 1)]
         self._version = version
         self._visits = visits
+        self._faults = faults
+        self._silences = silences
         self._free_since = free_since
         self._chance = chance or random.Random()  # noqa: S311  # for cars, not for secrets
         self.clock = Clock()
-        if settings.trouble:
+        if settings.wrong_clock:
             drift = self._chance.uniform(-0.01, 0.01) * settings.pace
             self.clock = Clock(self._chance.uniform(-120, 120), drift)
         # The cards the server gave it for when it can't be asked, and until when they are good.
@@ -227,7 +257,13 @@ class Station:
                     tasks.create_task(self._visitors(point, self._visits(point.evse)))
                     for point in self.points
                 ]
-            if self.settings.trouble:
+            if self._faults:
+                self._life += [
+                    tasks.create_task(self._break_down(point, self._faults(point.evse)))
+                    for point in self.points
+                ]
+            self._life.append(tasks.create_task(self._lose_signal(self._silences)))
+            if self.settings.outages:
                 self._life.append(tasks.create_task(self._outages()))
             wait = FIRST_WAIT
             while True:
@@ -255,6 +291,27 @@ class Station:
             self._connection.transport.abort()
         await asyncio.sleep(seconds)
         self._line.set()
+
+    async def _lose_signal(self, silences: Iterable[Span]) -> None:
+        for silence in silences:
+            seconds = await _begun(silence)
+            if seconds > 0:
+                self.troubles["times without a signal"] += 1
+                await self.lose_connection(seconds)
+
+    async def _break_down(self, point: Point, faults: Iterable[Span]) -> None:
+        """A fault ends the session. The car stays until its driver comes back."""
+        for fault in faults:
+            seconds = await _begun(fault)
+            if seconds <= 0:
+                continue
+            self.troubles["faults"] += 1
+            point.faulted = True
+            self.stop(point.evse, "Other")
+            self._tell_status(point)
+            await asyncio.sleep(seconds)
+            point.faulted = False
+            self._tell_status(point)
 
     async def _outages(self) -> None:
         while True:
@@ -312,7 +369,7 @@ class Station:
             while self._outbox:
                 try:
                     await self._outbox[0](talk)
-                    if self.settings.trouble and self._chance.random() < 0.1:
+                    if self._chance.random() < self.settings.lost_answers:
                         # The answer got lost on the way.
                         self.troubles["repeated messages"] += 1
                         await self._outbox[0](talk)
@@ -384,7 +441,8 @@ class Station:
         if not accepted:
             self._refused(card)
             return False
-        if self._point(evse).session or not self._point(evse).car:
+        point = self._point(evse)
+        if point.session or not point.car or point.faulted:
             return False
         self.start(evse, card)
         return True
@@ -422,7 +480,7 @@ class Station:
         """Cars come, charge until they have what they want, and leave after a while."""
         while True:
             await self._pause(2, 60)
-            if point.car or not point.available:
+            if point.car or not point.works:
                 continue
             self.plug_in(point.evse, any_car(self._chance, self.settings.outside_c))
             await self._pause(1, 5)
@@ -440,7 +498,7 @@ class Station:
                 self._be_here(point, visit, now)
             else:
                 await asyncio.sleep((visit.arrives - now).total_seconds())
-                if point.car or not point.available:
+                if point.car or not point.works:
                     continue  # and drives on
                 self.plug_in(point.evse, visit.car)
                 await self._pause(5, 30)
@@ -521,7 +579,7 @@ class Station:
 
     def remote_start(self, evse: int | None, card: str, remote_start_id: int | None = None) -> str:
         """Starts charging, and lets a car come if there is none."""
-        free = [point for point in self.points if not point.session and point.available]
+        free = [point for point in self.points if not point.session and point.works]
         point = next((point for point in free if evse in {None, point.evse}), None)
         if not point:
             return "Rejected"
@@ -595,3 +653,9 @@ class Station:
         if self._connection:
             log.info("%s: restarts", self.identity)
             await self._connection.close(1001, "restarting")
+
+
+async def _begun(span: Span) -> float:
+    """Waits until it begins. Returns for how many seconds more it lasts."""
+    await asyncio.sleep(max(0, (span.begins - datetime.now(UTC)).total_seconds()))
+    return (span.ends - datetime.now(UTC)).total_seconds()
