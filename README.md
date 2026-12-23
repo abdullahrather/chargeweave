@@ -1,6 +1,7 @@
 # <picture><source media="(prefers-color-scheme: dark)" srcset="brand/logo-on-dark.svg"><img src="brand/logo.svg" width="40" alt=""></picture> Chargeweave
 
 [![CI](https://github.com/abdullahrather/chargeweave/actions/workflows/ci.yml/badge.svg)](https://github.com/abdullahrather/chargeweave/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/abdullahrather/chargeweave)](https://github.com/abdullahrather/chargeweave/releases)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/abdullahrather/chargeweave)](https://github.com/abdullahrather/chargeweave/commits/main)
 
@@ -14,11 +15,21 @@ An open-source platform for running electric-car charging networks: from the mes
 
 **Status: early development.** It can't manage chargers yet. What works so far:
 
-- **Accounts:** sign up, confirm the email address, sign in and out, and reset a forgotten password, with emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
+- **Accounts:** sign up, confirm the email address, sign in and out, and reset a forgotten password, with designed emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
 - **The website** for all of this, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
 - **A database login with few rights:** the server can read and write rows but can't change tables, and it refuses to start with a login that row-level security doesn't apply to. Migrations run separately, as the owner.
+
+## Screenshots
+
+| The start page | Members of an organisation |
+|---|---|
+| ![The start page: what Chargeweave is for, beside a weave of cables with one lit up](docs/screenshots/1-start.webp) | ![Three members with their roles, an open invitation and the form to invite someone](docs/screenshots/2-members.webp) |
+| **History** | **On a phone, in German** |
+| ![The audit log in dark colours: who invited, joined and changed roles, and when](docs/screenshots/3-history.webp) | ![The list of organisations in German on a phone](docs/screenshots/4-phone.webp) |
+
+The people, companies and addresses are made up.
 
 ## Run it locally
 
