@@ -1,4 +1,4 @@
-"""Passes commands on to the stations that are connected here."""
+"""Passes commands and changed cards on to the stations that are connected here."""
 
 import asyncio
 import logging
@@ -12,8 +12,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from websockets import ConnectionClosed
 
 from chargeweave.background import Background
+from chargeweave.cards import CHANNEL as CARDS
 from chargeweave.commands import CHANNEL, COMMAND, LIFETIME, CommandStatus, StopCharging
 from chargeweave.database import Sessions
+from chargeweave.gateway.card_lists import CardLists
 from chargeweave.gateway.link import Link
 from chargeweave.models import ChargingSession, StationCommand
 from chargeweave.tenancy import enter
@@ -33,6 +35,7 @@ class Dispatcher:
         self._sessions = sessions
         self._links: dict[UUID, Link] = {}
         self._background = Background()
+        self._card_lists = CardLists(sessions)
 
     def connected(self, link: Link) -> None:
         self._links[link.station.id] = link
@@ -41,6 +44,10 @@ class Dispatcher:
         # A newer connection of the station may have taken its place.
         if self._links.get(link.station.id) is link:
             del self._links[link.station.id]
+
+    def ready(self, link: Link) -> None:
+        """The station has been answered, so it listens too."""
+        self._background.run("sending cards", self._card_lists.bring_up_to_date(link))
 
     async def finish(self) -> None:
         """Waits until every command that was sent has a result."""
@@ -54,9 +61,13 @@ class Dispatcher:
                     database_url, autocommit=True, connect_timeout=5, keepalives_idle=30
                 ) as connection:
                     await connection.execute(f"LISTEN {CHANNEL}")
+                    await connection.execute(f"LISTEN {CARDS}")
                     ready.set()
                     async for notification in connection.notifies():
-                        self._hear(notification.payload)
+                        if notification.channel == CARDS:
+                            self._hear_of_cards(UUID(notification.payload))
+                        else:
+                            self._hear(notification.payload)
             except psycopg.OperationalError as error:
                 log.error("can't hear commands, trying again: %r", error)
             await asyncio.sleep(1)
@@ -65,6 +76,11 @@ class Dispatcher:
         organisation_id, station_id, command_id = (UUID(part) for part in payload.split())
         if link := self._links.get(station_id):
             self._background.run("a command", self._pass_on(link, organisation_id, command_id))
+
+    def _hear_of_cards(self, organisation_id: UUID) -> None:
+        for link in self._links.values():
+            if link.station.organisation_id == organisation_id:
+                self.ready(link)
 
     async def _pass_on(self, link: Link, organisation_id: UUID, command_id: UUID) -> None:
         async with self._sessions.begin() as db:

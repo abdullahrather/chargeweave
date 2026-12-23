@@ -1,20 +1,32 @@
 """OCPP 2.0.1: what it calls things, turned into the gateway's events."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 from uuid import UUID
 
 from ocpp.routing import on
 from ocpp.v201 import ChargePoint, call, call_result
-from ocpp.v201.datatypes import EVSEType, IdTokenInfoType, IdTokenType
+from ocpp.v201.datatypes import (
+    AuthorizationData,
+    ComponentType,
+    EVSEType,
+    GetVariableDataType,
+    IdTokenInfoType,
+    IdTokenType,
+    SetVariableDataType,
+    VariableType,
+)
 from ocpp.v201.enums import (
     Action,
     AuthorizationStatusEnumType,
     DataTransferStatusEnumType,
+    GetVariableStatusEnumType,
     IdTokenEnumType,
     OperationalStatusEnumType,
     RegistrationStatusEnumType,
     ResetEnumType,
+    UpdateEnumType,
 )
 
 from chargeweave.commands import (
@@ -32,8 +44,10 @@ from chargeweave.gateway.events import (
     SessionReport,
     Status,
 )
-from chargeweave.gateway.link import Link, format_time, now
+from chargeweave.gateway.link import Link, format_time, items_at_once, now
 from chargeweave.gateway.meter import parse_time, readings
+from chargeweave.gateway.permission import Permission, judge
+from chargeweave.models import Card
 
 STATUSES: dict[str, Status] = {
     "Available": "available",
@@ -57,6 +71,18 @@ VERDICTS = {
     "expired": AuthorizationStatusEnumType.expired,
     "unknown": AuthorizationStatusEnumType.unknown,
 }
+
+
+# Whether the station has a list of cards, and uses it when it has no connection.
+LIST_SWITCHES = (("LocalAuthListCtrlr", "Enabled"), ("AuthCtrlr", "LocalAuthorizeOffline"))
+LIST_ITEMS = ("LocalAuthListCtrlr", "ItemsPerMessage")
+
+
+def _info(found: Permission) -> IdTokenInfoType:
+    return IdTokenInfoType(
+        status=VERDICTS[found.verdict],
+        cache_expiry_date_time=format_time(found.expires_at) if found.expires_at else None,
+    )
 
 
 class Link201(Link, ChargePoint):
@@ -135,11 +161,7 @@ class Link201(Link, ChargePoint):
         # The station is set to let everyone charge.
         if id_token["type"] == IdTokenEnumType.no_authorization:
             return IdTokenInfoType(status=AuthorizationStatusEnumType.accepted)
-        found = await self.station.permission(id_token["id_token"])
-        return IdTokenInfoType(
-            status=VERDICTS[found.verdict],
-            cache_expiry_date_time=format_time(found.expires_at) if found.expires_at else None,
-        )
+        return _info(await self.station.permission(id_token["id_token"]))
 
     @on(Action.meter_values)
     def measured(self, **_: Any) -> call_result.MeterValues:
@@ -201,6 +223,59 @@ class Link201(Link, ChargePoint):
                 )
             case _:
                 raise AssertionError(f"stop() stops sessions, not {command_id}")
+
+    async def prepare_card_list(self) -> int | None:
+        answer = await self._request(
+            call.GetVariables(
+                get_variable_data=[
+                    GetVariableDataType(
+                        component=ComponentType(name=component), variable=VariableType(name=name)
+                    )
+                    for component, name in (*LIST_SWITCHES, LIST_ITEMS)
+                ]
+            )
+        )
+        settings = {
+            (entry["component"]["name"], entry["variable"]["name"]): entry.get("attribute_value")
+            for entry in answer.get_variable_result
+            if entry["attribute_status"] == GetVariableStatusEnumType.accepted
+        }
+        if LIST_ITEMS not in settings:
+            return None
+        off = [switch for switch in LIST_SWITCHES if str(settings.get(switch)).lower() == "false"]
+        if off:
+            await self._request(
+                call.SetVariables(
+                    set_variable_data=[
+                        SetVariableDataType(
+                            attribute_value="true",
+                            component=ComponentType(name=component),
+                            variable=VariableType(name=name),
+                        )
+                        for component, name in off
+                    ]
+                )
+            )
+        return items_at_once(settings[LIST_ITEMS])
+
+    def listable(self, cards: Sequence[Card]) -> Sequence[Card]:
+        return cards
+
+    async def send_cards(self, number: int, cards: Sequence[Card], *, first: bool) -> str:
+        return await self._ask(
+            call.SendLocalList(
+                version_number=number,
+                update_type=UpdateEnumType.full if first else UpdateEnumType.differential,
+                local_authorization_list=[
+                    AuthorizationData(
+                        id_token=IdTokenType(id_token=card.number, type=IdTokenEnumType.iso14443),
+                        id_token_info=_info(judge(card)),
+                    )
+                    for card in cards
+                ]
+                or None,
+            )
+        )
 
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RequestStopTransaction(transaction_id=transaction_id))

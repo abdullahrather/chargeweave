@@ -6,15 +6,18 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import Line
-from chargeweave.models import Card
+from chargeweave.models import Card, Organisation
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation
+
+# PostgreSQL's name for the notifications: the organisation whose cards have changed.
+CHANNEL = "cards"
 
 # What stations send when a card is held to them. OCPP doesn't care about upper and lower case.
 # 1.6 takes 20 characters, 2.0.1 36.
@@ -96,6 +99,7 @@ async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
             await db.flush()
         except IntegrityError as error:
             raise Problem(409, "card_known", "A card with this number is there already.") from error
+        await _tell_stations(db, tenant.id)
         return _out(card)
 
 
@@ -114,6 +118,8 @@ async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -
             )
         if (card.label, card.expires_at) != (body.label, body.expires_at):
             tenant.record(db, "card.changed", before=card.label, after=body.label)
+        if (card.blocked, card.expires_at) != (body.blocked, body.expires_at):
+            await _tell_stations(db, tenant.id)
         card.label, card.blocked, card.expires_at = body.label, body.blocked, body.expires_at
         return _out(card)
 
@@ -129,7 +135,18 @@ async def delete_card(tenant: InOrganisation, card_id: UUID) -> None:
     async with tenant.as_operator() as db:
         card = await _card(db, tenant.id, card_id)
         tenant.record(db, "card.deleted", label=card.label)
+        await _tell_stations(db, tenant.id)
         await db.delete(card)
+
+
+async def _tell_stations(db: AsyncSession, organisation_id: UUID) -> None:
+    """Stations keep the cards too. The gateways send them the change."""
+    await db.execute(
+        update(Organisation)
+        .where(Organisation.id == organisation_id)
+        .values(cards_version=Organisation.cards_version + 1)
+    )
+    await db.execute(select(func.pg_notify(CHANNEL, str(organisation_id))))
 
 
 def _out(card: Card) -> CardOut:

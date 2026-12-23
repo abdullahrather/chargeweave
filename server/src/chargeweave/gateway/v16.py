@@ -1,12 +1,13 @@
 """OCPP 1.6: what it calls things, turned into the gateway's events."""
 
+from collections.abc import Sequence
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
 
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call, call_result
-from ocpp.v16.datatypes import IdTagInfo
+from ocpp.v16.datatypes import AuthorizationData, IdTagInfo
 from ocpp.v16.enums import (
     Action,
     AuthorizationStatus,
@@ -14,6 +15,7 @@ from ocpp.v16.enums import (
     DataTransferStatus,
     RegistrationStatus,
     ResetType,
+    UpdateType,
 )
 
 from chargeweave.commands import (
@@ -32,8 +34,10 @@ from chargeweave.gateway.events import (
     StationStatus,
     Status,
 )
-from chargeweave.gateway.link import Link, format_time, now
+from chargeweave.gateway.link import Link, format_time, items_at_once, now
 from chargeweave.gateway.meter import Reading, parse_time, readings
+from chargeweave.gateway.permission import Permission, judge
+from chargeweave.models import Card
 
 STATUSES: dict[str, Status] = {
     "Available": "available",
@@ -54,6 +58,17 @@ VERDICTS = {
     "expired": AuthorizationStatus.expired,
     "unknown": AuthorizationStatus.invalid,
 }
+
+
+# Whether the station has a list of cards, and uses it when it has no connection.
+LIST_SWITCHES = ("LocalAuthListEnabled", "LocalAuthorizeOffline")
+
+
+def _info(found: Permission) -> IdTagInfo:
+    return IdTagInfo(
+        status=VERDICTS[found.verdict],
+        expiry_date=format_time(found.expires_at) if found.expires_at else None,
+    )
 
 
 class Link16(Link, ChargePoint):
@@ -107,11 +122,7 @@ class Link16(Link, ChargePoint):
         )
 
     async def _verdict(self, id_tag: str) -> IdTagInfo:
-        found = await self.station.permission(id_tag)
-        return IdTagInfo(
-            status=VERDICTS[found.verdict],
-            expiry_date=format_time(found.expires_at) if found.expires_at else None,
-        )
+        return _info(await self.station.permission(id_tag))
 
     @on(Action.meter_values)
     async def measured(
@@ -184,6 +195,33 @@ class Link16(Link, ChargePoint):
                 )
             case _:
                 raise AssertionError(f"stop() stops sessions, not {command_id}")
+
+    async def prepare_card_list(self) -> int | None:
+        answer = await self._request(
+            call.GetConfiguration(key=[*LIST_SWITCHES, "SendLocalListMaxLength"])
+        )
+        settings = {entry["key"]: entry.get("value") for entry in answer.configuration_key or []}
+        if "LocalAuthListEnabled" not in settings:
+            return None
+        for name in LIST_SWITCHES:
+            if str(settings.get(name)).lower() == "false":
+                await self._ask(call.ChangeConfiguration(key=name, value="true"))
+        return items_at_once(settings.get("SendLocalListMaxLength"))
+
+    def listable(self, cards: Sequence[Card]) -> Sequence[Card]:
+        return [card for card in cards if len(card.number) <= 20]
+
+    async def send_cards(self, number: int, cards: Sequence[Card], *, first: bool) -> str:
+        return await self._ask(
+            call.SendLocalList(
+                list_version=number,
+                update_type=UpdateType.full if first else UpdateType.differential,
+                local_authorization_list=[
+                    AuthorizationData(id_tag=card.number, id_tag_info=_info(judge(card)))
+                    for card in cards
+                ],
+            )
+        )
 
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RemoteStopTransaction(transaction_id=int(transaction_id)))

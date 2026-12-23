@@ -41,7 +41,7 @@ class ConnectedStation:
     ) -> None:
         self._sessions = sessions
         self._journal = journal
-        self._organisation_id = organisation_id
+        self.organisation_id = organisation_id
         self.id = station_id
         self._connection_id = uuid7()
         # The number of the next session in OCPP 1.6, if it was given out before.
@@ -50,7 +50,7 @@ class ConnectedStation:
     @contextlib.asynccontextmanager
     async def _begin(self) -> AsyncIterator[AsyncSession]:
         async with self._sessions.begin() as db:
-            await enter(db, self._organisation_id)
+            await enter(db, self.organisation_id)
             yield db
 
     async def connected(self, ocpp_version: str) -> None:
@@ -82,7 +82,7 @@ class ConnectedStation:
         await self._save(message, from_station=False)
 
     async def _save(self, message: str | None, *, from_station: bool) -> None:
-        entry = Entry(self._organisation_id, self.id, self._connection_id, from_station, message)
+        entry = Entry(self.organisation_id, self.id, self._connection_id, from_station, message)
         if not await self._journal.save(entry):
             raise ConnectionEndedError
 
@@ -115,14 +115,14 @@ class ConnectedStation:
 
     async def permission(self, card_number: str) -> Permission:
         async with self._begin() as db:
-            return await permission(db, self._organisation_id, self.id, card_number)
+            return await permission(db, self.organisation_id, self.id, card_number)
 
     def _recorder(self, db: AsyncSession) -> Recorder:
-        return Recorder(db, self._organisation_id, self.id)
+        return Recorder(db, self.organisation_id, self.id)
 
     async def _set_connector(self, db: AsyncSession, event: ConnectorStatus) -> None:
         new = insert(Connector).values(
-            organisation_id=self._organisation_id,
+            organisation_id=self.organisation_id,
             station_id=self.id,
             evse=event.evse,
             connector=event.connector,

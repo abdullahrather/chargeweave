@@ -111,6 +111,8 @@ def test_who_may_charge(setup: Setup, version: str, unknown: str, expiry: str) -
     add(number="SOON", expires_at=soon)
     add(number="LATE", expires_at=late)
     add(number="BLOCKED", blocked=True)
+    with setup.owner.begin() as db:
+        db.execute(text("UPDATE stations SET cards_version = 5"))  # it has them already
 
     async def scenario() -> None:
         cards = ("good", "SOON", "LATE", "BLOCKED", "OTHER")

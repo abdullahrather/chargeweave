@@ -21,6 +21,14 @@ class Permission:
     expires_at: datetime | None = None
 
 
+def judge(card: Card) -> Permission:
+    if card.blocked:
+        return Permission("blocked")
+    if card.expires_at and card.expires_at <= datetime.now(UTC):
+        return Permission("expired", card.expires_at)
+    return Permission("accepted", card.expires_at)
+
+
 async def permission(
     db: AsyncSession, organisation_id: UUID, station_id: UUID, number: str
 ) -> Permission:
@@ -29,11 +37,7 @@ async def permission(
         select(Card).where(Card.organisation_id == organisation_id, Card.number == number)
     )
     if card is not None:
-        if card.blocked:
-            return Permission("blocked")
-        if card.expires_at and card.expires_at <= datetime.now(UTC):
-            return Permission("expired", card.expires_at)
-        return Permission("accepted", card.expires_at)
+        return judge(card)
     pressed = select(StationCommand.id).where(
         StationCommand.station_id == station_id,
         StationCommand.card_number == number,
