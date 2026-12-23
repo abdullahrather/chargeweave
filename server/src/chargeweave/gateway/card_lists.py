@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+from collections.abc import Callable
 from itertools import batched
 
 from ocpp.exceptions import OCPPError
@@ -17,11 +18,14 @@ log = logging.getLogger(__name__)
 
 # A change concerns all stations of an organisation. They get it a few at a time.
 AT_ONCE = 20
+# How many seconds a message waits at most while the gateway is crowded.
+LONGEST_WAIT = 60
 
 
 class CardLists:
-    def __init__(self, sessions: Sessions) -> None:
+    def __init__(self, sessions: Sessions, crowded: Callable[[], bool]) -> None:
         self._sessions = sessions
+        self._crowded = crowded
         self._turns = asyncio.Semaphore(AT_ONCE)
 
     async def bring_up_to_date(self, link: Link) -> None:
@@ -33,6 +37,14 @@ class CardLists:
                     pass  # They may have changed meanwhile.
             except (OCPPError, TimeoutError, ConnectionClosed) as error:
                 log.info("station %s did not take the cards: %r", link.station.id, error)
+
+    async def _give_way(self) -> None:
+        """Stations that want to connect go first. With many cards, the lists are most of the
+        work."""
+        for _ in range(LONGEST_WAIT):
+            if not self._crowded():
+                return
+            await asyncio.sleep(1)
 
     async def _send(self, link: Link) -> bool:
         """Returns whether there was something to send, and the station took it."""
@@ -73,6 +85,7 @@ class CardLists:
                 .values(card_list_number=number + len(parts))
             )
         for index, part in enumerate(parts):
+            await self._give_way()
             answer = await link.send_cards(number + index + 1, part, first=index == 0)
             if answer != "Accepted":
                 log.info("station %s did not take the cards: %s", station.id, answer)
