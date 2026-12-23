@@ -3,9 +3,10 @@
  * set-up. Chargeweave has no code for any of them. See the README next to this file.
  */
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { call, newAddress, newPerson } from "../web/e2e/people.ts";
 
 type Station = {
@@ -27,21 +28,24 @@ let base: string;
 let site: string;
 const containers: string[] = [];
 
-const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8" });
+const run = promisify(execFile);
+// Never the blocking kind: it would hide that the API has closed an idle connection meanwhile, and
+// the next request would fail.
+const docker = async (...args: string[]) => (await run("docker", args)).stdout;
 
 before(async () => {
-  // Before the first request: the download takes minutes, and the API doesn't keep a connection that long.
-  if (process.env.EVEREST) for (const image of [BROKER, EVEREST]) docker("pull", "--quiet", image);
+  // Here, so that the download doesn't count as time the station takes to connect.
+  if (process.env.EVEREST) for (const image of [BROKER, EVEREST]) await docker("pull", "--quiet", image);
   token = await newPerson("Mira Kowalski", newAddress("mira"));
   const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Interoperability" }, token);
   base = `/organisations/${id}`;
   site = (await call<{ id: string }>("POST", `${base}/sites`, { name: "Test bench", address: "-" }, token)).id;
 });
 
-after(() => {
+after(async () => {
   for (const name of containers) {
     try {
-      docker("rm", "--force", name);
+      await docker("rm", "--force", name);
     } catch {} // It never started.
   }
 });
@@ -58,9 +62,9 @@ async function until<T>(what: string, seconds: number, ask: () => Promise<T | un
 
 type Charger = {
   /** Starts the program so that it connects to the address with the identity and password. */
-  start(name: string, address: string, identity: string, password: string): void;
+  start(name: string, address: string, identity: string, password: string): Promise<unknown>;
   /** Lets a car come, if the program doesn't do that by itself. */
-  plugIn?(name: string): void;
+  plugIn?(name: string): Promise<unknown>;
   version: string;
   vendor: string;
 };
@@ -83,7 +87,7 @@ async function charge(identity: string, charger: Charger) {
   const name = `chargeweave-interop-${identity}`;
   containers.push(name);
   // Docker Compose names its network after the project's folder.
-  charger.start(name, `ws://gateway:8401/ocpp/${base.split("/")[2]}`, identity, added.password);
+  await charger.start(name, `ws://gateway:8401/ocpp/${base.split("/")[2]}`, identity, added.password);
   try {
     const ready = await until("the station is there and free", 90, async () => {
       const now = await show();
@@ -93,7 +97,7 @@ async function charge(identity: string, charger: Charger) {
     assert.equal(ready.vendor, charger.vendor);
 
     assert.equal(await tell({ kind: "start", evse: 1 }), "accepted");
-    charger.plugIn?.(name);
+    await charger.plugIn?.(name);
     const going = await until("a session with energy", 60, async () => (await sessions()).find((session) => session.energy_wh));
     assert.equal(going.evse, 1);
     assert.equal(going.ended_at, null);
@@ -109,7 +113,8 @@ async function charge(identity: string, charger: Charger) {
     assert.ok(ended.energy_wh! >= going.energy_wh!, "no energy is lost at the end");
   } catch (error) {
     try {
-      console.error(docker("logs", "--tail", "60", name));
+      const { stdout, stderr } = await run("docker", ["logs", "--tail", "60", name]);
+      console.error(stdout, stderr);
     } catch {} // The test's own error says more.
     throw error;
   }
@@ -140,12 +145,12 @@ for (const [version, vendor] of [
     charge(`EVEREST-${version}`, {
       version,
       vendor,
-      start(name, address, identity, password) {
+      async start(name, address, identity, password) {
         // Its parts talk through a message broker, which it looks for in its own network.
         const broker = `${name}-broker`;
         containers.unshift(broker);
-        docker("run", "--detach", "--name", broker, "--network", "chargeweave_default", BROKER);
-        docker(
+        await docker("run", "--detach", "--name", broker, "--network", "chargeweave_default", BROKER);
+        await docker(
           ...["run", "--detach", "--name", name, "--network", `container:${broker}`],
           ...["--env", "MQTT_SERVER_ADDRESS=localhost", "--entrypoint", "bash"],
           ...["--volume", `${fileURLToPath(new URL("everest/start.sh", import.meta.url))}:/start.sh:ro`],
@@ -155,7 +160,7 @@ for (const [version, vendor] of [
       plugIn(name) {
         const car = "everest_external/nodered/1/carsim/cmd/execute_charging_session";
         const whatItDoes = "sleep 1;iec_wait_pwr_ready;sleep 1;draw_power_regulated 16,3;sleep 36000";
-        docker("exec", `${name}-broker`, "mosquitto_pub", "-t", car, "-m", whatItDoes);
+        return docker("exec", `${name}-broker`, "mosquitto_pub", "-t", car, "-m", whatItDoes);
       },
     }));
 }
