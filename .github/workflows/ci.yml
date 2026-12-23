@@ -100,6 +100,16 @@ jobs:
         run: |
           docker build -t chargeweave-interop-solidstudio interop/solidstudio
           node --test interop/chargers.test.ts
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: true
+          cache-dependency-glob: simulator/uv.lock
+      - name: What the server knows is what happened at stations with trouble
+        run: |
+          eval "$(node interop/account.ts)"
+          (sleep 20; docker compose kill gateway; sleep 3; docker compose start gateway) &
+          uv run --project simulator chargeweave-simulator check "$ORGANISATION" --seconds 45
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
