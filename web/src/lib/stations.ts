@@ -42,6 +42,19 @@ export const getStation = cache(async (lang: Locale, id: string, station: string
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/stations/{station_id}", options));
 });
 
+export const MESSAGES_PAGE = 50;
+
+type MessageQuery = { action?: string; from_station?: boolean; session_id?: string; before?: string };
+
+export async function listMessages(lang: Locale, id: string, station: string, query: MessageQuery) {
+  const back = organisationPath(lang, id, `stations/${encodeURIComponent(station)}/messages`);
+  const options = {
+    headers: await authorization(lang, back),
+    params: { path: { organisation_id: id, station_id: station }, query: { ...query, limit: MESSAGES_PAGE } },
+  };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/stations/{station_id}/messages", options));
+}
+
 const sessionOptions = async (lang: Locale, id: string, session: string) => {
   const back = organisationPath(lang, id, `sessions/${encodeURIComponent(session)}`);
   return { back, options: { headers: await authorization(lang, back), params: { path: { organisation_id: id, session_id: session } } } };

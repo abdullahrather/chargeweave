@@ -170,6 +170,7 @@ OPERATORS_MAY = {
     "replaceStationPassword",
     "deleteStation",
     "commandStation",
+    "listMessages",
     "listCards",
     "addCard",
     "changeCard",

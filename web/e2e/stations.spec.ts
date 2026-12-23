@@ -98,6 +98,17 @@ test("from the first site to a charging car", async ({ page, baseURL }) => {
   await page.keyboard.press("ArrowLeft");
   await expect(curve).toHaveAttribute("aria-valuetext", /^4\.25.kWh/);
 
+  await page.getByRole("link", { name: "Messages about this session" }).click();
+  await expect(page.getByRole("heading", { name: "Messages about this session" })).toBeVisible();
+  const said = page.getByRole("listitem").filter({ has: page.locator("details") });
+  await expect(said.first()).toContainText("StopTransaction");
+  await said.first().click();
+  await expect(said.first().getByRole("region", { name: "Message" })).toContainText('"meterStop": 6000');
+  await field(page, "Kind of message").fill("starttransaction");
+  await button(page, "Filter").click();
+  await expect(said).toHaveCount(1);
+  await page.goto(`/en/organisations/${id}/sessions`);
+
   await page.getByRole("link", { name: "Deck 1, left" }).click();
   await button(page, "New password").click();
   await page.getByRole("dialog").getByRole("button", { name: "New password" }).click();

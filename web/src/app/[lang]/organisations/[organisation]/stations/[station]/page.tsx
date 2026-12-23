@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Station } from "@/lib/api/client";
@@ -11,7 +12,7 @@ import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
 import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
-import { cardClass } from "../../../../styles";
+import { cardClass, linkClass } from "../../../../styles";
 import { Commands, type CommandButton } from "../../../commands";
 import { Copy } from "../../../copy";
 import { NewPasswordButton, RemoveStationButton, RenameStationForm } from "../../../station-forms";
@@ -98,6 +99,11 @@ export default async function StationPage({ params }: Props) {
           <section className="flex flex-col gap-3">
             <h2 className={heading}>{t.stations.details}</h2>
             <Details t={t} lang={lang} station={station} />
+            {operator && station.last_seen_at && (
+              <Link href={organisationPath(lang, id, `stations/${station.id}/messages`)} className={`${linkClass} self-start text-sm`}>
+                {t.messages.title}
+              </Link>
+            )}
           </section>
           {operator && (
             <section className="flex flex-col gap-4">

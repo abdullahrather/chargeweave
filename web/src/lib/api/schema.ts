@@ -528,6 +528,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/stations/{station_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a station and the gateway said in the last 30 days, newest first (owners and operators)
+         * @description Each message comes with its answer. Signs of life are not kept.
+         */
+        get: operations["listMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -539,6 +559,18 @@ export interface components {
         };
         /** @enum {string} */
         Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused";
+        /** AnswerOut */
+        AnswerOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Error */
+            error: boolean;
+            /** Content */
+            content: string;
+        };
         /** AuditEntryOut */
         AuditEntryOut: {
             /**
@@ -812,6 +844,34 @@ export interface components {
             /** Email */
             email: string;
             role: components["schemas"]["Role"];
+        };
+        /** MessageOut */
+        MessageOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             * @description When the gateway got or sent it, by the server's clock.
+             */
+            at: string;
+            /** From Station */
+            from_station: boolean;
+            /**
+             * Action
+             * @description Null if it isn't a valid OCPP message.
+             */
+            action: string | null;
+            /**
+             * Content
+             * @description Exactly as it was sent.
+             */
+            content: string;
+            /** @description What the other side said to it. */
+            answer: components["schemas"]["AnswerOut"] | null;
         };
         /** NewStation */
         NewStation: {
@@ -3373,6 +3433,75 @@ export interface operations {
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listMessages: {
+        parameters: {
+            query?: {
+                /** @description In the words of OCPP, such as Authorize. */
+                action?: string | null;
+                /** @description False: from the gateway. */
+                from_station?: boolean | null;
+                /** @description Only what was said about this charging session. */
+                session_id?: string | null;
+                /** @description The last message of the page before, for the next one. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                station_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

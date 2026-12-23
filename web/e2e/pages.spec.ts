@@ -42,7 +42,7 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/{station}", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "sessions/{session}", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "sessions/{session}", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];

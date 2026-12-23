@@ -3282,6 +3282,186 @@
           }
         }
       }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/messages": {
+      "get": {
+        "tags": [
+          "Stations"
+        ],
+        "summary": "What a station and the gateway said in the last 30 days, newest first (owners and operators)",
+        "description": "Each message comes with its answer. Signs of life are not kept.",
+        "operationId": "listMessages",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "In the words of OCPP, such as Authorize.",
+              "title": "Action"
+            },
+            "description": "In the words of OCPP, such as Authorize."
+          },
+          {
+            "name": "from_station",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "False: from the gateway.",
+              "title": "From Station"
+            },
+            "description": "False: from the gateway."
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only what was said about this charging session.",
+              "title": "Session Id"
+            },
+            "description": "Only what was said about this charging session."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last message of the page before, for the next one.",
+              "title": "Before"
+            },
+            "description": "The last message of the page before, for the next one."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MessageOut"
+                  },
+                  "title": "Response Listmessages"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3328,6 +3508,30 @@
           "unknown_cards.accepted",
           "unknown_cards.refused"
         ]
+      },
+      "AnswerOut": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "error": {
+            "type": "boolean",
+            "title": "Error"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "error",
+          "content"
+        ],
+        "title": "AnswerOut"
       },
       "AuditEntryOut": {
         "properties": {
@@ -3957,6 +4161,63 @@
           "role"
         ],
         "title": "MemberOut"
+      },
+      "MessageOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "When the gateway got or sent it, by the server's clock."
+          },
+          "from_station": {
+            "type": "boolean",
+            "title": "From Station"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action",
+            "description": "Null if it isn't a valid OCPP message."
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "Exactly as it was sent."
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the other side said to it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "from_station",
+          "action",
+          "content",
+          "answer"
+        ],
+        "title": "MessageOut"
       },
       "NewStation": {
         "properties": {
