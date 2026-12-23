@@ -76,7 +76,6 @@ class Dispatcher:
 
     async def _send_limits(self, link: Link, *, again: bool = False) -> None:
         if await self._limits.send(link, again=again):
-            link.station.power_changed = True
             self.changed(link)
 
     async def finish(self) -> None:

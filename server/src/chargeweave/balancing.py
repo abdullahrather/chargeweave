@@ -51,6 +51,7 @@ SETTLED = timedelta(seconds=10)
 # A station that takes this many amps more than it agreed to doesn't keep limits.
 IGNORES = 3
 
+type Place = tuple[UUID, UUID]
 type Limits = dict[Kind, ChargingLimit]
 
 
@@ -66,36 +67,43 @@ class Balancer:
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
         # Where each station is, and when to look at each site next.
-        self._sites: dict[UUID, tuple[UUID, UUID]] = {}
-        self._next: dict[tuple[UUID, UUID], float] = {}
+        self._sites: dict[UUID, Place] = {}
+        self._next: dict[Place, float] = {}
         self._rewired = True
-        self._due: set[tuple[UUID, UUID]] = set()
+        self._found = -math.inf
+        # What to look at first and after that, in the order it was heard of.
+        self._urgent: dict[Place, None] = {}
+        self._due: dict[Place, None] = {}
+        self._looking: set[Place] = set()
         self._news = asyncio.Event()
 
     def hear_of_stations(self, names: str) -> None:
         """Something happened at these stations, as in changes.py."""
         for name in names.split():
             if site := self._sites.get(UUID(name.partition(":")[2])):
-                self._due.add(site)
+                self._due[site] = None
                 self._news.set()
 
     def hear_of_site(self, names: str) -> None:
+        """A building takes more, or a circuit has changed: the cars may have to make room."""
         organisation_id, site_id, *more = names.split()
-        self._due.add((UUID(organisation_id), UUID(site_id)))
         self._rewired |= "rewired" in more
+        self._hurry((UUID(organisation_id), UUID(site_id)))
+
+    def _hurry(self, site: Place) -> None:
+        self._urgent[site] = None
         self._news.set()
 
     async def run(self) -> None:
-        found = -math.inf
         while True:
             try:
-                now = time.monotonic()
-                if self._rewired or now - found >= EVERY:
-                    self._rewired, found = False, now
+                self._news.clear()
+                if self._must_find_stations():
+                    self._rewired, self._found = False, time.monotonic()
                     await self._find_stations()
-                # One after the other, not all at once: what is urgent mustn't wait behind them.
-                self._due |= {site for site, at in self._next.items() if now >= at}
-                await self.balance_due()
+                async with asyncio.TaskGroup() as group:
+                    for _ in range(AT_ONCE):
+                        group.create_task(self._look_at_sites())
             except UNREACHABLE as error:
                 log.error("power was not shared, trying again: %r", error)
                 self._rewired = True
@@ -116,23 +124,34 @@ class Balancer:
             self._sites = {row.station_id: (row.organisation_id, row.site_id) for row in found}
         self._next = {site: self._next.get(site, -math.inf) for site in set(self._sites.values())}
 
-    async def balance_due(self) -> None:
-        self._news.clear()
-        due, self._due = self._due, set()
-        side_by_side = asyncio.Semaphore(AT_ONCE)
+    def _must_find_stations(self) -> bool:
+        return self._rewired or time.monotonic() - self._found >= EVERY
 
-        async def look_at(organisation_id: UUID, site_id: UUID) -> None:
-            async with side_by_side:
-                try:
-                    quiet = await self.balance(organisation_id, site_id)
-                except Exception:  # one site must not stop the others
-                    log.exception("the power of site %s was not shared", site_id)
-                    quiet = False
-            if (organisation_id, site_id) in self._next:
-                pause = EVERY_QUIET if quiet else EVERY
-                self._next[organisation_id, site_id] = time.monotonic() + pause
+    async def _look_at_sites(self) -> None:
+        while not self._must_find_stations() and (site := self._take()):
+            organisation_id, site_id = site
+            self._looking.add(site)
+            try:
+                quiet = await self.balance(organisation_id, site_id)
+            except Exception:  # one site must not stop the others
+                log.exception("the power of site %s was not shared", site_id)
+                quiet = False
+            finally:
+                self._looking.discard(site)
+            if site in self._next:
+                self._next[site] = time.monotonic() + (EVERY_QUIET if quiet else EVERY)
 
-        await asyncio.gather(*(look_at(*site) for site in due))
+    def _take(self) -> Place | None:
+        """The site to look at now. When there is too much to do, the regular looks wait."""
+        now = time.monotonic()
+        overdue = sorted((at, site) for site, at in self._next.items() if now >= at)
+        for site in (*self._urgent, *self._due, *(site for _, site in overdue)):
+            # Something may have happened since that look began, so it stays for the next one.
+            if site not in self._looking:
+                self._urgent.pop(site, None)
+                self._due.pop(site, None)
+                return site
+        return None
 
     async def balance(self, organisation_id: UUID, site_id: UUID) -> bool:
         """Asks for what is needed now. Whether nothing is going on there."""
@@ -144,8 +163,8 @@ class Balancer:
             alone, now = (await db.execute(lock)).one()
             if not alone:
                 # It may have looked before what happened now.
-                self._due.add((organisation_id, site_id))
-                asyncio.get_running_loop().call_later(TRY_AGAIN, self._news.set)
+                again = (organisation_id, site_id)
+                asyncio.get_running_loop().call_later(TRY_AGAIN, self._hurry, again)
                 return False
             circuits = (
                 await db.scalars(

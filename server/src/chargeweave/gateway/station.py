@@ -74,6 +74,7 @@ class ConnectedStation:
             )
 
     async def disconnected(self) -> None:
+        self.power_changed = True
         async with self._begin() as db:
             await db.execute(
                 update(Station)

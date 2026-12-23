@@ -93,6 +93,7 @@ class LimitSender:
             refusal = error.code
         if refusal:
             log.info("station %s refused a limit: %s", link.station.id, refusal)
+        link.station.power_changed |= refusal != asked.refusal or _makes_room(asked)
 
         this = (
             (ChargingLimit.station_id == asked.station_id)
@@ -132,3 +133,13 @@ class LimitSender:
                 .where(this, still_asked)
                 .values(asked_at=None, asked_amps=None, asked_until=None)
             )
+
+
+def _makes_room(asked: ChargingLimit) -> bool:
+    """Whether others may get more once this is agreed to. Most limits are only renewed."""
+    return (
+        asked.kind == "fallback"
+        or asked.amps is None
+        or asked.asked_amps is None
+        or asked.asked_amps < asked.amps
+    )
