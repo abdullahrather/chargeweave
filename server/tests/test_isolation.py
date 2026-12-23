@@ -70,6 +70,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO charging_sessions"
                 " (organisation_id, station_id, transaction_id, started_at)"
                 " VALUES (:organisation, :station, '1', now())",
+                "INSERT INTO station_commands (organisation_id, station_id, command)"
+                " VALUES (:organisation, :station, '{}')",
             ):
                 db.execute(text(insert), {"organisation": organisation, "station": station["id"]})
     for table, column in tenant_tables(owner).items():
@@ -116,6 +118,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), true, '[]')",
         "INSERT INTO charging_sessions (organisation_id, station_id, transaction_id, started_at)"
         " VALUES (:theirs, uuidv7(), '1', now())",
+        "INSERT INTO station_commands (organisation_id, station_id, command)"
+        " VALUES (:theirs, uuidv7(), '{}')",
     ],
 )
 def test_nothing_can_be_written_into_another_organisation(

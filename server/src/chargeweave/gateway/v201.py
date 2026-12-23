@@ -1,17 +1,22 @@
 """OCPP 2.0.1: what it calls things, turned into the gateway's events."""
 
 from typing import Any
+from uuid import UUID
 
 from ocpp.routing import on
-from ocpp.v201 import ChargePoint, call_result
-from ocpp.v201.datatypes import IdTokenInfoType
+from ocpp.v201 import ChargePoint, call, call_result
+from ocpp.v201.datatypes import EVSEType, IdTokenInfoType, IdTokenType
 from ocpp.v201.enums import (
     Action,
     AuthorizationStatusEnumType,
     DataTransferStatusEnumType,
+    IdTokenEnumType,
+    OperationalStatusEnumType,
     RegistrationStatusEnumType,
+    ResetEnumType,
 )
 
+from chargeweave.commands import Command, Restart, SetAvailability, StartCharging, Unlock
 from chargeweave.gateway.events import (
     HEARTBEAT_SECONDS,
     Booted,
@@ -40,6 +45,9 @@ CHARGING_STATES: dict[str, Status] = {
 
 # Every card may charge until there are cards to check it against.
 ACCEPTED = IdTokenInfoType(status=AuthorizationStatusEnumType.accepted)
+
+# Starts sessions for people who press the button on the website.
+OUR_CARD = IdTokenType(id_token="CHARGEWEAVE", type=IdTokenEnumType.central)  # noqa: S106  # a name, no secret
 
 
 class Link201(Link, ChargePoint):
@@ -131,3 +139,36 @@ class Link201(Link, ChargePoint):
     @on(Action.notify_report)
     def report(self, **_: Any) -> call_result.NotifyReport:
         return call_result.NotifyReport()
+
+    async def command(self, command_id: UUID, command: Command) -> str:
+        match command:
+            case StartCharging():
+                return await self._ask(
+                    call.RequestStartTransaction(
+                        id_token=OUR_CARD,
+                        # The station names it again when the session starts.
+                        remote_start_id=command_id.int & 0x7FFFFFFF,
+                        evse_id=command.evse,
+                    )
+                )
+            case Unlock():
+                return await self._ask(
+                    call.UnlockConnector(evse_id=command.evse, connector_id=command.connector)
+                )
+            case Restart():
+                reset = ResetEnumType.immediate if command.at_once else ResetEnumType.on_idle
+                return await self._ask(call.Reset(type=reset))
+            case SetAvailability():
+                on = OperationalStatusEnumType.operative
+                off = OperationalStatusEnumType.inoperative
+                return await self._ask(
+                    call.ChangeAvailability(
+                        operational_status=on if command.available else off,
+                        evse=EVSEType(id=command.evse) if command.evse else None,
+                    )
+                )
+            case _:
+                raise AssertionError(f"stop() stops sessions, not {command_id}")
+
+    async def stop(self, transaction_id: str) -> str:
+        return await self._ask(call.RequestStopTransaction(transaction_id=transaction_id))

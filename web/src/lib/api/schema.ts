@@ -421,6 +421,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/stations/{station_id}/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tell a station to do something (owners and operators) */
+        post: operations["commandStation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/stations/{station_id}/commands/{command_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What became of a command */
+        get: operations["getStationCommand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -431,7 +465,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded";
         /** AuditEntryOut */
         AuditEntryOut: {
             /**
@@ -507,6 +541,29 @@ export interface components {
              */
             soc: number | null;
         };
+        Command: components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
+        /** CommandOut */
+        CommandOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            command: components["schemas"]["Command"];
+            status: components["schemas"]["CommandStatus"];
+            /**
+             * Answer
+             * @description The station's own word for it.
+             */
+            answer: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** @enum {string} */
+        CommandStatus: "waiting" | "sent" | "accepted" | "scheduled" | "rejected" | "not_supported" | "unanswered";
         /** ConnectorOut */
         ConnectorOut: {
             /**
@@ -676,11 +733,40 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** Restart */
+        Restart: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "restart";
+            /**
+             * At Once
+             * @description Even while cars are charging.
+             * @default false
+             */
+            at_once: boolean;
+        };
         /** @enum {string} */
         Role: "owner" | "operator" | "viewer";
         /** RoleOnly */
         RoleOnly: {
             role: components["schemas"]["Role"];
+        };
+        /** SetAvailability */
+        SetAvailability: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "set_availability";
+            /** Available */
+            available: boolean;
+            /**
+             * Evse
+             * @description Null for the whole station.
+             */
+            evse?: number | null;
         };
         /** SignIn */
         SignIn: {
@@ -757,6 +843,16 @@ export interface components {
              */
             stations: number;
         };
+        /** StartCharging */
+        StartCharging: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "start";
+            /** Evse */
+            evse: number;
+        };
         /** StationIn */
         StationIn: {
             /** Name */
@@ -819,10 +915,41 @@ export interface components {
         };
         /** @enum {string} */
         Status: "available" | "preparing" | "occupied" | "charging" | "suspended_by_car" | "suspended_by_station" | "finishing" | "reserved" | "unavailable" | "faulted";
+        /** StopCharging */
+        StopCharging: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "stop";
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+        };
         /** TokenOnly */
         TokenOnly: {
             /** Token */
             token: string;
+        };
+        /**
+         * Unlock
+         * @description Lets go of a stuck cable.
+         */
+        Unlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "unlock";
+            /** Evse */
+            evse: number;
+            /**
+             * Connector
+             * @default 1
+             */
+            connector: number;
         };
     };
     responses: never;
@@ -2560,6 +2687,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChargingSessionOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    commandStation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                station_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getStationCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                station_id: string;
+                command_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommandOut"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

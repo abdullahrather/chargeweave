@@ -1,5 +1,6 @@
 """The WebSocket server: lets charging stations in, and keeps their connections."""
 
+import asyncio
 import contextlib
 import logging
 from collections.abc import AsyncIterator
@@ -22,6 +23,7 @@ from websockets.headers import parse_authorization_basic
 
 from chargeweave.config import Settings
 from chargeweave.database import UNREACHABLE, Sessions, connect
+from chargeweave.gateway.dispatch import Dispatcher
 from chargeweave.gateway.link import NewLink
 from chargeweave.gateway.station import ConnectedStation, ConnectionEndedError, sign_in
 from chargeweave.gateway.v16 import Link16
@@ -49,13 +51,23 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     try:
         await check_isolation(engine)
+        dispatcher = Dispatcher(sessions)
+        ready = asyncio.Event()
+        listening = asyncio.create_task(dispatcher.listen(str(settings.database_url), ready))
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(5):
+                await ready.wait()
 
         async def let_in(connection: ServerConnection, request: Request) -> Response | None:
             assert isinstance(connection, Charger)  # noqa: S101  # what create_connection makes
             return await _let_in(sessions, connection, request)
 
+        async def talk(connection: ServerConnection) -> None:
+            assert isinstance(connection, Charger)  # noqa: S101
+            await _talk(dispatcher, connection)
+
         async with serve(
-            _talk,
+            talk,
             host,
             port,
             create_connection=Charger,
@@ -69,6 +81,9 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
             ping_timeout=30,
         ) as server:
             yield server
+        listening.cancel()
+        # The connections are closed now, so nothing waits for a station any more.
+        await dispatcher.finish()
     finally:
         await engine.dispose()
 
@@ -109,15 +124,16 @@ def _credentials(headers: Headers) -> tuple[str, str] | None:
         return None
 
 
-async def _talk(connection: ServerConnection) -> None:
-    assert isinstance(connection, Charger)  # noqa: S101
+async def _talk(dispatcher: Dispatcher, connection: Charger) -> None:
     assert connection.subprotocol  # noqa: S101  # without one there is no connection
-    version, link = VERSIONS[connection.subprotocol]
+    version, new_link = VERSIONS[connection.subprotocol]
     station = connection.station
+    link = new_link(station, connection)
     try:
         await station.connected(version)
         log.info("station %s connected, OCPP %s", station.id, version)
-        await link(station, connection).start()
+        dispatcher.connected(link)
+        await link.start()
     except ConnectionClosed:
         log.info("station %s disconnected", station.id)
     except ConnectionEndedError:
@@ -128,6 +144,7 @@ async def _talk(connection: ServerConnection) -> None:
         log.exception("database unreachable, station %s has to reconnect", station.id)
         await connection.close(1013, "try again later")
     finally:
+        dispatcher.disconnected(link)
         with contextlib.suppress(*UNREACHABLE):
             await station.disconnected()
 

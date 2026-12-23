@@ -1,15 +1,19 @@
 """What both versions of OCPP share: every message is saved before it is dealt with."""
 
+import asyncio
 import json
 import logging
+from abc import abstractmethod
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
+from uuid import UUID
 
 from ocpp.charge_point import ChargePoint
 from ocpp.exceptions import OCPPError
 from websockets.asyncio.server import ServerConnection
 
+from chargeweave.commands import ANSWER_SECONDS, Command
 from chargeweave.gateway.station import ConnectedStation
 
 
@@ -29,8 +33,11 @@ _library_log.addFilter(_without_contents)
 
 class Link(ChargePoint):
     def __init__(self, station: ConnectedStation, connection: ServerConnection) -> None:
-        super().__init__(str(station.id), connection, logger=_library_log)
+        super().__init__(
+            str(station.id), connection, response_timeout=ANSWER_SECONDS, logger=_library_log
+        )
         self.station = station
+        self._socket = connection
         # The start of the answer to the last heartbeat.
         self._heartbeat_answer: str | None = None
 
@@ -41,6 +48,24 @@ class Link(ChargePoint):
         await self.station.received(None if heartbeat else message)
         self._heartbeat_answer = f"[3,{heartbeat}," if heartbeat else None
         await super().route_message(message)
+
+    @abstractmethod
+    async def command(self, command_id: UUID, command: Command) -> str:
+        """Tells the station to do something, and returns its answer."""
+
+    @abstractmethod
+    async def stop(self, transaction_id: str) -> str:
+        """Tells the station to stop charging."""
+
+    async def _ask(self, request: Any) -> str:
+        asking = asyncio.create_task(self.call(request, suppress=False))
+        gone = asyncio.create_task(self._socket.wait_closed())
+        await asyncio.wait({asking, gone}, return_when=asyncio.FIRST_COMPLETED)
+        gone.cancel()
+        if not asking.done():
+            asking.cancel()
+            raise TimeoutError("the station disconnected before it answered")
+        return str((await asking).status)
 
     async def _send(self, message: Any) -> None:
         if not (self._heartbeat_answer and message.startswith(self._heartbeat_answer)):

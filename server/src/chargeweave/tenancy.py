@@ -41,6 +41,7 @@ type Action = Literal[
     "station.renamed",
     "station.password_replaced",
     "station.deleted",
+    "station.commanded",
 ]
 
 

@@ -229,7 +229,7 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
 )
 async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
     async with tenant.as_member() as (db, _):
-        station = await _station(db, tenant.id, station_id)
+        station = await find_station(db, tenant.id, station_id)
         [described] = await _describe(db, tenant.id, [station])
         return described
 
@@ -242,7 +242,7 @@ async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
 )
 async def rename_station(tenant: InOrganisation, station_id: UUID, body: StationName) -> StationOut:
     async with tenant.as_operator() as db:
-        station = await _station(db, tenant.id, station_id)
+        station = await find_station(db, tenant.id, station_id)
         if station.name != body.name:
             tenant.record(db, "station.renamed", before=station.name, after=body.name)
             station.name = body.name
@@ -259,7 +259,7 @@ async def rename_station(tenant: InOrganisation, station_id: UUID, body: Station
 async def replace_station_password(tenant: InOrganisation, station_id: UUID) -> StationPassword:
     password, password_hash = _new_password()
     async with tenant.as_operator() as db:
-        station = await _station(db, tenant.id, station_id)
+        station = await find_station(db, tenant.id, station_id)
         station.password_hash = password_hash
         # Whoever is connected with the old one has to sign in again.
         station.connection_id = None
@@ -276,7 +276,7 @@ async def replace_station_password(tenant: InOrganisation, station_id: UUID) -> 
 )
 async def delete_station(tenant: InOrganisation, station_id: UUID) -> None:
     async with tenant.as_operator() as db:
-        station = await _station(db, tenant.id, station_id)
+        station = await find_station(db, tenant.id, station_id)
         tenant.record(db, "station.deleted", name=station.name)
         await db.delete(station)
 
@@ -295,7 +295,7 @@ async def _describe(
         StationOut.model_validate(
             {
                 **{name: getattr(station, name, None) for name in StationOut.model_fields},
-                "online": _online(station),
+                "online": is_online(station),
                 "connectors": connectors[station.id],
             }
         )
@@ -303,7 +303,7 @@ async def _describe(
     ]
 
 
-def _online(station: Station) -> bool:
+def is_online(station: Station) -> bool:
     # A gateway that crashed can't say its stations are gone. Their silence does.
     return (
         station.connection_id is not None
@@ -327,7 +327,7 @@ async def _site(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> Site:
     return site
 
 
-async def _station(db: AsyncSession, organisation_id: UUID, station_id: UUID) -> Station:
+async def find_station(db: AsyncSession, organisation_id: UUID, station_id: UUID) -> Station:
     station = await db.scalar(
         select(Station).where(Station.organisation_id == organisation_id, Station.id == station_id)
     )

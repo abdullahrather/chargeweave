@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from chargeweave import accounts, charging, health, inventory, organisations
+from chargeweave import accounts, charging, commands, health, inventory, organisations
 from chargeweave.background import Background, clean_up_hourly
 from chargeweave.config import Settings
 from chargeweave.database import connect
@@ -56,4 +56,5 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(organisations.router)
     app.include_router(inventory.router)
     app.include_router(charging.router)
+    app.include_router(commands.router)
     return app
