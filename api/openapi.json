@@ -2450,6 +2450,48 @@
         ],
         "title": "AuditEntryOut"
       },
+      "ConnectorOut": {
+        "properties": {
+          "evse": {
+            "type": "integer",
+            "title": "Evse",
+            "description": "The charging point: it serves one car at a time."
+          },
+          "connector": {
+            "type": "integer",
+            "title": "Connector",
+            "description": "The cable or socket of the charging point."
+          },
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evse",
+          "connector",
+          "status",
+          "error",
+          "updated_at"
+        ],
+        "title": "ConnectorOut"
+      },
       "EmailOnly": {
         "properties": {
           "email": {
@@ -2624,6 +2666,106 @@
           "identity": {
             "type": "string",
             "title": "Identity"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "ocpp_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocpp Version"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "firmware_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmware Version"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Status"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the station as a whole, if it reports one."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorOut"
+            },
+            "type": "array",
+            "title": "Connectors"
           }
         },
         "type": "object",
@@ -2632,7 +2774,17 @@
           "id",
           "site_id",
           "name",
-          "identity"
+          "identity",
+          "online",
+          "last_seen_at",
+          "ocpp_version",
+          "vendor",
+          "model",
+          "serial_number",
+          "firmware_version",
+          "status",
+          "error",
+          "connectors"
         ],
         "title": "NewStation"
       },
@@ -2971,6 +3123,106 @@
           "identity": {
             "type": "string",
             "title": "Identity"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "ocpp_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocpp Version"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "serial_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serial Number"
+          },
+          "firmware_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmware Version"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Status"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the station as a whole, if it reports one."
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorOut"
+            },
+            "type": "array",
+            "title": "Connectors"
           }
         },
         "type": "object",
@@ -2978,7 +3230,17 @@
           "id",
           "site_id",
           "name",
-          "identity"
+          "identity",
+          "online",
+          "last_seen_at",
+          "ocpp_version",
+          "vendor",
+          "model",
+          "serial_number",
+          "firmware_version",
+          "status",
+          "error",
+          "connectors"
         ],
         "title": "StationOut"
       },
@@ -2995,6 +3257,21 @@
           "password"
         ],
         "title": "StationPassword"
+      },
+      "Status": {
+        "type": "string",
+        "enum": [
+          "available",
+          "preparing",
+          "occupied",
+          "charging",
+          "suspended_by_car",
+          "suspended_by_station",
+          "finishing",
+          "reserved",
+          "unavailable",
+          "faulted"
+        ]
       },
       "TokenOnly": {
         "properties": {

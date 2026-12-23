@@ -60,7 +60,15 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         )
         base = f"/organisations/{organisation}"
         site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="")["id"]
-        api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
+        station = api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
+        with owner.begin() as db:
+            for insert in (
+                "INSERT INTO connectors (organisation_id, station_id, evse, connector, status)"
+                " VALUES (:organisation, :station, 1, 1, 'available')",
+                "INSERT INTO station_messages (organisation_id, station_id, from_station, content)"
+                " VALUES (:organisation, :station, true, '[]')",
+            ):
+                db.execute(text(insert), {"organisation": organisation, "station": station["id"]})
     for table, column in tenant_tables(owner).items():
         rows = text(f"SELECT DISTINCT {column}::text FROM {table}")
         with owner.connect() as db:
@@ -99,6 +107,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO sites (organisation_id, name, address) VALUES (:theirs, 'x', '')",
         "INSERT INTO stations (organisation_id, site_id, name, identity, password_hash)"
         " VALUES (:theirs, uuidv7(), 'x', 'x', '')",
+        "INSERT INTO connectors (organisation_id, station_id, evse, connector, status)"
+        " VALUES (:theirs, uuidv7(), 1, 1, 'available')",
+        "INSERT INTO station_messages (organisation_id, station_id, from_station, content)"
+        " VALUES (:theirs, uuidv7(), true, '[]')",
     ],
 )
 def test_nothing_can_be_written_into_another_organisation(

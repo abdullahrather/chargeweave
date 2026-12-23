@@ -16,6 +16,19 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Charging stations connect here: ws://localhost:8401/ocpp/<organisation>/<identity>
+  gateway:
+    image: chargeweave-server
+    build: server
+    command: python -m chargeweave.gateway
+    environment:
+      DATABASE_URL: *app-database
+    ports:
+      - '127.0.0.1:8401:8401'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # Brings the tables up to date, then stops.
   migrate:
     image: chargeweave-server

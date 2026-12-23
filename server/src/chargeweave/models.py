@@ -175,6 +175,7 @@ class Station(Base):
     __tablename__ = "stations"
     __table_args__ = (
         UniqueConstraint("organisation_id", "identity"),
+        UniqueConstraint("organisation_id", "id"),
         ForeignKeyConstraint(["organisation_id", "site_id"], ["sites.organisation_id", "sites.id"]),
         Index("stations_organisation_id_site_id_idx", "organisation_id", "site_id"),
     )
@@ -187,4 +188,65 @@ class Station(Base):
     name: Mapped[str]
     identity: Mapped[str]
     password_hash: Mapped[bytes]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # The connection that speaks for the station now. Clearing it ends that connection.
+    connection_id: Mapped[UUID | None]
+    last_seen_at: Mapped[datetime | None]
+    # From here on, what the station says about itself.
+    ocpp_version: Mapped[str | None]
+    vendor: Mapped[str | None]
+    model: Mapped[str | None]
+    serial_number: Mapped[str | None]
+    firmware_version: Mapped[str | None]
+    status: Mapped[str | None]
+    error: Mapped[str | None]
+
+
+def _of_station() -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["organisation_id", "station_id"],
+        ["stations.organisation_id", "stations.id"],
+        ondelete="CASCADE",
+    )
+
+
+class Connector(Base):
+    """A cable or socket of a station, as the station last reported it."""
+
+    __tablename__ = "connectors"
+    __table_args__ = (
+        _of_station(),
+        Index("connectors_organisation_id_station_id_idx", "organisation_id", "station_id"),
+    )
+
+    organisation_id: Mapped[UUID]
+    station_id: Mapped[UUID] = mapped_column(primary_key=True)
+    # A charging point that serves one car at a time, and may have several connectors.
+    evse: Mapped[int] = mapped_column(primary_key=True)
+    connector: Mapped[int] = mapped_column(primary_key=True)
+    status: Mapped[str]
+    error: Mapped[str | None]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class StationMessage(Base):
+    """A message to or from a station, exactly as it was sent. Kept for 30 days."""
+
+    __tablename__ = "station_messages"
+    __table_args__ = (
+        _of_station(),
+        Index(
+            "station_messages_organisation_id_station_id_id_idx",
+            "organisation_id",
+            "station_id",
+            "id",
+        ),
+        Index("station_messages_created_at_idx", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    station_id: Mapped[UUID]
+    from_station: Mapped[bool]
+    content: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())

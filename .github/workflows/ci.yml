@@ -58,7 +58,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - run: docker compose up -d --build
-      - run: curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:8400/healthz
+      - run: curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:8400/healthz localhost:8401/healthz
       - uses: actions/setup-node@v6
         with:
           node-version: 24

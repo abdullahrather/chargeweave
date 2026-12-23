@@ -1,6 +1,7 @@
 """Sites and the charging stations at them."""
 
 import secrets
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -12,11 +13,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import Line
-from chargeweave.models import Site, Station
+from chargeweave.gateway.events import HEARTBEAT_SECONDS, Status
+from chargeweave.models import Connector, Site, Station
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.security import hash_token
 from chargeweave.tenancy import InOrganisation
+
+# Two heartbeats missed, and a bit.
+SILENCE = timedelta(seconds=2.2 * HEARTBEAT_SECONDS)
 
 # Part of the address the charger connects to, and its user name there: what OCPP 2.0.1 allows,
 # without the characters that mean something in addresses or in Basic authentication.
@@ -51,11 +56,29 @@ class StationIn(StationName):
     identity: Identity = Field(description="What the charger calls itself when it connects.")
 
 
+class ConnectorOut(BaseModel):
+    evse: int = Field(description="The charging point: it serves one car at a time.")
+    connector: int = Field(description="The cable or socket of the charging point.")
+    status: Status
+    error: str | None
+    updated_at: datetime
+
+
 class StationOut(BaseModel):
     id: UUID
     site_id: UUID
     name: str
     identity: str
+    online: bool
+    last_seen_at: datetime | None
+    ocpp_version: str | None
+    vendor: str | None
+    model: str | None
+    serial_number: str | None
+    firmware_version: str | None
+    status: Status | None = Field(description="Of the station as a whole, if it reports one.")
+    error: str | None
+    connectors: list[ConnectorOut]
 
 
 class StationPassword(BaseModel):
@@ -163,8 +186,7 @@ async def list_stations(tenant: InOrganisation, site_id: UUID | None = None) -> 
     if site_id:
         query = query.where(Station.site_id == site_id)
     async with tenant.as_member() as (db, _):
-        rows = await db.scalars(query)
-        return [StationOut.model_validate(row, from_attributes=True) for row in rows]
+        return await _describe(db, tenant.id, list(await db.scalars(query)))
 
 
 @router.post(
@@ -195,13 +217,8 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
             raise Problem(
                 409, "identity_taken", "Another station of the organisation has this identity."
             ) from error
-        return NewStation(
-            id=station.id,
-            site_id=site_id,
-            name=station.name,
-            identity=station.identity,
-            password=password,
-        )
+        [described] = await _describe(db, tenant.id, [station])
+        return NewStation(**described.model_dump(), password=password)
 
 
 @router.get(
@@ -213,7 +230,8 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
 async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
     async with tenant.as_member() as (db, _):
         station = await _station(db, tenant.id, station_id)
-        return StationOut.model_validate(station, from_attributes=True)
+        [described] = await _describe(db, tenant.id, [station])
+        return described
 
 
 @router.patch(
@@ -228,7 +246,8 @@ async def rename_station(tenant: InOrganisation, station_id: UUID, body: Station
         if station.name != body.name:
             tenant.record(db, "station.renamed", before=station.name, after=body.name)
             station.name = body.name
-        return StationOut.model_validate(station, from_attributes=True)
+        [described] = await _describe(db, tenant.id, [station])
+        return described
 
 
 @router.post(
@@ -242,6 +261,8 @@ async def replace_station_password(tenant: InOrganisation, station_id: UUID) -> 
     async with tenant.as_operator() as db:
         station = await _station(db, tenant.id, station_id)
         station.password_hash = password_hash
+        # Whoever is connected with the old one has to sign in again.
+        station.connection_id = None
         tenant.record(db, "station.password_replaced", name=station.name)
     return StationPassword(password=password)
 
@@ -258,6 +279,37 @@ async def delete_station(tenant: InOrganisation, station_id: UUID) -> None:
         station = await _station(db, tenant.id, station_id)
         tenant.record(db, "station.deleted", name=station.name)
         await db.delete(station)
+
+
+async def _describe(
+    db: AsyncSession, organisation_id: UUID, stations: list[Station]
+) -> list[StationOut]:
+    connectors: dict[UUID, list[ConnectorOut]] = {station.id: [] for station in stations}
+    for row in await db.scalars(
+        select(Connector)
+        .where(Connector.organisation_id == organisation_id, Connector.station_id.in_(connectors))
+        .order_by(Connector.evse, Connector.connector)
+    ):
+        connectors[row.station_id].append(ConnectorOut.model_validate(row, from_attributes=True))
+    return [
+        StationOut.model_validate(
+            {
+                **{name: getattr(station, name, None) for name in StationOut.model_fields},
+                "online": _online(station),
+                "connectors": connectors[station.id],
+            }
+        )
+        for station in stations
+    ]
+
+
+def _online(station: Station) -> bool:
+    # A gateway that crashed can't say its stations are gone. Their silence does.
+    return (
+        station.connection_id is not None
+        and station.last_seen_at is not None
+        and station.last_seen_at > datetime.now(UTC) - SILENCE
+    )
 
 
 def _new_password() -> tuple[str, bytes]:
