@@ -1,15 +1,34 @@
 """The connection to PostgreSQL."""
 
 import asyncio
+from typing import Annotated
 
-from sqlalchemy import make_url, text
+from fastapi import Depends, Request
+from sqlalchemy import URL, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
+
+UNREACHABLE = (SQLAlchemyError, TimeoutError)
+
+
+def psycopg_url(url: str) -> URL:
+    return make_url(url).set(drivername="postgresql+psycopg")
 
 
 def connect(url: str) -> AsyncEngine:
     """Prepares the connection pool. It connects on first use, so the server starts without one."""
-    return create_async_engine(make_url(url).set(drivername="postgresql+psycopg"))
+    return create_async_engine(
+        psycopg_url(url),
+        connect_args={"connect_timeout": 5},
+        pool_pre_ping=True,
+        # Errors end up in the log; email addresses and hashes must not.
+        hide_parameters=True,
+    )
 
 
 async def ping(engine: AsyncEngine) -> None:
@@ -18,4 +37,14 @@ async def ping(engine: AsyncEngine) -> None:
         await connection.execute(text("SELECT 1"))
 
 
-UNREACHABLE = (SQLAlchemyError, TimeoutError)
+type Sessions = async_sessionmaker[AsyncSession]
+
+
+def _sessions(request: Request) -> Sessions:
+    sessions: Sessions = request.app.state.sessions
+    return sessions
+
+
+# Handlers open their own transactions with `async with sessions.begin()`, so that everything is
+# saved before the answer goes out.
+Database = Annotated[Sessions, Depends(_sessions)]

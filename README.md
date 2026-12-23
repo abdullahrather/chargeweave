@@ -5,7 +5,10 @@
 
 An open-source platform for running electric-car charging networks: from the messages a charger sends to the invoice a driver gets, with an energy engine that decides how much power each car gets and when.
 
-**Status: early development.** The groundwork is here: the API server, the website and the local set-up. It can't manage chargers yet.
+**Status: early development.** It can't manage chargers yet. What works so far:
+
+- **Accounts**, in the API only: sign up, confirm the email address, sign in and out, and reset a forgotten password, with emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
+- **A database login with few rights:** the server can read and write rows but can't change tables. Migrations run separately, as the owner.
 
 ## Run it locally
 
@@ -19,6 +22,8 @@ cd web
 npm ci
 npm run dev                   # http://localhost:3000, in English and German
 ```
+
+The API's documentation is at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027.
 
 ## What's where
 
@@ -34,7 +39,14 @@ The server reads its settings from the environment.
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `DATABASE_URL` | PostgreSQL connection string | required |
+| `DATABASE_URL` | PostgreSQL connection string, for the role `chargeweave_app` | required |
+| `WEB_URL` | where the website runs, for links in emails | `http://localhost:3000` |
+| `SMTP_HOST`, `SMTP_PORT` | the mail server | `localhost`, `1025` |
+| `SMTP_FROM` | the sender of emails | `Chargeweave <no-reply@chargeweave.example>` |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | sign-in for the mail server; with them, the connection has to be encrypted | none |
+| `FORWARDED_ALLOW_IPS` | proxies whose `X-Forwarded-For` is trusted; rate limits need the visitor's real address | `127.0.0.1` |
+
+`python -m chargeweave.migrate` creates and updates the tables; Docker Compose runs it before the server starts. It also needs `MIGRATION_DATABASE_URL`, for the owner of the database, and creates the role `chargeweave_app` if it is missing.
 
 ## Checks
 
