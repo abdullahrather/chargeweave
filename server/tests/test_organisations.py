@@ -159,6 +159,7 @@ MEMBERS_MAY = {
     "listChargingSessions",
     "getChargingSession",
     "listReadings",
+    "followChanges",
     "getStationCommand",
 }
 OPERATORS_MAY = {

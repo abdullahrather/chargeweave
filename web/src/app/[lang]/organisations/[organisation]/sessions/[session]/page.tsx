@@ -47,7 +47,7 @@ export default async function SessionPage({ params }: Props) {
   ];
   return (
     <div className="flex flex-col gap-8">
-      {going && <Live />}
+      {going && <Live station={session.station_id} />}
       <div className="flex flex-col gap-3">
         <Back href={organisationPath(lang, id, "sessions")}>{s.title}</Back>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

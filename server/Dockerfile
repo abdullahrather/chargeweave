@@ -12,4 +12,5 @@ COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 USER chargeweave
 EXPOSE 8400
-CMD ["uvicorn", "--factory", "chargeweave.app:create_app", "--host", "0.0.0.0", "--port", "8400"]
+CMD ["uvicorn", "--factory", "chargeweave.app:create_app", "--host", "0.0.0.0", "--port", "8400", \
+     "--timeout-graceful-shutdown", "3"]

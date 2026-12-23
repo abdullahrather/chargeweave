@@ -25,7 +25,7 @@ export default async function SessionsPage({ params, searchParams }: Props) {
   const path = organisationPath(lang, id, "sessions");
   return (
     <section className="flex flex-col gap-4">
-      <Live seconds={10} />
+      <Live />
       <h1 className="text-xl font-semibold tracking-tight">{t.sessions.title}</h1>
       {sessions.length > 0 ? (
         <Sessions t={t} lang={lang} organisation={id} sessions={sessions} />

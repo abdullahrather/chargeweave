@@ -50,7 +50,7 @@ export default async function MessagesPage({ params, searchParams }: Props) {
   const filtered = Object.keys(kept).length > 0;
   return (
     <section className="flex flex-col gap-5">
-      {!before && <Live />}
+      {!before && <Live station={stationId} />}
       <div className="flex flex-col gap-3">
         <Back href={organisationPath(lang, id, session ? `sessions/${session}` : `stations/${stationId}`)}>{session ? t.sessions.one : station.name}</Back>
         <h1 className="text-2xl font-semibold tracking-tight">{session ? m.ofSession : m.title}</h1>

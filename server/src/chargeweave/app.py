@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from chargeweave import (
     accounts,
     cards,
+    changes,
     charging,
     commands,
     health,
@@ -22,6 +23,7 @@ from chargeweave.background import Background, clean_up_hourly
 from chargeweave.config import Settings
 from chargeweave.database import connect
 from chargeweave.mail import Mailer, SmtpMailer
+from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
 from chargeweave.tenancy import check_isolation
 
@@ -31,16 +33,21 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     engine = connect(str(settings.database_url))
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     background = Background()
+    followed = changes.Changes()
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
             await check_isolation(engine)
-            cleaning = asyncio.create_task(clean_up_hourly(sessions))
+            hearing = {changes.CHANNEL: followed.hear}
+            working = [
+                asyncio.create_task(clean_up_hourly(sessions)),
+                asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
+            ]
             yield
-            cleaning.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await cleaning
+            for task in working:
+                task.cancel()
+            await asyncio.gather(*working, return_exceptions=True)
             await background.finish()
         finally:
             await engine.dispose()
@@ -55,6 +62,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.state.engine = engine
     app.state.sessions = sessions
     app.state.background = background
+    app.state.changes = followed
     app.state.account_mail = accounts.AccountMail(
         sessions, mailer or SmtpMailer(settings), background, settings.web_url
     )
@@ -68,4 +76,5 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(charging.router)
     app.include_router(commands.router)
     app.include_router(messages.router)
+    app.include_router(changes.router)
     return app

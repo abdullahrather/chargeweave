@@ -150,6 +150,35 @@ test("a viewer looks, and changes nothing", async ({ page, baseURL }) => {
   charger.close();
 });
 
+test("a page changes when something happens, without asking again and again", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name: "Hafenparkhaus", address: "Kiel" }, token);
+  const add = (identity: string) =>
+    call<{ id: string; password: string }>("POST", `/organisations/${id}/sites/${site.id}/stations`, { name: identity, identity }, token);
+  const [station, other] = [await add("CW-1"), await add("CW-2")];
+  const charger = await Charger.connect(id, "CW-1", station.password);
+  await charger.status(1, "Available");
+
+  const following = page.waitForResponse(/\/changes$/);
+  await page.goto(`/en/organisations/${id}/stations/${station.id}`);
+  expect((await following).headers()["content-type"]).toBe("text/event-stream");
+  await expect(page.getByText("Free")).toBeVisible();
+  // The station has just connected, and gets its list of cards.
+  await page.waitForTimeout(3000);
+  let reads = 0;
+  page.on("request", (request) => (reads += request.headers()["rsc"] && !request.headers()["next-router-prefetch"] ? 1 : 0));
+  // Longer than the page waits when it can't hear of changes.
+  await page.waitForTimeout(7000);
+  expect(reads).toBe(0);
+  const elsewhere = await Charger.connect(id, "CW-2", other.password);
+  await page.waitForTimeout(3000);
+  expect(reads, "another station is none of this page's business").toBe(0);
+  await charger.status(1, "Faulted", "GroundFailure");
+  await expect(page.getByText("The station reports: GroundFailure")).toBeVisible({ timeout: 4000 });
+  charger.close();
+  elsewhere.close();
+});
+
 test("cards decide who charges", async ({ page, baseURL }) => {
   const { token, id } = await newOrganisation(page, baseURL!);
   const base = `/organisations/${id}`;
