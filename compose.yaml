@@ -17,14 +17,24 @@ services:
         condition: service_completed_successfully
 
   # Charging stations connect here: ws://localhost:8401/ocpp/<organisation>/<identity>
+  proxy:
+    image: haproxy:3.4-alpine
+    volumes:
+      - ./server/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - '127.0.0.1:8401:8401'
+    depends_on:
+      - gateway
+
+  # Two, so that stations have somewhere to go when one is gone.
   gateway:
     image: chargeweave-server
     build: server
     command: python -m chargeweave.gateway
+    deploy:
+      replicas: 2
     environment:
       DATABASE_URL: *app-database
-    ports:
-      - '127.0.0.1:8401:8401'
     depends_on:
       migrate:
         condition: service_completed_successfully

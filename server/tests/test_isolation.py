@@ -26,7 +26,7 @@ from chargeweave.database import psycopg_url
 from .conftest import Api
 
 # Tables that belong to no organisation. Everything else has to be kept apart.
-SHARED = {"users", "sessions", "email_tokens", "rate_limits", "alembic_version"}
+SHARED = {"users", "sessions", "email_tokens", "rate_limits", "gateways", "alembic_version"}
 
 
 @pytest.fixture

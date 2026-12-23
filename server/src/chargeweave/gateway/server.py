@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import unquote
-from uuid import UUID
+from uuid import UUID, uuid7
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from websockets import (
@@ -29,6 +29,7 @@ from chargeweave.gateway.link import NewLink
 from chargeweave.gateway.station import ConnectedStation, ConnectionEndedError, sign_in
 from chargeweave.gateway.v16 import Link16
 from chargeweave.gateway.v201 import Link201
+from chargeweave.gateways import give_sign, give_signs, say_goodbye
 from chargeweave.tenancy import check_isolation
 
 log = logging.getLogger(__name__)
@@ -79,12 +80,15 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     try:
         await check_isolation(engine)
+        gateway_id = uuid7()
+        await give_sign(sessions, gateway_id)
         journal = Journal(engine)
         dispatcher = Dispatcher(sessions)
         arrivals = Arrivals()
         ready = asyncio.Event()
         listening = asyncio.create_task(dispatcher.listen(str(settings.database_url), ready))
         announcing = asyncio.create_task(dispatcher.announce())
+        signing = asyncio.create_task(give_signs(sessions, gateway_id))
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(5):
                 await ready.wait()
@@ -95,7 +99,7 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
 
         async def talk(connection: ServerConnection) -> None:
             assert isinstance(connection, Charger)  # noqa: S101
-            await _talk(dispatcher, arrivals, connection)
+            await _talk(gateway_id, dispatcher, arrivals, connection)
 
         async with serve(
             talk,
@@ -116,6 +120,9 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
         announcing.cancel()
         # The connections are closed now, so nothing waits for a station any more.
         await dispatcher.finish()
+        signing.cancel()
+        with contextlib.suppress(*UNREACHABLE):
+            await say_goodbye(sessions, gateway_id)
     finally:
         await engine.dispose()
 
@@ -168,7 +175,9 @@ def _credentials(headers: Headers) -> tuple[str, str] | None:
         return None
 
 
-async def _talk(dispatcher: Dispatcher, arrivals: Arrivals, connection: Charger) -> None:
+async def _talk(
+    gateway_id: UUID, dispatcher: Dispatcher, arrivals: Arrivals, connection: Charger
+) -> None:
     assert connection.subprotocol  # noqa: S101  # without one there is no connection
     version, new_link = VERSIONS[connection.subprotocol]
     station = connection.station
@@ -181,7 +190,7 @@ async def _talk(dispatcher: Dispatcher, arrivals: Arrivals, connection: Charger)
 
     link.settled = first_settled
     try:
-        await station.connected(version)
+        await station.connected(gateway_id, version)
         log.info("station %s connected, OCPP %s", station.id, version)
         dispatcher.connected(link)
         await link.start()

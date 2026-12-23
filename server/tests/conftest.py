@@ -52,7 +52,7 @@ def _app_url() -> str:
 def database_url(owner: Engine) -> str:
     """An empty database, for the role the server uses."""
     with owner.begin() as connection:
-        connection.execute(text("TRUNCATE users, organisations, rate_limits CASCADE"))
+        connection.execute(text("TRUNCATE users, organisations, rate_limits, gateways CASCADE"))
     return _app_url()
 
 

@@ -17,7 +17,7 @@ from chargeweave.commands import CHANNEL, COMMAND, LIFETIME, CommandStatus, Stop
 from chargeweave.database import Sessions
 from chargeweave.gateway.card_lists import CardLists
 from chargeweave.gateway.link import Link
-from chargeweave.models import ChargingSession, StationCommand
+from chargeweave.models import ChargingSession, Station, StationCommand
 from chargeweave.notifications import listen
 from chargeweave.tenancy import enter
 
@@ -94,6 +94,13 @@ class Dispatcher:
                     StationCommand.id == command_id,
                     StationCommand.status == "waiting",
                     StationCommand.created_at > func.now() - LIFETIME,
+                    # The station may have a newer connection, here or at another gateway.
+                    select(Station.id)
+                    .where(
+                        Station.id == link.station.id,
+                        Station.connection_id == link.station.connection_id,
+                    )
+                    .exists(),
                 )
                 .values(status="sent")
                 .returning(StationCommand.command)

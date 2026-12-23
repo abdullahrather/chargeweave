@@ -13,8 +13,10 @@ from websockets import ConnectionClosed, InvalidStatus, Subprotocol
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.headers import build_authorization_basic
 
+from chargeweave import gateways
 from chargeweave.background import clean_up
 from chargeweave.config import Settings
+from chargeweave.database import Sessions
 from chargeweave.gateway import server
 from chargeweave.gateway.server import Arrivals, gateway, port_of
 
@@ -805,3 +807,56 @@ def test_a_command_is_sent_once_and_not_too_late(setup: Setup) -> None:
                 await asyncio.wait_for(socket.recv(), 0.5)
 
     setup.run(scenario)
+
+
+def test_only_the_newest_connection_gets_the_commands(setup: Setup) -> None:
+    async def scenario() -> None:
+        # The gateways don't know of each other. Both hear of every command.
+        async with (
+            gateway(setup.settings, "127.0.0.1", 0) as other,
+            setup.connect() as old,
+        ):
+            await Charger(old).call("Heartbeat", {})
+            setup.port = port_of(other)
+            async with setup.connect() as new:
+                await Charger(new).call("Heartbeat", {})
+                for _ in range(8):
+                    given = await tell(setup, kind="restart")
+                    await obey(Charger(new), "Accepted")
+                    assert await outcome(setup, given) == ("accepted", "Accepted")
+
+    setup.run(scenario)
+
+
+def test_stations_of_a_gateway_that_is_gone_are_not_connected(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gateways, "PATIENCE", 0.2)
+
+    def look(lookout: list[gateways.Lookout]) -> None:
+        async def work(sessions: Sessions) -> None:
+            if not lookout:
+                lookout.append(gateways.Lookout(sessions))
+            await lookout[0].look()
+
+        setup.api.in_server(work)
+
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            await Charger(socket).call("Heartbeat", {})
+            lookout: list[gateways.Lookout] = []
+            await asyncio.to_thread(look, lookout)
+            assert (await setup.shown())["online"]
+            # It gives signs every three seconds, so it looks as if it had stopped.
+            await asyncio.sleep(0.3)
+            await asyncio.to_thread(look, lookout)
+            assert not (await setup.shown())["online"]
+            # It was only slow. The station has to connect again, so that nobody else has it.
+            await socket.send('[2,"z","Heartbeat",{}]')
+            with pytest.raises(ConnectionClosed) as closed:
+                await socket.recv()
+            assert closed.value.rcvd and closed.value.rcvd.code == 1008
+
+    setup.run(scenario)
+    with setup.owner.connect() as db:
+        assert db.scalar(text("SELECT count(*) FROM gateways")) == 0

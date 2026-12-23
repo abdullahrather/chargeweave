@@ -16,6 +16,7 @@ from chargeweave import (
     changes,
     charging,
     commands,
+    gateways,
     health,
     inventory,
     messages,
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
                 asyncio.create_task(clean_up_hourly(sessions)),
                 asyncio.create_task(watch.run()),
                 asyncio.create_task(bulk.Runner(sessions).run()),
+                asyncio.create_task(gateways.Lookout(sessions).run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
             yield

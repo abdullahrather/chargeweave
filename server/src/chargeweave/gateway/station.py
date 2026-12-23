@@ -44,7 +44,7 @@ class ConnectedStation:
         self._journal = journal
         self.organisation_id = organisation_id
         self.id = station_id
-        self._connection_id = uuid7()
+        self.connection_id = uuid7()
         # The number of the next session in OCPP 1.6, if it was given out before.
         self.next_number: int | None = None
 
@@ -54,14 +54,15 @@ class ConnectedStation:
             await enter(db, self.organisation_id)
             yield db
 
-    async def connected(self, ocpp_version: str) -> None:
+    async def connected(self, gateway_id: UUID, ocpp_version: str) -> None:
         """Takes the station over from an earlier connection, which ends at its next message."""
         async with self._begin() as db:
             await db.execute(
                 update(Station)
                 .where(Station.id == self.id)
                 .values(
-                    connection_id=self._connection_id,
+                    connection_id=self.connection_id,
+                    gateway_id=gateway_id,
                     last_seen_at=func.now(),
                     ocpp_version=ocpp_version,
                 )
@@ -71,8 +72,8 @@ class ConnectedStation:
         async with self._begin() as db:
             await db.execute(
                 update(Station)
-                .where(Station.id == self.id, Station.connection_id == self._connection_id)
-                .values(connection_id=None)
+                .where(Station.id == self.id, Station.connection_id == self.connection_id)
+                .values(connection_id=None, gateway_id=None)
             )
 
     async def received(self, message: str | None) -> None:
@@ -83,7 +84,7 @@ class ConnectedStation:
         await self._save(message, from_station=False)
 
     async def _save(self, message: str | None, *, from_station: bool) -> None:
-        entry = Entry(self.organisation_id, self.id, self._connection_id, from_station, message)
+        entry = Entry(self.organisation_id, self.id, self.connection_id, from_station, message)
         if not await self._journal.save(entry):
             raise ConnectionEndedError
 

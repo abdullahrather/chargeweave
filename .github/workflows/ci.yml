@@ -108,7 +108,9 @@ jobs:
       - name: What the server knows is what happened at stations with trouble
         run: |
           eval "$(node interop/account.ts)"
-          (sleep 20; docker compose kill gateway; sleep 3; docker compose start gateway) &
+          # First one gateway dies, then the other.
+          one="$(docker compose ps -q gateway | head -1)" other="$(docker compose ps -q gateway | tail -1)"
+          (sleep 15; docker kill "$one"; sleep 12; docker start "$one"; sleep 5; docker kill "$other") &
           uv run --project simulator chargeweave-simulator check "$ORGANISATION" --seconds 45
       - uses: actions/upload-artifact@v7
         if: failure()

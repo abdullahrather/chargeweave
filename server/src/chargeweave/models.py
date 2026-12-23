@@ -211,6 +211,15 @@ class Site(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Gateway(Base):
+    """A running gateway. It belongs to no organisation."""
+
+    __tablename__ = "gateways"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Station(Base):
     """A charging station. It signs in with its identity and a password we only keep a hash of."""
 
@@ -220,6 +229,11 @@ class Station(Base):
         UniqueConstraint("organisation_id", "id"),
         ForeignKeyConstraint(["organisation_id", "site_id"], ["sites.organisation_id", "sites.id"]),
         Index("stations_organisation_id_site_id_idx", "organisation_id", "site_id"),
+        Index(
+            "stations_gateway_id_idx",
+            "gateway_id",
+            postgresql_where=text("gateway_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -233,6 +247,8 @@ class Station(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # The connection that speaks for the station now. Clearing it ends that connection.
     connection_id: Mapped[UUID | None]
+    # The gateway that has it.
+    gateway_id: Mapped[UUID | None]
     last_seen_at: Mapped[datetime | None]
     # The version of the organisation's cards that the station keeps itself.
     cards_version: Mapped[int] = mapped_column(server_default=text("0"))
