@@ -1,0 +1,42 @@
+# Charging sessions with EVerest, the software of real chargers. Its image is too large for every
+# pull request.
+name: EVerest
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - interop/**
+      - .github/workflows/everest.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: everest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  everest:
+    name: EVerest
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Make room for an image of 20 GB
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+      - run: docker compose up -d --build
+      - run: curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:8400/healthz localhost:8401/healthz
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: docker build -t chargeweave-interop-solidstudio interop/solidstudio
+      - run: node --test interop/chargers.test.ts
+        env:
+          EVEREST: 1
+      - if: failure()
+        run: docker compose logs

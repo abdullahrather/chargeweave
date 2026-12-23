@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { after, before, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { call, newAddress, newPerson } from "../web/e2e/people.ts";
 
 type Station = {
@@ -13,7 +14,7 @@ type Station = {
   vendor: string | null;
   connectors: { evse: number; status: string }[];
 };
-type Session = { id: string; ended_at: string | null; energy_wh: number | null; evse: number };
+type Session = { id: string; ended_at: string | null; energy_wh: number | null; evse: number; doubt: string | null };
 type Command = { id: string; status: string };
 
 let token: string;
@@ -51,6 +52,8 @@ async function until<T>(what: string, seconds: number, ask: () => Promise<T | un
 type Charger = {
   /** Starts the program so that it connects to the address with the identity and password. */
   start(name: string, address: string, identity: string, password: string): void;
+  /** Lets a car come, if the program doesn't do that by itself. */
+  plugIn?(name: string): void;
   version: string;
   vendor: string;
 };
@@ -83,6 +86,7 @@ async function charge(identity: string, charger: Charger) {
     assert.equal(ready.vendor, charger.vendor);
 
     assert.equal(await tell({ kind: "start", evse: 1 }), "accepted");
+    charger.plugIn?.(name);
     const going = await until("a session with energy", 60, async () => (await sessions()).find((session) => session.energy_wh));
     assert.equal(going.evse, 1);
     assert.equal(going.ended_at, null);
@@ -94,6 +98,7 @@ async function charge(identity: string, charger: Charger) {
       return now[0].ended_at !== null && now;
     });
     assert.deepEqual(others, [], "one session and no more");
+    assert.equal(ended.doubt, null, "every report arrived");
     assert.ok(ended.energy_wh! >= going.energy_wh!, "no energy is lost at the end");
   } catch (error) {
     try {
@@ -117,5 +122,37 @@ for (const [version, entry] of [
           ...["--env", `WS_URL=${address}`, "--env", `CP_ID=${identity}`, "--env", `PASSWORD=${password}`],
           ...["--env", `ENTRY_POINT=${entry}`, "chargeweave-interop-solidstudio"],
         ),
+    }));
+}
+
+// EVerest is the software of a real charger, with everything electrical simulated: the power
+// electronics, the meter, the cable and the car.
+const EVEREST = "ghcr.io/everest/everest-demo/manager:2025.10.0-single-phase";
+
+for (const [version, vendor] of [
+  ["1.6", "Pionix"],
+  ["2.0.1", "EVerestVendor"],
+]) {
+  test(`EVerest, OCPP ${version}`, { skip: !process.env.EVEREST && "takes a download of 4 GB, set EVEREST=1" }, () =>
+    charge(`EVEREST-${version}`, {
+      version,
+      vendor,
+      start(name, address, identity, password) {
+        // Its parts talk through a message broker, which it looks for in its own network.
+        const broker = `${name}-broker`;
+        containers.unshift(broker);
+        docker("run", "--detach", "--name", broker, "--network", "chargeweave_default", "eclipse-mosquitto:2.0.22");
+        docker(
+          ...["run", "--detach", "--name", name, "--network", `container:${broker}`],
+          ...["--env", "MQTT_SERVER_ADDRESS=localhost", "--entrypoint", "bash"],
+          ...["--volume", `${fileURLToPath(new URL("everest/start.sh", import.meta.url))}:/start.sh:ro`],
+          ...[EVEREST, "/start.sh", version, address, identity, password],
+        );
+      },
+      plugIn(name) {
+        const car = "everest_external/nodered/1/carsim/cmd/execute_charging_session";
+        const whatItDoes = "sleep 1;iec_wait_pwr_ready;sleep 1;draw_power_regulated 16,3;sleep 36000";
+        docker("exec", `${name}-broker`, "mosquitto_pub", "-t", car, "-m", whatItDoes);
+      },
     }));
 }
