@@ -24,7 +24,7 @@ async def balance(settings: Settings, stop: asyncio.Event) -> None:
         await check_isolation(engine)
         balancer = balancing.Balancer(async_sessionmaker(engine, expire_on_commit=False))
         hearing = {
-            changes.CHANNEL: balancer.hear_of_stations,
+            changes.POWER: balancer.hear_of_stations,
             balancing.CHANNEL: balancer.hear_of_site,
         }
         working = [

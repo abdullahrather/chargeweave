@@ -46,11 +46,14 @@ class Dispatcher:
     def connected(self, link: Link) -> None:
         self._links[link.station.id] = link
         link.changed = lambda: self.changed(link)
+        link.station.power_changed = True
         self.changed(link)
 
     def changed(self, link: Link) -> None:
         """Something happened at the station that people may be looking at."""
-        self._announcer.changed(link.station.organisation_id, link.station.id)
+        station = link.station
+        power, station.power_changed = station.power_changed, False
+        self._announcer.changed(station.organisation_id, station.id, power=power)
 
     async def announce(self) -> None:
         """Tells open pages what has changed, until it is cancelled."""
@@ -73,6 +76,7 @@ class Dispatcher:
 
     async def _send_limits(self, link: Link, *, again: bool = False) -> None:
         if await self._limits.send(link, again=again):
+            link.station.power_changed = True
             self.changed(link)
 
     async def finish(self) -> None:

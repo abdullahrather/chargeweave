@@ -35,6 +35,8 @@ log = logging.getLogger(__name__)
 CHANNEL = "sites"
 # All sites are looked at this often, in seconds, also if nobody has heard of anything.
 EVERY = 30.0
+# Those without cars, where every station has agreed to what it was asked for, only this often.
+EVERY_QUIET = 300.0
 AT_ONCE = 4
 # How long to wait, in seconds, when another server is looking at the site.
 TRY_AGAIN = 0.5
@@ -63,9 +65,9 @@ async def balance_soon(
 class Balancer:
     def __init__(self, sessions: Sessions) -> None:
         self._sessions = sessions
-        # Where each station is, and when each site was last looked at.
+        # Where each station is, and when to look at each site next.
         self._sites: dict[UUID, tuple[UUID, UUID]] = {}
-        self._looked: dict[tuple[UUID, UUID], float] = {}
+        self._next: dict[tuple[UUID, UUID], float] = {}
         self._rewired = True
         self._due: set[tuple[UUID, UUID]] = set()
         self._news = asyncio.Event()
@@ -92,7 +94,7 @@ class Balancer:
                     self._rewired, found = False, now
                     await self._find_stations()
                 # One after the other, not all at once: what is urgent mustn't wait behind them.
-                self._due |= {site for site, at in self._looked.items() if now - at >= EVERY}
+                self._due |= {site for site, at in self._next.items() if now >= at}
                 await self.balance_due()
             except UNREACHABLE as error:
                 log.error("power was not shared, trying again: %r", error)
@@ -112,36 +114,39 @@ class Balancer:
                 text("SELECT organisation_id, site_id, station_id FROM stations_to_balance()")
             )
             self._sites = {row.station_id: (row.organisation_id, row.site_id) for row in found}
-        self._looked = {
-            site: self._looked.get(site, -math.inf) for site in set(self._sites.values())
-        }
+        self._next = {site: self._next.get(site, -math.inf) for site in set(self._sites.values())}
 
     async def balance_due(self) -> None:
         self._news.clear()
         due, self._due = self._due, set()
-        self._looked |= dict.fromkeys(due & self._looked.keys(), time.monotonic())
         side_by_side = asyncio.Semaphore(AT_ONCE)
 
         async def look_at(organisation_id: UUID, site_id: UUID) -> None:
             async with side_by_side:
                 try:
-                    await self.balance(organisation_id, site_id)
+                    quiet = await self.balance(organisation_id, site_id)
                 except Exception:  # one site must not stop the others
                     log.exception("the power of site %s was not shared", site_id)
+                    quiet = False
+            if (organisation_id, site_id) in self._next:
+                pause = EVERY_QUIET if quiet else EVERY
+                self._next[organisation_id, site_id] = time.monotonic() + pause
 
         await asyncio.gather(*(look_at(*site) for site in due))
 
-    async def balance(self, organisation_id: UUID, site_id: UUID) -> None:
+    async def balance(self, organisation_id: UUID, site_id: UUID) -> bool:
+        """Asks for what is needed now. Whether nothing is going on there."""
         async with self._sessions.begin() as db:
             await enter(db, organisation_id)
             # Several servers may look, but not at the same site at once.
             key = func.hashtextextended(f"power {site_id}", 0)
-            if not await db.scalar(select(func.pg_try_advisory_xact_lock(key))):
+            lock = select(func.pg_try_advisory_xact_lock(key), func.now())
+            alone, now = (await db.execute(lock)).one()
+            if not alone:
                 # It may have looked before what happened now.
                 self._due.add((organisation_id, site_id))
                 asyncio.get_running_loop().call_later(TRY_AGAIN, self._news.set)
-                return
-            now = (await db.execute(select(func.now()))).scalar_one()
+                return False
             circuits = (
                 await db.scalars(
                     select(Circuit).where(
@@ -159,11 +164,16 @@ class Balancer:
                 )
             ).all()
             points = await _points(db, stations, now)
-            for wanted in plan(fuses, building.now, points, now.timestamp(), building.at_most):
+            asks = plan(fuses, building.now, points, now.timestamp(), building.at_most)
+            for wanted in asks:
                 station_id, evse = wanted.point
                 until = None if wanted.until is None else datetime.fromtimestamp(wanted.until, UTC)
                 kind: Kind = "fallback" if until is None else "now"
                 await ask(db, organisation_id, station_id, Limit(evse, kind, wanted.amps, until))
+            return not asks and all(
+                point.listens and point.want is None and not point.maybe_fallback + point.maybe_now
+                for point in points.values()
+            )
 
 
 async def _points(
