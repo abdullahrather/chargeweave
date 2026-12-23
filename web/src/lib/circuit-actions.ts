@@ -7,6 +7,8 @@ import { localeOfForm, readLimit, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
 import { send } from "./send";
 
+export type MeterKeyForm = FormState & { key?: string };
+
 /** What the API says no to when it isn't a number. */
 const amps = (form: FormData) => readLimit(text(form, "amps")) ?? 0;
 
@@ -64,6 +66,36 @@ export async function deleteCircuit(_: FormState, form: FormData): Promise<FormS
   if (refused) return refused;
   refresh();
   return { done: true };
+}
+
+export async function setBuilding(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, id, back } = place(form);
+  const values = { amps: text(form, "amps") };
+  const { refused } = await send(
+    lang,
+    back,
+    (headers) =>
+      api.PUT("/organisations/{organisation_id}/circuits/{circuit_id}/building", {
+        headers,
+        params: { path: { organisation_id: id, circuit_id: text(form, "circuit") } },
+        body: { amps: values.amps.trim() ? amps(form) : null },
+      }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
+}
+
+export async function replaceMeterKey(_: MeterKeyForm, form: FormData): Promise<MeterKeyForm> {
+  const { lang, id, back } = place(form);
+  const path = { organisation_id: id, circuit_id: text(form, "circuit") };
+  const { data, refused } = await send(lang, back, (headers) =>
+    api.POST("/organisations/{organisation_id}/circuits/{circuit_id}/meter-key", { headers, params: { path } }),
+  );
+  if (!data) return refused ?? {};
+  refresh();
+  return { done: true, key: data.key };
 }
 
 export async function wireStation(_: FormState, form: FormData): Promise<FormState> {

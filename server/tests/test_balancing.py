@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
 
+import psycopg
 import pytest
 from sqlalchemy import Engine, text
 
@@ -213,6 +214,56 @@ def test_what_a_car_does_not_take_goes_to_the_others(site: Site) -> None:
     )
     site.takes("a", 10)
     assert site.settle() == {"a": 12, "b": 28}
+
+
+def test_cars_get_what_the_building_leaves(site: Site) -> None:
+    site.station("a")
+    site.car("a")
+    circuit = f"{site.base}/circuits/{site.circuit}"
+    assert site.api.call("PUT", f"{circuit}/building", {"amps": 30}, site.token)[0] == 200
+    key = site.api.post(f"{circuit}/meter-key", 200, site.token)["key"]
+
+    def measure(*amps: float) -> None:
+        site.api.post(f"{circuit}/measurements", 204, key, amps=amps)
+
+    def limits() -> dict[str, int]:
+        site.settle()
+        rows = site.sql(
+            "SELECT DISTINCT ON (kind) kind, amps FROM charging_limits ORDER BY kind, until DESC"
+        )
+        return {row.kind: row.amps for row in rows}
+
+    # Nobody measures, so it counts with all it can take.
+    assert limits() == {"fallback": 10}
+    # The phase with the least left decides, and 1 A stays free.
+    measure(4, 17.2, -3)
+    assert limits() == {"fallback": 10, "now": 21}
+    measure(25, 0, 0)
+    assert limits() == {"fallback": 10, "now": 14}
+    # It counts with the highest of the last two minutes.
+    measure(0, 0, 0)
+    assert limits() == {"fallback": 10, "now": 14}
+    site.sql("UPDATE building_readings SET at = at - interval '2 minutes' WHERE amps[1] = 25")
+    site.sql("UPDATE building_readings SET at = at - interval '2 minutes' WHERE amps[1] = 4")
+    assert limits() == {"fallback": 10, "now": 32}
+    # Who measures more than was entered is right.
+    measure(33, 0, 0)
+    assert limits() == {"fallback": 6, "now": 6}
+    # The meter stops reporting.
+    site.sql("UPDATE building_readings SET at = at - interval '2 minutes'")
+    assert limits() == {"fallback": 10, "now": 10}
+
+
+def test_a_building_that_takes_more_is_heard_at_once(site: Site, database_url: str) -> None:
+    circuit = f"{site.base}/circuits/{site.circuit}"
+    site.api.call("PUT", f"{circuit}/building", {"amps": 30}, site.token)
+    key = site.api.post(f"{circuit}/meter-key", 200, site.token)["key"]
+    with psycopg.connect(database_url, autocommit=True) as listener:
+        listener.execute(f"LISTEN {balancing.CHANNEL}")
+        for amps, is_news in ((5, True), (5, False), (3, False), (9, True)):
+            site.api.post(f"{circuit}/measurements", 204, key, amps=[0, amps, 0])
+            heard = [one.payload for one in listener.notifies(timeout=0.3)]
+            assert heard == [f"{site.base.split('/')[-1]} {site.id}"] * is_news, amps
 
 
 def test_a_station_without_a_circuit_forgets_its_limits(site: Site) -> None:

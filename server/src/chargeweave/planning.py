@@ -105,13 +105,19 @@ def plan[Id: Hashable](
     others: Iterable[Load],
     points: Mapping[Id, Point],
     at: float,
+    others_at_most: Iterable[Load] | None = None,
 ) -> list[Ask[Id]]:
-    """What to ask for now. Once something is answered or changes, there may be more."""
+    """What to ask for now. Once something is answered or changes, there may be more.
+
+    What else hangs on the circuits may take more than now, up to `others_at_most`. The fallbacks
+    leave room for that, because nobody can lower them when the server is gone.
+    """
     others = list(others)
+    at_most = others if others_at_most is None else list(others_at_most)
     high = _rounded(at + HIGH)
     low = _rounded(at + LOW)
     forecast = _Forecast(circuits, others, points, at, (high, low))
-    fallbacks = _fallbacks(circuits, others, points)
+    fallbacks = _fallbacks(circuits, at_most, points)
     asks: list[Ask[Id]] = []
 
     def ask(id: Id, amps: int, until: float | None = None) -> bool:

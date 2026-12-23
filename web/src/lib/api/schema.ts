@@ -440,6 +440,57 @@ export interface paths {
         patch: operations["changeCircuit"];
         trace?: never;
     };
+    "/organisations/{organisation_id}/circuits/{circuit_id}/building": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say what else a circuit feeds besides charging stations (owners and operators) */
+        put: operations["setBuilding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/circuits/{circuit_id}/meter-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a key for the building's meter; the last one stops working (owners and operators) */
+        post: operations["replaceMeterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/circuits/{circuit_id}/measurements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report what the building takes (its meter, every 10 to 60 seconds) */
+        post: operations["measureBuilding"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations/{station_id}/wiring": {
         parameters: {
             query?: never;
@@ -812,7 +863,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -964,6 +1015,11 @@ export interface components {
             details: {
                 [key: string]: string;
             };
+        };
+        /** BuildingIn */
+        BuildingIn: {
+            /** @description The most that everything on this circuit takes from each phase, without the charging stations and without circuits further down. Null if there is nothing. */
+            amps: components["schemas"]["Amps"] | null;
         };
         /** BulkIn */
         BulkIn: {
@@ -1190,6 +1246,18 @@ export interface components {
             name: string;
             /** Amps */
             amps: number;
+            /**
+             * Building Amps
+             * @description The most that everything but charging stations takes from each phase.
+             */
+            building_amps: number | null;
+            /**
+             * Has Meter
+             * @description Whether there is a key for the building's meter.
+             */
+            has_meter: boolean;
+            /** @description The last reading of the building's meter. */
+            measured: components["schemas"]["Measured"] | null;
         };
         Command: components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
         /** CommandOut */
@@ -1322,6 +1390,27 @@ export interface components {
             name: string;
             locale: components["schemas"]["Locale"];
         };
+        /** Measured */
+        Measured: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Amps
+             * @description From L1, L2 and L3.
+             */
+            amps: number[];
+        };
+        /** MeasurementIn */
+        MeasurementIn: {
+            /**
+             * Amps
+             * @description What the building takes from L1, L2 and L3 right now, without the charging stations and without circuits further down. Less than 0 when it feeds power back.
+             */
+            amps: components["schemas"]["ReadAmps"][];
+        };
         /** MemberOut */
         MemberOut: {
             /**
@@ -1362,6 +1451,14 @@ export interface components {
             content: string;
             /** @description What the other side said to it. */
             answer: components["schemas"]["AnswerOut"] | null;
+        };
+        /** MeterKey */
+        MeterKey: {
+            /**
+             * Key
+             * @description For the meter's settings. It can't be shown again.
+             */
+            key: string;
         };
         /** NewStation */
         NewStation: {
@@ -1497,6 +1594,7 @@ export interface components {
                 [key: string]: components["schemas"]["FieldProblem"];
             } | null;
         };
+        ReadAmps: number;
         /** ReadingOut */
         ReadingOut: {
             /**
@@ -3715,6 +3813,180 @@ export interface operations {
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setBuilding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circuit_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CircuitOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    replaceMeterKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                circuit_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeterKey"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    measureBuilding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+                circuit_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MeasurementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -243,7 +243,26 @@ class Circuit(Base):
     parent_id: Mapped[UUID | None]
     name: Mapped[str]
     amps: Mapped[int]
+    # The most that everything but charging stations takes from each phase.
+    building_amps: Mapped[int | None]
+    meter_key_hash: Mapped[bytes | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class BuildingReading(Base):
+    """What everything but charging stations took from a circuit's L1, L2 and L3. Kept for a day."""
+
+    __tablename__ = "building_readings"
+    __table_args__ = (Index("building_readings_organisation_id_idx", "organisation_id"),)
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    circuit_id: Mapped[UUID] = mapped_column(
+        ForeignKey("circuits.id", ondelete="CASCADE"), primary_key=True
+    )
+    at: Mapped[datetime] = mapped_column(primary_key=True, server_default=func.now())
+    amps: Mapped[list[Decimal]] = mapped_column(ARRAY(Numeric(7, 1)))
 
 
 class Gateway(Base):

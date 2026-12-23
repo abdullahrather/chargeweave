@@ -2736,6 +2736,273 @@
         }
       }
     },
+    "/organisations/{organisation_id}/circuits/{circuit_id}/building": {
+      "put": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Say what else a circuit feeds besides charging stations (owners and operators)",
+        "operationId": "setBuilding",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildingIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircuitOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/circuits/{circuit_id}/meter-key": {
+      "post": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Make a key for the building's meter; the last one stops working (owners and operators)",
+        "operationId": "replaceMeterKey",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeterKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/circuits/{circuit_id}/measurements": {
+      "post": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Report what the building takes (its meter, every 10 to 60 seconds)",
+        "operationId": "measureBuilding",
+        "security": [
+          {
+            "MeterKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations/{station_id}/wiring": {
       "put": {
         "tags": [
@@ -5102,6 +5369,9 @@
           "circuit.added",
           "circuit.changed",
           "circuit.deleted",
+          "building.changed",
+          "building.removed",
+          "building.key_replaced",
           "stations.commanded",
           "card.added",
           "card.changed",
@@ -5470,6 +5740,26 @@
           "details"
         ],
         "title": "AuditEntryOut"
+      },
+      "BuildingIn": {
+        "properties": {
+          "amps": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Amps"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The most that everything on this circuit takes from each phase, without the charging stations and without circuits further down. Null if there is nothing."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amps"
+        ],
+        "title": "BuildingIn"
       },
       "BulkIn": {
         "properties": {
@@ -6003,6 +6293,34 @@
           "amps": {
             "type": "integer",
             "title": "Amps"
+          },
+          "building_amps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Amps",
+            "description": "The most that everything but charging stations takes from each phase."
+          },
+          "has_meter": {
+            "type": "boolean",
+            "title": "Has Meter",
+            "description": "Whether there is a key for the building's meter."
+          },
+          "measured": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Measured"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last reading of the building's meter."
           }
         },
         "type": "object",
@@ -6010,7 +6328,10 @@
           "id",
           "parent_id",
           "name",
-          "amps"
+          "amps",
+          "building_amps",
+          "has_meter",
+          "measured"
         ],
         "title": "CircuitOut"
       },
@@ -6337,6 +6658,48 @@
         ],
         "title": "Me"
       },
+      "Measured": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "amps": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Amps",
+            "description": "From L1, L2 and L3."
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "amps"
+        ],
+        "title": "Measured"
+      },
+      "MeasurementIn": {
+        "properties": {
+          "amps": {
+            "items": {
+              "$ref": "#/components/schemas/ReadAmps"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Amps",
+            "description": "What the building takes from L1, L2 and L3 right now, without the charging stations and without circuits further down. Less than 0 when it feeds power back."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amps"
+        ],
+        "title": "MeasurementIn"
+      },
       "MemberOut": {
         "properties": {
           "user_id": {
@@ -6421,6 +6784,20 @@
           "answer"
         ],
         "title": "MessageOut"
+      },
+      "MeterKey": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "For the meter's settings. It can't be shown again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "MeterKey"
       },
       "NewStation": {
         "properties": {
@@ -6765,6 +7142,11 @@
           "message"
         ],
         "title": "ProblemBody"
+      },
+      "ReadAmps": {
+        "type": "number",
+        "maximum": 6300.0,
+        "minimum": -6300.0
       },
       "ReadingOut": {
         "properties": {
@@ -7479,6 +7861,11 @@
       "HTTPBearer": {
         "type": "http",
         "description": "The token from signing in.",
+        "scheme": "bearer"
+      },
+      "MeterKey": {
+        "type": "http",
+        "description": "The key of the building's meter.",
         "scheme": "bearer"
       }
     }

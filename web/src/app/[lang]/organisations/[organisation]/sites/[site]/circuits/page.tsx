@@ -4,6 +4,7 @@ import { fill, getDictionary } from "@/i18n/dictionaries";
 import { circuitTree, phasesOf } from "@/lib/circuits";
 import { organisationPath } from "@/lib/organisations";
 import { getSite, listCircuits, listStations, mayOperate } from "@/lib/stations";
+import { LocalTime } from "../../../../../local-time";
 import { localeOf } from "../../../../../locale";
 import { cardClass, linkClass } from "../../../../../styles";
 import { AddCircuitForm, ChangeCircuit } from "../../../../circuit-forms";
@@ -28,6 +29,7 @@ export default async function CircuitsPage({ params }: Props) {
   ]);
   const at = Map.groupBy(stations, ({ wiring }) => wiring?.circuit_id);
   const loose = at.get(undefined) ?? [];
+  const number = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
   const common = { t, lang, organisation: id, site: siteId };
   const names = (of: typeof stations) => (
     <ul className="flex flex-col gap-1 text-sm">
@@ -65,6 +67,20 @@ export default async function CircuitsPage({ params }: Props) {
                       <h2 className="font-semibold tracking-tight wrap-anywhere">{circuit.name}</h2>
                       <span className="font-medium tabular-nums">{fill(c.limit, { amps: String(circuit.amps) })}</span>
                     </div>
+                    {circuit.building_amps !== null && (
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+                        <span>{fill(c.building, { amps: String(circuit.building_amps) })}</span>
+                        <span className="text-muted tabular-nums">
+                          {circuit.measured ? (
+                            <>
+                              {circuit.measured.amps.map((amps) => number.format(amps)).join(" / ")} A, <LocalTime lang={lang} at={circuit.measured.at} />
+                            </>
+                          ) : (
+                            c.notMeasured
+                          )}
+                        </span>
+                      </p>
+                    )}
                     {at.has(circuit.id) && names(at.get(circuit.id)!)}
                     {operator && <ChangeCircuit {...common} circuit={circuit} />}
                   </section>

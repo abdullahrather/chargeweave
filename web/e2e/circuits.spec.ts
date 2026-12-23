@@ -9,6 +9,7 @@ test("the circuits of a site and what hangs on them", async ({ page, baseURL }) 
   await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
   const field = (label: string) => page.getByLabel(label, { exact: true }).filter({ visible: true });
   const button = (name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true });
+  const toCopy = (label: string) => page.getByText(label, { exact: true }).locator("..").locator("code");
   const main = page.getByRole("main");
 
   await page.goto(`/en/organisations/${id}/stations`);
@@ -42,6 +43,19 @@ test("the circuits of a site and what hangs on them", async ({ page, baseURL }) 
   await field("Limit in amps").first().fill("200");
   await button("Save the changes").click();
   await expect(page.getByText("200 A per phase")).toBeVisible();
+
+  await field("Building at most, in amps").fill("80");
+  await button("Save the building").click();
+  await expect(page.getByText("Building: up to 80 A")).toBeVisible();
+  await expect(page.getByText("Not measured")).toBeVisible();
+  const address = await toCopy("Where the meter reports to").innerText();
+  await button("New key for the meter").click();
+  const key = await toCopy("The meter's key, shown only now:").innerText();
+  await call("POST", address, { amps: [12.5, 0, 3] }, key);
+  await page.reload();
+  await expect(page.getByText("12.5 / 0 / 3 A")).toBeVisible();
+  await page.getByLabel("Change: Main").click();
+
   await button("Delete the circuit").click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete the circuit" }).click();
   await expect(page.getByText("Take the stations and circuits off it first.")).toBeVisible();
