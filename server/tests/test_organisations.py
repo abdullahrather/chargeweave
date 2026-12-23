@@ -1,5 +1,4 @@
 import asyncio
-from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from uuid import uuid4
@@ -150,7 +149,23 @@ def test_two_owners_can_not_leave_at_once(
 
 
 # What each role may do. A route that isn't listed fails the test below.
-MEMBERS_MAY = {"getOrganisation", "listMembers"}
+MEMBERS_MAY = {
+    "getOrganisation",
+    "listMembers",
+    "listSites",
+    "getSite",
+    "listStations",
+    "getStation",
+}
+OPERATORS_MAY = {
+    "createSite",
+    "changeSite",
+    "deleteSite",
+    "createStation",
+    "renameStation",
+    "replaceStationPassword",
+    "deleteStation",
+}
 OWNERS_MAY = {
     "renameOrganisation",
     "setMemberRole",
@@ -164,53 +179,71 @@ BODIES: dict[str, Any] = {
     "renameOrganisation": {"name": "Taken over"},
     "setMemberRole": {"role": "owner"},
     "invite": {"email": "someone@example.com", "role": "owner"},
+    "createSite": {"name": "Taken over", "address": ""},
+    "changeSite": {"name": "Taken over", "address": ""},
+    "createStation": {"name": "Taken over", "identity": "CW-2"},
+    "renameStation": {"name": "Taken over"},
 }
 
 
-def routes(api: Api, organisation: str, user: str, invitation: str) -> Iterator[tuple[str, ...]]:
-    """Every route of an organisation, as (operation, method, address)."""
-    for path, methods in api.contract()["paths"].items():
-        if "{organisation_id}" in path:
-            for method, operation in methods.items():
-                url = path.format(
-                    organisation_id=organisation, user_id=user, invitation_id=invitation
-                )
-                yield operation["operationId"], method.upper(), url
-
-
-def test_only_owners_manage_the_organisation(api: Api, mira: str, base: str) -> None:
-    people = {
-        role: join(api, mira, base, f"{role}@example.com", role) for role in ("operator", "viewer")
+def things(api: Api, owner: str, base: str, member: str) -> dict[str, str]:
+    """One of everything an organisation can have, by its name in the addresses."""
+    api.post(f"{base}/invitations", 202, owner, email="lena@example.com", role="viewer")
+    [pending] = api.call("GET", f"{base}/invitations", token=owner)[1]
+    site = api.post(f"{base}/sites", 201, owner, name="Harbour", address="")["id"]
+    station = api.post(f"{base}/sites/{site}/stations", 201, owner, name="One", identity="CW-1")
+    return {
+        "user_id": members(api, owner, base)[member]["user_id"],
+        "invitation_id": pending["id"],
+        "site_id": site,
+        "station_id": station["id"],
     }
-    api.post(f"{base}/invitations", 202, mira, email=JONAS, role="viewer")
-    [pending] = api.call("GET", f"{base}/invitations", token=mira)[1]
+
+
+def routes(api: Api, organisation: str, ids: dict[str, str]) -> list[tuple[str, str, str]]:
+    """Every route of an organisation, as (operation, method, address). Deleting comes last."""
+    found = [
+        (operation["operationId"], method.upper(), path.format(organisation_id=organisation, **ids))
+        for path, methods in api.contract()["paths"].items()
+        if "{organisation_id}" in path
+        for method, operation in methods.items()
+    ]
+    return sorted(found, key=lambda route: route[1] == "DELETE")
+
+
+def test_everyone_can_do_what_their_role_allows(api: Api, mira: str, base: str) -> None:
+    people = {
+        role: join(api, mira, base, f"{role}@example.com", role) for role in ("viewer", "operator")
+    }
+    ids = things(api, mira, base, MIRA)
     before = members(api, mira, base)
-    for token in people.values():
-        for name, method, url in routes(
-            api, base.split("/")[-1], before[MIRA]["user_id"], pending["id"]
-        ):
-            assert name in MEMBERS_MAY | OWNERS_MAY, f"say who may use {name}"
-            want = 200 if name in MEMBERS_MAY else 403
-            assert api.call(method, url, BODIES.get(name), token)[0] == want, name
+    for role, token in people.items():
+        for name, method, url in routes(api, base.split("/")[-1], ids):
+            assert name in MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY, f"say who may use {name}"
+            status = api.call(method, url, BODIES.get(name), token)[0]
+            if name in MEMBERS_MAY:
+                assert status == 200, name
+            elif name in OPERATORS_MAY and role == "operator":
+                assert status in {200, 201, 204, 409}, name
+            else:
+                assert status == 403, name
     assert members(api, mira, base) == before
 
 
 def test_outsiders_reach_nothing_of_an_organisation(api: Api, mira: str, base: str) -> None:
     join(api, mira, base, JONAS, "operator")
-    api.post(f"{base}/invitations", 202, mira, email="lena@example.com", role="viewer")
-    [pending] = api.call("GET", f"{base}/invitations", token=mira)[1]
-    theirs = members(api, mira, base)[JONAS]["user_id"]
+    ids = things(api, mira, base, JONAS)
     outsider = api.account("outsider@example.com")
     own = api.organisation(outsider, "Outsider")
 
     checked = 0
-    for name, method, url in routes(api, base.split("/")[-1], theirs, pending["id"]):
+    for name, method, url in routes(api, base.split("/")[-1], ids):
         assert api.call(method, url, BODIES.get(name), outsider)[0] == 404, name
         checked += 1
-    assert checked >= len(MEMBERS_MAY | OWNERS_MAY)
-    # Their own organisation in the address, with a member and an invitation of the other one.
-    for name, method, url in routes(api, own, theirs, pending["id"]):
-        if theirs in url or pending["id"] in url:
+    assert checked >= len(MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY)
+    # Their own organisation in the address, with something of the other one.
+    for name, method, url in routes(api, own, ids):
+        if any(thing in url for thing in ids.values()):
             assert api.call(method, url, BODIES.get(name), outsider)[0] == 404, name
     unknown = api.call("GET", f"/organisations/{uuid4()}", token=outsider)
     assert unknown == api.call("GET", base, token=outsider)

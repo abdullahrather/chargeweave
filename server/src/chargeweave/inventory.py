@@ -1,0 +1,281 @@
+"""Sites and the charging stations at them."""
+
+import secrets
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field, StringConstraints
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from chargeweave.accounts import Line
+from chargeweave.models import Site, Station
+from chargeweave.organisations import Name
+from chargeweave.problems import Problem, not_found, problems
+from chargeweave.security import hash_token
+from chargeweave.tenancy import InOrganisation
+
+# Part of the address the charger connects to, and its user name there: what OCPP 2.0.1 allows,
+# without the characters that mean something in addresses or in Basic authentication.
+Identity = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=48, pattern=r"^[A-Za-z0-9._-]*$"
+    ),
+]
+
+
+class SiteIn(BaseModel):
+    name: Name
+    address: Line
+
+
+class SiteOut(BaseModel):
+    id: UUID
+    name: str
+    address: str
+
+
+class SiteWithCount(SiteOut):
+    stations: int = Field(description="How many stations are there.")
+
+
+class StationName(BaseModel):
+    name: Name
+
+
+class StationIn(StationName):
+    identity: Identity = Field(description="What the charger calls itself when it connects.")
+
+
+class StationOut(BaseModel):
+    id: UUID
+    site_id: UUID
+    name: str
+    identity: str
+
+
+class StationPassword(BaseModel):
+    password: str = Field(description="For the charger's settings. It can't be shown again.")
+
+
+class NewStation(StationOut, StationPassword):
+    pass
+
+
+router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Sites and stations"])
+
+
+@router.get(
+    "/sites",
+    operation_id="listSites",
+    summary="All sites",
+    responses=problems(401, 404, 422),
+)
+async def list_sites(tenant: InOrganisation) -> list[SiteWithCount]:
+    async with tenant.as_member() as (db, _):
+        rows = await db.execute(
+            select(Site.id, Site.name, Site.address, func.count(Station.id).label("stations"))
+            .outerjoin(Station, Station.site_id == Site.id)
+            .where(Site.organisation_id == tenant.id)
+            .group_by(Site.id)
+            .order_by(Site.name, Site.id)
+        )
+        return [SiteWithCount.model_validate(row, from_attributes=True) for row in rows]
+
+
+@router.post(
+    "/sites",
+    status_code=201,
+    operation_id="createSite",
+    summary="Add a site (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
+    async with tenant.as_operator() as db:
+        site = Site(organisation_id=tenant.id, name=body.name, address=body.address)
+        db.add(site)
+        tenant.record(db, "site.created", name=body.name)
+        await db.flush()
+        return SiteOut.model_validate(site, from_attributes=True)
+
+
+@router.get(
+    "/sites/{site_id}",
+    operation_id="getSite",
+    summary="One site",
+    responses=problems(401, 404, 422),
+)
+async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
+    async with tenant.as_member() as (db, _):
+        site = await _site(db, tenant.id, site_id)
+        return SiteOut.model_validate(site, from_attributes=True)
+
+
+@router.patch(
+    "/sites/{site_id}",
+    operation_id="changeSite",
+    summary="Change a site's name and address (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def change_site(tenant: InOrganisation, site_id: UUID, body: SiteIn) -> SiteOut:
+    async with tenant.as_operator() as db:
+        site = await _site(db, tenant.id, site_id)
+        site.name, site.address = body.name, body.address
+        if db.is_modified(site):
+            tenant.record(db, "site.changed", name=body.name)
+        return SiteOut.model_validate(site, from_attributes=True)
+
+
+@router.delete(
+    "/sites/{site_id}",
+    status_code=204,
+    operation_id="deleteSite",
+    summary="Delete a site without stations (owners and operators)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def delete_site(tenant: InOrganisation, site_id: UUID) -> None:
+    async with tenant.as_operator() as db:
+        site = await _site(db, tenant.id, site_id)
+        tenant.record(db, "site.deleted", name=site.name)
+        await db.delete(site)
+        try:
+            await db.flush()
+        except IntegrityError as error:
+            raise Problem(409, "site_not_empty", "Remove the site's stations first.") from error
+
+
+@router.get(
+    "/stations",
+    operation_id="listStations",
+    summary="All charging stations, or those at one site",
+    responses=problems(401, 404, 422),
+)
+async def list_stations(tenant: InOrganisation, site_id: UUID | None = None) -> list[StationOut]:
+    query = (
+        select(Station)
+        .where(Station.organisation_id == tenant.id)
+        .order_by(Station.name, Station.id)
+    )
+    if site_id:
+        query = query.where(Station.site_id == site_id)
+    async with tenant.as_member() as (db, _):
+        rows = await db.scalars(query)
+        return [StationOut.model_validate(row, from_attributes=True) for row in rows]
+
+
+@router.post(
+    "/sites/{site_id}/stations",
+    status_code=201,
+    operation_id="createStation",
+    summary="Add a charging station (owners and operators)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn) -> NewStation:
+    password, password_hash = _new_password()
+    async with tenant.as_operator() as db:
+        await _site(db, tenant.id, site_id)
+        station = Station(
+            organisation_id=tenant.id,
+            site_id=site_id,
+            name=body.name,
+            identity=body.identity,
+            password_hash=password_hash,
+        )
+        db.add(station)
+        tenant.record(db, "station.created", name=body.name)
+        try:
+            await db.flush()
+        except IntegrityError as error:
+            raise Problem(
+                409, "identity_taken", "Another station of the organisation has this identity."
+            ) from error
+        return NewStation(
+            id=station.id,
+            site_id=site_id,
+            name=station.name,
+            identity=station.identity,
+            password=password,
+        )
+
+
+@router.get(
+    "/stations/{station_id}",
+    operation_id="getStation",
+    summary="One charging station",
+    responses=problems(401, 404, 422),
+)
+async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
+    async with tenant.as_member() as (db, _):
+        station = await _station(db, tenant.id, station_id)
+        return StationOut.model_validate(station, from_attributes=True)
+
+
+@router.patch(
+    "/stations/{station_id}",
+    operation_id="renameStation",
+    summary="Rename a charging station (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def rename_station(tenant: InOrganisation, station_id: UUID, body: StationName) -> StationOut:
+    async with tenant.as_operator() as db:
+        station = await _station(db, tenant.id, station_id)
+        if station.name != body.name:
+            tenant.record(db, "station.renamed", before=station.name, after=body.name)
+            station.name = body.name
+        return StationOut.model_validate(station, from_attributes=True)
+
+
+@router.post(
+    "/stations/{station_id}/password",
+    operation_id="replaceStationPassword",
+    summary="Give a charging station a new password (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def replace_station_password(tenant: InOrganisation, station_id: UUID) -> StationPassword:
+    password, password_hash = _new_password()
+    async with tenant.as_operator() as db:
+        station = await _station(db, tenant.id, station_id)
+        station.password_hash = password_hash
+        tenant.record(db, "station.password_replaced", name=station.name)
+    return StationPassword(password=password)
+
+
+@router.delete(
+    "/stations/{station_id}",
+    status_code=204,
+    operation_id="deleteStation",
+    summary="Remove a charging station (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def delete_station(tenant: InOrganisation, station_id: UUID) -> None:
+    async with tenant.as_operator() as db:
+        station = await _station(db, tenant.id, station_id)
+        tenant.record(db, "station.deleted", name=station.name)
+        await db.delete(station)
+
+
+def _new_password() -> tuple[str, bytes]:
+    # OCPP allows 40 characters at most. It is random, so a fast hash is enough.
+    password = secrets.token_urlsafe(24)
+    return password, hash_token(password)
+
+
+async def _site(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> Site:
+    site = await db.scalar(
+        select(Site).where(Site.organisation_id == organisation_id, Site.id == site_id)
+    )
+    if site is None:
+        raise not_found()
+    return site
+
+
+async def _station(db: AsyncSession, organisation_id: UUID, station_id: UUID) -> Station:
+    station = await db.scalar(
+        select(Station).where(Station.organisation_id == organisation_id, Station.id == station_id)
+    )
+    if station is None:
+        raise not_found()
+    return station
