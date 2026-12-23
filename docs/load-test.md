@@ -25,9 +25,9 @@ After that, for three minutes, with every station sending a heartbeat each 30 se
 - **It ran for minutes, not days.**
 - **The limit wasn't looked for.** Several gateways side by side aren't supported yet.
 
-## Compared with 0.2.0
+## Compared with the first test
 
-In 0.2.0, 95 % of the readings were answered within 57 to 64 ms. Since then, the gateway keeps every reading, puts late and repeated reports in their place, checks cards and gives stations the list of them. That makes the slower answers slower, while the usual one takes as long as before.
+In the first test, on an earlier version the same day, 95 % of the readings were answered within 57 to 64 ms. Since then, the gateway keeps every reading, puts late and repeated reports in their place, checks cards and gives stations the list of them. That makes the slower answers slower, while the usual one takes as long as before.
 
 ## Do it yourself
 
