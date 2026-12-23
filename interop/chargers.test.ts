@@ -17,6 +17,11 @@ type Station = {
 type Session = { id: string; ended_at: string | null; energy_wh: number | null; evse: number; doubt: string | null };
 type Command = { id: string; status: string };
 
+// EVerest is the software of a real charger, with everything electrical simulated: the power
+// electronics, the meter, the cable and the car.
+const EVEREST = "ghcr.io/everest/everest-demo/manager:2025.10.0-single-phase";
+const BROKER = "eclipse-mosquitto:2.0.22";
+
 let token: string;
 let base: string;
 let site: string;
@@ -25,6 +30,8 @@ const containers: string[] = [];
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8" });
 
 before(async () => {
+  // Before the first request: the download takes minutes, and the API doesn't keep a connection that long.
+  if (process.env.EVEREST) for (const image of [BROKER, EVEREST]) docker("pull", "--quiet", image);
   token = await newPerson("Mira Kowalski", newAddress("mira"));
   const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Interoperability" }, token);
   base = `/organisations/${id}`;
@@ -125,10 +132,6 @@ for (const [version, entry] of [
     }));
 }
 
-// EVerest is the software of a real charger, with everything electrical simulated: the power
-// electronics, the meter, the cable and the car.
-const EVEREST = "ghcr.io/everest/everest-demo/manager:2025.10.0-single-phase";
-
 for (const [version, vendor] of [
   ["1.6", "Pionix"],
   ["2.0.1", "EVerestVendor"],
@@ -141,7 +144,7 @@ for (const [version, vendor] of [
         // Its parts talk through a message broker, which it looks for in its own network.
         const broker = `${name}-broker`;
         containers.unshift(broker);
-        docker("run", "--detach", "--name", broker, "--network", "chargeweave_default", "eclipse-mosquitto:2.0.22");
+        docker("run", "--detach", "--name", broker, "--network", "chargeweave_default", BROKER);
         docker(
           ...["run", "--detach", "--name", name, "--network", `container:${broker}`],
           ...["--env", "MQTT_SERVER_ADDRESS=localhost", "--entrypoint", "bash"],
