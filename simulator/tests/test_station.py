@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 import pytest
 
 from chargeweave_simulator import station as module
-from chargeweave_simulator.car import Car
+from chargeweave_simulator.car import Car, Model
 from chargeweave_simulator.station import Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
 from chargeweave_simulator.v201 import Talk201
@@ -13,17 +13,20 @@ from tests.server import ANSWERS, Server, running
 
 
 def car(soc: float = 50) -> Car:
-    return Car(battery_wh=50_000, soc=soc, max_w=11_000)
+    return Car(Model("Plain", 50_000, 11_000, ((0, 50_000), (100, 50_000))), soc=soc)
 
 
 def play(
-    version: type[Talk], scenario: Callable[[Server, Station], Awaitable[None]], speed: float = 1
+    version: type[Talk],
+    scenario: Callable[[Server, Station], Awaitable[None]],
+    settings: Settings | None = None,
 ) -> None:
     """Runs the scenario with a connected station."""
+    settings = settings or Settings(meter_seconds=0.02)
 
     async def everything() -> None:
         async with running(version.subprotocol) as server:
-            station = Station("CW-1", Settings(meter_seconds=0.02, speed=speed), version)
+            station = Station("CW-1", settings, version)
             task = asyncio.create_task(station.run(server.address, "secret"))
             try:
                 await server.heard("BootNotification")
@@ -62,10 +65,11 @@ def test_a_session_in_1_6() -> None:
         station.unplug(2)
         stop = await server.heard("StopTransaction")
         assert (stop["transactionId"], stop["reason"]) == (7, "EVDisconnected")
-        assert stop["meterStop"] == 15_000
+        # 30 % of the battery, and what is lost on the way.
+        assert stop["meterStop"] == round(15_000 / 0.92 / 0.96)
         await server.heard("StatusNotification", lambda status: status["status"] == "Available")
 
-    play(Talk16, scenario, speed=100_000)
+    play(Talk16, scenario, Settings(meter_seconds=0.02, speed=100_000))
 
 
 def test_a_session_in_2_0_1() -> None:
@@ -248,3 +252,19 @@ def test_a_station_that_isnt_wanted_yet_asks_again() -> None:
                 await task
 
     asyncio.run(everything())
+
+
+def test_a_fast_charger_gives_more_than_the_cars_own_charger_takes() -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        station.plug_in(1, car())
+        station.start(1, "04A1")
+        measured = await server.heard("MeterValues")
+        samples = measured["meterValue"][0]["sampledValue"]
+        [power] = [s["value"] for s in samples if s["measurand"] == "Power.Active.Import"]
+        assert float(power) == 50_000
+        await server.heard("StatusNotification", lambda status: status["status"] == "SuspendedEV")
+        station.unplug(1)
+        # Nothing is lost in the car's own charger.
+        assert (await server.heard("StopTransaction"))["meterStop"] == round(15_000 / 0.96)
+
+    play(Talk16, scenario, Settings(meter_seconds=0.02, speed=10_000, power_w=150_000))

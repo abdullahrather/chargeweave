@@ -35,6 +35,8 @@ async def check(
     stations = []
     for number, one in enumerate(added):
         settings = Settings(
+            # Every third is a fast charger.
+            power_w=150_000 if number % 3 == 2 else 22_000,
             speed=600,
             meter_seconds=0.5,
             cars=True,
