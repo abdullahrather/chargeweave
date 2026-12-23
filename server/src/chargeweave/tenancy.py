@@ -1,0 +1,133 @@
+"""Keeps organisations apart.
+
+Every transaction says who is asking and for which organisation. PostgreSQL's row-level security
+then shows and accepts only rows of that organisation, so a query that forgets to filter returns
+nothing of the others.
+"""
+
+import asyncio
+import contextlib
+import logging
+from collections.abc import AsyncIterator
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import Depends
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
+
+from chargeweave.accounts import Me, RequireSignIn
+from chargeweave.database import Database, Sessions
+from chargeweave.models import AuditEntry, Membership
+from chargeweave.problems import Problem, not_found
+
+log = logging.getLogger(__name__)
+
+type Role = Literal["owner", "operator", "viewer"]
+type Action = Literal[
+    "organisation.created",
+    "organisation.renamed",
+    "member.invited",
+    "member.joined",
+    "member.role_changed",
+    "member.removed",
+    "member.left",
+    "invitation.revoked",
+]
+
+
+async def _set(db: AsyncSession, name: str, value: str) -> None:
+    # Until the end of the transaction, so it can't leak to the next user of the connection.
+    await db.execute(select(func.set_config(f"chargeweave.{name}", value, True)))
+
+
+async def ask_as(db: AsyncSession, user_id: UUID) -> None:
+    await _set(db, "user_id", str(user_id))
+
+
+async def enter(db: AsyncSession, organisation_id: UUID) -> None:
+    """Makes the rows of the organisation visible. Check first that the person may see them."""
+    await _set(db, "organisation_id", str(organisation_id))
+
+
+async def show_invitation(db: AsyncSession, token_hash: bytes) -> None:
+    await _set(db, "invitation", token_hash.hex())
+
+
+class Tenant:
+    """The organisation in the address of a request, and who is asking."""
+
+    def __init__(self, organisation_id: UUID, user: Me, sessions: Sessions) -> None:
+        self.id = organisation_id
+        self.user = user
+        self._sessions = sessions
+
+    @contextlib.asynccontextmanager
+    async def as_member(self, *, alone: bool = False) -> AsyncIterator[tuple[AsyncSession, str]]:
+        """A transaction in the organisation, and the person's role. 404 for everyone else.
+
+        With `alone`, one at a time per organisation: two owners who remove each other or leave at
+        once must not leave it without one.
+        """
+        async with self._sessions.begin() as db:
+            if alone:
+                key = func.hashtextextended(str(self.id), 0)
+                await db.execute(select(func.pg_advisory_xact_lock(key)))
+            yield db, await self._enter(db)
+
+    @contextlib.asynccontextmanager
+    async def as_owner(self) -> AsyncIterator[AsyncSession]:
+        """The same for owners only, one at a time per organisation."""
+        async with self.as_member(alone=True) as (db, role):
+            if role != "owner":
+                raise Problem(403, "forbidden", "Only owners can do this.")
+            yield db
+
+    async def _enter(self, db: AsyncSession) -> str:
+        await ask_as(db, self.user.id)
+        role = await db.scalar(
+            select(Membership.role).where(
+                Membership.organisation_id == self.id, Membership.user_id == self.user.id
+            )
+        )
+        if role is None:
+            raise not_found()
+        await enter(db, self.id)
+        return role
+
+    def record(self, db: AsyncSession, action: Action, **details: str) -> None:
+        record(db, self.id, self.user.id, action, **details)
+
+
+def _tenant(organisation_id: UUID, current: RequireSignIn, sessions: Database) -> Tenant:
+    return Tenant(organisation_id, current.user, sessions)
+
+
+InOrganisation = Annotated[Tenant, Depends(_tenant)]
+
+
+def record(
+    db: AsyncSession, organisation_id: UUID, actor_id: UUID, action: Action, **details: str
+) -> None:
+    """Adds to the audit log, in the same transaction as the change itself."""
+    db.add(
+        AuditEntry(
+            organisation_id=organisation_id, actor_id=actor_id, action=action, details=details
+        )
+    )
+
+
+async def check_isolation(engine: AsyncEngine) -> None:
+    """Refuses to start with a database role that row-level security doesn't apply to."""
+    try:
+        async with asyncio.timeout(2), engine.connect() as connection:
+            active = await connection.scalar(text("SELECT row_security_active('memberships')"))
+    except (OperationalError, TimeoutError) as error:
+        log.error("database unreachable at the start: %r", error)
+        return
+    if not active:
+        raise RuntimeError(
+            "DATABASE_URL connects as a role that can bypass row-level security. "
+            "Use chargeweave_app."
+        )

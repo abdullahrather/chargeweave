@@ -5,7 +5,7 @@ import logging
 from collections.abc import Coroutine
 from typing import Any
 
-from sqlalchemy import delete, func
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from chargeweave.database import Sessions
@@ -38,11 +38,12 @@ class Background:
 
 
 async def clean_up(sessions: Sessions) -> None:
-    """Deletes expired sessions, links and rate limit counts."""
+    """Deletes expired sessions, links, invitations and rate limit counts."""
     async with sessions.begin() as db:
         await db.execute(delete(Session).where(Session.expires_at <= func.now()))
         await db.execute(delete(EmailToken).where(EmailToken.expires_at <= func.now()))
         await db.execute(delete(RateLimit).where(RateLimit.window_ends_at <= func.now()))
+        await db.execute(select(func.delete_expired_invitations()))
 
 
 async def clean_up_hourly(sessions: Sessions) -> None:

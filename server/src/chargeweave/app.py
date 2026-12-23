@@ -8,12 +8,13 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
-from chargeweave import accounts, health
+from chargeweave import accounts, health, organisations
 from chargeweave.background import Background, clean_up_hourly
 from chargeweave.config import Settings
 from chargeweave.database import connect
 from chargeweave.mail import Mailer, SmtpMailer
 from chargeweave.problems import Problem, answer_invalid, answer_problem
+from chargeweave.tenancy import check_isolation
 
 
 def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -> FastAPI:
@@ -24,13 +25,16 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        cleaning = asyncio.create_task(clean_up_hourly(sessions))
-        yield
-        cleaning.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await cleaning
-        await background.finish()
-        await engine.dispose()
+        try:
+            await check_isolation(engine)
+            cleaning = asyncio.create_task(clean_up_hourly(sessions))
+            yield
+            cleaning.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await cleaning
+            await background.finish()
+        finally:
+            await engine.dispose()
 
     app = FastAPI(
         title="Chargeweave API",
@@ -49,4 +53,5 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.add_exception_handler(RequestValidationError, answer_invalid)
     app.include_router(health.router)
     app.include_router(accounts.router)
+    app.include_router(organisations.router)
     return app

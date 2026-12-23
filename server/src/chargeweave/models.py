@@ -3,7 +3,18 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, Text, func, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    LargeBinary,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -70,3 +81,73 @@ class RateLimit(Base):
     key_hash: Mapped[bytes] = mapped_column(primary_key=True)
     tries: Mapped[int]
     window_ends_at: Mapped[datetime]
+
+
+# The tables from here on belong to an organisation. Row-level security in the database shows the
+# server only the rows of the organisation that tenancy.py entered.
+
+ROLES = "role IN ('owner', 'operator', 'viewer')"
+
+
+class Organisation(Base):
+    __tablename__ = "organisations"
+
+    # Made by the server, which has to enter the organisation before it can save it.
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Membership(Base):
+    __tablename__ = "memberships"
+    __table_args__ = (
+        CheckConstraint(ROLES, name="memberships_role_check"),
+        Index("memberships_user_id_idx", "user_id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    role: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Invitation(Base):
+    """An emailed link to join an organisation. Only a hash of its token is stored."""
+
+    __tablename__ = "invitations"
+    __table_args__ = (
+        CheckConstraint(ROLES, name="invitations_role_check"),
+        UniqueConstraint("organisation_id", "email"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    email: Mapped[str]
+    role: Mapped[str]
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    expires_at: Mapped[datetime]
+
+
+class AuditEntry(Base):
+    """Who did what. The server can add entries but not change or delete them."""
+
+    __tablename__ = "audit_log"
+    __table_args__ = (
+        Index("audit_log_organisation_id_id_idx", "organisation_id", "id"),
+        Index("audit_log_actor_id_idx", "actor_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    actor_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str]
+    details: Mapped[dict[str, str]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

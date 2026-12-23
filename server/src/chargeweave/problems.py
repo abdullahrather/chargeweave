@@ -22,6 +22,10 @@ class Problem(Exception):
         self.body = ProblemBody(code=code, message=message)
 
 
+def not_found() -> Problem:
+    return Problem(404, "not_found", "Not found.")
+
+
 def too_many_tries() -> Problem:
     return Problem(429, "rate_limited", "Too many tries. Try again later.")
 
@@ -29,7 +33,9 @@ def too_many_tries() -> Problem:
 _DESCRIPTIONS = {
     400: "The link is unknown, used or expired.",
     401: "Not signed in, or the sign-in details are wrong.",
-    403: "Not allowed yet.",
+    403: "Not allowed.",
+    404: "It does not exist, or not for the person asking.",
+    409: "It conflicts with how things are now.",
     422: "Some fields are missing or not valid.",
     429: "Too many tries.",
 }
