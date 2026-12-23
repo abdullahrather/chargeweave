@@ -70,6 +70,8 @@ class Car:
         while seconds > 0 and not self.is_done:
             step = min(seconds, STEP)
             power = self.power(offered_w, dc=dc)
+            if power <= 0:
+                break
             reaches_battery = power if dc else power * CONVERTED
             missing = self.model.battery_wh * (self.wanted_soc - self.soc) / 100
             # It stops in the middle of a step when it has enough.

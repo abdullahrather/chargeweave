@@ -39,6 +39,12 @@ def test_it_stops_when_it_has_enough(model: Model, seconds: float) -> None:
     assert car.charge(60, 300_000, dc=True) == 0
 
 
+def test_a_station_without_power_gives_nothing() -> None:
+    car = Car(PLAIN, soc=50)
+    assert car.charge(60, 0, dc=False) == 0
+    assert car.soc == 50
+
+
 def minutes(car: Car, offered_w: float = 300_000) -> int:
     for minute in range(10_000):
         if car.is_done:
