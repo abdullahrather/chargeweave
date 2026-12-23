@@ -39,7 +39,7 @@ class Server:
         self.answers["Authorize"] = [{info: {"status": "Accepted"}}]
         self.connection: ServerConnection | None = None
         self._news = asyncio.Condition()
-        self._told: dict[str, asyncio.Future[dict[str, Any]]] = {}
+        self._told: dict[str, asyncio.Future[Any]] = {}
 
     async def _talk(self, connection: ServerConnection) -> None:
         assert connection.request
@@ -48,7 +48,7 @@ class Server:
         self.connection = connection
         async for text in connection:
             kind, unique_id, *rest = json.loads(text)
-            if kind == 3:
+            if kind != 2:  # an answer, or the code of an error
                 self._told[unique_id].set_result(rest[0])
                 continue
             action, payload = rest
@@ -68,7 +68,7 @@ class Server:
                 self.messages.append((action, payload))
                 self._news.notify_all()
 
-    async def tell(self, action: str, **payload: Any) -> dict[str, Any]:
+    async def tell(self, action: str, **payload: Any) -> Any:
         assert self.connection
         unique_id = f"server-{len(self._told)}"
         self._told[unique_id] = asyncio.get_running_loop().create_future()

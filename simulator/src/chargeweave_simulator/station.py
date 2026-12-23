@@ -17,18 +17,20 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from ocpp.charge_point import ChargePoint
-from ocpp.exceptions import OCPPError
+from ocpp.exceptions import NotSupportedError, OCPPError
 from websockets import ConnectionClosed, InvalidHandshake
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.typing import Subprotocol
 
-from chargeweave_simulator.car import Car, any_car
+from chargeweave_simulator.car import LEAST_AMPS, VOLTS, Car, any_car
 from chargeweave_simulator.clock import Clock
 
 log = logging.getLogger(__name__)
 
 # Seconds before connecting again. It doubles each time, up to a minute.
 FIRST_WAIT = 1.0
+# What a fast charger makes of what it takes from the grid.
+FROM_GRID = 0.95
 # How often a station that has been running for a while has read its meter before we came.
 READ_EVERY = timedelta(minutes=15)
 
@@ -37,6 +39,7 @@ type Status = Literal[
     "preparing",
     "charging",
     "suspended_by_car",
+    "suspended_by_station",
     "finishing",
     "unavailable",
     "faulted",
@@ -72,10 +75,37 @@ class Settings:
     heartbeat_seconds: float | None = None
     # Told how long each answer took.
     answered: Callable[[str, float], None] | None = None
+    # The unit it takes limits in. None if it can't keep any.
+    limits_in: Literal["A", "W"] | None = "A"
 
     @property
     def dc(self) -> bool:
         return self.power_w > 43_000
+
+    @property
+    def phases(self) -> int:
+        return 1 if self.power_w <= 7_400 else 3
+
+    @property
+    def amps(self) -> float:
+        """The most that a charging point takes from each phase of the grid."""
+        return self.power_w / (FROM_GRID if self.dc else 1) / self.phases / VOLTS
+
+    def offer(self, car: Car, amps: float | None = None) -> float:
+        """The power in watts for the car when it may take so many amps from each phase."""
+        amps = self.amps if amps is None else min(amps, self.amps)
+        if self.dc:
+            return amps * self.phases * VOLTS * FROM_GRID
+        if amps < LEAST_AMPS:
+            return 0
+        return amps * min(self.phases, car.model.phases) * VOLTS
+
+    def taken(self, car: Car, power_w: float) -> tuple[float, ...]:
+        """The amps that this power takes from each phase."""
+        if self.dc:
+            return (power_w / FROM_GRID / self.phases / VOLTS,) * self.phases
+        used = min(self.phases, car.model.phases)
+        return (power_w / used / VOLTS,) * used + (0.0,) * (self.phases - used)
 
 
 @dataclass
@@ -94,6 +124,15 @@ class Span:
 
     begins: datetime
     ends: datetime
+
+
+@dataclass(frozen=True)
+class Limit:
+    """What the server lets a charging point take from each phase, and until when."""
+
+    number: int
+    amps: float
+    until: datetime | None
 
 
 @dataclass
@@ -122,6 +161,12 @@ class Point:
     car: Car | None = None
     session: Session | None = None
     has_charged: bool = False  # the car that is here
+    # A limit leaves too little for the car.
+    held_back: bool = False
+    # By their level. The highest one counts, until it runs out.
+    limits: dict[int, Limit] = field(default_factory=dict)
+    # By time.monotonic(), up to when its car has been charged.
+    charged_until: float = 0
 
     @property
     def car_is_done(self) -> bool:
@@ -134,7 +179,9 @@ class Point:
     @property
     def status(self) -> Status:
         if self.session and self.car:
-            return "suspended_by_car" if self.car.is_done else "charging"
+            if self.car.is_done:
+                return "suspended_by_car"
+            return "suspended_by_station" if self.held_back else "charging"
         if self.faulted:
             return "faulted"
         if not self.available:
@@ -151,6 +198,8 @@ class Reading:
     at: datetime
     energy_wh: int
     power_w: int
+    # What it takes from each phase of the grid.
+    amps: tuple[float, ...]
     soc: float | None
     status: Status
     # The how manieth message about its session this is for.
@@ -173,6 +222,27 @@ class Talk(ChargePoint, ABC):
         if self.station.settings.answered:
             self.station.settings.answered(type(request).__name__, time.perf_counter() - started)
         return answer
+
+    def take_limit(
+        self, evse: int, number: int, profile: dict[str, Any], schedule: dict[str, Any]
+    ) -> bool:
+        """Takes a charging profile, which looks almost the same in both versions. Only limits that
+        stay the same until they run out, for any car."""
+        settings = self.station.settings
+        if settings.limits_in is None:
+            raise NotSupportedError
+        periods = schedule["charging_schedule_period"]
+        if (
+            profile["charging_profile_purpose"] != "TxDefaultProfile"
+            or schedule["charging_rate_unit"] != settings.limits_in
+            or len(periods) != 1
+        ):
+            return False
+        most = float(periods[0]["limit"])
+        amps = most if settings.limits_in == "A" else most / settings.phases / VOLTS
+        until = profile.get("valid_to")
+        limit = Limit(number, amps, until and datetime.fromisoformat(until))
+        return self.station.set_limit(evse, profile["stack_level"], limit)
 
     @abstractmethod
     async def boot(self) -> tuple[bool, int]:
@@ -409,6 +479,8 @@ class Station:
     ) -> None:
         point = self._point(evse)
         session = point.session = Session(point, card, remote_start_id=remote_start_id)
+        point.charged_until = time.monotonic()
+        self._set_power(point)
         if self.settings.record:
             self.sessions.append(session)
         reading = self._read(point, session, ago)
@@ -463,7 +535,7 @@ class Station:
             return
         point.session = None
         point.has_charged = True
-        point.power_w = 0
+        self._set_power(point)
         session.stop_reason = reason
         reading = self._read(point, session)
         log.info("%s: charging point %d stops charging: %s", self.identity, evse, reason)
@@ -530,38 +602,101 @@ class Station:
             self.unplug(point.evse)
 
     async def _charge_cars(self) -> None:
-        last = time.monotonic()
         while True:
             await asyncio.sleep(self.settings.meter_seconds)
-            now = time.monotonic()
             for point in self.points:
-                if point.session and point.car:
-                    self._charge(point, point.session, now - last)
-            last = now
+                self._charge_until_now(point)
+
+    def _charge_until_now(self, point: Point) -> None:
+        now = time.monotonic()
+        if point.session and point.car:
+            self._charge(point, point.session, now - point.charged_until)
+        point.charged_until = now
 
     def _charge(
         self, point: Point, session: Session, seconds: float, ago: timedelta = timedelta()
     ) -> None:
         assert point.car  # noqa: S101
         before = point.status
-        offered, dc = self.settings.power_w, self.settings.dc
         energy = point.car.charge(
-            seconds * self.settings.speed, offered, dc=dc, outside_c=self.settings.outside_c
+            seconds * self.settings.speed,
+            self.settings.offer(point.car, self._limit(point)),
+            dc=self.settings.dc,
+            outside_c=self.settings.outside_c,
         )
         point.meter_wh += energy
-        point.power_w = point.car.power(offered, dc=dc)
-        if energy == 0 and before == point.status:
-            return
+        self._set_power(point)
+        if energy > 0 or before != point.status:
+            self._tell_reading(point, session, before, ago)
+
+    def _tell_reading(
+        self, point: Point, session: Session, before: Status, ago: timedelta = timedelta()
+    ) -> None:
         reading = self._read(point, session, ago)
         self._tell(lambda talk: talk.measured(session, reading))
         if before != point.status:
             self._tell_status(point)
+
+    def _set_power(self, point: Point) -> None:
+        """What the car takes from now on."""
+        point.held_back, point.power_w = False, 0
+        if point.session and point.car:
+            offered = self.settings.offer(point.car, self._limit(point))
+            point.held_back = offered == 0
+            point.power_w = point.car.power(offered, dc=self.settings.dc)
+
+    def amps(self, point: Point) -> tuple[float, ...]:
+        """What the charging point takes from each phase at this moment."""
+        if not point.session or not point.car:
+            return (0.0,) * self.settings.phases
+        offered = self.settings.offer(point.car, self._limit(point))
+        return self.settings.taken(point.car, point.car.power(offered, dc=self.settings.dc))
+
+    # Limits
+
+    def _limit(self, point: Point) -> float | None:
+        """The most it may take from each phase. None if nobody set a limit."""
+        now = self.clock.now()
+        good = [
+            level for level, one in point.limits.items() if one.until is None or one.until > now
+        ]
+        return point.limits[max(good)].amps if good else None
+
+    def set_limit(self, evse: int, level: int, limit: Limit) -> bool:
+        if not 1 <= evse <= len(self.points):
+            return False
+        point = self._point(evse)
+        self._change_limits(point, point.limits | {level: limit})
+        return True
+
+    def forget_limit(self, number: int) -> bool:
+        for point in self.points:
+            left = {level: one for level, one in point.limits.items() if one.number != number}
+            if left != point.limits:
+                self._change_limits(point, left)
+                return True
+        return False
+
+    def _change_limits(self, point: Point, limits: dict[int, Limit]) -> None:
+        before, amps = point.limits, self._limit(point)
+        point.limits = limits
+        if self._limit(point) == amps:
+            return
+        # Until now the old ones counted.
+        point.limits = before
+        self._charge_until_now(point)
+        point.limits = limits
+        status = point.status
+        self._set_power(point)
+        if point.session:
+            self._tell_reading(point, point.session, status)
 
     def _read(self, point: Point, session: Session, ago: timedelta = timedelta()) -> Reading:
         reading = Reading(
             self.clock.now() - ago,
             round(point.meter_wh),
             round(point.power_w),
+            tuple(round(amps, 1) for amps in self.amps(point)),
             round(point.car.soc, 1) if point.car else None,
             point.status,
             session.messages,

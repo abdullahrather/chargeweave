@@ -17,6 +17,10 @@ STORED = 0.96
 CONVERTED = 0.92
 # A battery weighs about 6 kg for each kWh, and takes 1,000 J to warm a kilogram by a degree.
 JOULES_PER_DEGREE_AND_WH = 6.0
+# Between a phase and neutral.
+VOLTS = 230
+# A car's own charger takes at least this much from each phase, or nothing.
+LEAST_AMPS = 6
 # How fast the battery gets as cold or warm as the air: two thirds of the way in this time.
 SECONDS_TO_COOL = 8 * 3600
 # What it takes by its temperature, as a share of what it could.
@@ -33,6 +37,11 @@ class Model:
     ac_w: float
     # What the battery takes by how full it is, in percent.
     curve: Line
+
+    @property
+    def phases(self) -> int:
+        """How many phases the car's own charger uses."""
+        return 1 if self.ac_w <= 7_400 else 3
 
 
 VAN = Model("Ox Van 75", 75e3, 11e3, ((0, 80e3), (10, 100e3), (60, 90e3), (80, 45e3), (100, 5e3)))

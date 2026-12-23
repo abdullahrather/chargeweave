@@ -11,6 +11,8 @@ from ocpp.v16.enums import (
     AvailabilityStatus,
     ChargePointErrorCode,
     ChargePointStatus,
+    ChargingProfileStatus,
+    ClearChargingProfileStatus,
     ConfigurationStatus,
     Reason,
     RemoteStartStopStatus,
@@ -30,6 +32,7 @@ STATUSES: dict[Status, ChargePointStatus] = {
     "preparing": ChargePointStatus.preparing,
     "charging": ChargePointStatus.charging,
     "suspended_by_car": ChargePointStatus.suspended_ev,
+    "suspended_by_station": ChargePointStatus.suspended_evse,
     "finishing": ChargePointStatus.finishing,
     "unavailable": ChargePointStatus.unavailable,
     "faulted": ChargePointStatus.faulted,
@@ -102,6 +105,15 @@ class Talk16(Talk, ChargePoint):
                                 "unit": "W",
                             },
                             {"value": str(reading.soc), "measurand": "SoC", "unit": "Percent"},
+                            *(
+                                {
+                                    "value": str(amps),
+                                    "measurand": "Current.Import",
+                                    "unit": "A",
+                                    "phase": f"L{phase}",
+                                }
+                                for phase, amps in enumerate(reading.amps, 1)
+                            ),
                         ],
                     }
                 ],
@@ -142,6 +154,9 @@ class Talk16(Talk, ChargePoint):
             "LocalAuthorizeOffline": (on, False),
             "SendLocalListMaxLength": (str(CARDS_AT_ONCE), True),
         }
+        if self.station.settings.limits_in:
+            unit = "Current" if self.station.settings.limits_in == "A" else "Power"
+            settings["ChargingScheduleAllowedChargingRateUnit"] = (unit, True)
         asked = key or list(settings)
         return call_result.GetConfiguration(
             configuration_key=[
@@ -174,6 +189,29 @@ class Talk16(Talk, ChargePoint):
                 cards[entry["id_tag"].upper()] = until and datetime.fromisoformat(until)
         verdict = self.station.take_card_list(list_version, cards, full=update_type == "Full")
         return call_result.SendLocalList(UpdateStatus(verdict))
+
+    # Limits
+
+    @on(Action.set_charging_profile)
+    def set_charging_profile(
+        self, connector_id: int, cs_charging_profiles: dict[str, Any]
+    ) -> call_result.SetChargingProfile:
+        profile = cs_charging_profiles
+        done = self.take_limit(
+            connector_id, profile["charging_profile_id"], profile, profile["charging_schedule"]
+        )
+        return call_result.SetChargingProfile(
+            ChargingProfileStatus.accepted if done else ChargingProfileStatus.rejected
+        )
+
+    @on(Action.clear_charging_profile)
+    def clear_charging_profile(
+        self, id: int | None = None, **_: Any
+    ) -> call_result.ClearChargingProfile:
+        done = id is not None and self.station.forget_limit(id)
+        return call_result.ClearChargingProfile(
+            ClearChargingProfileStatus.accepted if done else ClearChargingProfileStatus.unknown
+        )
 
     @on(Action.unlock_connector)
     def unlock(self, connector_id: int) -> call_result.UnlockConnector:
