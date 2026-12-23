@@ -13,7 +13,8 @@ export class Charger {
     socket.addEventListener("message", ({ data }) => {
       const [type, id, ...rest] = JSON.parse(String(data));
       if (type === 2) this.socket.send(JSON.stringify([3, id, this.answer(rest[0], rest[1])]));
-      if (type === 3) this.waiting.get(id)?.(rest[0]);
+      const answered = type === 3 && this.waiting.get(id);
+      if (typeof answered === "function") answered(rest[0]);
     });
   }
 
