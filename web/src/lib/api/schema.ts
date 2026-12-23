@@ -438,6 +438,27 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** ConnectorOut */
+        ConnectorOut: {
+            /**
+             * Evse
+             * @description The charging point: it serves one car at a time.
+             */
+            evse: number;
+            /**
+             * Connector
+             * @description The cable or socket of the charging point.
+             */
+            connector: number;
+            status: components["schemas"]["Status"];
+            /** Error */
+            error: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** EmailOnly */
         EmailOnly: {
             /**
@@ -530,6 +551,26 @@ export interface components {
             name: string;
             /** Identity */
             identity: string;
+            /** Online */
+            online: boolean;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Ocpp Version */
+            ocpp_version: string | null;
+            /** Vendor */
+            vendor: string | null;
+            /** Model */
+            model: string | null;
+            /** Serial Number */
+            serial_number: string | null;
+            /** Firmware Version */
+            firmware_version: string | null;
+            /** @description Of the station as a whole, if it reports one. */
+            status: components["schemas"]["Status"] | null;
+            /** Error */
+            error: string | null;
+            /** Connectors */
+            connectors: components["schemas"]["ConnectorOut"][];
         };
         /** OrganisationName */
         OrganisationName: {
@@ -678,6 +719,26 @@ export interface components {
             name: string;
             /** Identity */
             identity: string;
+            /** Online */
+            online: boolean;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Ocpp Version */
+            ocpp_version: string | null;
+            /** Vendor */
+            vendor: string | null;
+            /** Model */
+            model: string | null;
+            /** Serial Number */
+            serial_number: string | null;
+            /** Firmware Version */
+            firmware_version: string | null;
+            /** @description Of the station as a whole, if it reports one. */
+            status: components["schemas"]["Status"] | null;
+            /** Error */
+            error: string | null;
+            /** Connectors */
+            connectors: components["schemas"]["ConnectorOut"][];
         };
         /** StationPassword */
         StationPassword: {
@@ -687,6 +748,8 @@ export interface components {
              */
             password: string;
         };
+        /** @enum {string} */
+        Status: "available" | "preparing" | "occupied" | "charging" | "suspended_by_car" | "suspended_by_station" | "finishing" | "reserved" | "unavailable" | "faulted";
         /** TokenOnly */
         TokenOnly: {
             /** Token */

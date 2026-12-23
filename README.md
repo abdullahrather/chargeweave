@@ -19,6 +19,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
 - **Sites and charging stations,** through the API for now: owners and operators add them, and each station gets a password that is shown once.
+- **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days.
 - **The website** for accounts and organisations, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
 - **A database login with few rights:** the server can read and write rows but can't change tables, and it refuses to start with a login that row-level security doesn't apply to. Migrations run separately, as the owner.
 
@@ -47,13 +48,15 @@ npm run dev                   # http://localhost:3000, in English and German
 
 The API's documentation is at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027, for example to open the link that confirms a new account.
 
+A charging station, or a simulator of one, connects to `ws://localhost:8401/ocpp/<organisation id>/<identity>` and signs in with its identity and password (Basic authentication, OCPP security profile 1). Outside your own computer, put a proxy with TLS in front of it.
+
 ## What's where
 
 | Folder | What |
 |---|---|
 | `brand/` | the logo; `npm run brand` in `web/` draws the icons, the picture for shared links and the logo in emails from it |
 | `api/` | the API contract (OpenAPI 3.1), generated from the server's code |
-| `server/` | the API server, in Python with FastAPI and PostgreSQL |
+| `server/` | the API server and the gateway for charging stations, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
 
 ## Settings

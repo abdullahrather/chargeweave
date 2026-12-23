@@ -38,12 +38,13 @@ class Background:
 
 
 async def clean_up(sessions: Sessions) -> None:
-    """Deletes expired sessions, links, invitations and rate limit counts."""
+    """Deletes what has expired, and old station messages."""
     async with sessions.begin() as db:
         await db.execute(delete(Session).where(Session.expires_at <= func.now()))
         await db.execute(delete(EmailToken).where(EmailToken.expires_at <= func.now()))
         await db.execute(delete(RateLimit).where(RateLimit.window_ends_at <= func.now()))
         await db.execute(select(func.delete_expired_invitations()))
+        await db.execute(select(func.delete_old_station_messages()))
 
 
 async def clean_up_hourly(sessions: Sessions) -> None:
