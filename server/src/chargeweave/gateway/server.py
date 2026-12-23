@@ -88,17 +88,21 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
     # Without the check: when the database was restarted, the stations send their messages again.
     engine = connect(str(settings.database_url), check=False)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
+    # With a connection of its own, the sign of life doesn't wait behind thousands of reports. If
+    # it did, a busy gateway would count as gone, and all its stations would have to come again.
+    signs_engine = connect(str(settings.database_url))
+    signs = async_sessionmaker(signs_engine)
     try:
         await check_isolation(engine)
         gateway_id = uuid7()
-        await give_sign(sessions, gateway_id)
+        await give_sign(signs, gateway_id)
         journal = Journal(engine)
         arrivals = Arrivals()
         dispatcher = Dispatcher(sessions, arrivals.crowded)
         ready = asyncio.Event()
         listening = asyncio.create_task(dispatcher.listen(str(settings.database_url), ready))
         announcing = asyncio.create_task(dispatcher.announce())
-        signing = asyncio.create_task(give_signs(sessions, gateway_id))
+        signing = asyncio.create_task(give_signs(signs, gateway_id))
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(5):
                 await ready.wait()
@@ -132,9 +136,10 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
         await dispatcher.finish()
         signing.cancel()
         with contextlib.suppress(*UNREACHABLE):
-            await say_goodbye(sessions, gateway_id)
+            await say_goodbye(signs, gateway_id)
     finally:
         await engine.dispose()
+        await signs_engine.dispose()
 
 
 async def _let_in(

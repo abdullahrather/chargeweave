@@ -66,7 +66,7 @@ kind = "motorway"
 address = "On the A2"
 latitude = 52.425
 longitude = 9.72
-within_km = 14
+within_km = 2
 sites = 2
 stations = 6
 
