@@ -1,22 +1,29 @@
 """OCPP 1.6."""
 
+from datetime import datetime
 from typing import Any
 
 from ocpp.routing import on
 from ocpp.v16 import ChargePoint, call, call_result
+from ocpp.v16.datatypes import KeyValue
 from ocpp.v16.enums import (
     Action,
     AvailabilityStatus,
     ChargePointErrorCode,
     ChargePointStatus,
+    ConfigurationStatus,
     Reason,
     RemoteStartStopStatus,
     ResetStatus,
     UnlockStatus,
+    UpdateStatus,
 )
 from websockets.typing import Subprotocol
 
 from chargeweave_simulator.station import Reading, Session, Status, Talk
+
+# How long a list of cards may be in one message.
+CARDS_AT_ONCE = 10
 
 STATUSES: dict[Status, ChargePointStatus] = {
     "available": ChargePointStatus.available,
@@ -40,10 +47,12 @@ class Talk16(Talk, ChargePoint):
                 firmware_version="1.0",
             )
         )
+        self.station.clock.set(answer.current_time)
         return answer.status == "Accepted", answer.interval
 
     async def heartbeat(self) -> None:
-        await self.ask(call.Heartbeat())
+        answer = await self.ask(call.Heartbeat())
+        self.station.clock.set(answer.current_time)
 
     async def status(self, evse: int, status: Status) -> None:
         await self.ask(
@@ -117,6 +126,49 @@ class Talk16(Talk, ChargePoint):
         return call_result.RemoteStopTransaction(
             RemoteStartStopStatus(self.station.remote_stop(str(transaction_id)))
         )
+
+    # The list of cards
+
+    @on(Action.get_configuration)
+    def get_configuration(self, key: list[str] | None = None) -> call_result.GetConfiguration:
+        on = "true" if self.station.card_list_on else "false"
+        settings = {
+            "LocalAuthListEnabled": (on, False),
+            "LocalAuthorizeOffline": (on, False),
+            "SendLocalListMaxLength": (str(CARDS_AT_ONCE), True),
+        }
+        asked = key or list(settings)
+        return call_result.GetConfiguration(
+            configuration_key=[
+                KeyValue(key=name, value=settings[name][0], readonly=settings[name][1])  # type: ignore[misc]  # the library says text
+                for name in asked
+                if name in settings
+            ],
+            unknown_key=[name for name in asked if name not in settings],
+        )
+
+    @on(Action.change_configuration)
+    def change_configuration(self, key: str, value: str) -> call_result.ChangeConfiguration:
+        if key not in {"LocalAuthListEnabled", "LocalAuthorizeOffline"}:
+            return call_result.ChangeConfiguration(ConfigurationStatus.not_supported)
+        self.station.card_list_on = value == "true"
+        return call_result.ChangeConfiguration(ConfigurationStatus.accepted)
+
+    @on(Action.send_local_list)
+    def send_local_list(
+        self,
+        list_version: int,
+        update_type: str,
+        local_authorization_list: list[dict[str, Any]] | None = None,
+    ) -> call_result.SendLocalList:
+        cards = {}
+        for entry in local_authorization_list or []:
+            info = entry["id_tag_info"]
+            if info["status"] == "Accepted":
+                until = info.get("expiry_date")
+                cards[entry["id_tag"].upper()] = until and datetime.fromisoformat(until)
+        verdict = self.station.take_card_list(list_version, cards, full=update_type == "Full")
+        return call_result.SendLocalList(UpdateStatus(verdict))
 
     @on(Action.unlock_connector)
     def unlock(self, connector_id: int) -> call_result.UnlockConnector:

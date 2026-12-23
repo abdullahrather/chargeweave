@@ -1,67 +1,13 @@
 """Connects many stations to a Chargeweave server at once, and measures how fast it answers."""
 
 import asyncio
-import json
 import time
-import urllib.request
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from statistics import quantiles
 from typing import Any
 
 from chargeweave_simulator.car import Car
 from chargeweave_simulator.station import Settings, Station, Talk
-
-
-class Api:
-    """The few calls the test needs to add its stations and to remove them again."""
-
-    def __init__(self, url: str, email: str, password: str, organisation: str) -> None:
-        self._url = url.rstrip("/")
-        self._headers = {"Content-Type": "application/json"}
-        token = self._call("POST", "/auth/sign-in", {"email": email, "password": password})["token"]
-        self._headers["Authorization"] = f"Bearer {token}"
-        self._base = f"/organisations/{organisation}"
-        self.card = f"LOAD-{int(time.time())}"
-        self._card_id: str | None = None
-
-    def add(self, count: int) -> tuple[str, list[dict[str, Any]]]:
-        site = self._call("POST", f"{self._base}/sites", {"name": "Load test", "address": "-"})
-        path = f"{self._base}/sites/{site['id']}/stations"
-        run = self.card.lower()
-
-        def add_one(number: int) -> dict[str, Any]:
-            name = f"{run}-{number}"
-            return dict(self._call("POST", path, {"name": name, "identity": name}))
-
-        try:
-            card = {"number": self.card, "label": "Load test"}
-            self._card_id = self._call("POST", f"{self._base}/cards", card)["id"]
-            with ThreadPoolExecutor(20) as pool:
-                return site["id"], list(pool.map(add_one, range(count)))
-        except BaseException:
-            self.remove(site["id"])
-            raise
-
-    def remove(self, site: str) -> None:
-        stations = self._call("GET", f"{self._base}/stations?site_id={site}")
-        with ThreadPoolExecutor(20) as pool:
-            paths = [f"{self._base}/stations/{station['id']}" for station in stations]
-            list(pool.map(lambda path: self._call("DELETE", path), paths))
-        self._call("DELETE", f"{self._base}/sites/{site}")
-        if self._card_id:
-            self._call("DELETE", f"{self._base}/cards/{self._card_id}")
-
-    def _call(self, method: str, path: str, body: Any = None) -> Any:
-        request = urllib.request.Request(  # noqa: S310  # the address is the user's own
-            self._url + path,
-            None if body is None else json.dumps(body).encode(),
-            self._headers,
-            method=method,
-        )
-        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
-            answer = response.read()
-        return json.loads(answer) if answer else None
 
 
 async def load(

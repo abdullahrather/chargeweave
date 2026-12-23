@@ -1,0 +1,148 @@
+"""Runs stations that have trouble, and compares what they did with what the server made of it."""
+
+import asyncio
+import random
+from collections import Counter
+from collections.abc import Awaitable
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from chargeweave_simulator.api import Api
+from chargeweave_simulator.station import Session, Settings, Station, Talk
+
+# Nobody has added this one, so it must not charge.
+STRANGER = "SIM-STRANGER"
+# How long the last reports may take.
+PATIENCE = 180
+
+
+@dataclass
+class Result:
+    report: str
+    differences: list[str]
+
+
+async def check(
+    address: str,
+    api: Api,
+    added: list[dict[str, Any]],
+    versions: list[type[Talk]],
+    *,
+    seconds: float,
+    seed: int,
+) -> Result:
+    stations = []
+    for number, one in enumerate(added):
+        settings = Settings(
+            speed=600,
+            meter_seconds=0.5,
+            cars=True,
+            cards=[*api.cards, STRANGER],
+            pace=10,
+            trouble=True,
+            record=True,
+            heartbeat_seconds=5,
+        )
+        chance = random.Random(f"{seed}-{number}")  # noqa: S311
+        stations.append(
+            Station(one["identity"], settings, versions[number % len(versions)], chance)
+        )
+    running = [
+        asyncio.create_task(station.run(address, one["password"]))
+        for station, one in zip(stations, added, strict=True)
+    ]
+    try:
+        await _unless_one_fails(asyncio.sleep(seconds), running)
+        async with asyncio.timeout(PATIENCE):
+            await _unless_one_fails(
+                asyncio.gather(*(station.come_to_rest() for station in stations)), running
+            )
+    finally:
+        for task in running:
+            task.cancel()
+        await asyncio.gather(*running, return_exceptions=True)
+    return await asyncio.to_thread(_compare_all, api, stations, added)
+
+
+async def _unless_one_fails(work: Awaitable[Any], running: list[asyncio.Task[None]]) -> None:
+    waiting = asyncio.ensure_future(work)
+    done, _ = await asyncio.wait([waiting, *running], return_when=asyncio.FIRST_COMPLETED)
+    for task in done:
+        task.result()
+
+
+def _compare_all(api: Api, stations: list[Station], added: list[dict[str, Any]]) -> Result:
+    differences: list[str] = []
+    troubles: Counter[str] = Counter()
+    sessions = readings = 0
+    for station, one in zip(stations, added, strict=True):
+        troubles += station.troubles
+        troubles["clock corrections"] += station.clock.corrections
+        sessions += len(station.sessions)
+        readings += sum(len(session.readings) for session in station.sessions)
+        known = [
+            (session, api.readings(session["id"])) for session in reversed(api.sessions(one["id"]))
+        ]
+        differences += [
+            f"{station.identity}: {difference}"
+            for difference in compare(station.sessions, known, station.is_16)
+        ]
+    lines = [
+        f"{len(stations)} stations, {sessions} sessions, {readings} meter readings.",
+        *(f"- {name}: {count}" for name, count in sorted(troubles.items())),
+        "",
+        f"{len(differences)} differences between the stations' records and the server's."
+        if differences
+        else "The server knows every session and every reading as the stations do.",
+    ]
+    return Result("\n".join(lines), differences)
+
+
+def compare(
+    mine: list[Session], known: list[tuple[dict[str, Any], list[dict[str, Any]]]], is_16: bool
+) -> list[str]:
+    """Both in the order they began."""
+    if len(mine) != len(known):
+        return [f"{len(mine)} sessions, but the server knows {len(known)}"]
+    differences = []
+    for number, (session, (theirs, their_readings)) in enumerate(zip(mine, known, strict=True), 1):
+        first, last = session.readings[0], session.readings[-1]
+        expected: dict[str, Any] = {
+            "evse": session.point.evse,
+            "card": session.card,
+            "started_at": first.at,
+            "ended_at": last.at,
+            "stop_reason": session.stop_reason,
+            "energy_wh": last.energy_wh - first.energy_wh,
+            "doubt": None,
+        }
+        found = theirs | {
+            name: theirs[name] and datetime.fromisoformat(theirs[name])
+            for name in ("started_at", "ended_at")
+        }
+        differences += [
+            f"session {number}: {name} is {value}, but the server says {found[name]}"
+            for name, value in expected.items()
+            if found[name] != value
+        ]
+        # OCPP 1.6 tells only the energy at the start and at the end.
+        bare = {first.at, last.at} if is_16 else set()
+        expected_readings = [
+            (
+                reading.at,
+                reading.energy_wh - first.energy_wh,
+                None if reading.at in bare else reading.power_w,
+                None if reading.at in bare else reading.soc,
+            )
+            # By the station's clock, which may have been set back.
+            for reading in sorted(session.readings, key=lambda reading: reading.at)
+        ]
+        found_readings = [
+            (datetime.fromisoformat(r["at"]), r["energy_wh"], r["power_w"], r["soc"])
+            for r in their_readings
+        ]
+        if expected_readings != found_readings:
+            odd = set(expected_readings) ^ set(found_readings)
+            differences.append(f"session {number}: {len(odd)} readings differ, such as {min(odd)}")
+    return differences

@@ -9,10 +9,10 @@ import logging
 import random
 import time
 from abc import ABC, abstractmethod
-from collections import deque
+from collections import Counter, deque
 from collections.abc import Awaitable, Callable, Coroutine, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -23,6 +23,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.typing import Subprotocol
 
 from chargeweave_simulator.car import Car, any_car
+from chargeweave_simulator.clock import Clock
 
 log = logging.getLogger(__name__)
 
@@ -48,6 +49,12 @@ class Settings:
     cars: bool = False
     # What their drivers hold to the station.
     cards: Sequence[str] = ("SIM-1", "SIM-2", "SIM-3")
+    # Cars and trouble come this many times as fast.
+    pace: float = 1
+    # The connection breaks now and then, answers get lost, and the clock is wrong.
+    trouble: bool = False
+    # Keeps every session, to compare it with what the server knows.
+    record: bool = False
     # In place of what the server asks for.
     heartbeat_seconds: float | None = None
     # Told how long each answer took.
@@ -62,7 +69,10 @@ class Session:
     card: str
     id: str = field(default_factory=lambda: str(uuid4()))
     remote_start_id: int | None = None
+    # What was reported, in order.
     messages: int = 0
+    readings: list[Reading] = field(default_factory=list)
+    stop_reason: str | None = None
 
 
 @dataclass
@@ -101,6 +111,9 @@ class Reading:
     power_w: int
     soc: float | None
     status: Status
+    # The how manieth message about its session this is for.
+    number: int
+    offline: bool
 
 
 class Talk(ChargePoint, ABC):
@@ -158,10 +171,23 @@ class Station:
         self.points = [Point(evse) for evse in range(1, settings.points + 1)]
         self._version = version
         self._chance = chance or random.Random()  # noqa: S311  # for cars, not for secrets
+        self.clock = Clock()
+        if settings.trouble:
+            drift = self._chance.uniform(-0.01, 0.01) * settings.pace
+            self.clock = Clock(self._chance.uniform(-120, 120), drift)
+        # The cards the server gave it for when it can't be asked, and until when they are good.
+        self.card_list: dict[str, datetime | None] = {}
+        self.card_list_number = 0
+        self.card_list_on = False
+        self.sessions: list[Session] = []
+        self.troubles: Counter[str] = Counter()
         # What the server has to know, in order. It stays here until the server has answered.
         self._outbox: deque[Callable[[Talk], Awaitable[None]]] = deque()
         self._news = asyncio.Event()
         self._connection: ClientConnection | None = None
+        self._line = asyncio.Event()
+        self._line.set()
+        self._life: list[asyncio.Task[None]] = []
         self._tasks: set[asyncio.Task[None]] = set()
 
     # The connection
@@ -171,10 +197,12 @@ class Station:
         async with asyncio.TaskGroup() as tasks:
             tasks.create_task(self._charge_cars())
             if self.settings.cars:
-                for point in self.points:
-                    tasks.create_task(self._drivers(point))
+                self._life += [tasks.create_task(self._drivers(point)) for point in self.points]
+            if self.settings.trouble:
+                self._life.append(tasks.create_task(self._outages()))
             wait = FIRST_WAIT
             while True:
+                await self._line.wait()
                 try:
                     async with self._connect(address, password) as connection:
                         wait = FIRST_WAIT
@@ -189,6 +217,32 @@ class Station:
                     log.warning("%s: %s; connecting again in %.0f s", self.identity, error, wait)
                 await asyncio.sleep(wait * self._chance.uniform(0.5, 1))
                 wait = min(wait * 2, 60)
+
+    async def lose_connection(self, seconds: float) -> None:
+        """As if somebody pulled the network cable: nobody says goodbye."""
+        self._line.clear()
+        if self._connection:
+            log.info("%s: no network for %.0f s", self.identity, seconds)
+            self._connection.transport.abort()
+        await asyncio.sleep(seconds)
+        self._line.set()
+
+    async def _outages(self) -> None:
+        while True:
+            await asyncio.sleep(self._chance.uniform(60, 300) / self.settings.pace)
+            self.troubles["outages"] += 1
+            await self.lose_connection(self._chance.uniform(10, 90) / self.settings.pace)
+
+    async def come_to_rest(self) -> None:
+        """No more cars and no more trouble. Returns when the server has answered everything."""
+        for task in self._life:
+            task.cancel()
+        self._line.set()
+        for point in self.points:
+            if point.car:
+                self.unplug(point.evse)
+        while self._outbox:  # noqa: ASYNC110
+            await asyncio.sleep(0.1)
 
     def _connect(self, address: str, password: str) -> connect:
         credentials = base64.b64encode(f"{self.identity}:{password}".encode()).decode()
@@ -229,6 +283,10 @@ class Station:
             while self._outbox:
                 try:
                     await self._outbox[0](talk)
+                    if self.settings.trouble and self._chance.random() < 0.1:
+                        # The answer got lost on the way.
+                        self.troubles["repeated messages"] += 1
+                        await self._outbox[0](talk)
                 except OCPPError as error:
                     log.error("%s: the server refused a message: %s", self.identity, error)
                 self._outbox.popleft()
@@ -259,7 +317,11 @@ class Station:
     def start(self, evse: int, card: str, remote_start_id: int | None = None) -> None:
         point = self._point(evse)
         session = point.session = Session(point, card, remote_start_id=remote_start_id)
-        reading = self._read(point)
+        if self.settings.record:
+            self.sessions.append(session)
+        reading = self._read(point, session)
+        if reading.offline:
+            self.troubles["starts without a connection"] += 1
         log.info("%s: charging point %d starts charging", self.identity, evse)
 
         async def tell(talk: Talk) -> None:
@@ -271,7 +333,7 @@ class Station:
         self._tell_status(point)
 
     async def hold_card(self, evse: int, card: str) -> bool:
-        """Starts charging if the server accepts the card, or can't be asked."""
+        """Starts charging if the server accepts the card, or the list if it can't be asked."""
         if self._connection:
             verdict = asyncio.get_running_loop().create_future()
 
@@ -281,13 +343,22 @@ class Station:
                     verdict.set_result(accepted)
 
             self._tell(ask)
-            if not await verdict:
-                self._refused(card)
-                return False
+            accepted = await verdict
+        else:
+            accepted = self._is_listed(card)
+        if not accepted:
+            self._refused(card)
+            return False
         if self._point(evse).session or not self._point(evse).car:
             return False
         self.start(evse, card)
         return True
+
+    def _is_listed(self, card: str) -> bool:
+        if not self.card_list_on or card.upper() not in self.card_list:
+            return False
+        good_until = self.card_list[card.upper()]
+        return good_until is None or good_until > self.clock.now()
 
     def _refused(self, card: str) -> None:
         log.warning("%s: card %s was refused. The server has to know it.", self.identity, card)
@@ -300,7 +371,8 @@ class Station:
         point.session = None
         point.has_charged = True
         point.power_w = 0
-        reading = self._read(point)
+        session.stop_reason = reason
+        reading = self._read(point, session)
         log.info("%s: charging point %d stops charging: %s", self.identity, evse, reason)
         self._tell(lambda talk: talk.ended(session, reading, reason))
         self._tell_status(point)
@@ -313,22 +385,24 @@ class Station:
 
     async def _drivers(self, point: Point) -> None:
         """Cars come, charge until they have what they want, and leave after a while."""
-        pause = self._chance.uniform
         while True:
-            await asyncio.sleep(pause(2, 60))
+            await self._pause(2, 60)
             if point.car or not point.available:
                 continue
             self.plug_in(point.evse, any_car(self._chance))
-            await asyncio.sleep(pause(1, 5))
+            await self._pause(1, 5)
             if not point.session:
                 await self.hold_card(point.evse, self._chance.choice(self.settings.cards))
             await self._leave(point)
 
+    async def _pause(self, least: float, most: float) -> None:
+        await asyncio.sleep(self._chance.uniform(least, most) / self.settings.pace)
+
     async def _leave(self, point: Point) -> None:
         car = point.car
         while point.session and point.car is car and not point.car_is_done:  # noqa: ASYNC110
-            await asyncio.sleep(1)
-        await asyncio.sleep(self._chance.uniform(5, 60))
+            await asyncio.sleep(1 / self.settings.pace)
+        await self._pause(5, 60)
         if car and point.car is car:
             self.unplug(point.evse)
 
@@ -350,19 +424,25 @@ class Station:
         point.power_w = point.car.power(self.settings.power_w)
         if energy == 0 and before == point.status:
             return
-        reading = self._read(point)
+        reading = self._read(point, session)
         self._tell(lambda talk: talk.measured(session, reading))
         if before != point.status:
             self._tell_status(point)
 
-    def _read(self, point: Point) -> Reading:
-        return Reading(
-            datetime.now(UTC),
+    def _read(self, point: Point, session: Session) -> Reading:
+        reading = Reading(
+            self.clock.now(),
             round(point.meter_wh),
             round(point.power_w),
             round(point.car.soc, 1) if point.car else None,
             point.status,
+            session.messages,
+            offline=self._connection is None,
         )
+        session.messages += 1
+        if self.settings.record:
+            session.readings.append(reading)
+        return reading
 
     def _point(self, evse: int) -> Point:
         return self.points[evse - 1]
@@ -409,11 +489,23 @@ class Station:
                 self._tell_status(point)
         return "Scheduled" if any(point.session for point in points) else "Accepted"
 
+    def take_card_list(
+        self, number: int, cards: dict[str, datetime | None], *, full: bool
+    ) -> Literal["Accepted", "VersionMismatch"]:
+        """Cards that may charge while the server can't be asked."""
+        if not full and number <= self.card_list_number:
+            return "VersionMismatch"
+        if full:
+            self.card_list = {}
+        self.card_list |= cards
+        self.card_list_number = number
+        return "Accepted"
+
     def restart(self, at_once: bool) -> str:
         """Ends the sessions and the connection. Without at_once it waits for the cars."""
         if at_once:
             for point in self.points:
-                self.stop(point.evse, "HardReset" if self._is_16 else "ImmediateReset")
+                self.stop(point.evse, "HardReset" if self.is_16 else "ImmediateReset")
         self._do(self._restart())
         return "Accepted"
 
@@ -423,7 +515,7 @@ class Station:
         task.add_done_callback(self._tasks.discard)
 
     @property
-    def _is_16(self) -> bool:
+    def is_16(self) -> bool:
         return self._version.subprotocol == "ocpp1.6"
 
     async def _restart(self) -> None:

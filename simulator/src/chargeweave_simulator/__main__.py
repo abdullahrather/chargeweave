@@ -8,7 +8,9 @@ import os
 import random
 import sys
 
-from chargeweave_simulator.load import Api, load
+from chargeweave_simulator.api import Api
+from chargeweave_simulator.check import check
+from chargeweave_simulator.load import load
 from chargeweave_simulator.station import Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
 from chargeweave_simulator.v201 import Talk201
@@ -54,6 +56,11 @@ def _parser() -> argparse.ArgumentParser:
         "--speed", type=float, default=1, help="batteries fill this many times as fast"
     )
     one.add_argument("--meter", type=float, default=10, help="seconds between readings")
+    one.add_argument(
+        "--trouble",
+        action="store_true",
+        help="the connection breaks now and then, answers get lost, and the clock is wrong",
+    )
     one.add_argument("--seed", type=int, help="the same number brings the same cars")
 
     many = commands.add_parser(
@@ -63,16 +70,43 @@ def _parser() -> argparse.ArgumentParser:
         "Signs in with CHARGEWEAVE_EMAIL and CHARGEWEAVE_PASSWORD.",
     )
     many.set_defaults(do=_load)
-    many.add_argument("organisation", help="the ID of the organisation the stations are added to")
-    many.add_argument("--api", default="http://localhost:8400")
-    many.add_argument("--gateway", default="ws://localhost:8401")
+    _add_server(many)
     many.add_argument("--stations", type=int, default=5000, help="%(default)s")
     many.add_argument("--per-second", type=float, default=100, help="new ones (%(default)s)")
     many.add_argument("--charging", type=float, default=0.2, help="share of them (%(default)s)")
     many.add_argument("--heartbeat", type=float, help="seconds, in place of the server's")
     many.add_argument("--meter", type=float, default=60, help="seconds between readings")
     many.add_argument("--seconds", type=float, default=120, help="to measure (%(default)s)")
+
+    test = commands.add_parser(
+        "check",
+        help="compare what stations with trouble did with what the server knows",
+        description="Adds stations to an organisation. Their connections break, answers get lost "
+        "and clocks are wrong while cars come and go. Then compares every session and reading "
+        "with the server's, and removes the stations. Signs in like load does. "
+        "Exits with 1 if something differs, and then leaves the stations where they are.",
+    )
+    test.set_defaults(do=_check)
+    _add_server(test)
+    test.add_argument("--stations", type=int, default=10, help="%(default)s")
+    test.add_argument("--seconds", type=float, default=60, help="cars come (%(default)s)")
+    test.add_argument("--seed", type=int, help="the same number brings the same cars and trouble")
     return parser
+
+
+def _add_server(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("organisation", help="the ID of the organisation the stations are added to")
+    parser.add_argument("--api", default="http://localhost:8400")
+    parser.add_argument("--gateway", default="ws://localhost:8401")
+
+
+def _sign_in(arguments: argparse.Namespace) -> Api:
+    return Api(
+        arguments.api,
+        _secret("CHARGEWEAVE_EMAIL"),
+        _secret("CHARGEWEAVE_PASSWORD"),
+        arguments.organisation,
+    )
 
 
 def _run(arguments: argparse.Namespace) -> None:
@@ -82,6 +116,7 @@ def _run(arguments: argparse.Namespace) -> None:
         speed=arguments.speed,
         meter_seconds=arguments.meter,
         cars=arguments.cars,
+        trouble=arguments.trouble,
     )
     if arguments.card:
         settings.cards = arguments.card
@@ -92,20 +127,15 @@ def _run(arguments: argparse.Namespace) -> None:
 
 def _load(arguments: argparse.Namespace) -> None:
     logging.getLogger("chargeweave_simulator").setLevel(logging.WARNING)
-    api = Api(
-        arguments.api,
-        _secret("CHARGEWEAVE_EMAIL"),
-        _secret("CHARGEWEAVE_PASSWORD"),
-        arguments.organisation,
-    )
-    site, stations = api.add(arguments.stations)
+    api = _sign_in(arguments)
+    site, stations = api.add("Load test", arguments.stations)
     try:
         report = asyncio.run(
             load(
                 f"{arguments.gateway}/ocpp/{arguments.organisation}",
                 stations,
                 list(VERSIONS.values()),
-                card=api.card,
+                card=api.cards[0],
                 per_second=arguments.per_second,
                 charging=arguments.charging,
                 seconds=arguments.seconds,
@@ -119,6 +149,32 @@ def _load(arguments: argparse.Namespace) -> None:
         print(report)
     finally:
         api.remove(site)
+
+
+def _check(arguments: argparse.Namespace) -> None:
+    logging.getLogger("chargeweave_simulator").setLevel(logging.ERROR)
+    seed = random.randrange(1_000_000) if arguments.seed is None else arguments.seed  # noqa: S311
+    print(f"Seed {seed}")
+    api = _sign_in(arguments)
+    site, stations = api.add("Check", arguments.stations, cards=3)
+    try:
+        result = asyncio.run(
+            check(
+                f"{arguments.gateway}/ocpp/{arguments.organisation}",
+                api,
+                stations,
+                list(VERSIONS.values()),
+                seconds=arguments.seconds,
+                seed=seed,
+            )
+        )
+    except BaseException:
+        api.remove(site)
+        raise
+    print(result.report)
+    if result.differences:
+        sys.exit("\n".join(result.differences))
+    api.remove(site)
 
 
 def _secret(name: str) -> str:
