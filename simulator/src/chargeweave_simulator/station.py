@@ -400,6 +400,10 @@ class Station:
         while self._outbox:  # noqa: ASYNC110
             await asyncio.sleep(0.1)
 
+    @property
+    def is_connected(self) -> bool:
+        return self._connection is not None
+
     def _connect(self, address: str, password: str) -> connect:
         credentials = base64.b64encode(f"{self.identity}:{password}".encode()).decode()
         return connect(

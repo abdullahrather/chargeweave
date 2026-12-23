@@ -49,23 +49,31 @@ def taken(city: City, site: Site, at: datetime) -> list[float]:
     return [round(most * chance.uniform(0.1, 1), 1) for _ in range(3)]
 
 
-async def report(city: City, site: Site, meter: Meter, shift: timedelta) -> None:
-    """Until it is cancelled. What doesn't get through is gone: the next reading counts."""
+async def report(city: City, site: Site, meter: Meter, shift: timedelta, unheard: set[str]) -> None:
+    """Until it is cancelled. What doesn't get through is gone: the next reading counts.
+
+    `unheard` are the sites whose last reading didn't get through.
+    """
     # Not all at the same moment.
     await asyncio.sleep(random.uniform(0, REPORTS_EVERY))  # noqa: S311
     while True:
         try:
             amps = taken(city, site, datetime.now(UTC) + shift)
             await asyncio.to_thread(meter.report, amps)
+            unheard.discard(site.name)
         except OSError:
-            pass
+            unheard.add(site.name)
         await asyncio.sleep(REPORTS_EVERY)
 
 
 async def report_all(
-    city: City, sites: Sequence[Site], meters: Mapping[str, Meter], shift: timedelta
+    city: City,
+    sites: Sequence[Site],
+    meters: Mapping[str, Meter],
+    shift: timedelta,
+    unheard: set[str],
 ) -> None:
     async with asyncio.TaskGroup() as group:
         for site in sites:
             if meter := meters.get(site.name):
-                group.create_task(report(city, site, meter, shift))
+                group.create_task(report(city, site, meter, shift, unheard))

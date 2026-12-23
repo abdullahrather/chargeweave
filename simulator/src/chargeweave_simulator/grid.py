@@ -30,6 +30,9 @@ class Overload:
     amps: float
     since: datetime
     seconds: int = 1
+    # Whether a station or the building's meter had no connection meanwhile, so that nobody could
+    # tell the cars to take less.
+    cut_off: bool = False
 
     def __str__(self) -> str:
         return (
@@ -43,12 +46,15 @@ class Grid:
     """Watches sites that have a limit, once all their stations have been told theirs."""
 
     watched: set[str] = field(default_factory=set)
-    # The most that any phase carried, as a share of what it may.
+    # The most that any phase carried, as a share of what it may, while everything was connected.
     fullest: float = 0
     overloads: list[Overload] = field(default_factory=list)
     # The most seconds in a row that the cars at a site with a building needed to make room.
     surge: int = 0
+    # Sites whose meter can't reach the server.
+    unheard: set[str] = field(default_factory=set)
     _seconds: Counter[tuple[str, str]] = field(default_factory=Counter)
+    _cut_off: set[tuple[str, str]] = field(default_factory=set)
     _running: dict[tuple[str, str], Overload] = field(default_factory=dict)
 
     def __add__(self, other: Grid) -> Grid:
@@ -85,23 +91,36 @@ class Grid:
                 return
             self.watched.add(site.name)
         assert site.grid_amps  # noqa: S101
+        cut_off = site.name in self.unheard or not all(one.is_connected for one in stations)
         for (phase, cars), others in zip(carried(stations).items(), building, strict=True):
             amps = cars + others
             place = (site.name, phase)
             self._seconds[place] = self._seconds[place] + 1 if amps > site.grid_amps + NEARLY else 0
+            if not self._seconds[place]:
+                self._cut_off.discard(place)
+            elif cut_off:
+                self._cut_off.add(place)
             if site.building_amps and 0 < self._seconds[place] <= SURGE:
                 self.surge = max(self.surge, self._seconds[place])
                 continue
-            self.fullest = max(self.fullest, amps / site.grid_amps)
+            if place not in self._cut_off:
+                self.fullest = max(self.fullest, amps / site.grid_amps)
             if not self._seconds[place]:
                 self._running.pop(place, None)
             elif running := self._running.get(place):
                 running.seconds = self._seconds[place]
                 running.amps = max(running.amps, amps)
+                running.cut_off = place in self._cut_off
             else:
                 since = datetime.now(UTC) - timedelta(seconds=self._seconds[place] - 1)
                 running = Overload(
-                    site.name, phase, site.grid_amps, amps, since, self._seconds[place]
+                    site.name,
+                    phase,
+                    site.grid_amps,
+                    amps,
+                    since,
+                    self._seconds[place],
+                    place in self._cut_off,
                 )
                 self._running[place] = running
                 self.overloads.append(running)

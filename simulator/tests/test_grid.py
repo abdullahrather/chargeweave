@@ -1,9 +1,12 @@
 """What a site takes from the grid, and whether that is too much."""
 
+from collections import Counter
 from datetime import datetime, timedelta
+from typing import Any, cast
 
 from chargeweave_simulator import city as module
 from chargeweave_simulator.building import taken
+from chargeweave_simulator.check import Result
 from chargeweave_simulator.city import SCENARIO, Site, read
 from chargeweave_simulator.grid import SURGE, Grid, carried
 from chargeweave_simulator.station import Limit, Settings, Station
@@ -13,7 +16,9 @@ from tests.test_station import car
 
 
 def station(name: str) -> Station:
-    return Station(name, Settings(power_w=22_080), Talk16)
+    made = Station(name, Settings(power_w=22_080), Talk16)
+    made._connection = cast(Any, "connected")
+    return made
 
 
 def test_the_stations_are_connected_in_turn() -> None:
@@ -84,6 +89,43 @@ def test_cars_may_take_a_moment_to_make_room_for_the_building() -> None:
     grid.look(site, [one], (9, 0, 0))
     assert len(grid.overloads) == 1
     assert (grid + Grid(surge=40)).surge == 40
+
+
+def test_it_says_whether_the_cars_could_have_been_told() -> None:
+    one = station("1")
+    one.points[0].car = car()
+    one.start(1, "04A1")
+    for evse in (1, 2):
+        one.set_limit(evse, 0, Limit(evse, 12, None))
+    site = Site("Office 1", module.KINDS["work"], "", 0, 0, ["1"], 2, 20, building_amps=10)
+
+    def report(grid: Grid) -> str:
+        return Result(1, 1, 1, 0, 0, Counter(), [], grid).report
+
+    grid = Grid()
+    one._connection = None
+    grid.look(site, [one], (9, 0, 0))
+    one._connection = cast(Any, "connected")
+    for _ in range(SURGE):
+        grid.look(site, [one], (9, 0, 0))
+    assert [overload.cut_off for overload in grid.overloads] == [True]
+    assert "With everything connected, the fullest phase carried 60.0% of its limit, and never" in (
+        report(grid)
+    )
+    assert "too much at 1 sites, 1 times: up to 105.0%, and for 31 seconds at most" in report(grid)
+
+    grid.look(site, [one], (0, 0, 0))
+    grid.unheard.add("Office 1")
+    for _ in range(SURGE + 1):
+        grid.look(site, [one], (0, 9, 0))
+    assert [overload.cut_off for overload in grid.overloads] == [True, True]
+
+    grid.unheard.clear()
+    grid.look(site, [one], (0, 0, 0))
+    for _ in range(SURGE + 1):
+        grid.look(site, [one], (9, 0, 0))
+    assert [overload.cut_off for overload in grid.overloads] == [True, True, False]
+    assert "carried 105.0% of its limit, and it was too much at 1 sites, 1 times." in report(grid)
 
 
 def test_a_building_takes_no_more_than_it_can() -> None:
