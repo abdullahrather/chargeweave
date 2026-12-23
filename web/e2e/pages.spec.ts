@@ -45,7 +45,11 @@ for (const look of [
 
 test("the menus work with the keyboard", async ({ page, context, baseURL }) => {
   await context.addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
+  // On a slow device React holds focus events back until the part of the page they go to is
+  // interactive. This holds them back every time.
+  await page.addInitScript(() => window.addEventListener("focusin", (event) => event.stopPropagation(), true));
   await page.goto(`/en/organisations/${organisation}/members`);
+  await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
   const menu = page.getByRole("button", { name: "MO, account menu" });
   await menu.press("Enter");
   await page.keyboard.press("Tab");

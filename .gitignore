@@ -12,3 +12,5 @@ __pycache__/
 .ruff_cache/
 test-results/
 playwright-report/
+# written by next dev for AI tools
+/web/AGENTS.md

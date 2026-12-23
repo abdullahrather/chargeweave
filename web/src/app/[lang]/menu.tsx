@@ -19,7 +19,7 @@ export function Menu({ label, button, buttonClass, children }: { label: string; 
 
   useEffect(() => {
     if (!open) return;
-    const outside = (event: Event) => {
+    const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
     const escape = (event: KeyboardEvent) => {
@@ -28,17 +28,23 @@ export function Menu({ label, button, buttonClass, children }: { label: string; 
       opener.current?.focus();
     };
     document.addEventListener("pointerdown", outside);
-    document.addEventListener("focusin", outside);
     document.addEventListener("keydown", escape);
     return () => {
       document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("focusin", outside);
       document.removeEventListener("keydown", escape);
     };
   }, [open]);
 
   return (
-    <div ref={root} className="relative">
+    <div
+      ref={root}
+      // Tabbing out closes it. Not by listening where the focus arrives: React holds that event back
+      // while the part of the page around it isn't interactive yet.
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      className="relative"
+    >
       <button
         ref={opener}
         type="button"
