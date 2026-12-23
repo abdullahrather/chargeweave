@@ -69,6 +69,7 @@ export type Dictionary = {
     newest: string;
     end: string;
     actions: Record<Schemas["Action"], string>;
+    commands: Record<Schemas["Command"]["kind"], string>;
   };
   settings: { title: string; rename: string; submit: string; done: string };
 };
@@ -213,6 +214,14 @@ export const en: Dictionary = {
       "station.renamed": "{actor} renamed the station from {before} to {after}",
       "station.password_replaced": "{actor} gave the station {name} a new password",
       "station.deleted": "{actor} removed the station {name}",
+      "station.commanded": "{actor} told the station {name}: {command}",
+    },
+    commands: {
+      start: "start charging",
+      stop: "stop charging",
+      unlock: "unlock the cable",
+      restart: "restart",
+      set_availability: "change availability",
     },
   },
   settings: { title: "Settings", rename: "Name", submit: "Save the name", done: "The new name is saved." },

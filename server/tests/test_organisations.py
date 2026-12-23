@@ -157,6 +157,7 @@ MEMBERS_MAY = {
     "listStations",
     "getStation",
     "listChargingSessions",
+    "getStationCommand",
 }
 OPERATORS_MAY = {
     "createSite",
@@ -166,6 +167,7 @@ OPERATORS_MAY = {
     "renameStation",
     "replaceStationPassword",
     "deleteStation",
+    "commandStation",
 }
 OWNERS_MAY = {
     "renameOrganisation",
@@ -184,16 +186,31 @@ BODIES: dict[str, Any] = {
     "changeSite": {"name": "Taken over", "address": ""},
     "createStation": {"name": "Taken over", "identity": "CW-2"},
     "renameStation": {"name": "Taken over"},
+    "commandStation": {"kind": "restart"},
 }
 
 
-def things(api: Api, owner: str, base: str, member: str) -> dict[str, str]:
+def things(api: Api, database: Engine, owner: str, base: str, member: str) -> dict[str, str]:
     """One of everything an organisation can have, by its name in the addresses."""
     api.post(f"{base}/invitations", 202, owner, email="lena@example.com", role="viewer")
     [pending] = api.call("GET", f"{base}/invitations", token=owner)[1]
     site = api.post(f"{base}/sites", 201, owner, name="Harbour", address="")["id"]
     station = api.post(f"{base}/sites/{site}/stations", 201, owner, name="One", identity="CW-1")
+    with database.begin() as db:
+        command = db.scalar(
+            text(
+                "INSERT INTO station_commands (organisation_id, station_id, command)"
+                " VALUES (:organisation, :station, :command) RETURNING id::text"
+            ),
+            {
+                "organisation": base.split("/")[-1],
+                "station": station["id"],
+                "command": '{"kind": "restart"}',
+            },
+        )
+    assert command
     return {
+        "command_id": command,
         "user_id": members(api, owner, base)[member]["user_id"],
         "invitation_id": pending["id"],
         "site_id": site,
@@ -212,11 +229,13 @@ def routes(api: Api, organisation: str, ids: dict[str, str]) -> list[tuple[str, 
     return sorted(found, key=lambda route: route[1] == "DELETE")
 
 
-def test_everyone_can_do_what_their_role_allows(api: Api, mira: str, base: str) -> None:
+def test_everyone_can_do_what_their_role_allows(
+    api: Api, owner: Engine, mira: str, base: str
+) -> None:
     people = {
         role: join(api, mira, base, f"{role}@example.com", role) for role in ("viewer", "operator")
     }
-    ids = things(api, mira, base, MIRA)
+    ids = things(api, owner, mira, base, MIRA)
     before = members(api, mira, base)
     for role, token in people.items():
         for name, method, url in routes(api, base.split("/")[-1], ids):
@@ -231,9 +250,11 @@ def test_everyone_can_do_what_their_role_allows(api: Api, mira: str, base: str) 
     assert members(api, mira, base) == before
 
 
-def test_outsiders_reach_nothing_of_an_organisation(api: Api, mira: str, base: str) -> None:
+def test_outsiders_reach_nothing_of_an_organisation(
+    api: Api, owner: Engine, mira: str, base: str
+) -> None:
     join(api, mira, base, JONAS, "operator")
-    ids = things(api, mira, base, JONAS)
+    ids = things(api, owner, mira, base, JONAS)
     outsider = api.account("outsider@example.com")
     own = api.organisation(outsider, "Outsider")
 

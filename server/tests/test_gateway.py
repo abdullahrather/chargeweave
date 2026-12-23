@@ -519,3 +519,187 @@ def test_card_numbers_stay_out_of_the_log(setup: Setup, caplog: pytest.LogCaptur
     setup.run(scenario)
     assert "message from a station" in caplog.text
     assert "SECRET-CARD" not in caplog.text
+
+
+async def tell(setup: Setup, want: int = 202, **command: Any) -> dict[str, Any]:
+    path = f"{setup.base}/stations/{setup.station['id']}/commands"
+    status, answer = await asyncio.to_thread(setup.api.call, "POST", path, command, setup.token)
+    assert status == want, answer
+    return dict(answer)
+
+
+async def outcome(setup: Setup, command: dict[str, Any]) -> tuple[str, str | None]:
+    path = f"{setup.base}/stations/{setup.station['id']}/commands/{command['id']}"
+    while True:
+        _, now = await asyncio.to_thread(setup.api.call, "GET", path, None, setup.token)
+        if now["status"] not in {"waiting", "sent"}:
+            return now["status"], now["answer"]
+        await asyncio.sleep(0.02)
+
+
+async def obey(charger: Charger, status: str) -> tuple[str, dict[str, Any]]:
+    """Receives a command, answers it with the status, and returns what it was."""
+    kind, unique_id, action, payload = json.loads(await charger.socket.recv())
+    assert kind == 2
+    await charger.socket.send(json.dumps([3, unique_id, {"status": status}]))
+    return action, payload
+
+
+async def start_session(charger: Charger, version: str) -> None:
+    if version == "ocpp1.6":
+        await charger.call(
+            "StartTransaction",
+            {
+                "connectorId": 1,
+                "idTag": "04A1",
+                "meterStart": 0,
+                "timestamp": "2026-12-23T10:00:00Z",
+            },
+        )
+    else:
+        await charger.call(
+            "TransactionEvent",
+            {
+                "eventType": "Started",
+                "timestamp": "2026-12-23T10:00:00Z",
+                "triggerReason": "CablePluggedIn",
+                "seqNo": 0,
+                "transactionInfo": {"transactionId": "tx-1"},
+                "evse": {"id": 1, "connectorId": 1},
+            },
+        )
+
+
+@pytest.mark.parametrize(
+    ("version", "requests"),
+    [
+        (
+            "ocpp1.6",
+            [
+                ("RemoteStartTransaction", {"idTag": "CHARGEWEAVE", "connectorId": 2}),
+                ("UnlockConnector", {"connectorId": 2}),
+                ("Reset", {"type": "Soft"}),
+                ("Reset", {"type": "Hard"}),
+                ("ChangeAvailability", {"connectorId": 0, "type": "Inoperative"}),
+                ("ChangeAvailability", {"connectorId": 2, "type": "Operative"}),
+            ],
+        ),
+        (
+            "ocpp2.0.1",
+            [
+                (
+                    "RequestStartTransaction",
+                    {"idToken": {"idToken": "CHARGEWEAVE", "type": "Central"}, "evseId": 2},
+                ),
+                ("UnlockConnector", {"evseId": 2, "connectorId": 1}),
+                ("Reset", {"type": "OnIdle"}),
+                ("Reset", {"type": "Immediate"}),
+                ("ChangeAvailability", {"operationalStatus": "Inoperative"}),
+                ("ChangeAvailability", {"operationalStatus": "Operative", "evse": {"id": 2}}),
+            ],
+        ),
+    ],
+)
+def test_commands_reach_the_station(
+    setup: Setup, version: str, requests: list[tuple[str, dict[str, Any]]]
+) -> None:
+    commands: list[dict[str, Any]] = [
+        {"kind": "start", "evse": 2},
+        {"kind": "unlock", "evse": 2},
+        {"kind": "restart"},
+        {"kind": "restart", "at_once": True},
+        {"kind": "set_availability", "available": False},
+        {"kind": "set_availability", "available": True, "evse": 2},
+    ]
+
+    async def scenario() -> None:
+        async with setup.connect(version) as socket:
+            charger = Charger(socket)
+            await charger.call("Heartbeat", {})
+            for command, (action, payload) in zip(commands, requests, strict=True):
+                word = "Unlocked" if action == "UnlockConnector" else "Accepted"
+                given = await tell(setup, **command)
+                got_action, got = await obey(charger, word)
+                got.pop("remoteStartId", None)
+                assert (got_action, got) == (action, payload)
+                assert await outcome(setup, given) == ("accepted", word)
+
+    setup.run(scenario)
+
+
+@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+def test_stopping_a_session(setup: Setup, version: str) -> None:
+    async def scenario() -> None:
+        async with setup.connect(version) as socket:
+            charger = Charger(socket)
+            await start_session(charger, version)
+            [session] = await sessions(setup)
+            given = await tell(setup, kind="stop", session_id=session["id"])
+            action, payload = await obey(charger, "Accepted")
+            assert (action, payload) == {
+                "ocpp1.6": ("RemoteStopTransaction", {"transactionId": 1}),
+                "ocpp2.0.1": ("RequestStopTransaction", {"transactionId": "tx-1"}),
+            }[version]
+            assert await outcome(setup, given) == ("accepted", "Accepted")
+            # Only what is going on can be stopped.
+            other = await tell(setup, 409, kind="stop", session_id=setup.station["id"])
+            assert other["code"] == "session_over"
+
+    setup.run(scenario)
+
+
+def test_what_a_station_may_say_to_a_command(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            charger = Charger(socket)
+            await charger.call("Heartbeat", {})
+            for answer, want in (
+                ([3, {"status": "Rejected"}], ("rejected", "Rejected")),
+                ([4, "NotSupported", "", {}], ("not_supported", "NotSupported")),
+                ([4, "NotImplemented", "", {}], ("not_supported", "NotImplemented")),
+                ([4, "InternalError", "", {}], ("rejected", "InternalError")),
+            ):
+                given = await tell(setup, kind="restart")
+                unique_id = json.loads(await socket.recv())[1]
+                await socket.send(json.dumps([answer[0], unique_id, *answer[1:]]))
+                assert await outcome(setup, given) == want
+            given = await tell(setup, kind="restart")
+            await socket.recv()
+        assert await outcome(setup, given) == ("unanswered", None)
+
+    setup.run(scenario)
+
+
+def test_a_station_that_is_away_gets_no_commands(setup: Setup) -> None:
+    async def scenario() -> None:
+        assert (await tell(setup, 409, kind="restart"))["code"] == "station_offline"
+
+    setup.run(scenario)
+
+
+def test_a_command_is_sent_once_and_not_too_late(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            charger = Charger(socket)
+            await charger.call("Heartbeat", {})
+            given = await tell(setup, kind="restart")
+            await obey(charger, "Accepted")
+            await outcome(setup, given)
+            with setup.owner.begin() as db:
+                old = db.scalar(
+                    text(
+                        "INSERT INTO station_commands"
+                        " (organisation_id, station_id, command, created_at)"
+                        " SELECT organisation_id, station_id, command, now() - interval '1 minute'"
+                        " FROM station_commands RETURNING id::text"
+                    )
+                )
+                for command in (given["id"], old):
+                    payload = f"{setup.base.split('/')[-1]} {setup.station['id']} {command}"
+                    db.execute(text("SELECT pg_notify('station_commands', :p)"), {"p": payload})
+            assert old
+            assert await outcome(setup, {"id": old}) == ("unanswered", None)
+            with pytest.raises(TimeoutError):
+                await asyncio.wait_for(socket.recv(), 0.5)
+
+    setup.run(scenario)

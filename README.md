@@ -13,7 +13,7 @@
 
 An open-source platform for running electric-car charging networks: from the messages a charger sends to the invoice a driver gets, with an energy engine that decides how much power each car gets and when.
 
-**Status: early development.** It can't manage chargers yet. What works so far:
+**Status: early development.** It isn't ready to run a real network yet. What works so far:
 
 - **Accounts:** sign up, confirm the email address, sign in and out, and reset a forgotten password, with designed emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator or viewer). Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
@@ -21,6 +21,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Sites and charging stations,** through the API for now: owners and operators add them, and each station gets a password that is shown once.
 - **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days.
 - **Charging sessions** from both OCPP versions: when a car charged, how much it got, the power right now and how full the battery is. Every card is accepted for now; checking cards comes next.
+- **Commands to stations:** owners and operators start and stop charging, unlock a cable, restart a station or take it out of service, and see what the station answered. A command is sent at most once, and not at all when it is older than 30 seconds.
 - **The website** for accounts and organisations, in English and German, light and dark. It keeps the session in a cookie that scripts can't read and calls the API only from its own server.
 - **A database login with few rights:** the server can read and write rows but can't change tables, and it refuses to start with a login that row-level security doesn't apply to. Migrations run separately, as the owner.
 

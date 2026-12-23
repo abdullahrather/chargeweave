@@ -12,6 +12,12 @@ it("writes the entry as a sentence, with the roles in the visitor's language", (
   expect(describeEntry(getDictionary("de"), change)).toBe("Mira hat die Rolle von jonas@example.com von Einsicht in Betrieb geändert");
 });
 
+it("says which command a station was given", () => {
+  const told = entry("station.commanded", { name: "start", command: "start" });
+  expect(describeEntry(getDictionary("en"), told)).toBe("Mira told the station start: start charging");
+  expect(describeEntry(getDictionary("de"), told)).toBe("Mira hat der Ladestation start einen Befehl gegeben: Laden starten");
+});
+
 it("leaves names alone, even when they look like a role or a placeholder", () => {
   const renamed = entry("organisation.renamed", { before: "owner", after: "{actor}" }, null);
   expect(describeEntry(getDictionary("en"), renamed)).toBe("A deleted account renamed the organisation from owner to {actor}");

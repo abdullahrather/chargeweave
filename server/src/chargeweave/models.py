@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
@@ -289,3 +290,21 @@ class ChargingSession(Base):
     power_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
     measured_at: Mapped[datetime | None]
+
+
+class StationCommand(Base):
+    """Something a person tells a station to do, and what the station said to it."""
+
+    __tablename__ = "station_commands"
+    __table_args__ = (
+        _of_station(),
+        Index("station_commands_organisation_id_station_id_idx", "organisation_id", "station_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    station_id: Mapped[UUID]
+    command: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(server_default="waiting")
+    answer: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())

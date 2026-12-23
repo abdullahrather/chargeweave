@@ -2486,6 +2486,229 @@
           }
         }
       }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/commands": {
+      "post": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "Tell a station to do something (owners and operators)",
+        "operationId": "commandStation",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/StartCharging"
+                  },
+                  {
+                    "$ref": "#/components/schemas/StopCharging"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Unlock"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Restart"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SetAvailability"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "start": "#/components/schemas/StartCharging",
+                    "stop": "#/components/schemas/StopCharging",
+                    "unlock": "#/components/schemas/Unlock",
+                    "restart": "#/components/schemas/Restart",
+                    "set_availability": "#/components/schemas/SetAvailability"
+                  }
+                },
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/commands/{command_id}": {
+      "get": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "What became of a command",
+        "operationId": "getStationCommand",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "command_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Command Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2522,7 +2745,8 @@
           "station.created",
           "station.renamed",
           "station.password_replaced",
-          "station.deleted"
+          "station.deleted",
+          "station.commanded"
         ]
       },
       "AuditEntryOut": {
@@ -2691,6 +2915,88 @@
           "soc"
         ],
         "title": "ChargingSessionOut"
+      },
+      "Command": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StartCharging"
+          },
+          {
+            "$ref": "#/components/schemas/StopCharging"
+          },
+          {
+            "$ref": "#/components/schemas/Unlock"
+          },
+          {
+            "$ref": "#/components/schemas/Restart"
+          },
+          {
+            "$ref": "#/components/schemas/SetAvailability"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "restart": "#/components/schemas/Restart",
+            "set_availability": "#/components/schemas/SetAvailability",
+            "start": "#/components/schemas/StartCharging",
+            "stop": "#/components/schemas/StopCharging",
+            "unlock": "#/components/schemas/Unlock"
+          }
+        }
+      },
+      "CommandOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "command": {
+            "$ref": "#/components/schemas/Command"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CommandStatus"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "The station's own word for it."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "command",
+          "status",
+          "answer",
+          "created_at"
+        ],
+        "title": "CommandOut"
+      },
+      "CommandStatus": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "sent",
+          "accepted",
+          "scheduled",
+          "rejected",
+          "not_supported",
+          "unanswered"
+        ]
       },
       "ConnectorOut": {
         "properties": {
@@ -3124,6 +3430,26 @@
         ],
         "title": "ResetPassword"
       },
+      "Restart": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "restart",
+            "title": "Kind"
+          },
+          "at_once": {
+            "type": "boolean",
+            "title": "At Once",
+            "description": "Even while cars are charging.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "Restart"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -3143,6 +3469,39 @@
           "role"
         ],
         "title": "RoleOnly"
+      },
+      "SetAvailability": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "set_availability",
+            "title": "Kind"
+          },
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          },
+          "evse": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evse",
+            "description": "Null for the whole station."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "available"
+        ],
+        "title": "SetAvailability"
       },
       "SignIn": {
         "properties": {
@@ -3304,6 +3663,27 @@
           "stations"
         ],
         "title": "SiteWithCount"
+      },
+      "StartCharging": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "start",
+            "title": "Kind"
+          },
+          "evse": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Evse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "evse"
+        ],
+        "title": "StartCharging"
       },
       "StationIn": {
         "properties": {
@@ -3515,6 +3895,26 @@
           "faulted"
         ]
       },
+      "StopCharging": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "stop",
+            "title": "Kind"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Session Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "session_id"
+        ],
+        "title": "StopCharging"
+      },
       "TokenOnly": {
         "properties": {
           "token": {
@@ -3529,6 +3929,35 @@
           "token"
         ],
         "title": "TokenOnly"
+      },
+      "Unlock": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "unlock",
+            "title": "Kind"
+          },
+          "evse": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Evse"
+          },
+          "connector": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Connector",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "evse"
+        ],
+        "title": "Unlock",
+        "description": "Lets go of a stuck cable."
       }
     },
     "securitySchemes": {
