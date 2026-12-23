@@ -82,18 +82,27 @@ def share[Id: Hashable](
     return given
 
 
-def overloaded(
+def carried(
     circuits: Mapping[Any, Circuit], loads: Iterable[Load]
-) -> set[tuple[Hashable, Phase]]:
-    """The phases of circuits that carry too much. It checks `share` and shares no code with it."""
-    carried: defaultdict[tuple[Hashable, Phase], int] = defaultdict(int)
+) -> dict[tuple[Hashable, Phase], int]:
+    """The amps on the phases of circuits. It checks `share` and shares no code with it."""
+    amps: defaultdict[tuple[Hashable, Phase], int] = defaultdict(int)
     for load in loads:
         circuit: Hashable | None = load.circuit
         while circuit is not None:
             for phase in load.phases:
-                carried[circuit, phase] += load.amps
+                amps[circuit, phase] += load.amps
             circuit = circuits[circuit].parent
-    return {place for place, amps in carried.items() if amps > circuits[place[0]].amps}
+    return amps
+
+
+def overloaded(
+    circuits: Mapping[Any, Circuit], loads: Iterable[Load]
+) -> set[tuple[Hashable, Phase]]:
+    """The phases of circuits that carry too much."""
+    return {
+        place for place, amps in carried(circuits, loads).items() if amps > circuits[place[0]].amps
+    }
 
 
 def _turn(car: Car) -> tuple[int, int, float]:
