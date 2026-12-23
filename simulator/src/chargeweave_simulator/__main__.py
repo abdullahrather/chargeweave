@@ -234,7 +234,8 @@ def _city(arguments: argparse.Namespace) -> None:
     result = run(town, sites, arguments.seconds)
     if result:
         print(result.report)
-        if wrong := result.differences + [str(one) for one in result.grid.overloads]:
+        longest = sorted(result.grid.overloads, key=lambda one: one.seconds, reverse=True)
+        if wrong := result.differences + [str(one) for one in longest]:
             sys.exit("\n".join(wrong[:100]))
 
 

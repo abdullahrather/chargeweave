@@ -97,4 +97,15 @@ def test_a_building_takes_no_more_than_it_can() -> None:
     assert max(map(max, day)) > 0.9 * site.building_amps
     assert all(0 < amps <= site.building_amps for phases in day for amps in phases)
     assert max(map(max, night)) <= 0.3 * site.building_amps + 0.05
-    assert taken(city, site, noon) == taken(city, site, noon + timedelta(minutes=2)) == day[0]
+
+
+def test_buildings_switch_every_three_minutes_but_not_all_at_once() -> None:
+    city = read(SCENARIO)
+    noon = datetime(2027, 1, 8, 12, tzinfo=city.timezone)
+    seconds = [noon + timedelta(seconds=second) for second in range(181)]
+    switched = set()
+    for site in [site for site in city.sites() if site.building_amps]:
+        amps = [taken(city, site, at) for at in seconds]
+        [at] = [at for at in range(180) if amps[at] != amps[at + 1]]
+        switched.add(at)
+    assert len(switched) > 5
