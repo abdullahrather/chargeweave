@@ -2,9 +2,11 @@
 
 import asyncio
 import logging
+import math
 import multiprocessing
 import os
 import signal
+import time
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
@@ -48,7 +50,7 @@ def run(town: Town, sites: list[Site], seconds: float | None) -> Result | None:
     end = multiprocessing.Event()
     with (
         ProcessPoolExecutor(processes, initializer=_begin, initargs=(end,)) as pool,
-        _ended_by_signals(end),
+        _signals() as heard,
     ):
         parts = [
             pool.submit(_run_part, town, sites[number::processes], processes)
@@ -58,21 +60,34 @@ def run(town: Town, sites: list[Site], seconds: float | None) -> Result | None:
             # A part that fails ends all of them.
             for part in parts:
                 part.add_done_callback(lambda _: end.set())
-            end.wait(seconds)
+            wait(end, heard, seconds)
         finally:
             end.set()
         results = [part.result() for part in parts]
     return reduce(add, filter(None, results)) if town.api else None
 
 
+def wait(end: Event, heard: list[int], seconds: float | None) -> None:
+    """Until the time is over, a signal is heard or the event is set.
+
+    It looks now and then, because a signal can't set an event that its own process waits for: that
+    would wait for itself.
+    """
+    over = math.inf if seconds is None else time.monotonic() + seconds
+    while not heard and not end.is_set() and (left := over - time.monotonic()) > 0:
+        time.sleep(min(left, 0.2))
+
+
 @contextmanager
-def _ended_by_signals(end: Event) -> Iterator[None]:
+def _signals() -> Iterator[list[int]]:
+    """Those that ask the program to end, as they come."""
+    heard: list[int] = []
     before = {
-        number: signal.signal(number, lambda *_: end.set())
+        number: signal.signal(number, lambda number, _: heard.append(number))
         for number in (signal.SIGINT, signal.SIGTERM)
     }
     try:
-        yield
+        yield heard
     finally:
         for number, handler in before.items():
             signal.signal(number, handler)
