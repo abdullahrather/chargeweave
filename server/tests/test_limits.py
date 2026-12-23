@@ -73,7 +73,10 @@ async def settled(setup: Setup, expected: dict[str, dict[str, Any]]) -> None:
 
 
 async def heard(
-    charger: Charger, answer: Any = "Accepted", units: str | None = "A"
+    charger: Charger,
+    answer: Any = "Accepted",
+    units: str | None = "A",
+    meanwhile: Awaitable[None] | None = None,
 ) -> dict[str, Any]:
     """The next limit the station is asked for, in the words of both versions."""
     while True:
@@ -96,6 +99,8 @@ async def heard(
             await charger.socket.send(json.dumps([3, unique_id, {"getVariableResult": [entry]}]))
         else:
             break
+    if meanwhile:
+        await meanwhile
     if isinstance(answer, str):
         await charger.socket.send(json.dumps([3, unique_id, {"status": answer}]))
     elif answer:
@@ -271,6 +276,24 @@ def test_a_station_may_take_watts_only(
             await charger.call("Heartbeat", {})
             await want(setup, NOW)
             assert (await heard(charger, units=units))["limit"] == limit
+
+    setup.run(scenario)
+
+
+def test_it_sends_what_it_is_asked_for_last_and_less_before_more(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            charger = Charger(socket)
+            await charger.call("Heartbeat", {})
+            await want(setup, FALLBACK, NOW, Limit(2, "fallback", 6), Limit(2, "now", 16, UNTIL))
+            for _ in range(4):
+                await heard(charger)
+
+            await want(setup, Limit(1, "fallback", 8), Limit(2, "now", 32, UNTIL))
+            changed = want(setup, Limit(1, "now", 20, UNTIL), Limit(2, "now", 10, UNTIL))
+            sent = [await heard(charger, meanwhile=changed)]
+            sent += [await heard(charger), await heard(charger)]
+            assert [(one["evse"], one["limit"][0]) for one in sent] == [(1, 8), (2, 10), (1, 20)]
 
     setup.run(scenario)
 
