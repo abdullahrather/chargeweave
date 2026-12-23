@@ -4,6 +4,7 @@ Chargeweave's own simulator comes from the same hands as the server, so both cou
 
 | Program | Protocol | Licence |
 |---|---|---|
+| [EVerest](https://github.com/EVerest/EVerest), the software of real chargers, with the power electronics, the meter, the cable and the car simulated | OCPP 1.6 and 2.0.1 | Apache-2.0 |
 | [Solidstudio's virtual charge point](https://github.com/solidstudiosh/ocpp-virtual-charge-point) | OCPP 1.6 and 2.0.1 | Apache-2.0 |
 
 Each test adds a station, starts the program with its identity and password and goes through a whole charging session: the station comes online, a start command is accepted, energy arrives, a stop command is accepted, and exactly one finished session is left.
@@ -19,7 +20,13 @@ npm ci --prefix web
 node --test interop/chargers.test.ts
 ```
 
-They also run on every pull request.
+EVerest is left out unless you ask for it, because its image is a download of 4 GB and takes 20 GB on the disk:
+
+```bash
+EVEREST=1 node --test interop/chargers.test.ts
+```
+
+On GitHub, Solidstudio's program runs on every pull request, and EVerest every night.
 
 ## What they don't show
 
