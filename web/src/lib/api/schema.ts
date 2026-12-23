@@ -341,7 +341,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** All charging stations, or those at one site */
+        /** All charging stations, or those at some sites */
         get: operations["listStations"];
         put?: never;
         post?: never;
@@ -1355,6 +1355,39 @@ export interface components {
             /** @description The role of the person asking. */
             role: components["schemas"]["Role"];
         };
+        /**
+         * Points
+         * @description Charging points of connected stations by what they do, and stations that aren't connected.
+         */
+        Points: {
+            /**
+             * Free
+             * @default 0
+             */
+            free: number;
+            /**
+             * Charging
+             * @default 0
+             */
+            charging: number;
+            /**
+             * Busy
+             * @description In use, but no energy flows.
+             * @default 0
+             */
+            busy: number;
+            /**
+             * Out Of Order
+             * @default 0
+             */
+            out_of_order: number;
+            /**
+             * Offline
+             * @description Stations, not charging points.
+             * @default 0
+             */
+            offline: number;
+        };
         /** Position */
         Position: {
             /** Latitude */
@@ -1496,8 +1529,8 @@ export interface components {
             address: string;
             position: components["schemas"]["Position"] | null;
         };
-        /** SiteWithCount */
-        SiteWithCount: {
+        /** SiteWithCounts */
+        SiteWithCounts: {
             /**
              * Id
              * Format: uuid
@@ -1513,6 +1546,7 @@ export interface components {
              * @description How many stations are there.
              */
             stations: number;
+            points: components["schemas"]["Points"];
         };
         /** StartCharging */
         StartCharging: {
@@ -2715,7 +2749,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SiteWithCount"][];
+                    "application/json": components["schemas"]["SiteWithCounts"][];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */
@@ -2991,7 +3025,7 @@ export interface operations {
     listStations: {
         parameters: {
             query?: {
-                site_id?: string | null;
+                site_id?: string[] | null;
             };
             header?: never;
             path: {
@@ -4502,7 +4536,13 @@ export interface operations {
     };
     listBulkStations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only those that are so far. */
+                status?: components["schemas"]["CommandStatus"][] | null;
+                /** @description The last station of the page before, for the next one. */
+                after?: string | null;
+                limit?: number;
+            };
             header?: never;
             path: {
                 bulk_id: string;

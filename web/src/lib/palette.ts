@@ -1,4 +1,5 @@
 import type { components } from "./api/schema";
+import { atSite } from "./site-pages";
 
 export type Hit = components["schemas"]["Hit"];
 
@@ -14,7 +15,7 @@ export function hasWords(text: string, query: string): boolean {
 export function entryOf(base: string, { kind, id, name, about }: Hit): Entry {
   const page = {
     station: `stations/${id}`,
-    site: `stations#site-${id}`,
+    site: atSite("stations", id),
     card: `cards?${new URLSearchParams({ search: about })}`,
   }[kind];
   return { kind, href: `${base}/${page}`, name, about };

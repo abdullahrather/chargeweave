@@ -6,7 +6,7 @@ import type { Station } from "@/lib/api/client";
 import { listBulkCommands } from "@/lib/bulk";
 import { describeOrder, progressOf } from "@/lib/bulk-progress";
 import { organisationPath } from "@/lib/organisations";
-import { countPoints } from "@/lib/station-state";
+import { hasTrouble } from "@/lib/station-state";
 import { listSites, listStations, mayOperate } from "@/lib/stations";
 import { Fresh } from "../../../../fresh";
 import { LocalTime } from "../../../../local-time";
@@ -71,5 +71,5 @@ function aboutOf({ vendor, model, firmware_version, identity }: Station): string
 
 function stateOf(station: Station): Choice["state"] {
   if (!station.online) return "offline";
-  return countPoints([station]).outOfOrder > 0 || station.status === "faulted" ? "wrong" : "online";
+  return hasTrouble(station) ? "wrong" : "online";
 }

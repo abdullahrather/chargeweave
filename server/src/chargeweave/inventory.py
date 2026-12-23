@@ -5,16 +5,16 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from psycopg.errors import ForeignKeyViolation
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import func, select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import Line
 from chargeweave.gateway.events import HEARTBEAT_SECONDS, Status
-from chargeweave.models import Connector, Organisation, Site, Station
+from chargeweave.models import Connector, Organisation, Site, Station, sorted_as_read
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.security import hash_token
@@ -31,6 +31,39 @@ Identity = Annotated[
         strip_whitespace=True, min_length=1, max_length=48, pattern=r"^[A-Za-z0-9._-]*$"
     ),
 ]
+
+
+# What each site's charging points do. The cable in use speaks for its charging point, and a free
+# one before one that doesn't work.
+_COUNT = text("""
+    WITH seen AS (
+        SELECT id, site_id,
+            connection_id IS NOT NULL AND coalesce(last_seen_at > now() - :silence, false) AS online
+        FROM stations WHERE organisation_id = :organisation
+    ), points AS (
+        SELECT site_id, min(CASE connectors.status
+            WHEN 'charging' THEN 1
+            WHEN 'available' THEN 3
+            WHEN 'faulted' THEN 4
+            WHEN 'unavailable' THEN 5
+            ELSE 2 END) AS state
+        FROM seen JOIN connectors ON station_id = id
+        WHERE online AND organisation_id = :organisation
+        GROUP BY site_id, id, evse
+    )
+    SELECT site_id, stations, offline, coalesce(charging, 0) AS charging, coalesce(busy, 0) AS busy,
+        coalesce(free, 0) AS free, coalesce(out_of_order, 0) AS out_of_order
+    FROM (
+        SELECT site_id, count(*) AS stations, count(*) FILTER (WHERE NOT online) AS offline
+        FROM seen GROUP BY site_id
+    ) AS of_stations LEFT JOIN (
+        SELECT site_id, count(*) FILTER (WHERE state = 1) AS charging,
+            count(*) FILTER (WHERE state = 2) AS busy,
+            count(*) FILTER (WHERE state = 3) AS free,
+            count(*) FILTER (WHERE state > 3) AS out_of_order
+        FROM points GROUP BY site_id
+    ) AS of_points USING (site_id)
+""")
 
 
 class Position(BaseModel):
@@ -53,8 +86,19 @@ class SiteOut(BaseModel):
     position: Position | None
 
 
-class SiteWithCount(SiteOut):
+class Points(BaseModel):
+    """Charging points of connected stations by what they do, and stations that aren't connected."""
+
+    free: int = 0
+    charging: int = 0
+    busy: int = Field(default=0, description="In use, but no energy flows.")
+    out_of_order: int = 0
+    offline: int = Field(default=0, description="Stations, not charging points.")
+
+
+class SiteWithCounts(SiteOut):
     stations: int = Field(description="How many stations are there.")
+    points: Points
 
 
 class StationName(BaseModel):
@@ -111,18 +155,22 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Sites and s
     summary="All sites",
     responses=problems(401, 404, 422),
 )
-async def list_sites(tenant: InOrganisation) -> list[SiteWithCount]:
+async def list_sites(tenant: InOrganisation) -> list[SiteWithCounts]:
     async with tenant.as_member() as (db, _):
-        rows = await db.execute(
-            select(Site, func.count(Station.id))
-            .outerjoin(Station, Station.site_id == Site.id)
+        rows = await db.execute(_COUNT, {"organisation": tenant.id, "silence": SILENCE})
+        counts = {row.site_id: row for row in rows}
+        sites = await db.scalars(
+            select(Site)
             .where(Site.organisation_id == tenant.id)
-            .group_by(Site.id)
-            .order_by(Site.name, Site.id)
+            .order_by(sorted_as_read(Site.name), Site.id)
         )
         return [
-            SiteWithCount(**_describe_site(site).model_dump(), stations=stations)
-            for site, stations in rows
+            SiteWithCounts(
+                **_describe_site(site).model_dump(),
+                stations=counts[site.id].stations if site.id in counts else 0,
+                points=Points.model_validate(counts.get(site.id, Points()), from_attributes=True),
+            )
+            for site in sites
         ]
 
 
@@ -193,17 +241,19 @@ async def delete_site(tenant: InOrganisation, site_id: UUID) -> None:
 @router.get(
     "/stations",
     operation_id="listStations",
-    summary="All charging stations, or those at one site",
+    summary="All charging stations, or those at some sites",
     responses=problems(401, 404, 422),
 )
-async def list_stations(tenant: InOrganisation, site_id: UUID | None = None) -> list[StationOut]:
+async def list_stations(
+    tenant: InOrganisation, site_id: Annotated[list[UUID] | None, Query(max_length=100)] = None
+) -> list[StationOut]:
     query = (
         select(Station)
         .where(Station.organisation_id == tenant.id)
-        .order_by(Station.name, Station.id)
+        .order_by(sorted_as_read(Station.name), Station.id)
     )
     if site_id:
-        query = query.where(Station.site_id == site_id)
+        query = query.where(Station.site_id.in_(site_id))
     async with tenant.as_member() as (db, _):
         return await _describe(db, tenant.id, list(await db.scalars(query)))
 

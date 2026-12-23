@@ -25,7 +25,9 @@ def found(api: Api, owner: Engine) -> Any:
             api.post(path, 201, mira, name=name, identity=identity)
     api.post(f"{base}/cards", 201, mira, number="04A1B2", label="Van 7")
     with owner.begin() as db:
-        db.execute(text("UPDATE stations SET serial_number = 'SN-778' WHERE name = 'Deck 2'"))
+        for name, serial in (("Deck 1", "SN-12"), ("Deck 2", "SN-778")):
+            query = text("UPDATE stations SET serial_number = :serial WHERE name = :name")
+            db.execute(query, {"serial": serial, "name": name})
     # Something with the same name elsewhere.
     other = api.organisation(mira, "Other")
     api.post(f"/organisations/{other}/sites", 201, mira, name="Harbour", address="Far away")
@@ -46,7 +48,8 @@ def found(api: Api, owner: Engine) -> Any:
     ("words", "names"),
     [
         ("harbour", ["Deck 1", "Deck 2", "Harbour"]),
-        ("HARB%20deck%202", ["Deck 2"]),
+        # The first has a 2 only in its serial number.
+        ("HARB%20deck%202", ["Deck 2", "Deck 1"]),
         ("NL-D-0", ["Van bay"]),
         ("sn-778", ["Deck 2"]),
         ("24148", ["Depot"]),

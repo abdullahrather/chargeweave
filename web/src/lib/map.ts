@@ -1,5 +1,4 @@
-import type { Site } from "./api/client";
-import type { Counts } from "./station-state";
+import type { Counts, Site } from "./api/client";
 
 export type Position = NonNullable<Site["position"]>;
 
@@ -75,7 +74,7 @@ function middle(places: { position: Position }[]): Position {
 }
 
 export function sumCounts(all: Counts[]): Counts {
-  const sum = { free: 0, charging: 0, busy: 0, outOfOrder: 0, offline: 0 };
+  const sum = { free: 0, charging: 0, busy: 0, out_of_order: 0, offline: 0 };
   for (const counts of all) for (const key of Object.keys(sum) as (keyof Counts)[]) sum[key] += counts[key];
   return sum;
 }

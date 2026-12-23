@@ -128,7 +128,7 @@ def _run(arguments: argparse.Namespace) -> None:
 def _load(arguments: argparse.Namespace) -> None:
     logging.getLogger("chargeweave_simulator").setLevel(logging.WARNING)
     api = _sign_in(arguments)
-    site, stations = api.add("Load test", arguments.stations)
+    stations = api.add("Load test", arguments.stations)
     try:
         report = asyncio.run(
             load(
@@ -148,7 +148,7 @@ def _load(arguments: argparse.Namespace) -> None:
         )
         print(report)
     finally:
-        api.remove(site)
+        api.remove()
 
 
 def _check(arguments: argparse.Namespace) -> None:
@@ -156,7 +156,7 @@ def _check(arguments: argparse.Namespace) -> None:
     seed = random.randrange(1_000_000) if arguments.seed is None else arguments.seed  # noqa: S311
     print(f"Seed {seed}")
     api = _sign_in(arguments)
-    site, stations = api.add("Check", arguments.stations, cards=3)
+    stations = api.add("Check", arguments.stations, cards=3)
     try:
         result = asyncio.run(
             check(
@@ -169,12 +169,12 @@ def _check(arguments: argparse.Namespace) -> None:
             )
         )
     except BaseException:
-        api.remove(site)
+        api.remove()
         raise
     print(result.report)
     if result.differences:
         sys.exit("\n".join(result.differences))
-    api.remove(site)
+    api.remove()
 
 
 def _secret(name: str) -> str:

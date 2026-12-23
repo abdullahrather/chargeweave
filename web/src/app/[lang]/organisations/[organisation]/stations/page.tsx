@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Station } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
-import { countPoints, pointsOf, toneOf } from "@/lib/station-state";
+import { sumCounts } from "@/lib/map";
+import { atSite, sitePages } from "@/lib/site-pages";
+import { pointsOf, toneOf } from "@/lib/station-state";
 import { listSites, listStations, mayOperate } from "@/lib/stations";
 import { Live } from "../../../live";
 import { LocalTime } from "../../../local-time";
-import { localeOf } from "../../../locale";
+import { localeOf, queryValue } from "../../../locale";
 import { buttonClass, cardClass } from "../../../styles";
 import { Online, State, Views } from "../../station-parts";
 
@@ -18,18 +20,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: getDictionary(await localeOf(params)).stations.title };
 }
 
-export default async function StationsPage({ params }: Props) {
+export default async function StationsPage({ params, searchParams }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [sites, stations, operator] = await Promise.all([listSites(lang, id), listStations(lang, id), mayOperate(lang, id)]);
+  const [sites, operator, wanted] = await Promise.all([listSites(lang, id), mayOperate(lang, id), queryValue(searchParams, "site")]);
+  const pages = sitePages(sites);
+  const current = Math.max(0, pages.findIndex((page) => page.some((site) => site.id === wanted)));
+  const shown = pages[current] ?? [];
+  const stations = shown.length > 0 ? await listStations(lang, id, shown.map((site) => site.id)) : [];
   const page = (name: string) => organisationPath(lang, id, name);
   const addSite = (variant: "primary" | "secondary") => (
     <Link href={page("sites/new")} className={buttonClass(variant, "sm")}>
       {t.sites.add}
     </Link>
   );
-  const counts = countPoints(stations);
+  const counts = sumCounts(sites.map(({ points }) => points));
+  const total = sites.reduce((sum, site) => sum + site.stations, 0);
+  const first = pages.slice(0, current).flat().length + 1;
   return (
     <div className="flex flex-col gap-8">
       <Live />
@@ -38,7 +46,7 @@ export default async function StationsPage({ params }: Props) {
         {sites.length > 0 && <Views t={t} stations={page("stations")} current="list" />}
         {operator && sites.length > 0 && (
           <div className="ml-auto flex flex-wrap gap-2">
-            {stations.length > 1 && (
+            {total > 1 && (
               <Link href={page("stations/bulk")} className={buttonClass("secondary", "sm")}>
                 {t.bulk.title}
               </Link>
@@ -56,15 +64,15 @@ export default async function StationsPage({ params }: Props) {
           {operator && addSite("primary")}
         </section>
       )}
-      {stations.length > 0 && (
+      {total > 0 && (
         <dl className={`${cardClass} grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-4`}>
           <Count label={t.stations.free} value={counts.free} dot="bg-success" />
           <Count label={t.stations.charging} value={counts.charging} dot="bg-primary" />
-          <Count label={t.stations.outOfOrder} value={counts.outOfOrder} dot="bg-danger" />
+          <Count label={t.stations.outOfOrder} value={counts.out_of_order} dot="bg-danger" />
           <Count label={t.stations.offlineCount} value={counts.offline} dot="bg-muted" />
         </dl>
       )}
-      {sites.map((site) => {
+      {shown.map((site) => {
         const here = stations.filter((station) => station.site_id === site.id);
         return (
           <section key={site.id} id={`site-${site.id}`} className="flex scroll-mt-6 flex-col gap-3">
@@ -102,6 +110,23 @@ export default async function StationsPage({ params }: Props) {
           </section>
         );
       })}
+      {pages.length > 1 && (
+        <nav aria-label={t.stations.pages} className="flex flex-wrap items-center gap-3">
+          {current > 0 && (
+            <Link href={atSite(page("stations"), pages[current - 1][0].id)} className={buttonClass("secondary", "sm")}>
+              {t.stations.previous}
+            </Link>
+          )}
+          <span className="text-sm text-muted tabular-nums">
+            {fill(t.stations.range, { first: String(first), last: String(first + shown.length - 1), count: String(sites.length) })}
+          </span>
+          {current < pages.length - 1 && (
+            <Link href={atSite(page("stations"), pages[current + 1][0].id)} className={buttonClass("secondary", "sm")}>
+              {t.stations.next}
+            </Link>
+          )}
+        </nav>
+      )}
     </div>
   );
 }

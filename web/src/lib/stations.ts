@@ -30,11 +30,12 @@ export const getSite = cache(async (lang: Locale, id: string, site: string) => {
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}", options));
 });
 
-export const listStations = cache(async (lang: Locale, id: string) => {
+/** All stations, or those at some sites. */
+export async function listStations(lang: Locale, id: string, sites?: string[]) {
   const back = organisationPath(lang, id, "stations");
-  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query: { site_id: sites } } };
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/stations", options));
-});
+}
 
 export const getStation = cache(async (lang: Locale, id: string, station: string) => {
   const back = organisationPath(lang, id, `stations/${encodeURIComponent(station)}`);

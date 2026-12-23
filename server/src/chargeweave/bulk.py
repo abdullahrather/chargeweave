@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID, uuid7
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +21,7 @@ from chargeweave.changes import announce
 from chargeweave.commands import CHANNEL, LIMITS, CommandStatus, Restart, SetAvailability
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
-from chargeweave.models import BulkCommand, Station, StationCommand, User
+from chargeweave.models import BulkCommand, Site, Station, StationCommand, User, sorted_as_read
 from chargeweave.problems import not_found, problems
 from chargeweave.tenancy import InOrganisation, enter
 
@@ -184,8 +184,9 @@ async def command_stations(tenant: InOrganisation, body: BulkIn) -> BulkOut:
         # In the order of the list on the page.
         ordered = await db.scalars(
             select(Station.id)
+            .join(Site, Site.id == Station.site_id)
             .where(Station.id.in_(body.station_ids))
-            .order_by(Station.site_id, Station.name, Station.id)
+            .order_by(sorted_as_read(Site.name), Site.id, sorted_as_read(Station.name), Station.id)
         )
         await db.execute(
             insert(StationCommand),
@@ -254,20 +255,40 @@ async def get_bulk_command(tenant: InOrganisation, bulk_id: UUID) -> BulkOut:
     summary="What became of a bulk command at each station (owners and operators)",
     responses=problems(401, 403, 404, 422),
 )
-async def list_bulk_stations(tenant: InOrganisation, bulk_id: UUID) -> list[BulkStation]:
+async def list_bulk_stations(
+    tenant: InOrganisation,
+    bulk_id: UUID,
+    status: Annotated[
+        list[CommandStatus] | None, Query(description="Only those that are so far.", max_length=20)
+    ] = None,
+    after: Annotated[
+        UUID | None, Query(description="The last station of the page before, for the next one.")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+) -> list[BulkStation]:
+    of_bulk = StationCommand.bulk_id == bulk_id
+    query = (
+        select(
+            Station.id.label("station_id"),
+            Station.name,
+            Site.name.label("site"),
+            StationCommand.status,
+            StationCommand.answer,
+        )
+        .join(Station, Station.id == StationCommand.station_id)
+        .join(Site, Site.id == Station.site_id)
+        .where(of_bulk)
+        .order_by(StationCommand.id)
+        .limit(limit)
+    )
+    if status:
+        query = query.where(StationCommand.status.in_(status))
+    if after:
+        last = select(StationCommand.id).where(of_bulk, StationCommand.station_id == after)
+        query = query.where(StationCommand.id > last.scalar_subquery())
     async with tenant.as_operator() as db:
         await _find(db, tenant.id, bulk_id)
-        rows = await db.execute(
-            text("""
-                SELECT stations.id AS station_id, stations.name, sites.name AS site,
-                    station_commands.status, answer
-                FROM station_commands
-                JOIN stations ON stations.id = station_commands.station_id
-                JOIN sites ON sites.id = stations.site_id
-                WHERE bulk_id = :bulk ORDER BY station_commands.id
-            """),
-            {"bulk": bulk_id},
-        )
+        rows = await db.execute(query)
         return [BulkStation.model_validate(row, from_attributes=True) for row in rows]
 
 

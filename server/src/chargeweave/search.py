@@ -5,10 +5,20 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Select, SQLColumnExpression, String, func, literal, select
+from sqlalchemy import (
+    Integer,
+    Select,
+    SQLColumnExpression,
+    String,
+    any_,
+    cast,
+    func,
+    literal,
+    select,
+)
 
 from chargeweave.accounts import Line
-from chargeweave.models import Card, Site, Station
+from chargeweave.models import Card, Site, Station, sorted_as_read
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 
@@ -84,10 +94,18 @@ def _find(
     words: list[str],
 ) -> Select[UUID, str, str, str]:
     everything = name + " " + more
+    whole = func.string_to_array(func.lower(everything), " ")
     return (
         query.add_columns(literal(kind, String).label("kind"))
         .where(*(everything.icontains(word, autoescape=True) for word in words))
-        # What starts like that is most likely meant.
-        .order_by(name.istartswith(" ".join(words), autoescape=True).desc(), name)
+        # What starts like that is most likely meant, then what has the words as whole ones: "bay 3"
+        # is not the bay with a 3 in its serial number.
+        .order_by(
+            name.istartswith(" ".join(words), autoescape=True).desc(),
+            sum(
+                (cast(func.lower(word) == any_(whole), Integer) for word in words), literal(0)
+            ).desc(),
+            sorted_as_read(name),
+        )
         .limit(MOST)
     )
