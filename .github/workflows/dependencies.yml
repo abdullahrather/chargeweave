@@ -1,0 +1,57 @@
+name: Dependencies
+
+# Known vulnerabilities in what Chargeweave ships. Only for changes to the dependencies, and weekly:
+# an advisory published today must not fail a pull request that has nothing to do with it.
+on:
+  pull_request:
+    paths: &paths
+      - server/uv.lock
+      - "*/package-lock.json"
+      - .github/workflows/dependencies.yml
+  push:
+    branches: [main]
+    paths: *paths
+  schedule:
+    - cron: "37 5 * * 1"
+
+concurrency:
+  group: dependencies-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+      - run: uv export --locked --no-dev --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt"
+      - run: uvx pip-audit --disable-pip --requirement "$RUNNER_TEMP/requirements.txt"
+
+  npm:
+    name: npm audit (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      # Tools that only run in development and tests aren't shipped.
+      - run: npm audit --omit=dev
