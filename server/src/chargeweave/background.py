@@ -1,0 +1,54 @@
+"""Work that goes on after the answer: emails, and clearing out what has expired."""
+
+import asyncio
+import logging
+from collections.abc import Coroutine
+from typing import Any
+
+from sqlalchemy import delete, func
+from sqlalchemy.exc import SQLAlchemyError
+
+from chargeweave.database import Sessions
+from chargeweave.models import EmailToken, RateLimit, Session
+
+log = logging.getLogger(__name__)
+
+
+class Background:
+    def __init__(self) -> None:
+        self._tasks: set[asyncio.Task[None]] = set()
+
+    def run(self, name: str, work: Coroutine[Any, Any, None]) -> None:
+        """Starts the work and returns at once. A failure is logged."""
+        task = asyncio.create_task(self._logged(name, work))
+        self._tasks.add(task)  # asyncio itself only keeps a weak reference
+        task.add_done_callback(self._tasks.discard)
+
+    async def finish(self) -> None:
+        """Waits for everything that was started."""
+        while self._tasks:
+            await asyncio.wait(self._tasks)
+
+    @staticmethod
+    async def _logged(name: str, work: Coroutine[Any, Any, None]) -> None:
+        try:
+            await work
+        except Exception:
+            log.exception("%s failed", name)
+
+
+async def clean_up(sessions: Sessions) -> None:
+    """Deletes expired sessions, links and rate limit counts."""
+    async with sessions.begin() as db:
+        await db.execute(delete(Session).where(Session.expires_at <= func.now()))
+        await db.execute(delete(EmailToken).where(EmailToken.expires_at <= func.now()))
+        await db.execute(delete(RateLimit).where(RateLimit.window_ends_at <= func.now()))
+
+
+async def clean_up_hourly(sessions: Sessions) -> None:
+    while True:
+        try:
+            await clean_up(sessions)
+        except SQLAlchemyError as error:
+            log.error("clean-up failed, trying again in an hour: %r", error)
+        await asyncio.sleep(3600)

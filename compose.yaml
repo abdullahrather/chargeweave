@@ -3,10 +3,27 @@
 services:
   server:
     build: server
+    image: chargeweave-server
     environment:
-      DATABASE_URL: postgres://chargeweave:chargeweave@postgres:5432/chargeweave
+      DATABASE_URL: &app-database postgresql://chargeweave_app:chargeweave@postgres:5432/chargeweave
+      SMTP_HOST: mailpit
+      # The website runs on this machine (npm run dev) and reaches the API through Docker's
+      # network, so its X-Forwarded-For names the visitor.
+      FORWARDED_ALLOW_IPS: 172.16.0.0/12
     ports:
       - '127.0.0.1:8400:8400'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Brings the tables up to date, then stops.
+  migrate:
+    image: chargeweave-server
+    build: server
+    command: python -m chargeweave.migrate
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://chargeweave:chargeweave@postgres:5432/chargeweave
+      DATABASE_URL: *app-database
     depends_on:
       postgres:
         condition: service_healthy
@@ -26,6 +43,12 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Catches every email: http://localhost:8027
+  mailpit:
+    image: axllent/mailpit:v1.31
+    ports:
+      - '127.0.0.1:8027:8025'
 
 volumes:
   postgres:
