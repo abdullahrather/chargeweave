@@ -1,6 +1,6 @@
 """OCPP 2.0.1."""
 
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from ocpp.routing import on
@@ -8,9 +8,11 @@ from ocpp.v201 import ChargePoint, call, call_result
 from ocpp.v201.datatypes import (
     ChargingStationType,
     EVSEType,
+    GetVariableResultType,
     IdTokenType,
     MeterValueType,
     SampledValueType,
+    SetVariableResultType,
     TransactionType,
     UnitOfMeasureType,
 )
@@ -20,11 +22,14 @@ from ocpp.v201.enums import (
     ChangeAvailabilityStatusEnumType,
     ChargingStateEnumType,
     ConnectorStatusEnumType,
+    GetVariableStatusEnumType,
     IdTokenEnumType,
     MeasurandEnumType,
     ReasonEnumType,
     RequestStartStopStatusEnumType,
     ResetStatusEnumType,
+    SendLocalListStatusEnumType,
+    SetVariableStatusEnumType,
     TransactionEventEnumType,
     TriggerReasonEnumType,
     UnlockStatusEnumType,
@@ -32,6 +37,15 @@ from ocpp.v201.enums import (
 from websockets.typing import Subprotocol
 
 from chargeweave_simulator.station import Reading, Session, Status, Talk
+
+# The settings about the list of cards, as component and variable.
+LIST_SWITCHES = (
+    ("LocalAuthListCtrlr", "Enabled"),
+    ("AuthCtrlr", "LocalAuthorizeOffline"),
+)
+LIST_ITEMS = ("LocalAuthListCtrlr", "ItemsPerMessage")
+# How long a list of cards may be in one message.
+CARDS_AT_ONCE = 10
 
 CHARGING_STATES: dict[Status, ChargingStateEnumType] = {
     "charging": ChargingStateEnumType.charging,
@@ -63,10 +77,12 @@ class Talk201(Talk, ChargePoint):
                 reason=BootReasonEnumType.power_up,
             )
         )
+        self.station.clock.set(answer.current_time)
         return answer.status == "Accepted", answer.interval
 
     async def heartbeat(self) -> None:
-        await self.ask(call.Heartbeat())
+        answer = await self.ask(call.Heartbeat())
+        self.station.clock.set(answer.current_time)
 
     async def status(self, evse: int, status: Status) -> None:
         known: dict[Status, ConnectorStatusEnumType] = {
@@ -75,7 +91,7 @@ class Talk201(Talk, ChargePoint):
         }
         await self.ask(
             call.StatusNotification(
-                timestamp=datetime.now(UTC).isoformat(),
+                timestamp=self.station.clock.now().isoformat(),
                 # What the car is doing is in the session's events.
                 connector_status=known.get(status, ConnectorStatusEnumType.occupied),
                 evse_id=evse,
@@ -130,12 +146,13 @@ class Talk201(Talk, ChargePoint):
         ]
         if reading.soc is not None:
             values.append(_sample(reading.soc, MeasurandEnumType.soc, "Percent"))
-        answer = await self.ask(
+        return await self.ask(
             call.TransactionEvent(
                 event_type=kind,
                 timestamp=reading.at.isoformat(),
                 trigger_reason=trigger,
-                seq_no=session.messages,
+                seq_no=reading.number,
+                offline=reading.offline,
                 transaction_info=TransactionType(
                     transaction_id=session.id,
                     charging_state=CHARGING_STATES.get(reading.status),
@@ -151,8 +168,6 @@ class Talk201(Talk, ChargePoint):
                 ),
             )
         )
-        session.messages += 1
-        return answer
 
     @on(Action.request_start_transaction)
     def remote_start(
@@ -173,6 +188,64 @@ class Talk201(Talk, ChargePoint):
         return call_result.RequestStopTransaction(
             RequestStartStopStatusEnumType(self.station.remote_stop(transaction_id))
         )
+
+    # The list of cards
+
+    @on(Action.get_variables)
+    def get_variables(self, get_variable_data: list[dict[str, Any]]) -> call_result.GetVariables:
+        on = "true" if self.station.card_list_on else "false"
+        known = dict.fromkeys(LIST_SWITCHES, on) | {LIST_ITEMS: str(CARDS_AT_ONCE)}
+        results = []
+        for asked in get_variable_data:
+            value = known.get((asked["component"]["name"], asked["variable"]["name"]))
+            results.append(
+                GetVariableResultType(
+                    attribute_status=GetVariableStatusEnumType.unknown_component
+                    if value is None
+                    else GetVariableStatusEnumType.accepted,
+                    component=asked["component"],
+                    variable=asked["variable"],
+                    attribute_value=value,
+                )
+            )
+        return call_result.GetVariables(get_variable_result=results)
+
+    @on(Action.set_variables)
+    def set_variables(self, set_variable_data: list[dict[str, Any]]) -> call_result.SetVariables:
+        results = []
+        for asked in set_variable_data:
+            known = (asked["component"]["name"], asked["variable"]["name"]) in LIST_SWITCHES
+            if known:
+                self.station.card_list_on = asked["attribute_value"] == "true"
+            results.append(
+                SetVariableResultType(
+                    attribute_status=SetVariableStatusEnumType.accepted
+                    if known
+                    else SetVariableStatusEnumType.unknown_component,
+                    component=asked["component"],
+                    variable=asked["variable"],
+                )
+            )
+        return call_result.SetVariables(set_variable_result=results)
+
+    @on(Action.send_local_list)
+    def send_local_list(
+        self,
+        version_number: int,
+        update_type: str,
+        local_authorization_list: list[dict[str, Any]] | None = None,
+        **_: Any,
+    ) -> call_result.SendLocalList:
+        cards = {}
+        for entry in local_authorization_list or []:
+            info = entry["id_token_info"]
+            if info["status"] == "Accepted":
+                until = info.get("cache_expiry_date_time")
+                cards[entry["id_token"]["id_token"].upper()] = until and datetime.fromisoformat(
+                    until
+                )
+        verdict = self.station.take_card_list(version_number, cards, full=update_type == "Full")
+        return call_result.SendLocalList(SendLocalListStatusEnumType(verdict))
 
     @on(Action.unlock_connector)
     def unlock(self, evse_id: int, connector_id: int) -> call_result.UnlockConnector:

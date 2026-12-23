@@ -17,9 +17,10 @@ uv run chargeweave-simulator run ws://localhost:8401/ocpp/<organisation id> CW-1
 
 - With `--cars`, cars come, charge and leave by themselves. Their drivers use the cards `SIM-1`, `SIM-2` and `SIM-3`, or those you name with `--card`. Add them on the website, or allow unknown cards in the organisation's settings; otherwise the station turns the cars away. Without `--cars`, a car comes when somebody starts charging from the website.
 - `--speed 60` fills batteries 60 times as fast. The power it reports stays that of the real car.
+- With `--trouble`, the connection breaks now and then, one answer in ten gets lost so that the station repeats itself, and its clock is wrong until the server tells the time.
 - `--version 1.6` speaks the older OCPP. `--messages` shows every message. `--seed 4` always brings the same cars.
 
-Batteries take less power above 80 %. The station does what the server asks: start, stop, unlock, restart and change availability. When the connection breaks, it connects again with growing pauses and then sends what the server hasn't answered, in order.
+Batteries take less power above 80 %. The station does what the server asks: start, stop, unlock, restart and change availability. When the connection breaks, it connects again with growing pauses and then sends what the server hasn't answered, in order. It keeps the list of cards the server gives it: without a connection, only those may charge.
 
 It doesn't simulate faults, reservations, charging profiles or firmware updates yet.
 
@@ -31,6 +32,16 @@ uv run chargeweave-simulator load <organisation id> --stations 5000
 ```
 
 This adds stations to one of your organisations, half of them with each version of OCPP, connects them, lets a fifth of them charge, prints how fast the server answered, and removes the stations and its card again. Don't run it against a network that real people use.
+
+## Does the server get it right?
+
+```sh
+uv run chargeweave-simulator check <organisation id> --stations 10 --seconds 60
+```
+
+This runs stations with trouble and writes down what really happened at each of them. When all reports have arrived, it asks Chargeweave for every session and every meter reading and compares: start, end, energy, card, reason, and the whole curve. It prints what differs and exits with 1, or removes the stations again. Restart the gateway while it runs to make it harder. `--seed` brings the same cars and trouble again, though the network's timing still varies. A driver with a card nobody added is always among them and must not get to charge.
+
+It signs in like the load test does, and the organisation has to refuse unknown cards.
 
 ## Checks
 

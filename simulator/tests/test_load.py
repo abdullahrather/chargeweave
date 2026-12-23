@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 
-from chargeweave_simulator.load import Api
+from chargeweave_simulator.api import Api
 
 
 def test_stations_that_were_added_are_removed_when_adding_fails(
@@ -35,5 +35,5 @@ def test_stations_that_were_added_are_removed_when_adding_fails(
     monkeypatch.setattr(Api, "_call", call)
     api = Api("http://api", "mira@example.com", "secret", "org")
     with pytest.raises(TimeoutError):
-        api.add(10)
+        api.add("Load test", 10)
     assert here == set()
