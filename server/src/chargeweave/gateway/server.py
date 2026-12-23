@@ -24,6 +24,7 @@ from websockets.headers import parse_authorization_basic
 from chargeweave.config import Settings
 from chargeweave.database import UNREACHABLE, Sessions, connect
 from chargeweave.gateway.dispatch import Dispatcher
+from chargeweave.gateway.journal import Journal
 from chargeweave.gateway.link import NewLink
 from chargeweave.gateway.station import ConnectedStation, ConnectionEndedError, sign_in
 from chargeweave.gateway.v16 import Link16
@@ -45,13 +46,42 @@ class Charger(ServerConnection):
     station: ConnectedStation
 
 
+class Arrivals:
+    """Stations that are connecting, up to the answer to their first message.
+
+    That is much more work than what comes later. When thousands connect at once, as after a power
+    cut, the first ones get through and the others are asked to try again. If all were let in, they
+    would all wait too long for their answers, give up and start over.
+    """
+
+    MOST = 100
+    SECONDS = 30.0
+
+    def __init__(self) -> None:
+        self._connections: set[ServerConnection] = set()
+
+    def admit(self, connection: ServerConnection) -> bool:
+        if len(self._connections) >= self.MOST:
+            return False
+        self._connections.add(connection)
+        # Whoever says nothing doesn't keep the others out.
+        asyncio.get_running_loop().call_later(self.SECONDS, self.settled, connection)
+        return True
+
+    def settled(self, connection: ServerConnection) -> None:
+        self._connections.discard(connection)
+
+
 @contextlib.asynccontextmanager
 async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Server]:
-    engine = connect(str(settings.database_url))
+    # Without the check: when the database was restarted, the stations send their messages again.
+    engine = connect(str(settings.database_url), check=False)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
     try:
         await check_isolation(engine)
+        journal = Journal(engine)
         dispatcher = Dispatcher(sessions)
+        arrivals = Arrivals()
         ready = asyncio.Event()
         listening = asyncio.create_task(dispatcher.listen(str(settings.database_url), ready))
         with contextlib.suppress(TimeoutError):
@@ -60,11 +90,11 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
 
         async def let_in(connection: ServerConnection, request: Request) -> Response | None:
             assert isinstance(connection, Charger)  # noqa: S101  # what create_connection makes
-            return await _let_in(sessions, connection, request)
+            return await _let_in(sessions, journal, arrivals, connection, request)
 
         async def talk(connection: ServerConnection) -> None:
             assert isinstance(connection, Charger)  # noqa: S101
-            await _talk(dispatcher, connection)
+            await _talk(dispatcher, arrivals, connection)
 
         async with serve(
             talk,
@@ -88,7 +118,13 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
         await engine.dispose()
 
 
-async def _let_in(sessions: Sessions, connection: Charger, request: Request) -> Response | None:
+async def _let_in(
+    sessions: Sessions,
+    journal: Journal,
+    arrivals: Arrivals,
+    connection: Charger,
+    request: Request,
+) -> Response | None:
     if request.path == "/healthz":
         return connection.respond(HTTPStatus.OK, "ok\n")
     try:
@@ -99,15 +135,20 @@ async def _let_in(sessions: Sessions, connection: Charger, request: Request) -> 
     if start != "ocpp":
         return connection.respond(HTTPStatus.NOT_FOUND, "Not found\n")
 
+    if not arrivals.admit(connection):
+        response = connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "Try again later\n")
+        response.headers["Retry-After"] = "10"
+        return response
     credentials = _credentials(request.headers)
     station = None
     if credentials and credentials[0] == identity:
         try:
-            station = await sign_in(sessions, organisation_id, identity, credentials[1])
+            station = await sign_in(sessions, journal, organisation_id, identity, credentials[1])
         except UNREACHABLE:
             log.exception("database unreachable, a station has to wait")
             return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "Try again later\n")
     if station is None:
+        arrivals.settled(connection)
         # The same answer whether the station exists or not.
         log.warning("a station was refused: organisation %s", organisation_id)
         response = connection.respond(HTTPStatus.UNAUTHORIZED, "Unknown station or password\n")
@@ -124,11 +165,12 @@ def _credentials(headers: Headers) -> tuple[str, str] | None:
         return None
 
 
-async def _talk(dispatcher: Dispatcher, connection: Charger) -> None:
+async def _talk(dispatcher: Dispatcher, arrivals: Arrivals, connection: Charger) -> None:
     assert connection.subprotocol  # noqa: S101  # without one there is no connection
     version, new_link = VERSIONS[connection.subprotocol]
     station = connection.station
     link = new_link(station, connection)
+    link.settled = lambda: arrivals.settled(connection)
     try:
         await station.connected(version)
         log.info("station %s connected, OCPP %s", station.id, version)
@@ -144,6 +186,7 @@ async def _talk(dispatcher: Dispatcher, connection: Charger) -> None:
         log.exception("database unreachable, station %s has to reconnect", station.id)
         await connection.close(1013, "try again later")
     finally:
+        arrivals.settled(connection)
         dispatcher.disconnected(link)
         with contextlib.suppress(*UNREACHABLE):
             await station.disconnected()

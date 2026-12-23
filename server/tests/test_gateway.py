@@ -15,7 +15,7 @@ from websockets.headers import build_authorization_basic
 
 from chargeweave.background import clean_up
 from chargeweave.config import Settings
-from chargeweave.gateway.server import gateway, port_of
+from chargeweave.gateway.server import Arrivals, gateway, port_of
 
 from .conftest import Api
 
@@ -141,6 +141,41 @@ def test_a_station_connects_and_says_what_it_is(
         while (await setup.shown())["online"]:  # noqa: ASYNC110  # nothing tells us when
             await asyncio.sleep(0.05)
         assert (await setup.shown())["last_seen_at"]
+
+    setup.run(scenario)
+
+
+def test_only_so_many_connect_at_once(setup: Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(Arrivals, "MOST", 1)
+
+    async def scenario() -> None:
+        # Being refused for another reason leaves the place free.
+        with pytest.raises(InvalidStatus):
+            await setup.connect(password="wrong")
+        async with setup.connect() as socket:
+            with pytest.raises(InvalidStatus) as refused:
+                await setup.connect()
+            assert refused.value.response.status_code == 503
+            assert refused.value.response.headers["Retry-After"] == "10"
+            # The first one is done once it has an answer.
+            await Charger(socket).call("BootNotification", BOOT_16)
+            async with setup.connect():
+                pass
+
+    setup.run(scenario)
+
+
+def test_whoever_says_nothing_does_not_keep_others_out(
+    setup: Setup, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(Arrivals, "MOST", 1)
+    monkeypatch.setattr(Arrivals, "SECONDS", 0.05)
+
+    async def scenario() -> None:
+        async with setup.connect():
+            await asyncio.sleep(0.1)
+            async with setup.connect():
+                pass
 
     setup.run(scenario)
 

@@ -40,6 +40,8 @@ class Link(ChargePoint):
         self._socket = connection
         # The start of the answer to the last heartbeat.
         self._heartbeat_answer: str | None = None
+        # Called when a message has been dealt with.
+        self.settled: Callable[[], None] = lambda: None
 
     async def route_message(self, raw_msg: str | bytes) -> None:
         message = raw_msg if isinstance(raw_msg, str) else raw_msg.decode(errors="replace")
@@ -48,6 +50,7 @@ class Link(ChargePoint):
         await self.station.received(None if heartbeat else message)
         self._heartbeat_answer = f"[3,{heartbeat}," if heartbeat else None
         await super().route_message(message)
+        self.settled()
 
     @abstractmethod
     async def command(self, command_id: UUID, command: Command) -> str:
