@@ -20,12 +20,15 @@ def psycopg_url(url: str) -> URL:
     return make_url(url).set(drivername="postgresql+psycopg")
 
 
-def connect(url: str) -> AsyncEngine:
-    """Prepares the connection pool. It connects on first use, so the server starts without one."""
+def connect(url: str, *, check: bool = True) -> AsyncEngine:
+    """Prepares the connection pool. It connects on first use, so the server starts without one.
+
+    With `check`, a connection is tried before it is used again, which costs a round trip each time.
+    """
     return create_async_engine(
         psycopg_url(url),
         connect_args={"connect_timeout": 5},
-        pool_pre_ping=True,
+        pool_pre_ping=check,
         # Errors end up in the log; email addresses and hashes must not.
         hide_parameters=True,
     )

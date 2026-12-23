@@ -20,8 +20,9 @@ from chargeweave.gateway.events import (
     SessionReport,
     StationStatus,
 )
+from chargeweave.gateway.journal import Entry, Journal
 from chargeweave.gateway.meter import Reading
-from chargeweave.models import ChargingSession, Connector, Station, StationMessage
+from chargeweave.models import ChargingSession, Connector, Station
 from chargeweave.security import hash_token
 from chargeweave.tenancy import enter
 
@@ -33,8 +34,11 @@ class ConnectionEndedError(Exception):
 
 
 class ConnectedStation:
-    def __init__(self, sessions: Sessions, organisation_id: UUID, station_id: UUID) -> None:
+    def __init__(
+        self, sessions: Sessions, journal: Journal, organisation_id: UUID, station_id: UUID
+    ) -> None:
         self._sessions = sessions
+        self._journal = journal
         self._organisation_id = organisation_id
         self.id = station_id
         self._connection_id = uuid7()
@@ -68,14 +72,15 @@ class ConnectedStation:
 
     async def received(self, message: str | None) -> None:
         """Notes a sign of life, and saves the message before anything is done with it."""
-        async with self._begin() as db:
-            await self._note_sign_of_life(db)
-            if message is not None:
-                self._save(db, message, from_station=True)
+        await self._save(message, from_station=True)
 
     async def sent(self, message: str) -> None:
-        async with self._begin() as db:
-            self._save(db, message, from_station=False)
+        await self._save(message, from_station=False)
+
+    async def _save(self, message: str | None, *, from_station: bool) -> None:
+        entry = Entry(self._organisation_id, self.id, self._connection_id, from_station, message)
+        if not await self._journal.save(entry):
+            raise ConnectionEndedError
 
     async def apply(self, event: Event) -> None:
         async with self._begin() as db:
@@ -204,29 +209,8 @@ class ConnectedStation:
                 connector = connector.where(Connector.connector == session.connector)
             await db.execute(connector.values(status=status, updated_at=func.now()))
 
-    async def _note_sign_of_life(self, db: AsyncSession) -> None:
-        still_ours = await db.scalar(
-            update(Station)
-            .where(Station.id == self.id, Station.connection_id == self._connection_id)
-            .values(last_seen_at=func.now())
-            .returning(Station.id)
-        )
-        if still_ours is None:
-            raise ConnectionEndedError
-
     async def _change(self, db: AsyncSession, **values: str | None) -> None:
         await db.execute(update(Station).where(Station.id == self.id).values(**values))
-
-    def _save(self, db: AsyncSession, message: str, *, from_station: bool) -> None:
-        db.add(
-            StationMessage(
-                organisation_id=self._organisation_id,
-                station_id=self.id,
-                from_station=from_station,
-                # PostgreSQL can't store this character, and no valid message has it.
-                content=message.replace("\x00", "\ufffd"),
-            )
-        )
 
 
 def _measure(session: ChargingSession, readings: Iterable[Reading]) -> None:
@@ -245,7 +229,7 @@ def _measure(session: ChargingSession, readings: Iterable[Reading]) -> None:
 
 
 async def sign_in(
-    sessions: Sessions, organisation_id: UUID, identity: str, password: str
+    sessions: Sessions, journal: Journal, organisation_id: UUID, identity: str, password: str
 ) -> ConnectedStation | None:
     """The station with this identity in the organisation, if the password is right."""
     async with sessions.begin() as db:
@@ -261,4 +245,4 @@ async def sign_in(
     # would hold up everyone when thousands of stations reconnect at once.
     if found is None or not hmac.compare_digest(found.password_hash, hash_token(password)):
         return None
-    return ConnectedStation(sessions, organisation_id, found.id)
+    return ConnectedStation(sessions, journal, organisation_id, found.id)

@@ -6,7 +6,17 @@ from uuid import uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
-from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy import (
+    ARRAY,
+    UUID,
+    Boolean,
+    Connection,
+    Engine,
+    Text,
+    bindparam,
+    create_engine,
+    text,
+)
 from sqlalchemy.exc import DBAPIError, IntegrityError, ProgrammingError
 
 from chargeweave.app import create_app
@@ -131,6 +141,52 @@ def test_nothing_can_be_written_into_another_organisation(
         enter(app_db, ours)
         with pytest.raises(DBAPIError, match="row-level security"):
             app_db.execute(text(statement), {"theirs": uuid4()})
+
+
+def test_messages_are_saved_only_for_the_connection_of_a_station(
+    api: Api, owner: Engine, app_db: Connection
+) -> None:
+    mira = api.account("mira@example.com")
+    stations = {}
+    for organisation in (api.organisation(mira), api.organisation(mira)):
+        base = f"/organisations/{organisation}"
+        site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="Kiel")["id"]
+        station = api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
+        stations[organisation] = (station["id"], str(uuid4()))
+    with owner.begin() as db:
+        for station_id, connection in stations.values():
+            db.execute(
+                text("UPDATE stations SET connection_id = :connection WHERE id = :station"),
+                {"connection": connection, "station": station_id},
+            )
+    [(ours, (one, first)), (theirs, (two, second))] = stations.items()
+    entries = [
+        (ours, one, first, True, "1"),
+        (theirs, two, second, False, "2"),
+        (ours, one, first, True, None),
+        (ours, one, first, False, "3"),
+        (theirs, one, first, True, "another organisation"),
+        (ours, one, second, True, "another connection"),
+        (ours, str(uuid4()), first, True, "no station"),
+    ]
+    call = text("SELECT * FROM save_station_messages(:o, :s, :c, :f, :m)").bindparams(
+        *(bindparam(name, type_=ARRAY(UUID)) for name in "osc"),
+        bindparam("f", type_=ARRAY(Boolean)),
+        bindparam("m", type_=ARRAY(Text)),
+    )
+    with app_db.begin():
+        rows = app_db.execute(
+            call, dict(zip("oscfm", map(list, zip(*entries, strict=True)), strict=True))
+        )
+        assert {(str(row.station_id), str(row.connection_id)) for row in rows} == {
+            (one, first),
+            (two, second),
+        }
+    with owner.connect() as db:
+        saved = db.scalars(text("SELECT content FROM station_messages ORDER BY id"))
+        assert list(saved) == ["1", "2", "3"]
+        seen = text("SELECT id::text FROM stations WHERE last_seen_at IS NOT NULL")
+        assert list(db.scalars(seen)) == [one]
 
 
 def test_a_station_can_not_be_at_the_site_of_another_organisation(
