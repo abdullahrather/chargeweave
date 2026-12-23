@@ -233,8 +233,8 @@ def _city(arguments: argparse.Namespace) -> None:
     result = run(town, sites, arguments.seconds)
     if result:
         print(result.report)
-        if result.differences:
-            sys.exit("\n".join(result.differences[:100]))
+        if wrong := result.differences + result.grid.overloads:
+            sys.exit("\n".join(wrong[:100]))
 
 
 def _check(arguments: argparse.Namespace) -> None:

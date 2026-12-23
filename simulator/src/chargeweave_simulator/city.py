@@ -9,7 +9,7 @@ import math
 import random
 import time
 import tomllib
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Coroutine, Iterator, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -106,6 +106,9 @@ class Place:
     # At each site.
     stations: int
     points: int = 2
+    # What it may take from the grid, as a share of what all its charging points could take at once.
+    # Without it, they are only limited by themselves.
+    grid: float | None = None
 
 
 @dataclass(frozen=True)
@@ -132,6 +135,13 @@ class Site:
     # How they call themselves when they connect.
     stations: list[str]
     points: int
+    # The most that each phase of its connection to the grid may carry.
+    grid_amps: int | None = None
+
+    @property
+    def station_amps(self) -> int:
+        """The most that one of its charging points takes from each phase."""
+        return math.ceil(Settings(power_w=self.kind.kilowatts * 1000).amps)
 
 
 @dataclass(frozen=True)
@@ -154,6 +164,10 @@ class City:
         for index, place in enumerate(self.places, 1):
             chance = random.Random(f"{self.seed}-{place.name}")  # noqa: S311
             for number in range(1, place.sites * size + 1):
+                kind = KINDS[place.kind]
+                together = (
+                    place.stations * place.points * Settings(power_w=kind.kilowatts * 1000).amps
+                )
                 km = place.within_km * math.sqrt(chance.random())
                 direction = chance.uniform(0, 2 * math.pi)
                 latitude = place.latitude + km * math.cos(direction) / 111.2
@@ -161,7 +175,7 @@ class City:
                 found.append(
                     Site(
                         f"{place.name} {number}",
-                        KINDS[place.kind],
+                        kind,
                         place.address,
                         round(latitude, 5),
                         round(place.longitude + km * math.sin(direction) / east, 5),
@@ -170,6 +184,7 @@ class City:
                             for station in range(1, place.stations + 1)
                         ],
                         place.points,
+                        round(place.grid * together) if place.grid else None,
                     )
                 )
         return found
@@ -311,11 +326,12 @@ async def live(
     patience: float = 30,
     record: bool = False,
     cut: Mapping[str, Span] | None = None,
+    watch: Callable[[Sequence[Station]], Coroutine[Any, Any, None]] | None = None,
 ) -> list[Station]:
     """Runs the sites. In the end the cars leave, and the server hears of it.
 
     The last reports may take as many seconds as there is patience. Stations that are cut have no
-    connection for that time, whatever the scenario says.
+    connection for that time, whatever the scenario says. `watch` looks at them all the while.
     """
     begin = datetime.now(UTC)
     stations = [
@@ -346,6 +362,7 @@ async def live(
         )
     ]
     running: list[asyncio.Task[Any]] = []
+    watching = asyncio.create_task(watch(stations)) if watch else None
     ending = asyncio.create_task(until.wait())
     started = time.perf_counter()
     try:
@@ -365,7 +382,8 @@ async def live(
                     *(station.come_to_rest() for station in stations[: len(running)])
                 )
     finally:
-        for task in (ending, *running):
+        extra = [ending, *([watching] if watching else [])]
+        for task in (*extra, *running):
             task.cancel()
-        await asyncio.gather(ending, *running, return_exceptions=True)
+        await asyncio.gather(*extra, *running, return_exceptions=True)
     return stations

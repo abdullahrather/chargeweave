@@ -9,6 +9,8 @@ from typing import Any, Literal
 ENERGY = "Energy.Active.Import.Register"
 POWER = "Power.Active.Import"
 SOC = "SoC"
+CURRENT = "Current.Import"
+PHASES = ("L1", "L2", "L3")
 
 
 @dataclass(frozen=True)
@@ -19,6 +21,8 @@ class Reading:
     energy_wh: Decimal | None = None
     power_w: Decimal | None = None
     soc: Decimal | None = None
+    # From each of the station's phases.
+    amps: tuple[Decimal, ...] | None = None
     # Whether the station says this is the meter at the start or at the end of a session.
     moment: Literal["begin", "end"] | None = None
 
@@ -42,6 +46,7 @@ def _reading(meter_value: dict[str, Any]) -> Reading:
         energy_wh=_total(samples, ENERGY),
         power_w=_total(samples, POWER),
         soc=_total(samples, SOC),
+        amps=_amps(samples),
         moment=_moment(samples),
     )
 
@@ -51,6 +56,20 @@ def _moment(samples: list[dict[str, Any]]) -> Literal["begin", "end"] | None:
     if "Transaction.Begin" in contexts:
         return "begin"
     return "end" if "Transaction.End" in contexts else None
+
+
+def _amps(samples: list[dict[str, Any]]) -> tuple[Decimal, ...] | None:
+    """Only if it says which phase. Without one it may be the direct current to the car."""
+    found: dict[str, Decimal] = {}
+    for sample in samples:
+        # In 1.6 some name the wire to neutral too.
+        phase = str(sample.get("phase", "")).removesuffix("-N")
+        value = _value(sample) if sample.get("measurand") == CURRENT else None
+        if phase in PHASES and value is not None and 0 <= value < 10_000:
+            found[phase] = value
+    if not found:
+        return None
+    return tuple(found.get(phase, Decimal(0)) for phase in PHASES)
 
 
 def _total(samples: list[dict[str, Any]], measurand: str) -> Decimal | None:

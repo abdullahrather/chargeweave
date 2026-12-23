@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from chargeweave import (
     accounts,
     alarms,
+    balancing,
     bulk,
     cards,
     changes,
@@ -40,17 +41,27 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     background = Background()
     followed = changes.Changes()
     mailer = mailer or SmtpMailer(settings)
+    balancer = balancing.Balancer(sessions)
     watch = alarms.Watch(sessions, mailer, str(settings.web_url))
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
             await check_isolation(engine)
-            hearing = {changes.CHANNEL: followed.hear}
+
+            def hear_of_changes(names: str) -> None:
+                followed.hear(names)
+                balancer.hear_of_stations(names)
+
+            hearing = {
+                changes.CHANNEL: hear_of_changes,
+                balancing.CHANNEL: balancer.hear_of_site,
+            }
             working = [
                 asyncio.create_task(clean_up_hourly(sessions)),
                 asyncio.create_task(watch.run()),
                 asyncio.create_task(bulk.Runner(sessions).run()),
+                asyncio.create_task(balancer.run()),
                 asyncio.create_task(gateways.Lookout(sessions).run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]

@@ -4,11 +4,12 @@ import asyncio
 import random
 from collections import Counter
 from collections.abc import Awaitable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
 from chargeweave_simulator.api import Api
+from chargeweave_simulator.grid import Grid
 from chargeweave_simulator.station import Session, Settings, Station, Talk
 
 # Nobody has added this one, so it must not charge.
@@ -27,6 +28,7 @@ class Result:
     known_energy_wh: float
     troubles: Counter[str]
     differences: list[str]
+    grid: Grid = field(default_factory=Grid)
 
     def __add__(self, other: Result) -> Result:
         return Result(
@@ -37,6 +39,7 @@ class Result:
             self.known_energy_wh + other.known_energy_wh,
             self.troubles + other.troubles,
             self.differences + other.differences,
+            self.grid + other.grid,
         )
 
     @property
@@ -47,11 +50,22 @@ class Result:
             f"{self.known_energy_wh / 1000:,.3f} kWh by the server.",
             *(f"- {name}: {count}" for name, count in sorted(self.troubles.items())),
             "",
+            *self._on_the_grid(),
             f"{len(self.differences)} differences between the stations' records and the server's."
             if self.differences
             else "The server knows every session and every reading as the stations do.",
         ]
         return "\n".join(lines)
+
+    def _on_the_grid(self) -> list[str]:
+        if not self.grid.watched:
+            return []
+        seconds = len(self.grid.overloads)
+        return [
+            f"{len(self.grid.watched)} sites may only take so much from the grid. The fullest "
+            f"phase carried {self.grid.fullest:.1%} of its limit"
+            + (f", and it was too much {seconds} times." if seconds else ", and never too much.")
+        ]
 
 
 @dataclass(frozen=True)

@@ -16,7 +16,7 @@ type Station = {
   keeps_cards: boolean;
   connectors: { evse: number; status: string }[];
 };
-type Session = { id: string; ended_at: string | null; energy_wh: number | null; evse: number; doubt: string | null };
+type Session = { id: string; ended_at: string | null; energy_wh: number | null; power_w: number | null; evse: number; doubt: string | null };
 type Command = { id: string; status: string };
 
 // EVerest is the software of a real charger, with everything electrical simulated: the power
@@ -71,6 +71,8 @@ type Charger = {
   vendor: string;
   /** Whether it can keep a list of cards. */
   keepsCards?: boolean;
+  /** Whether its car takes 16 A from each phase, and less when it may only have less. */
+  keepsLimits?: boolean;
 };
 
 /** From connecting to a finished session, started and stopped from the website's side. */
@@ -87,6 +89,12 @@ async function charge(identity: string, charger: Charger) {
     });
     return done.status;
   };
+
+  let circuit = "";
+  if (charger.keepsLimits) {
+    circuit = (await call<{ id: string }>("POST", `${base}/sites/${site}/circuits`, { name: identity, amps: 10 }, token)).id;
+    await call("PUT", `${station}/wiring`, { wiring: { circuit_id: circuit, amps: 32, phases: "L1L2L3" } }, token);
+  }
 
   const name = `chargeweave-interop-${identity}`;
   containers.push(name);
@@ -108,6 +116,16 @@ async function charge(identity: string, charger: Charger) {
     assert.equal(going.evse, 1);
     assert.equal(going.ended_at, null);
     assert.notEqual((await show()).connectors.find(({ evse }) => evse === 1)?.status, "available");
+
+    if (charger.keepsLimits) {
+      const power = async () => (await sessions())[0].power_w ?? 0;
+      const [atTen, atSixteen] = [10 * 230 * 3, 16 * 230 * 3];
+      await until("10 A from each phase", 60, async () => Math.abs((await power()) - atTen) < 0.05 * atTen);
+      await call("PATCH", `${base}/circuits/${circuit}`, { name: identity, amps: 40 }, token);
+      await until("all that the car takes", 60, async () => Math.abs((await power()) - atSixteen) < 0.05 * atSixteen);
+      await call("PATCH", `${base}/circuits/${circuit}`, { name: identity, amps: 8 }, token);
+      await until("less again", 60, async () => (await power()) < 8 * 230 * 3 * 1.05);
+    }
 
     assert.equal(await tell({ kind: "stop", session_id: going.id }), "accepted");
     const [ended, ...others] = await until("the end of the session", 30, async () => {
@@ -152,6 +170,7 @@ for (const [version, vendor] of [
       version,
       vendor,
       keepsCards: true,
+      keepsLimits: true,
       async start(name, address, identity, password) {
         // Its parts talk through a message broker, which it looks for in its own network.
         const broker = `${name}-broker`;

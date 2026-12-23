@@ -39,6 +39,9 @@ within_km = 6
 sites = 16
 # At each site. Each has two charging points, unless it says otherwise.
 stations = 2
+# What the site may take from the grid, as a share of what all its charging points could take at
+# once. Without this line there is no limit.
+grid = 0.5
 
 [[place]]
 name = "Office park"
@@ -49,6 +52,7 @@ longitude = 9.77
 within_km = 8
 sites = 5
 stations = 4
+grid = 0.4
 
 [[place]]
 name = "Market"
@@ -59,6 +63,7 @@ longitude = 9.735
 within_km = 9
 sites = 8
 stations = 2
+grid = 0.6
 
 [[place]]
 name = "Rest area"
@@ -69,6 +74,7 @@ longitude = 9.72
 within_km = 2
 sites = 2
 stations = 6
+grid = 0.5
 
 [[place]]
 name = "Van depot"
@@ -79,4 +85,5 @@ longitude = 9.66
 within_km = 5
 sites = 2
 stations = 10
+grid = 0.35
 points = 1

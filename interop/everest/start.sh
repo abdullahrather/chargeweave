@@ -15,7 +15,9 @@ if [ "$version" = 1.6 ]; then
     .Internal.ChargePointId = $identity
     | .Internal.CentralSystemURI = ($address | sub("^ws://"; "")) + "/"
     | .Security.AuthorizationKey = $password
-    | .Core.MeterValueSampleInterval = 5'
+    | .Core.MeterValueSampleInterval = 5
+    | .Core.MeterValuesSampledData =
+        "Energy.Active.Import.Register,Power.Active.Import,Current.Import"'
   exec bash /ext/build/run-scripts/run-sil-ocpp.sh
 fi
 settings=$modules/OCPP201/component_config/standardized
