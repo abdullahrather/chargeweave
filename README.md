@@ -39,7 +39,7 @@ The API's documentation is at http://localhost:8400/docs. Emails don't leave you
 
 | Folder | What |
 |---|---|
-| `brand/` | the logo; `npm run brand` in `web/` draws the icons and the picture for shared links from it |
+| `brand/` | the logo; `npm run brand` in `web/` draws the icons, the picture for shared links and the logo in emails from it |
 | `api/` | the API contract (OpenAPI 3.1), generated from the server's code |
 | `server/` | the API server, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
