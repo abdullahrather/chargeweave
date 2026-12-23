@@ -125,7 +125,7 @@ def test_a_lost_answer_repeats_the_same_message() -> None:
 
 def test_the_comparison_finds_what_differs() -> None:
     ten = datetime(2026, 12, 23, 10, tzinfo=UTC)
-    first = Reading(ten, 1000, 0, 50.0, "charging", 0, offline=False)
+    first = Reading(ten, 1000, 0, (0.0,), 50.0, "charging", 0, offline=False)
     session = Session(Point(1), "SIM-1", stop_reason="Remote")
     session.readings = [
         first,

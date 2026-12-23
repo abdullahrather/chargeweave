@@ -1,4 +1,4 @@
-"""Passes commands and changed cards on to the stations that are connected here."""
+"""Passes commands, limits and changed cards on to the stations that are connected here."""
 
 import asyncio
 import logging
@@ -17,7 +17,9 @@ from chargeweave.changes import Announcer
 from chargeweave.commands import CHANNEL, COMMAND, LIFETIME, CommandStatus, StopCharging
 from chargeweave.database import Sessions
 from chargeweave.gateway.card_lists import CardLists
+from chargeweave.gateway.limits import LimitSender
 from chargeweave.gateway.link import Link
+from chargeweave.limits import CHANNEL as LIMITS
 from chargeweave.models import ChargingSession, Station, StationCommand
 from chargeweave.notifications import listen
 from chargeweave.tenancy import enter
@@ -38,6 +40,7 @@ class Dispatcher:
         self._links: dict[UUID, Link] = {}
         self._background = Background()
         self._card_lists = CardLists(sessions, crowded)
+        self._limits = LimitSender(sessions)
         self._announcer = Announcer(sessions)
 
     def connected(self, link: Link) -> None:
@@ -60,11 +63,17 @@ class Dispatcher:
 
     def ready(self, link: Link) -> None:
         """The station has been answered, so it listens too."""
+        # It may have forgotten its limits while it was away.
+        self._background.run("sending limits", self._send_limits(link, again=True))
         self._background.run("sending cards", self._send_cards(link))
 
     async def _send_cards(self, link: Link) -> None:
         await self._card_lists.bring_up_to_date(link)
         self.changed(link)
+
+    async def _send_limits(self, link: Link, *, again: bool = False) -> None:
+        if await self._limits.send(link, again=again):
+            self.changed(link)
 
     async def finish(self) -> None:
         """Waits until every command that was sent has a result."""
@@ -72,7 +81,12 @@ class Dispatcher:
 
     async def listen(self, database_url: str, ready: asyncio.Event) -> None:
         """Waits for commands until it is cancelled."""
-        await listen(database_url, {CHANNEL: self._hear, CARDS: self._hear_of_cards}, ready)
+        channels = {
+            CHANNEL: self._hear,
+            CARDS: self._hear_of_cards,
+            LIMITS: self._hear_of_limits,
+        }
+        await listen(database_url, channels, ready)
 
     def _hear(self, payload: str) -> None:
         organisation_id, station_id, command_id = (UUID(part) for part in payload.split())
@@ -83,7 +97,11 @@ class Dispatcher:
         organisation_id = UUID(payload)
         for link in self._links.values():
             if link.station.organisation_id == organisation_id:
-                self.ready(link)
+                self._background.run("sending cards", self._send_cards(link))
+
+    def _hear_of_limits(self, payload: str) -> None:
+        if link := self._links.get(UUID(payload)):
+            self._background.run("sending limits", self._send_limits(link))
 
     async def _pass_on(self, link: Link, organisation_id: UUID, command_id: UUID) -> None:
         async with self._sessions.begin() as db:

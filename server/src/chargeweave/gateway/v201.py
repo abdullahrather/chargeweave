@@ -9,6 +9,9 @@ from ocpp.routing import on
 from ocpp.v201 import ChargePoint, call, call_result
 from ocpp.v201.datatypes import (
     AuthorizationData,
+    ChargingProfileType,
+    ChargingSchedulePeriodType,
+    ChargingScheduleType,
     ComponentType,
     EVSEType,
     GetVariableDataType,
@@ -20,6 +23,9 @@ from ocpp.v201.datatypes import (
 from ocpp.v201.enums import (
     Action,
     AuthorizationStatusEnumType,
+    ChargingProfileKindEnumType,
+    ChargingProfilePurposeEnumType,
+    ChargingRateUnitEnumType,
     DataTransferStatusEnumType,
     GetVariableStatusEnumType,
     IdTokenEnumType,
@@ -44,9 +50,18 @@ from chargeweave.gateway.events import (
     SessionReport,
     Status,
 )
-from chargeweave.gateway.link import Link, format_time, items_at_once, now
+from chargeweave.gateway.link import (
+    LEVELS,
+    Link,
+    format_time,
+    items_at_once,
+    limit_id,
+    limit_start,
+    now,
+)
 from chargeweave.gateway.meter import parse_time, readings
 from chargeweave.gateway.permission import Permission, judge
+from chargeweave.limits import Kind, Limit
 from chargeweave.models import Card
 
 STATUSES: dict[str, Status] = {
@@ -76,6 +91,7 @@ VERDICTS = {
 # Whether the station has a list of cards, and uses it when it has no connection.
 LIST_SWITCHES = (("LocalAuthListCtrlr", "Enabled"), ("AuthCtrlr", "LocalAuthorizeOffline"))
 LIST_ITEMS = ("LocalAuthListCtrlr", "ItemsPerMessage")
+LIMIT_UNITS = ("SmartChargingCtrlr", "RateUnit")
 
 
 def _info(found: Permission) -> IdTokenInfoType:
@@ -227,22 +243,26 @@ class Link201(Link, ChargePoint):
             case _:
                 raise AssertionError(f"stop() stops sessions, not {command_id}")
 
-    async def prepare_card_list(self) -> int | None:
+    async def _settings(self, *names: tuple[str, str]) -> dict[tuple[str, str], str | None]:
+        """The settings that the station knows, by component and variable."""
         answer = await self._request(
             call.GetVariables(
                 get_variable_data=[
                     GetVariableDataType(
                         component=ComponentType(name=component), variable=VariableType(name=name)
                     )
-                    for component, name in (*LIST_SWITCHES, LIST_ITEMS)
+                    for component, name in names
                 ]
             )
         )
-        settings = {
+        return {
             (entry["component"]["name"], entry["variable"]["name"]): entry.get("attribute_value")
             for entry in answer.get_variable_result
             if entry["attribute_status"] == GetVariableStatusEnumType.accepted
         }
+
+    async def prepare_card_list(self) -> int | None:
+        settings = await self._settings(*LIST_SWITCHES, LIST_ITEMS)
         if LIST_ITEMS not in settings:
             return None
         off = [switch for switch in LIST_SWITCHES if str(settings.get(switch)).lower() == "false"]
@@ -282,3 +302,34 @@ class Link201(Link, ChargePoint):
 
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RequestStopTransaction(transaction_id=transaction_id))
+
+    async def set_limit(self, limit: Limit, phases: int) -> str:
+        in_watts, most = await self._limit(limit.amps, phases)
+        return await self._ask(
+            call.SetChargingProfile(
+                evse_id=limit.evse,
+                charging_profile=ChargingProfileType(
+                    id=limit_id(limit.evse, limit.kind),
+                    stack_level=LEVELS[limit.kind],
+                    charging_profile_purpose=ChargingProfilePurposeEnumType.tx_default_profile,
+                    charging_profile_kind=ChargingProfileKindEnumType.absolute,
+                    valid_to=format_time(limit.until) if limit.until else None,
+                    charging_schedule=[
+                        ChargingScheduleType(
+                            id=1,
+                            charging_rate_unit=ChargingRateUnitEnumType.watts
+                            if in_watts
+                            else ChargingRateUnitEnumType.amps,
+                            start_schedule=limit_start(),
+                            charging_schedule_period=[ChargingSchedulePeriodType(0, most)],
+                        )
+                    ],
+                ),
+            )
+        )
+
+    async def clear_limit(self, evse: int, kind: Kind) -> str:
+        return await self._ask(call.ClearChargingProfile(charging_profile_id=limit_id(evse, kind)))
+
+    async def _limit_units(self) -> str | None:
+        return (await self._settings(LIMIT_UNITS)).get(LIMIT_UNITS)

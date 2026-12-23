@@ -344,6 +344,35 @@ class Connector(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class ChargingLimit(Base):
+    """What a charging point may take from each phase: now, or once that has run out."""
+
+    __tablename__ = "charging_limits"
+    __table_args__ = (
+        _of_station(),
+        Index("charging_limits_organisation_id_idx", "organisation_id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    station_id: Mapped[UUID] = mapped_column(primary_key=True)
+    evse: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    # What the station has agreed to.
+    amps: Mapped[int | None]
+    until: Mapped[datetime | None]
+    # What it is asked for and hasn't answered yet. No amps: to forget the limit.
+    asked_at: Mapped[datetime | None]
+    asked_amps: Mapped[int | None]
+    asked_until: Mapped[datetime | None]
+    # The most it was asked for before that without an answer. It may have heard it.
+    doubt_amps: Mapped[int | None]
+    doubt_until: Mapped[datetime | None]
+    # Why it didn't agree to the last limit it answered.
+    refusal: Mapped[str | None]
+
+
 class StationMessage(Base):
     """A message to or from a station, exactly as it was sent. Kept for 30 days."""
 

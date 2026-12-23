@@ -20,11 +20,14 @@ from ocpp.v201.enums import (
     Action,
     BootReasonEnumType,
     ChangeAvailabilityStatusEnumType,
+    ChargingProfileStatusEnumType,
     ChargingStateEnumType,
+    ClearChargingProfileStatusEnumType,
     ConnectorStatusEnumType,
     GetVariableStatusEnumType,
     IdTokenEnumType,
     MeasurandEnumType,
+    PhaseEnumType,
     ReasonEnumType,
     RequestStartStopStatusEnumType,
     ResetStatusEnumType,
@@ -44,12 +47,14 @@ LIST_SWITCHES = (
     ("AuthCtrlr", "LocalAuthorizeOffline"),
 )
 LIST_ITEMS = ("LocalAuthListCtrlr", "ItemsPerMessage")
+LIMIT_UNITS = ("SmartChargingCtrlr", "RateUnit")
 # How long a list of cards may be in one message.
 CARDS_AT_ONCE = 10
 
 CHARGING_STATES: dict[Status, ChargingStateEnumType] = {
     "charging": ChargingStateEnumType.charging,
     "suspended_by_car": ChargingStateEnumType.suspended_ev,
+    "suspended_by_station": ChargingStateEnumType.suspended_evse,
     "preparing": ChargingStateEnumType.ev_connected,
     "finishing": ChargingStateEnumType.ev_connected,
 }
@@ -148,6 +153,10 @@ class Talk201(Talk, ChargePoint):
         ]
         if reading.soc is not None:
             values.append(_sample(reading.soc, MeasurandEnumType.soc, "Percent"))
+        values += [
+            _sample(amps, MeasurandEnumType.current_import, "A", PhaseEnumType(f"L{phase}"))
+            for phase, amps in enumerate(reading.amps, 1)
+        ]
         return await self.ask(
             call.TransactionEvent(
                 event_type=kind,
@@ -197,6 +206,8 @@ class Talk201(Talk, ChargePoint):
     def get_variables(self, get_variable_data: list[dict[str, Any]]) -> call_result.GetVariables:
         on = "true" if self.station.card_list_on else "false"
         known = dict.fromkeys(LIST_SWITCHES, on) | {LIST_ITEMS: str(CARDS_AT_ONCE)}
+        if self.station.settings.limits_in:
+            known[LIMIT_UNITS] = self.station.settings.limits_in
         results = []
         for asked in get_variable_data:
             value = known.get((asked["component"]["name"], asked["variable"]["name"]))
@@ -249,6 +260,31 @@ class Talk201(Talk, ChargePoint):
         verdict = self.station.take_card_list(version_number, cards, full=update_type == "Full")
         return call_result.SendLocalList(SendLocalListStatusEnumType(verdict))
 
+    # Limits
+
+    @on(Action.set_charging_profile)
+    def set_charging_profile(
+        self, evse_id: int, charging_profile: dict[str, Any], **_: Any
+    ) -> call_result.SetChargingProfile:
+        [schedule] = charging_profile["charging_schedule"]
+        done = self.take_limit(evse_id, charging_profile["id"], charging_profile, schedule)
+        return call_result.SetChargingProfile(
+            ChargingProfileStatusEnumType.accepted
+            if done
+            else ChargingProfileStatusEnumType.rejected
+        )
+
+    @on(Action.clear_charging_profile)
+    def clear_charging_profile(
+        self, charging_profile_id: int | None = None, **_: Any
+    ) -> call_result.ClearChargingProfile:
+        done = charging_profile_id is not None and self.station.forget_limit(charging_profile_id)
+        return call_result.ClearChargingProfile(
+            ClearChargingProfileStatusEnumType.accepted
+            if done
+            else ClearChargingProfileStatusEnumType.unknown
+        )
+
     @on(Action.unlock_connector)
     def unlock(self, evse_id: int, connector_id: int) -> call_result.UnlockConnector:
         done = connector_id == 1 and self.station.unlock(evse_id)
@@ -275,7 +311,12 @@ class Talk201(Talk, ChargePoint):
         )
 
 
-def _sample(value: float, measurand: MeasurandEnumType, unit: str) -> SampledValueType:
+def _sample(
+    value: float, measurand: MeasurandEnumType, unit: str, phase: PhaseEnumType | None = None
+) -> SampledValueType:
     return SampledValueType(
-        value=value, measurand=measurand, unit_of_measure=UnitOfMeasureType(unit=unit)
+        value=value,
+        measurand=measurand,
+        phase=phase,
+        unit_of_measure=UnitOfMeasureType(unit=unit),
     )

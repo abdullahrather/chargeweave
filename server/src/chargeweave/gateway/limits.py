@@ -1,0 +1,125 @@
+"""Sends stations the limits they are asked to keep, and notes what they say."""
+
+import logging
+from typing import Any, cast
+
+from ocpp.exceptions import OCPPError
+from sqlalchemy import delete, func, select, update
+from websockets import ConnectionClosed
+
+from chargeweave.database import Sessions
+from chargeweave.gateway.link import Link
+from chargeweave.limits import Kind, Limit
+from chargeweave.models import ChargingLimit, Station
+from chargeweave.tenancy import enter
+
+log = logging.getLogger(__name__)
+
+
+class LimitSender:
+    def __init__(self, sessions: Sessions) -> None:
+        self._sessions = sessions
+
+    async def send(self, link: Link, *, again: bool) -> bool:
+        """Sends what the station is asked for until it has answered everything. With `again` also
+        what it agreed to before. Returns whether there was anything.
+
+        What it doesn't answer is sent again with the next request or connection.
+        """
+        sent = False
+        async with link.sending_limits:
+            if again:
+                await self._ask_again(link)
+            try:
+                while asked := await self._asked(link):
+                    sent = True
+                    for limit, phases in asked:
+                        await self._send(link, limit, phases)
+            except (TimeoutError, ConnectionClosed) as error:
+                log.info("station %s did not answer to a limit: %r", link.station.id, error)
+        return sent
+
+    async def _ask_again(self, link: Link) -> None:
+        async with self._sessions.begin() as db:
+            await enter(db, link.station.organisation_id)
+            await db.execute(
+                update(ChargingLimit)
+                .where(
+                    ChargingLimit.station_id == link.station.id,
+                    ChargingLimit.asked_at.is_(None),
+                    ChargingLimit.amps.is_not(None),
+                )
+                .values(
+                    asked_at=func.now(),
+                    asked_amps=ChargingLimit.amps,
+                    asked_until=ChargingLimit.until,
+                )
+            )
+
+    async def _asked(self, link: Link) -> list[tuple[ChargingLimit, int]]:
+        """What to send, with the number of phases the station is on."""
+        async with self._sessions.begin() as db:
+            await enter(db, link.station.organisation_id)
+            rows = await db.execute(
+                select(ChargingLimit, Station.phases)
+                .join(Station, Station.id == ChargingLimit.station_id)
+                .where(
+                    Station.id == link.station.id,
+                    # It may have a newer connection, here or at another gateway.
+                    Station.connection_id == link.station.connection_id,
+                    ChargingLimit.asked_at.is_not(None),
+                    # It isn't asked for what has run out already.
+                    ChargingLimit.asked_until.is_(None) | (ChargingLimit.asked_until > func.now()),
+                )
+                # What it may take in the worst case comes before what it may take now.
+                .order_by(ChargingLimit.evse, ChargingLimit.kind)
+            )
+            return [(limit, len(phases or "L1L2L3") // 2) for limit, phases in rows]
+
+    async def _send(self, link: Link, asked: ChargingLimit, phases: int) -> None:
+        kind = cast(Kind, asked.kind)
+        refusal = None
+        try:
+            if asked.asked_amps is None:
+                answer = await link.clear_limit(asked.evse, kind)
+                # It may not have known it any more.
+                refusal = None if answer in {"Accepted", "Unknown"} else answer
+            else:
+                limit = Limit(asked.evse, kind, asked.asked_amps, asked.asked_until)
+                answer = await link.set_limit(limit, phases)
+                refusal = None if answer == "Accepted" else answer
+        except OCPPError as error:
+            refusal = error.code
+        if refusal:
+            log.info("station %s refused a limit: %s", link.station.id, refusal)
+
+        this = (
+            (ChargingLimit.station_id == asked.station_id)
+            & (ChargingLimit.evse == asked.evse)
+            & (ChargingLimit.kind == asked.kind)
+        )
+        # It may have been asked for something else in the meantime.
+        still_asked = ChargingLimit.asked_at == asked.asked_at
+        async with self._sessions.begin() as db:
+            await enter(db, link.station.organisation_id)
+            if refusal is None and asked.asked_amps is None:
+                gone = await db.scalar(
+                    delete(ChargingLimit).where(this, still_asked).returning(ChargingLimit.evse)
+                )
+                if gone is not None:
+                    return
+            values: dict[str, Any] = {"refusal": refusal}
+            if refusal is None:
+                # It hears the messages in order, so it is certain now what it goes by.
+                values |= {
+                    "amps": asked.asked_amps,
+                    "until": asked.asked_until,
+                    "doubt_amps": None,
+                    "doubt_until": None,
+                }
+            await db.execute(update(ChargingLimit).where(this).values(**values))
+            await db.execute(
+                update(ChargingLimit)
+                .where(this, still_asked)
+                .values(asked_at=None, asked_amps=None, asked_until=None)
+            )

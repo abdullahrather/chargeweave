@@ -241,9 +241,9 @@ class City:
 
     def _until_done(self, car: Car, kind: Kind) -> timedelta:
         car, minutes = copy(car), 0
+        station = Settings(power_w=kind.kilowatts * 1000)
         while not car.is_done and minutes < LONGEST.total_seconds() / 60:
-            offered = kind.kilowatts * 1000
-            car.charge(60, offered, dc=Settings(power_w=offered).dc, outside_c=self.outside_c)
+            car.charge(60, station.offer(car), dc=station.dc, outside_c=self.outside_c)
             minutes += 1
         return timedelta(minutes=minutes)
 
