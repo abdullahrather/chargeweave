@@ -39,6 +39,17 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Shares the power of each site among its cars.
+  balancer:
+    image: chargeweave-server
+    build: server
+    command: python -m chargeweave.balance
+    environment:
+      DATABASE_URL: *app-database
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
   # Brings the tables up to date, then stops.
   migrate:
     image: chargeweave-server

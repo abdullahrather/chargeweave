@@ -51,10 +51,12 @@ async def buildings(db: AsyncSession, circuits: Iterable[Circuit]) -> Building:
 
 async def highest_lately(db: AsyncSession, circuits: Iterable[UUID]) -> dict[UUID, list[int]]:
     """What each building counts with on L1, L2 and L3, if it was measured lately."""
+    if not (circuits := list(circuits)):
+        return {}
     reading = BuildingReading
     found = await db.execute(
         select(reading.circuit_id, *(func.max(reading.amps[n]) for n in (1, 2, 3)))
-        .where(reading.circuit_id.in_(list(circuits)), reading.at > func.now() - RECENT)
+        .where(reading.circuit_id.in_(circuits), reading.at > func.now() - RECENT)
         .group_by(reading.circuit_id)
     )
     return {id: [counts_as(amps) for amps in phases] for id, *phases in found}

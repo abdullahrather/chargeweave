@@ -76,7 +76,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 |---|---|
 | `brand/` | the logo; `npm run brand` in `web/` draws the icons, the picture for shared links and the logo in emails from it |
 | `api/` | the API contract (OpenAPI 3.1), generated from the server's code |
-| `server/` | the API server and the gateway for charging stations, in Python with FastAPI and PostgreSQL |
+| `server/` | the API server, the gateway for charging stations and load management, each a process of its own, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
 | `simulator/` | charging stations and cars to try it with, in Python |
 | `interop/` | charging sessions with charger software written by others |

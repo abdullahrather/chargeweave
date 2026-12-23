@@ -285,7 +285,7 @@ async def wire_station(tenant: InOrganisation, station_id: UUID, body: WiringIn)
             if isinstance(error.orig, ForeignKeyViolation):  # there is none at the station's site
                 raise not_found() from error
             raise
-        await balance_soon(db, tenant.id, station.site_id)
+        await balance_soon(db, tenant.id, station.site_id, rewired=True)
         [described] = await describe_stations(db, tenant.id, [station])
         return described
 
