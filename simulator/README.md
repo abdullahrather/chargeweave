@@ -24,7 +24,9 @@ uv run chargeweave-simulator run ws://localhost:8401/ocpp/<organisation id> CW-1
 
 Each car has a battery size, a charger of its own for alternating current, and a curve that says what the battery takes at which level. A cold battery takes less and gets warmer while it charges, and about a tenth of the energy from a slow charger is lost on the way. The models are made up, with numbers of the size real cars have. The station does what the server asks: start, stop, unlock, restart and change availability. When the connection breaks, it connects again with growing pauses and then sends what the server hasn't answered, in order. It keeps the list of cards the server gives it: without a connection, only those may charge.
 
-It doesn't simulate reservations, charging profiles or firmware updates yet.
+Stations keep the limits that the server sets for them as a `TxDefaultProfile`: the one with the highest stack level counts until it runs out, also without a connection and for the next car. A car that uses one phase only takes from one, no car charges with less than 6 A, and the meter says what is taken from each phase.
+
+It doesn't simulate reservations, limits that change by the time of day, or firmware updates yet.
 
 ## A whole city
 
