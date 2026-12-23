@@ -167,6 +167,28 @@ export type Dictionary = {
     removeText: string;
   };
   sessions: {
+    one: string;
+    ended: string;
+    duration: string;
+    averagePower: string;
+    battery: string;
+    powerCurve: string;
+    energyCurve: string;
+    batteryCurve: string;
+    valueAfter: string;
+    noCurve: string;
+    asTable: string;
+    table: string;
+    details: string;
+    startedBy: string;
+    startedAt: string;
+    endedAt: string;
+    reason: string;
+    /** In the words of OCPP. */
+    reasons: Record<
+      "Local" | "Remote" | "EVDisconnected" | "DeAuthorized" | "PowerLoss" | "EmergencyStop" | "Reboot" | "SOCLimitReached" | "EnergyLimitReached" | "TimeLimitReached",
+      string
+    >;
     unknownCard: string;
     addCard: string;
     end_unknown: string;
@@ -460,6 +482,35 @@ export const en: Dictionary = {
     removeText: "Its label disappears from past charging sessions too. To keep it there, block the card instead.",
   },
   sessions: {
+    one: "Charging session",
+    ended: "Ended",
+    duration: "Duration",
+    averagePower: "Average power",
+    battery: "Battery",
+    powerCurve: "Power in kW",
+    energyCurve: "Energy in kWh",
+    batteryCurve: "Battery level",
+    valueAfter: "{value} after {time}",
+    noCurve: "There are not enough meter readings for a curve.",
+    asTable: "All {count} readings as a table",
+    table: "Meter readings",
+    details: "About this session",
+    startedBy: "Started by",
+    startedAt: "Start",
+    endedAt: "End",
+    reason: "Why it ended",
+    reasons: {
+      Local: "Stopped at the station",
+      Remote: "Stopped from the website",
+      EVDisconnected: "The cable was unplugged",
+      DeAuthorized: "The card was refused",
+      PowerLoss: "Power failure",
+      EmergencyStop: "Emergency stop",
+      Reboot: "The station restarted",
+      SOCLimitReached: "The battery is full enough",
+      EnergyLimitReached: "The energy limit was reached",
+      TimeLimitReached: "The time limit was reached",
+    },
     unknownCard: "Unknown card",
     addCard: "Add the card {number}",
     end_unknown: "The station never reported the end.",

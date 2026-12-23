@@ -1,0 +1,161 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
+import type { Locale } from "@/i18n/locales";
+import type { Reading } from "@/lib/api/client";
+import { organisationPath } from "@/lib/organisations";
+import { getSession, listReadings } from "@/lib/stations";
+import { duration, energy, percent, power } from "@/lib/units";
+import { Live } from "../../../../live";
+import { LocalTime } from "../../../../local-time";
+import { localeOf } from "../../../../locale";
+import { cardClass, linkClass } from "../../../../styles";
+import { Curve } from "../../../curve";
+import { Back, Rows, StartedBy, State } from "../../../station-parts";
+
+type Props = PageProps<"/[lang]/organisations/[organisation]/sessions/[session]">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const lang = await localeOf(params);
+  const { organisation, session } = await params;
+  const { station } = await getSession(lang, organisation, session);
+  return { title: `${getDictionary(lang).sessions.one}: ${station}` };
+}
+
+export default async function SessionPage({ params }: Props) {
+  const lang = await localeOf(params);
+  const t = getDictionary(lang);
+  const s = t.sessions;
+  const { organisation: id, session: sessionId } = await params;
+  const [session, readings] = await Promise.all([getSession(lang, id, sessionId), listReadings(lang, id, sessionId)]);
+  const going = !session.ended_at;
+  const until = session.ended_at ?? readings.at(-1)?.at ?? session.started_at;
+  const hours = (Date.parse(until) - Date.parse(session.started_at)) / 3_600_000;
+  const reason = session.stop_reason && ((s.reasons as Record<string, string>)[session.stop_reason] ?? session.stop_reason);
+  const numbers: [string, string | null][] = [
+    [s.energy, session.energy_wh === null ? "–" : energy(lang, session.energy_wh)],
+    [s.duration, duration(session.started_at, until)],
+    going
+      ? [s.power, session.power_w === null ? null : power(lang, session.power_w)]
+      : [s.averagePower, session.energy_wh !== null && hours > 0 ? power(lang, session.energy_wh / hours) : null],
+    [s.battery, session.soc === null ? null : percent(lang, session.soc)],
+  ];
+  return (
+    <div className="flex flex-col gap-8">
+      {going && <Live />}
+      <div className="flex flex-col gap-3">
+        <Back href={organisationPath(lang, id, "sessions")}>{s.title}</Back>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{s.one}</h1>
+          <State tone={going ? "active" : session.doubt ? "danger" : "off"}>{going ? s.ongoing : s.ended}</State>
+        </div>
+        {session.doubt && <p className="text-danger">{s[session.doubt]}</p>}
+      </div>
+      <dl className="flex flex-wrap gap-x-12 gap-y-5">
+        {numbers
+          .filter(([, value]) => value)
+          .map(([label, value]) => (
+            <div key={label} className="flex flex-col">
+              <dt className="text-sm text-muted">{label}</dt>
+              <dd className="text-2xl font-semibold tracking-tight">{value}</dd>
+            </div>
+          ))}
+      </dl>
+      <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <Curves t={t} lang={lang} startedAt={session.started_at} readings={readings} />
+        <section className="flex min-w-0 flex-col gap-3">
+          <h2 className="text-lg font-semibold tracking-tight">{s.details}</h2>
+          <Rows
+            rows={[
+              [
+                s.station,
+                <Link key="station" href={organisationPath(lang, id, `stations/${session.station_id}`)} className={linkClass}>
+                  {session.station}
+                </Link>,
+              ],
+              [s.point, session.evse],
+              [s.startedBy, (session.card || session.person || session.card_number) && <StartedBy key="by" {...{ t, lang, organisation: id, session }} />],
+              [s.startedAt, <LocalTime key="start" lang={lang} at={session.started_at} />],
+              [s.endedAt, session.ended_at && <LocalTime key="end" lang={lang} at={session.ended_at} />],
+              [s.reason, reason],
+            ]}
+          />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Curves({ t, lang, startedAt, readings }: { t: Dictionary; lang: Locale; startedAt: string; readings: Reading[] }) {
+  const s = t.sessions;
+  const of = (name: "power_w" | "energy_wh" | "soc") =>
+    readings.flatMap(({ at, [name]: value }) => (value === null ? [] : [{ at, value }]));
+  const curves = [
+    { title: s.powerCurve, kind: "power", readings: of("power_w") },
+    { title: s.energyCurve, kind: "energy", readings: of("energy_wh") },
+    { title: s.batteryCurve, kind: "battery", readings: of("soc") },
+  ] as const;
+  // A line needs two points.
+  const drawn = curves.filter(({ readings }) => readings.length > 1);
+  if (drawn.length === 0) return <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{s.noCurve}</p>;
+  // A station's clock may put a reading before the start.
+  const from = Date.parse(readings[0].at) < Date.parse(startedAt) ? readings[0].at : startedAt;
+  const common = { t, lang, from, to: readings[readings.length - 1].at };
+  const [first, ...others] = drawn;
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <Curve {...common} {...first} tall />
+      {others.length > 0 && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {others.map((curve) => (
+            <Curve key={curve.kind} {...common} {...curve} />
+          ))}
+        </div>
+      )}
+      <details className={`${cardClass} text-sm`}>
+        <summary className="cursor-pointer px-5 py-3 font-medium">{fill(s.asTable, { count: String(readings.length) })}</summary>
+        <div className="max-h-96 overflow-auto border-t border-line" tabIndex={0} role="region" aria-label={s.table}>
+          <table className="w-full text-right tabular-nums">
+            <thead className="text-muted">
+              <tr>
+                <Head left>{s.time}</Head>
+                {drawn.map(({ kind, title }) => (
+                  <Head key={kind}>{title}</Head>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {readings.map((reading) => (
+                <tr key={reading.at}>
+                  <td className="px-5 py-2 text-left">
+                    <LocalTime lang={lang} at={reading.at} />
+                  </td>
+                  {drawn.map(({ kind }) => (
+                    <td key={kind} className="px-5 py-2">
+                      {valueOf(lang, reading, kind)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function Head({ left = false, children }: { left?: boolean; children: ReactNode }) {
+  return (
+    <th scope="col" className={`px-5 py-2 font-medium ${left ? "text-left" : ""}`}>
+      {children}
+    </th>
+  );
+}
+
+function valueOf(lang: Locale, reading: Reading, kind: "power" | "energy" | "battery"): string {
+  if (kind === "power") return reading.power_w === null ? "–" : power(lang, reading.power_w);
+  if (kind === "energy") return reading.energy_wh === null ? "–" : energy(lang, reading.energy_wh);
+  return reading.soc === null ? "–" : percent(lang, reading.soc);
+}

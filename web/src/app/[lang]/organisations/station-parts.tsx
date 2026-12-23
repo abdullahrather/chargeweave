@@ -79,6 +79,22 @@ export function Battery({ t, lang, session }: { t: Dictionary; lang: Locale; ses
   );
 }
 
+/** Facts with their names, one below the other. Those that aren't known are left out. */
+export function Rows({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className={`${cardClass} divide-y divide-line text-sm`}>
+      {rows
+        .filter(([, value]) => value)
+        .map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-6 px-4 py-2.5">
+            <dt className="shrink-0 text-muted">{label}</dt>
+            <dd className="min-w-0 text-right wrap-anywhere">{value}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
 export function Sessions({
   t,
   lang,
@@ -125,7 +141,9 @@ export function Sessions({
                   )}
                 </td>
                 <td className={cell}>
-                  <LocalTime lang={lang} at={session.started_at} />
+                  <Link href={organisationPath(lang, organisation, `sessions/${session.id}`)} className={linkClass}>
+                    <LocalTime lang={lang} at={session.started_at} />
+                  </Link>
                   <span className="block text-sm text-muted">
                     {session.ended_at ? duration(session.started_at, session.ended_at) : t.sessions.ongoing}
                   </span>
@@ -147,7 +165,7 @@ export function Sessions({
 }
 
 /** The card a session was started with, or the person who pressed start. */
-function StartedBy({ t, lang, organisation, session }: { t: Dictionary; lang: Locale; organisation: string; session: ChargingSession }) {
+export function StartedBy({ t, lang, organisation, session }: { t: Dictionary; lang: Locale; organisation: string; session: ChargingSession }) {
   const name = session.card ?? session.person;
   if (name) return <span className="block text-sm text-muted">{name}</span>;
   if (!session.card_number) return null;

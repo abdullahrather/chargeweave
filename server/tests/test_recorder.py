@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from random import Random
 from typing import Any, Literal
 from uuid import UUID
@@ -233,3 +234,42 @@ def test_a_connector_shows_the_present(bench: Bench) -> None:
     assert shown() == "suspended_by_car"
     bench.report(SessionReport("now", at(20), evse=1, sequence=2, ended=True))
     assert shown() == "finishing"
+
+
+def test_a_session_shows_its_curve(bench: Bench) -> None:
+    def reading(minute: float, energy: int, power: int | None, soc: int | None) -> Reading:
+        watts = None if power is None else Decimal(power)
+        return Reading(at(minute), Decimal(energy), watts, None if soc is None else Decimal(soc))
+
+    bench.report(
+        SessionReport("1", TEN, evse=1, started=True, readings=[reading(0, 5000, None, 20)]),
+        SessionReport("1", at(9), readings=[reading(9, 6500, 7400, None)]),
+        SessionReport("1", at(5), readings=[reading(5, 5900, 11000, 22)]),
+    )
+    [session] = bench.sessions()
+    path = f"/organisations/{bench.organisation}/charging-sessions/{session['id']}"
+    assert bench.api.call("GET", path, token=bench.token) == (200, session)
+    assert bench.api.call("GET", f"{path}/readings", token=bench.token) == (
+        200,
+        [
+            {"at": "2026-12-23T10:00:00Z", "energy_wh": 0, "power_w": None, "soc": 20},
+            {"at": "2026-12-23T10:05:00Z", "energy_wh": 900, "power_w": 11000, "soc": 22},
+            {"at": "2026-12-23T10:09:00Z", "energy_wh": 1500, "power_w": 7400, "soc": None},
+        ],
+    )
+    nobody = f"/organisations/{bench.organisation}/charging-sessions/{UUID(int=1)}"
+    for address in (nobody, f"{nobody}/readings"):
+        assert bench.api.call("GET", address, token=bench.token)[0] == 404
+
+
+@pytest.mark.parametrize("count", [299, 300, 301, 1000])
+def test_a_long_curve_is_thinned_evenly(bench: Bench, count: int) -> None:
+    readings = [Reading(at(minute), Decimal(minute)) for minute in range(count)]
+    bench.report(SessionReport("1", TEN, evse=1, started=True, readings=readings))
+    [session] = bench.sessions()
+    path = f"/organisations/{bench.organisation}/charging-sessions/{session['id']}/readings"
+    shown = [reading["energy_wh"] for reading in bench.api.call("GET", path, token=bench.token)[1]]
+    assert (shown[0], shown[-1]) == (0, count - 1)
+    assert min(count, 300) <= len(shown) <= 301
+    steps = [after - before for before, after in pairwise(shown)]
+    assert max(steps) <= -(-count // 300)

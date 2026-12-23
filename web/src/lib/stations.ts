@@ -42,6 +42,21 @@ export const getStation = cache(async (lang: Locale, id: string, station: string
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/stations/{station_id}", options));
 });
 
+const sessionOptions = async (lang: Locale, id: string, session: string) => {
+  const back = organisationPath(lang, id, `sessions/${encodeURIComponent(session)}`);
+  return { back, options: { headers: await authorization(lang, back), params: { path: { organisation_id: id, session_id: session } } } };
+};
+
+export const getSession = cache(async (lang: Locale, id: string, session: string) => {
+  const { back, options } = await sessionOptions(lang, id, session);
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions/{session_id}", options));
+});
+
+export async function listReadings(lang: Locale, id: string, session: string) {
+  const { back, options } = await sessionOptions(lang, id, session);
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions/{session_id}/readings", options));
+}
+
 type SessionQuery = { station_id?: string; ongoing?: boolean; before?: string; limit?: number };
 
 export async function listSessions(lang: Locale, id: string, query: SessionQuery) {

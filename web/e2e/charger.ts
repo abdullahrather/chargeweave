@@ -62,12 +62,17 @@ export class Charger {
       timestamp: since.toISOString(),
     });
     await this.status(connectorId, "Charging");
+    await this.measure(connectorId, transactionId as number, { wattHours, watts, soc });
+    return transactionId as number;
+  }
+
+  async measure(connectorId: number, transactionId: number, { at = new Date(), wattHours = 0, watts = 0, soc = 0 }) {
     await this.call("MeterValues", {
       connectorId,
       transactionId,
       meterValue: [
         {
-          timestamp: new Date().toISOString(),
+          timestamp: at.toISOString(),
           sampledValue: [
             { value: String(1000 + wattHours), measurand: "Energy.Active.Import.Register", unit: "Wh" },
             { value: String(watts), measurand: "Power.Active.Import", unit: "W" },
@@ -76,7 +81,6 @@ export class Charger {
         },
       ],
     });
-    return transactionId as number;
   }
 
   async stop(transactionId: number, wattHours: number, at = new Date()) {

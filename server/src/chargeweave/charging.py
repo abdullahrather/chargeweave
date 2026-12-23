@@ -1,15 +1,15 @@
 """Charging sessions: who sees them, and how."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func, select
+from sqlalchemy import Select, case, func, select
 
-from chargeweave.models import Card, ChargingSession, Station, StationCommand, User
-from chargeweave.problems import problems
+from chargeweave.models import Card, ChargingSession, MeterReading, Station, StationCommand, User
+from chargeweave.problems import not_found, problems
 from chargeweave.tenancy import InOrganisation
 
 
@@ -36,6 +36,16 @@ class ChargingSessionOut(BaseModel):
     )
 
 
+class ReadingOut(BaseModel):
+    at: datetime
+    energy_wh: float | None = Field(description="What the car got up to here.")
+    power_w: float | None
+    soc: float | None = Field(description="How full the car's battery was, in percent.")
+
+
+# More than a curve on a screen can show.
+MOST_READINGS = 300
+
 # Whatever happened there, the car is gone when the next one charges.
 GOES_ON = ChargingSession.ended_at.is_(None) & ~ChargingSession.abandoned
 
@@ -60,25 +70,8 @@ _DOUBT = case(
 )
 
 
-router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Charging"])
-
-
-@router.get(
-    "/charging-sessions",
-    operation_id="listChargingSessions",
-    summary="Charging sessions, newest first, of all stations or one",
-    responses=problems(401, 404, 422),
-)
-async def list_charging_sessions(
-    tenant: InOrganisation,
-    station_id: UUID | None = None,
-    ongoing: Annotated[bool, Query(description="Only those that go on right now.")] = False,
-    before: Annotated[
-        UUID | None, Query(description="The last session of the page before, for the next one.")
-    ] = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
-) -> list[ChargingSessionOut]:
-    query = (
+def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
+    return (
         select(
             ChargingSession.id,
             ChargingSession.station_id,
@@ -110,10 +103,36 @@ async def list_charging_sessions(
             & (StationCommand.card_number == ChargingSession.card_number),
         )
         .outerjoin(User, User.id == StationCommand.asked_by)
-        .where(ChargingSession.organisation_id == tenant.id)
-        .order_by(ChargingSession.id.desc())
-        .limit(limit)
+        .where(ChargingSession.organisation_id == organisation_id)
     )
+
+
+def _shown(row: Any, role: str) -> ChargingSessionOut:
+    session = ChargingSessionOut.model_validate(row, from_attributes=True)
+    if role == "viewer":
+        session.card_number = None
+    return session
+
+
+router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Charging"])
+
+
+@router.get(
+    "/charging-sessions",
+    operation_id="listChargingSessions",
+    summary="Charging sessions, newest first, of all stations or one",
+    responses=problems(401, 404, 422),
+)
+async def list_charging_sessions(
+    tenant: InOrganisation,
+    station_id: UUID | None = None,
+    ongoing: Annotated[bool, Query(description="Only those that go on right now.")] = False,
+    before: Annotated[
+        UUID | None, Query(description="The last session of the page before, for the next one.")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[ChargingSessionOut]:
+    query = _sessions(tenant.id).order_by(ChargingSession.id.desc()).limit(limit)
     if station_id:
         query = query.where(ChargingSession.station_id == station_id)
     if ongoing:
@@ -121,9 +140,62 @@ async def list_charging_sessions(
     if before:
         query = query.where(ChargingSession.id < before)
     async with tenant.as_member() as (db, role):
-        rows = await db.execute(query)
-        sessions = [ChargingSessionOut.model_validate(row, from_attributes=True) for row in rows]
-    if role == "viewer":
-        for session in sessions:
-            session.card_number = None
-    return sessions
+        return [_shown(row, role) for row in await db.execute(query)]
+
+
+@router.get(
+    "/charging-sessions/{session_id}",
+    operation_id="getChargingSession",
+    summary="One charging session",
+    responses=problems(401, 404, 422),
+)
+async def get_charging_session(tenant: InOrganisation, session_id: UUID) -> ChargingSessionOut:
+    async with tenant.as_member() as (db, role):
+        query = _sessions(tenant.id).where(ChargingSession.id == session_id)
+        row = (await db.execute(query)).one_or_none()
+    if row is None:
+        raise not_found()
+    return _shown(row, role)
+
+
+@router.get(
+    "/charging-sessions/{session_id}/readings",
+    operation_id="listReadings",
+    summary=f"What the meter said during a session, oldest first, at most about {MOST_READINGS}",
+    description="Of longer sessions, readings are left out evenly. The first and the last stay.",
+    responses=problems(401, 404, 422),
+)
+async def list_readings(tenant: InOrganisation, session_id: UUID) -> list[ReadingOut]:
+    number = func.row_number().over(order_by=MeterReading.at)
+    count = func.count().over()
+    all_of_them = (
+        select(
+            MeterReading.at,
+            (MeterReading.energy_wh - ChargingSession.meter_start_wh).label("energy_wh"),
+            MeterReading.power_w,
+            MeterReading.soc,
+            number.label("number"),
+            # Which of the places on the curve it falls on.
+            (number * MOST_READINGS // count).label("place"),
+            ((number - 1) * MOST_READINGS // count).label("place_before"),
+        )
+        .join(ChargingSession, ChargingSession.id == MeterReading.session_id)
+        .where(MeterReading.organisation_id == tenant.id, MeterReading.session_id == session_id)
+        .subquery()
+    )
+    query = (
+        select(all_of_them)
+        .where((all_of_them.c.number == 1) | (all_of_them.c.place > all_of_them.c.place_before))
+        .order_by(all_of_them.c.at)
+    )
+    async with tenant.as_member() as (db, _):
+        known = await db.scalar(
+            select(ChargingSession.id).where(
+                ChargingSession.organisation_id == tenant.id, ChargingSession.id == session_id
+            )
+        )
+        if known is None:
+            raise not_found()
+        return [
+            ReadingOut.model_validate(row, from_attributes=True) for row in await db.execute(query)
+        ]

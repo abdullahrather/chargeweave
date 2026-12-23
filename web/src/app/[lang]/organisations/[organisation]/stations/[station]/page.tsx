@@ -15,7 +15,7 @@ import { cardClass } from "../../../../styles";
 import { Commands, type CommandButton } from "../../../commands";
 import { Copy } from "../../../copy";
 import { NewPasswordButton, RemoveStationButton, RenameStationForm } from "../../../station-forms";
-import { Back, Battery, Online, Sessions, State } from "../../../station-parts";
+import { Back, Battery, Online, Rows, Sessions, State } from "../../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/stations/[station]">;
 
@@ -198,16 +198,5 @@ function Details({ t, lang, station }: { t: Dictionary; lang: Locale; station: S
     [s.cardList, station.ocpp_version && (station.keeps_cards ? s.cardListKept : s.cardListMissing)],
     [s.lastSeen, station.last_seen_at && <LocalTime key="seen" lang={lang} at={station.last_seen_at} />],
   ];
-  return (
-    <dl className={`${cardClass} divide-y divide-line text-sm`}>
-      {facts
-        .filter(([, value]) => value)
-        .map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-6 px-4 py-2.5">
-            <dt className="shrink-0 text-muted">{label}</dt>
-            <dd className="min-w-0 text-right wrap-anywhere">{value}</dd>
-          </div>
-        ))}
-    </dl>
-  );
+  return <Rows rows={facts} />;
 }

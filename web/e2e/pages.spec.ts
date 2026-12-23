@@ -7,6 +7,7 @@ let token: string;
 let organisation: string;
 let site: string;
 let station: string;
+let session: string;
 let charger: Charger;
 
 // An organisation with long names and an open invitation: what a page has to cope with.
@@ -27,7 +28,9 @@ test.beforeAll(async () => {
   const added = await call<{ id: string; password: string }>("POST", stations, { name: "Besucherparkplatz", identity: "CW-1" }, token);
   station = added.id;
   charger = await Charger.connect(organisation, "CW-1", added.password);
-  await charger.charge(1, { since: new Date(Date.now() - 5e6), wattHours: 14_250, watts: 10_800, soc: 62 });
+  const transaction = await charger.charge(1, { since: new Date(Date.now() - 5e6), wattHours: 14_250, watts: 10_800, soc: 62 });
+  await charger.measure(1, transaction, { at: new Date(Date.now() - 4e6), wattHours: 3_100, watts: 11_000, soc: 21 });
+  session = (await call<{ id: string }[]>("GET", `/organisations/${organisation}/charging-sessions`, undefined, token))[0].id;
   await charger.stop(await charger.charge(2), 7_300);
   await charger.status(2, "Faulted", "GroundFailure");
   await charger.status(3, "Unavailable");
@@ -39,13 +42,13 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/{station}", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/{station}", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "sessions/{session}", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];
 
 async function check(page: Page, path: string) {
-  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station));
+  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("status", { name: /Loading|Wird geladen/ })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).analyze();
