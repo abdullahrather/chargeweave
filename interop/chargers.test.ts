@@ -31,7 +31,11 @@ before(async () => {
 });
 
 after(() => {
-  for (const name of containers) docker("rm", "--force", name);
+  for (const name of containers) {
+    try {
+      docker("rm", "--force", name);
+    } catch {} // It never started.
+  }
 });
 
 /** Asks until the answer is as wanted. */
@@ -68,7 +72,8 @@ async function charge(identity: string, charger: Charger) {
 
   const name = `chargeweave-interop-${identity}`;
   containers.push(name);
-  charger.start(name, `ws://host.docker.internal:8401/ocpp/${base.split("/")[2]}`, identity, added.password);
+  // Docker Compose names its network after the project's folder.
+  charger.start(name, `ws://gateway:8401/ocpp/${base.split("/")[2]}`, identity, added.password);
   try {
     const ready = await until("the station is there and free", 90, async () => {
       const now = await show();
@@ -91,7 +96,9 @@ async function charge(identity: string, charger: Charger) {
     assert.deepEqual(others, [], "one session and no more");
     assert.ok(ended.energy_wh! >= going.energy_wh!, "no energy is lost at the end");
   } catch (error) {
-    console.error(docker("logs", "--tail", "60", name));
+    try {
+      console.error(docker("logs", "--tail", "60", name));
+    } catch {} // The test's own error says more.
     throw error;
   }
 }
@@ -106,7 +113,7 @@ for (const [version, entry] of [
       vendor: "Solidstudio",
       start: (name, address, identity, password) =>
         docker(
-          ...["run", "--detach", "--name", name, "--add-host", "host.docker.internal:host-gateway"],
+          ...["run", "--detach", "--name", name, "--network", "chargeweave_default"],
           ...["--env", `WS_URL=${address}`, "--env", `CP_ID=${identity}`, "--env", `PASSWORD=${password}`],
           ...["--env", `ENTRY_POINT=${entry}`, "chargeweave-interop-solidstudio"],
         ),
