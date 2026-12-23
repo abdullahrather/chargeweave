@@ -16,7 +16,7 @@ export function organisationPath(lang: Locale, id: string, page = ""): string {
  * The data of an answer. Whatever the person may not see is "not found": 403 for pages only owners
  * have, 404 for other organisations, and 422 for an address that isn't an ID.
  */
-function dataOf<T>(lang: Locale, back: string, answer: { data?: T; response: Response }): T {
+export function dataOf<T>(lang: Locale, back: string, answer: { data?: T; response: Response }): T {
   const { status } = answer.response;
   if (status === 401) signInFirst(lang, back);
   if (status === 403 || status === 404 || status === 422) notFound();

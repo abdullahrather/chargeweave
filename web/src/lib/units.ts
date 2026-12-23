@@ -1,0 +1,26 @@
+import type { Locale } from "@/i18n/locales";
+
+const tags: Record<Locale, string> = { en: "en-GB", de: "de-DE" };
+
+function number(lang: Locale, value: number, digits: number): string {
+  return new Intl.NumberFormat(tags[lang], { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+
+export function energy(lang: Locale, wattHours: number): string {
+  return `${number(lang, wattHours / 1000, 2)}\u00a0kWh`;
+}
+
+export function power(lang: Locale, watts: number): string {
+  return `${number(lang, watts / 1000, 1)}\u00a0kW`;
+}
+
+export function percent(lang: Locale, value: number): string {
+  return new Intl.NumberFormat(tags[lang], { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
+}
+
+/** Such as "1 h 5 min", which reads the same in both languages. */
+export function duration(from: string, to: string): string {
+  const minutes = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
+  const hours = Math.floor(minutes / 60);
+  return `${hours > 0 ? `${hours}\u00a0h ` : ""}${minutes % 60}\u00a0min`;
+}

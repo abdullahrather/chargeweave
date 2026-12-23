@@ -12,6 +12,14 @@ export type Dictionary = {
   hints: { password: string };
   reasons: Record<Schemas["FieldProblem"], string>;
   errors: { generic: string; rateLimited: string; gone: string };
+  conflicts: {
+    last_owner: string;
+    already_member: string;
+    site_not_empty: string;
+    identity_taken: string;
+    station_offline: string;
+    session_over: string;
+  };
   signUp: { title: string; done: string; haveAccount: string };
   resend: { question: string; submit: string; done: string };
   signIn: { title: string; wrong: string; notVerified: string; forgot: string; noAccount: string };
@@ -38,6 +46,105 @@ export type Dictionary = {
     all: string;
     switch: string;
   };
+  sites: {
+    add: string;
+    addIntro: string;
+    name: string;
+    address: string;
+    submit: string;
+    edit: string;
+    save: string;
+    saved: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+  };
+  stations: {
+    title: string;
+    none: string;
+    noneText: string;
+    noneViewer: string;
+    noStations: string;
+    free: string;
+    charging: string;
+    outOfOrder: string;
+    offlineCount: string;
+    online: string;
+    offline: string;
+    never: string;
+    lastSeen: string;
+    add: string;
+    addTo: string;
+    name: string;
+    identity: string;
+    identityHint: string;
+    submit: string;
+    added: string;
+    addedText: string;
+    connect: string;
+    connectText: string;
+    address: string;
+    addressHint: string;
+    password: string;
+    copy: string;
+    copied: string;
+    open: string;
+    point: string;
+    cable: string;
+    noPoints: string;
+    battery: string;
+    since: string;
+    details: string;
+    vendor: string;
+    model: string;
+    serial: string;
+    firmware: string;
+    protocol: string;
+    site: string;
+    manage: string;
+    rename: string;
+    renamed: string;
+    newPassword: string;
+    newPasswordTitle: string;
+    newPasswordText: string;
+    newPasswordDone: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    error: string;
+  };
+  statuses: Record<Schemas["Status"], string>;
+  commands: {
+    start: string;
+    stop: string;
+    unlock: string;
+    unlockOf: string;
+    restart: string;
+    restartTitle: string;
+    restartText: string;
+    restartAtOnce: string;
+    close: string;
+    reopen: string;
+    waiting: string;
+    accepted: string;
+    scheduled: string;
+    rejected: string;
+    not_supported: string;
+    unanswered: string;
+  };
+  sessions: {
+    title: string;
+    none: string;
+    end: string;
+    station: string;
+    point: string;
+    time: string;
+    energy: string;
+    power: string;
+    ongoing: string;
+    older: string;
+    newest: string;
+  };
   members: {
     title: string;
     you: string;
@@ -51,8 +158,6 @@ export type Dictionary = {
     leaveTitle: string;
     leaveText: string;
     cancel: string;
-    lastOwner: string;
-    alreadyMember: string;
     invite: string;
     inviteSubmit: string;
     invited: string;
@@ -104,6 +209,14 @@ export const en: Dictionary = {
     generic: "Something went wrong. Please try again.",
     rateLimited: "Too many tries. Please wait a while, then try again.",
     gone: "This has changed in the meantime. Please reload the page.",
+  },
+  conflicts: {
+    last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
+    already_member: "This address already belongs to a member.",
+    site_not_empty: "Remove the stations at this site first.",
+    identity_taken: "Another station of yours has this identity already.",
+    station_offline: "The station isn't connected right now.",
+    session_over: "This charging session is already over.",
   },
   signUp: {
     title: "Create your account",
@@ -168,6 +281,116 @@ export const en: Dictionary = {
     all: "All organisations",
     switch: "switch organisation",
   },
+  sites: {
+    add: "Add a site",
+    addIntro: "A site is a place with charging stations: a car park, a depot, a street.",
+    name: "Name of the site",
+    address: "Address",
+    submit: "Add the site",
+    edit: "Edit site",
+    save: "Save the changes",
+    saved: "The changes are saved.",
+    remove: "Delete the site",
+    removeTitle: "Delete {name}?",
+    removeText: "Only a site without stations can be deleted.",
+  },
+  stations: {
+    title: "Stations",
+    none: "No sites yet",
+    noneText: "Start with a site, then add the charging stations there.",
+    noneViewer: "Nobody has added a site yet.",
+    noStations: "No stations here yet.",
+    free: "Free",
+    charging: "Charging",
+    outOfOrder: "Out of order",
+    offlineCount: "Not connected",
+    online: "Connected",
+    offline: "Not connected",
+    never: "Never connected",
+    lastSeen: "Last seen",
+    add: "Add a station",
+    addTo: "Add a station to {name}",
+    name: "Name of the station",
+    identity: "Identity",
+    identityHint: "What the charger calls itself, often its serial number. Letters, digits, dots, hyphens and underscores.",
+    submit: "Add the station",
+    added: "{name} is ready to connect",
+    addedText: "Enter these in the charger's settings. The password is shown only now.",
+    connect: "Connect the charger",
+    connectText: "Enter this address and identity in the charger's settings, with the password you were shown when you added it.",
+    address: "Address",
+    password: "Password",
+    addressHint: "Most chargers add their identity to it themselves. If yours doesn't, write it at the end, after a slash.",
+    copy: "Copy",
+    copied: "Copied",
+    open: "Go to the station",
+    point: "Charging point {number}",
+    cable: "Cable {number}",
+    noPoints: "The station hasn't said yet which charging points it has.",
+    battery: "Battery at {percent}",
+    since: "Since",
+    details: "About this station",
+    vendor: "Make",
+    model: "Model",
+    serial: "Serial number",
+    firmware: "Firmware",
+    protocol: "OCPP version",
+    site: "Site",
+    manage: "Manage",
+    rename: "Save the name",
+    renamed: "The new name is saved.",
+    newPassword: "New password",
+    newPasswordTitle: "Give {name} a new password?",
+    newPasswordText: "The old one stops working at once. The station stays disconnected until you enter the new one there.",
+    newPasswordDone: "The new password, shown only now:",
+    remove: "Remove",
+    removeTitle: "Remove {name}?",
+    removeText: "Its charging sessions are deleted too, and it can't connect any more.",
+    error: "The station reports: {error}",
+  },
+  statuses: {
+    available: "Free",
+    preparing: "Getting ready",
+    occupied: "Occupied",
+    charging: "Charging",
+    suspended_by_car: "Paused by the car",
+    suspended_by_station: "Paused by the station",
+    finishing: "Finishing",
+    reserved: "Reserved",
+    unavailable: "Out of service",
+    faulted: "Faulty",
+  },
+  commands: {
+    start: "Start charging",
+    stop: "Stop charging",
+    unlock: "Unlock the cable",
+    unlockOf: "Unlock cable {number}",
+    restart: "Restart",
+    restartTitle: "Restart {name}?",
+    restartText: "It restarts as soon as no car is charging.",
+    restartAtOnce: "Restart at once, even if cars are charging",
+    close: "Take out of service",
+    reopen: "Put back into service",
+    waiting: "Waiting for the station to answer…",
+    accepted: "The station agreed.",
+    scheduled: "The station will do it once the car has finished.",
+    rejected: "The station refused.",
+    not_supported: "The station can't do this.",
+    unanswered: "The station didn't answer.",
+  },
+  sessions: {
+    title: "Charging sessions",
+    none: "No car has charged yet.",
+    end: "There are no older sessions.",
+    station: "Station",
+    point: "Charging point",
+    time: "Time",
+    energy: "Energy",
+    power: "Power",
+    ongoing: "Charging now",
+    older: "Older sessions",
+    newest: "Back to the newest",
+  },
   members: {
     title: "Members",
     you: "you",
@@ -181,8 +404,6 @@ export const en: Dictionary = {
     leaveTitle: "Leave this organisation?",
     leaveText: "You lose access at once. An owner has to invite you if you want to come back.",
     cancel: "Cancel",
-    lastOwner: "An organisation needs at least one owner. Make someone else an owner first.",
-    alreadyMember: "This address already belongs to a member.",
     invite: "Invite someone",
     inviteSubmit: "Send invitation",
     invited: "The invitation to {email} is on its way.",

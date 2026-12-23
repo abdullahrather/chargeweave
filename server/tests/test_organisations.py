@@ -182,8 +182,8 @@ BODIES: dict[str, Any] = {
     "renameOrganisation": {"name": "Taken over"},
     "setMemberRole": {"role": "owner"},
     "invite": {"email": "someone@example.com", "role": "owner"},
-    "createSite": {"name": "Taken over", "address": ""},
-    "changeSite": {"name": "Taken over", "address": ""},
+    "createSite": {"name": "Taken over", "address": "Kiel"},
+    "changeSite": {"name": "Taken over", "address": "Kiel"},
     "createStation": {"name": "Taken over", "identity": "CW-2"},
     "renameStation": {"name": "Taken over"},
     "commandStation": {"kind": "restart"},
@@ -194,7 +194,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     """One of everything an organisation can have, by its name in the addresses."""
     api.post(f"{base}/invitations", 202, owner, email="lena@example.com", role="viewer")
     [pending] = api.call("GET", f"{base}/invitations", token=owner)[1]
-    site = api.post(f"{base}/sites", 201, owner, name="Harbour", address="")["id"]
+    site = api.post(f"{base}/sites", 201, owner, name="Harbour", address="Kiel")["id"]
     station = api.post(f"{base}/sites/{site}/stations", 201, owner, name="One", identity="CW-1")
     with database.begin() as db:
         command = db.scalar(

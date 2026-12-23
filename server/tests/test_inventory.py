@@ -23,7 +23,9 @@ def base(api: Api, mira: str) -> str:
 def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     harbour = api.post(f"{base}/sites", 201, mira, name=" Harbour ", address="Kai 1, Kiel")
     assert (harbour["name"], harbour["address"]) == ("Harbour", "Kai 1, Kiel")
-    depot = api.post(f"{base}/sites", 201, mira, name="Depot", address="")
+    depot = api.post(f"{base}/sites", 201, mira, name="Depot", address="Kiel")
+    empty = api.post(f"{base}/sites", 422, mira, name="Depot", address=" ")
+    assert empty["fields"] == {"address": "required"}
     site = f"{base}/sites/{harbour['id']}"
     assert api.call("GET", site, token=mira) == (200, harbour)
 
@@ -41,7 +43,7 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     listed = api.call("GET", f"{base}/sites", token=mira)[1]
     assert [(s["name"], s["stations"]) for s in listed] == [("Depot", 1), ("Harbour", 1)]
 
-    change = {"name": "Old harbour", "address": ""}
+    change = {"name": "Old harbour", "address": "Kiel"}
     assert api.call("PATCH", site, change, mira) == (200, change | {"id": harbour["id"]})
     renamed = api.call("PATCH", f"{base}/stations/{one['id']}", {"name": "Uno"}, mira)
     assert renamed == (200, one | {"name": "Uno"})
@@ -66,19 +68,19 @@ def test_a_site_that_is_deleted_meanwhile_is_not_found(
 def test_another_organisation_can_use_the_same_identity(api: Api, mira: str) -> None:
     for name in ("Ours", "Theirs"):
         base = f"/organisations/{api.organisation(mira, name)}"
-        site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="")["id"]
+        site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="Kiel")["id"]
         api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
 
 
 @pytest.mark.parametrize("identity", ["", "a/b", "a:b", "a b", "ä", "x" * 49])
 def test_identities_fit_into_an_address(api: Api, mira: str, base: str, identity: str) -> None:
-    site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="")["id"]
+    site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="Kiel")["id"]
     answer = api.post(f"{base}/sites/{site}/stations", 422, mira, name="One", identity=identity)
     assert list(answer["fields"]) == ["identity"]
 
 
 def test_only_a_hash_of_the_password_is_kept(api: Api, owner: Engine, mira: str, base: str) -> None:
-    site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="")["id"]
+    site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="Kiel")["id"]
     station = api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
     new = api.post(f"{base}/stations/{station['id']}/password", 200, mira)["password"]
     assert new != station["password"]
@@ -88,7 +90,7 @@ def test_only_a_hash_of_the_password_is_kept(api: Api, owner: Engine, mira: str,
 
 
 def test_changes_are_in_the_audit_log(api: Api, mira: str, base: str) -> None:
-    site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="")["id"]
+    site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="Kiel")["id"]
     station = api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
     path = f"{base}/stations/{station['id']}"
     for _ in range(2):  # the second time nothing changes, so nothing is written down

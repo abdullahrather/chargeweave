@@ -1,0 +1,132 @@
+import { expect, test, type Page } from "@playwright/test";
+import { Charger } from "./charger";
+import { call, linkFromMail, newAddress, newPerson } from "./people";
+
+async function newOrganisation(page: Page, baseURL: string) {
+  const token = await newPerson("Mira Kowalski", newAddress("mira"));
+  const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
+  await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL }]);
+  return { token, id };
+}
+
+/** A field by its label. Next.js keeps the page before in the document, hidden. */
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true }).filter({ visible: true });
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+/** For what shows up by itself: the pages look every five seconds. */
+const live = { timeout: 15_000 };
+
+test("from the first site to a charging car", async ({ page, baseURL }) => {
+  const { id } = await newOrganisation(page, baseURL!);
+  await page.goto(`/en/organisations/${id}`);
+  await page.getByRole("link", { name: "Add a site" }).click();
+  await field(page, "Name of the site").fill("Hafenparkhaus");
+  await button(page, "Add the site").click();
+  await expect(page.getByText("Please fill this in.")).toBeVisible();
+  await field(page, "Address").fill("Kaistraße 4, 24103 Kiel");
+  await button(page, "Add the site").click();
+  await expect(page.getByRole("heading", { name: "Hafenparkhaus" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Add a station: Hafenparkhaus" }).click();
+  await field(page, "Name of the station").fill("Deck 1, left");
+  await field(page, "Identity").fill("CW 1");
+  await button(page, "Add the station").click();
+  await expect(page.getByText("This doesn't look right.")).toBeVisible();
+  await field(page, "Identity").fill("CW-1");
+  await button(page, "Add the station").click();
+  await expect(page.getByRole("heading", { name: "Deck 1, left is ready to connect" })).toBeVisible();
+  const [address, identity, password] = await page.locator("code").filter({ visible: true }).allTextContents();
+  expect(address).toMatch(new RegExp(`/ocpp/${id}$`));
+  await page.getByRole("link", { name: "Go to the station" }).click();
+  await expect(page.getByText("Never connected")).toBeVisible();
+  await expect(page.getByText(password)).toHaveCount(0);
+
+  // From here on, the page follows the charger by itself.
+  const charger = await Charger.connect(id, identity, password);
+  await charger.status(1, "Available");
+  await charger.status(2, "Faulted", "GroundFailure");
+  await expect(page.getByText("Voltavia")).toBeVisible(live);
+  await expect(page.getByText("The station reports: GroundFailure")).toBeVisible();
+  // Only the free point can start.
+  await expect(button(page, "Start charging")).toHaveCount(1);
+
+  let transaction = 0;
+  charger.answer = (action, payload) => {
+    if (action === "RemoteStartTransaction" && payload.connectorId === 1) {
+      setTimeout(async () => (transaction = await charger.charge(1, { wattHours: 4250, watts: 10_800, soc: 62 })));
+    }
+    return { status: "Accepted" };
+  };
+  await button(page, "Start charging").click();
+  await expect(page.getByText("The station agreed.")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Battery at 62%" })).toBeVisible(live);
+  await expect(page.getByText("10.8 kW").first()).toBeVisible();
+
+  charger.answer = () => ({ status: "Rejected" });
+  await button(page, "Stop charging").click();
+  await expect(page.getByText("The station refused.")).toBeVisible();
+  charger.answer = (action, payload) => {
+    if (action === "RemoteStopTransaction" && payload.transactionId === transaction) {
+      setTimeout(async () => {
+        await charger.stop(transaction, 5000);
+        await charger.status(1, "Available");
+      });
+    }
+    return { status: "Accepted" };
+  };
+  await button(page, "Stop charging").click();
+  await expect(button(page, "Start charging")).toBeVisible(live);
+
+  const asked: unknown[] = [];
+  charger.answer = (action, payload) => {
+    asked.push([action, payload]);
+    return { status: "Accepted" };
+  };
+  await button(page, "Restart").click();
+  await page.getByRole("checkbox", { name: "Restart at once" }).check();
+  await page.getByRole("dialog").getByRole("button", { name: "Restart" }).click();
+  await expect.poll(() => asked).toEqual([["Reset", { type: "Hard" }]]);
+
+  await page.getByRole("link", { name: "Charging sessions" }).click();
+  await expect(page.getByRole("row", { name: /Deck 1, left/ })).toContainText("5.00 kWh");
+
+  await page.getByRole("link", { name: "Deck 1, left" }).click();
+  await button(page, "New password").click();
+  await page.getByRole("dialog").getByRole("button", { name: "New password" }).click();
+  await expect(page.getByText("The new password, shown only now:")).toBeVisible();
+  await button(page, "Remove").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByText("No stations here yet.")).toBeVisible();
+  await page.getByRole("link", { name: "Edit site: Hafenparkhaus" }).click();
+  await button(page, "Delete the site").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete the site" }).click();
+  await expect(page.getByRole("heading", { name: "No sites yet" })).toBeVisible();
+  charger.close();
+});
+
+test("a viewer looks, and changes nothing", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const base = `/organisations/${id}`;
+  const site = await call<{ id: string }>("POST", `${base}/sites`, { name: "Hafenparkhaus", address: "Kaistraße 4" }, token);
+  const station = await call<{ id: string; password: string }>("POST", `${base}/sites/${site.id}/stations`, { name: "Deck 1", identity: "CW-1" }, token);
+  const second = await newPerson("Jonas Brandt", newAddress("jonas"));
+  const members = await call<{ user_id: string }[]>("GET", `${base}/members`, undefined, token);
+  const me = await call<{ email: string }>("GET", "/me", undefined, second);
+  await call("POST", `${base}/invitations`, { email: me.email, role: "owner" }, token);
+  const link = await linkFromMail(me.email, "invitation");
+  await call("POST", "/invitations/accept", { token: new URL(link, "http://web").searchParams.get("token") }, second);
+  await call("PATCH", `${base}/members/${members[0].user_id}`, { role: "viewer" }, second);
+
+  const charger = await Charger.connect(id, "CW-1", station.password);
+  await charger.status(1, "Available");
+  await page.goto(`/de/organisations/${id}/stations`);
+  await expect(page.getByText("1 Frei", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Standort hinzufügen" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Deck 1" }).click();
+  await expect(page.getByRole("heading", { name: "Ladepunkt 1" })).toBeVisible();
+  await expect(button(page, "Laden starten")).toHaveCount(0);
+  await expect(button(page, "Entfernen")).toHaveCount(0);
+  await page.goto(`/de/organisations/${id}/sites/new`);
+  await expect(page.getByRole("heading", { name: "Diese Seite gibt es nicht" })).toBeVisible();
+  charger.close();
+});

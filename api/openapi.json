@@ -2408,6 +2408,18 @@
             }
           },
           {
+            "name": "ongoing",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only those that go on right now.",
+              "default": false,
+              "title": "Ongoing"
+            },
+            "description": "Only those that go on right now."
+          },
+          {
             "name": "before",
             "in": "query",
             "required": false,
@@ -3599,6 +3611,7 @@
           "address": {
             "type": "string",
             "maxLength": 100,
+            "minLength": 1,
             "pattern": "^[^\\x00-\\x1f\\x7f]*$",
             "title": "Address"
           }

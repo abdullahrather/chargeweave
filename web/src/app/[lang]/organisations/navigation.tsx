@@ -25,7 +25,7 @@ export function OrganisationSwitch({ t, lang, current, all }: { t: Dictionary; l
         {all.map((organisation) => (
           <li key={organisation.id}>
             <Link
-              href={`/${lang}/organisations/${organisation.id}/members`}
+              href={`/${lang}/organisations/${organisation.id}/stations`}
               aria-current={organisation.id === current.id || undefined}
               className={`${menuItemClass} wrap-anywhere`}
             >
@@ -43,7 +43,7 @@ export function OrganisationSwitch({ t, lang, current, all }: { t: Dictionary; l
   );
 }
 
-export function Tabs({ label, tabs }: { label: string; tabs: { href: string; label: string }[] }) {
+export function Tabs({ label, tabs }: { label: string; tabs: { href: string; label: string; also?: string }[] }) {
   const pathname = usePathname();
   return (
     <nav aria-label={label} className="flex gap-1 overflow-x-auto border-b border-line">
@@ -51,7 +51,7 @@ export function Tabs({ label, tabs }: { label: string; tabs: { href: string; lab
         <Link
           key={tab.href}
           href={tab.href}
-          aria-current={pathname === tab.href ? "page" : undefined}
+          aria-current={pathname === tab.href ? "page" : [tab.href, tab.also].some((start) => start && pathname.startsWith(`${start}/`)) ? "true" : undefined}
           className="border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted -outline-offset-2 transition-colors hover:text-foreground aria-[current]:border-primary aria-[current]:text-foreground"
         >
           {tab.label}

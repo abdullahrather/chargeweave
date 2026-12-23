@@ -38,6 +38,8 @@ test("from signing up to working together in an organisation", async ({ page, br
 
   await field(page, "Name of the organisation").fill("Nordlicht Laden");
   await page.getByRole("button", { name: "Create organisation" }).click();
+  await expect(page.getByRole("heading", { name: "No sites yet" })).toBeVisible();
+  await page.getByRole("link", { name: "Members" }).click();
   await expect(page.getByText("Mira Kowalski (you)")).toBeVisible();
 
   // The only owner can't leave.
@@ -60,6 +62,7 @@ test("from signing up to working together in an organisation", async ({ page, br
   await other.getByRole("main").getByRole("link", { name: "Sign in" }).click();
   await signIn(other, jonas);
   await other.getByRole("button", { name: "Accept the invitation" }).click();
+  await other.getByRole("link", { name: "Members" }).click();
   await expect(other.getByText("Jonas Brandt (you)")).toBeVisible();
   // No tools of an owner.
   await expect(other.getByRole("button", { name: "Send invitation" })).toHaveCount(0);

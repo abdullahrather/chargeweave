@@ -10,6 +10,8 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
   const [organisation, all] = await Promise.all([getOrganisation(lang, id), listOrganisations(lang)]);
   const page = (name: string) => organisationPath(lang, organisation.id, name);
   const tabs = [
+    { href: page("stations"), label: t.stations.title, also: page("sites") },
+    { href: page("sessions"), label: t.sessions.title },
     { href: page("members"), label: t.members.title },
     ...(organisation.role === "owner"
       ? [

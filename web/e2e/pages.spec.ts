@@ -1,9 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { Charger } from "./charger";
 import { call, newAddress, newPerson } from "./people";
 
 let token: string;
 let organisation: string;
+let site: string;
+let station: string;
+let charger: Charger;
 
 // An organisation with long names and an open invitation: what a page has to cope with.
 test.beforeAll(async () => {
@@ -11,13 +15,34 @@ test.beforeAll(async () => {
   const name = "Donaudampfschifffahrtsgesellschaft Ladeinfrastruktur";
   organisation = (await call<{ id: string }>("POST", "/organisations", { name }, token)).id;
   await call("POST", `/organisations/${organisation}/invitations`, { email: newAddress("lena"), role: "viewer" }, token);
+
+  // A site with a station that has a bit of everything, and one that never connected.
+  const place = { name: "Betriebshof Schifffahrtsverwaltung", address: "Westliche Uferpromenadenstraße 128a, 94032 Passau" };
+  site = (await call<{ id: string }>("POST", `/organisations/${organisation}/sites`, place, token)).id;
+  const stations = `/organisations/${organisation}/sites/${site}/stations`;
+  await call("POST", stations, { name: "Einfahrt", identity: "CW-2" }, token);
+  const added = await call<{ id: string; password: string }>("POST", stations, { name: "Besucherparkplatz", identity: "CW-1" }, token);
+  station = added.id;
+  charger = await Charger.connect(organisation, "CW-1", added.password);
+  await charger.charge(1, { since: new Date(Date.now() - 5e6), wattHours: 14_250, watts: 10_800, soc: 62 });
+  await charger.stop(await charger.charge(2), 7_300);
+  await charger.status(2, "Faulted", "GroundFailure");
+  await charger.status(3, "Unavailable");
+  await charger.status(4, "SuspendedEV");
 });
 
+test.afterAll(() => charger.close());
+
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
-const memberPages = ["/organisations", "/organisations/{id}/members", "/organisations/{id}/history", "/organisations/{id}/settings"];
+const memberPages = [
+  "/organisations",
+  ...["stations", "stations/{station}", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "members", "history", "settings"].map(
+    (page) => `/organisations/{id}/${page}`,
+  ),
+];
 
 async function check(page: Page, path: string) {
-  await page.goto(path.replace("{id}", organisation));
+  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("status", { name: /Loading|Wird geladen/ })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).analyze();

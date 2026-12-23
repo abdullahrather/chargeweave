@@ -1,0 +1,51 @@
+import "server-only";
+import { cache } from "react";
+import type { Locale } from "@/i18n/locales";
+import { api } from "./api/client";
+import { dataOf, getOrganisation, organisationPath } from "./organisations";
+import { authorization } from "./session";
+
+// What the pages about sites, stations and charging sessions read.
+
+/** Where the organisation's chargers connect. They add their identity to it themselves, or it is added by hand. */
+export function gatewayAddress(organisation: string): string {
+  const base = process.env.GATEWAY_URL ?? "ws://localhost:8401";
+  return `${base.replace(/\/+$/, "")}/ocpp/${organisation}`;
+}
+
+/** Whether the signed-in person may change sites and stations. */
+export async function mayOperate(lang: Locale, organisation: string): Promise<boolean> {
+  return (await getOrganisation(lang, organisation)).role !== "viewer";
+}
+
+export const listSites = cache(async (lang: Locale, id: string) => {
+  const back = organisationPath(lang, id, "stations");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites", options));
+});
+
+export const getSite = cache(async (lang: Locale, id: string, site: string) => {
+  const back = organisationPath(lang, id, `sites/${encodeURIComponent(site)}`);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, site_id: site } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}", options));
+});
+
+export const listStations = cache(async (lang: Locale, id: string) => {
+  const back = organisationPath(lang, id, "stations");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/stations", options));
+});
+
+export const getStation = cache(async (lang: Locale, id: string, station: string) => {
+  const back = organisationPath(lang, id, `stations/${encodeURIComponent(station)}`);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, station_id: station } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/stations/{station_id}", options));
+});
+
+type SessionQuery = { station_id?: string; ongoing?: boolean; before?: string; limit?: number };
+
+export async function listSessions(lang: Locale, id: string, query: SessionQuery) {
+  const back = organisationPath(lang, id, "sessions");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions", options));
+}

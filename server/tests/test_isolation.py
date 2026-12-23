@@ -59,7 +59,7 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
             role="viewer",
         )
         base = f"/organisations/{organisation}"
-        site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="")["id"]
+        site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="Kiel")["id"]
         station = api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
         with owner.begin() as db:
             for insert in (
@@ -138,7 +138,7 @@ def test_a_station_can_not_be_at_the_site_of_another_organisation(
 ) -> None:
     mira = api.account("mira@example.com")
     ours, theirs = api.organisation(mira), api.organisation(mira)
-    site = api.post(f"/organisations/{theirs}/sites", 201, mira, name="Harbour", address="")["id"]
+    site = api.post(f"/organisations/{theirs}/sites", 201, mira, name="Pier", address="Kiel")["id"]
     with app_db.begin():
         enter(app_db, ours)
         with pytest.raises(IntegrityError, match="foreign key"):
