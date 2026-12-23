@@ -157,6 +157,8 @@ MEMBERS_MAY = {
     "listStations",
     "getStation",
     "listChargingSessions",
+    "getChargingSession",
+    "listReadings",
     "getStationCommand",
 }
 OPERATORS_MAY = {
@@ -214,8 +216,18 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
                 "command": '{"kind": "restart"}',
             },
         )
+        session = db.scalar(
+            text(
+                "INSERT INTO charging_sessions"
+                " (organisation_id, station_id, transaction_id, started_at)"
+                " VALUES (:organisation, :station, '1', now()) RETURNING id::text"
+            ),
+            {"organisation": base.split("/")[-1], "station": station["id"]},
+        )
     assert command
+    assert session
     return {
+        "session_id": session,
         "command_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],

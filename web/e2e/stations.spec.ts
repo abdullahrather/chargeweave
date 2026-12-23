@@ -89,6 +89,14 @@ test("from the first site to a charging car", async ({ page, baseURL }) => {
 
   await page.getByRole("link", { name: "Charging sessions" }).click();
   await expect(page.getByRole("row", { name: /Deck 1, left/ })).toContainText("5.00 kWh");
+  await page.getByRole("row", { name: /Deck 1, left/ }).getByRole("link", { name: /\d{2}:\d{2}/ }).click();
+  await expect(page.getByRole("heading", { name: "Charging session" })).toBeVisible();
+  await expect(page.getByText("Stopped from the website")).toBeVisible();
+  const curve = page.getByRole("slider", { name: "Energy in kWh" });
+  await curve.focus();
+  await expect(curve).toHaveAttribute("aria-valuetext", /^5\.00.kWh after 0.min$/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(curve).toHaveAttribute("aria-valuetext", /^4\.25.kWh/);
 
   await page.getByRole("link", { name: "Deck 1, left" }).click();
   await button(page, "New password").click();
