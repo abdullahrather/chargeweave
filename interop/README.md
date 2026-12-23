@@ -1,0 +1,26 @@
+# Interoperability tests
+
+Chargeweave's own simulator comes from the same hands as the server, so both could misread the protocol in the same way. These tests use charger programs that others wrote, unchanged and without any special handling in Chargeweave.
+
+| Program | Protocol | Licence |
+|---|---|---|
+| [Solidstudio's virtual charge point](https://github.com/solidstudiosh/ocpp-virtual-charge-point) | OCPP 1.6 and 2.0.1 | Apache-2.0 |
+
+Each test adds a station, starts the program with its identity and password and goes through a whole charging session: the station comes online, a start command is accepted, energy arrives, a stop command is accepted, and exactly one finished session is left.
+
+## Running them
+
+You need Docker and Node.js 24. From the project's folder:
+
+```bash
+docker compose up -d --build
+docker build -t chargeweave-interop-solidstudio interop/solidstudio
+npm ci --prefix web
+node --test interop/chargers.test.ts
+```
+
+They also run on every pull request.
+
+## What they don't show
+
+These are programs, not physical chargers. Chargeweave has not been tested with physical chargers yet.
