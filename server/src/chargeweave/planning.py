@@ -142,7 +142,9 @@ def plan[Id: Hashable](
         if point.asked_now and point.asked_now.amps == amps and point.asked_now.until > at:
             continue
         if point.now and point.now.until > at:
-            fresh = point.now.until - at > RENEW * (until - at)
+            # One that is the same as the fallback may run out before the high ones do.
+            good_for = (high if amps == point.worst_fallback else until) - at
+            fresh = point.now.until - at > RENEW * good_for
             if point.now.amps == amps and fresh:
                 continue
             # The others may count on it that the limit runs out. Then less is good for as long.
