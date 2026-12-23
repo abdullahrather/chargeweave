@@ -173,6 +173,10 @@ class Link16(Link, ChargePoint):
     def diagnostics(self, **_: Any) -> call_result.DiagnosticsStatusNotification:
         return call_result.DiagnosticsStatusNotification()
 
+    @on(Action.security_event_notification)
+    def security_event(self, **_: Any) -> call_result.SecurityEventNotification:
+        return call_result.SecurityEventNotification()
+
     async def command(self, command_id: UUID, command: Command) -> str:
         match command:
             case StartCharging():

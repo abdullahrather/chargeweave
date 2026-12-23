@@ -460,6 +460,15 @@ def test_a_charging_session_in_1_6(setup: Setup) -> None:
     setup.run(scenario)
 
 
+def test_a_security_event_in_1_6_is_acknowledged(setup: Setup) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            event = {"type": "StartupOfTheDevice", "timestamp": "2026-12-23T10:20:00Z"}
+            assert await Charger(socket).call("SecurityEventNotification", event) == {}
+
+    setup.run(scenario)
+
+
 def test_a_stop_of_an_unknown_session_is_acknowledged(setup: Setup) -> None:
     async def scenario() -> None:
         async with setup.connect() as socket:
