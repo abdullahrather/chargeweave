@@ -5,6 +5,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter
+from psycopg.errors import ForeignKeyViolation
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -189,6 +190,8 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
         try:
             await db.flush()
         except IntegrityError as error:
+            if isinstance(error.orig, ForeignKeyViolation):  # the site was deleted just now
+                raise not_found() from error
             raise Problem(
                 409, "identity_taken", "Another station of the organisation has this identity."
             ) from error

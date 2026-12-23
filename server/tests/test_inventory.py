@@ -1,7 +1,11 @@
-import hashlib
+from typing import Any
+from uuid import uuid4
 
 import pytest
 from sqlalchemy import Engine, text
+
+from chargeweave import inventory
+from chargeweave.security import hash_token
 
 from .conftest import Api
 
@@ -49,6 +53,16 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     assert api.call("GET", site, token=mira)[0] == 404
 
 
+def test_a_site_that_is_deleted_meanwhile_is_not_found(
+    api: Api, mira: str, base: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def seen(*_: Any) -> None:
+        """The site was still there when the server looked."""
+
+    monkeypatch.setattr(inventory, "_site", seen)
+    api.post(f"{base}/sites/{uuid4()}/stations", 404, mira, name="One", identity="CW-1")
+
+
 def test_another_organisation_can_use_the_same_identity(api: Api, mira: str) -> None:
     for name in ("Ours", "Theirs"):
         base = f"/organisations/{api.organisation(mira, name)}"
@@ -70,7 +84,7 @@ def test_only_a_hash_of_the_password_is_kept(api: Api, owner: Engine, mira: str,
     assert new != station["password"]
     with owner.connect() as db:
         stored = db.scalar(text("SELECT password_hash FROM stations"))
-    assert stored == hashlib.sha256(new.encode()).digest()
+    assert stored == hash_token(new)
 
 
 def test_changes_are_in_the_audit_log(api: Api, mira: str, base: str) -> None:
