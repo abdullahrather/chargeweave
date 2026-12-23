@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from chargeweave import (
     accounts,
     alarms,
+    bulk,
     cards,
     changes,
     charging,
@@ -46,6 +47,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
             working = [
                 asyncio.create_task(clean_up_hourly(sessions)),
                 asyncio.create_task(watch.run()),
+                asyncio.create_task(bulk.Runner(sessions).run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
             yield
@@ -80,4 +82,5 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(messages.router)
     app.include_router(changes.router)
     app.include_router(alarms.router)
+    app.include_router(bulk.router)
     return app

@@ -186,6 +186,29 @@ export type Dictionary = {
     not_supported: string;
     unanswered: string;
   };
+  bulk: {
+    title: string;
+    intro: string;
+    search: string;
+    state: string;
+    anyState: string;
+    all: string;
+    nothing: string;
+    chosen: string;
+    restartTitle: string;
+    restartText: string;
+    closeTitle: string;
+    closeText: string;
+    reopenTitle: string;
+    reopenText: string;
+    restartAtOnce: string;
+    before: string;
+    done: string;
+    progress: string;
+    stop: string;
+    stopped: string;
+    statuses: Record<Schemas["CommandStatus"], string>;
+  };
   cards: {
     title: string;
     unknownRefused: string;
@@ -582,6 +605,40 @@ export const en: Dictionary = {
     not_supported: "The station can't do this.",
     unanswered: "The station didn't answer.",
   },
+  bulk: {
+    title: "Several at once",
+    intro: "Choose stations and what to tell them. They are told a few at a time, so you can stop if something goes wrong.",
+    search: "Search by site, name, make or firmware",
+    state: "State",
+    anyState: "Any state",
+    all: "All {count} shown",
+    nothing: "No station matches.",
+    chosen: "{count} chosen",
+    restartTitle: "Restart {count} stations?",
+    restartText: "Each restarts as soon as no car is charging there. Those that aren't connected are left out.",
+    closeTitle: "Take {count} stations out of service?",
+    closeText: "Nobody can start charging there until you put them back. Those that aren't connected are left out.",
+    reopenTitle: "Put {count} stations back into service?",
+    reopenText: "Those that aren't connected are left out.",
+    restartAtOnce: "Restart at once",
+    before: "Before",
+    done: "{done} of {all} done",
+    progress: "Progress",
+    stop: "Stop here",
+    stopped: "Stopped half-way",
+    statuses: {
+      queued: "Waiting for their turn",
+      waiting: "Being told",
+      sent: "Being told",
+      accepted: "Agreed",
+      scheduled: "Once the car has finished",
+      rejected: "Refused",
+      not_supported: "Can't do this",
+      unanswered: "No answer",
+      offline: "Not connected",
+      cancelled: "Left out",
+    },
+  },
   cards: {
     title: "Cards",
     unknownRefused: "Only these cards can charge at your stations.",
@@ -725,6 +782,7 @@ export const en: Dictionary = {
       "station.password_replaced": "{actor} gave the station {name} a new password",
       "station.deleted": "{actor} removed the station {name}",
       "station.commanded": "{actor} told the station {name}: {command}",
+      "stations.commanded": "{actor} told {count} stations: {command}",
       "card.added": "{actor} added the card {label}",
       "card.changed": "{actor} changed the card {after}",
       "card.blocked": "{actor} blocked the card {label}",

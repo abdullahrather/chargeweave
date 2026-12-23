@@ -181,6 +181,11 @@ OPERATORS_MAY = {
     "deleteCard",
     "takeAlarm",
     "emailMeAlarms",
+    "commandStations",
+    "listBulkCommands",
+    "getBulkCommand",
+    "listBulkStations",
+    "stopBulkCommand",
 }
 OWNERS_MAY = {
     "changeOrganisation",
@@ -211,6 +216,12 @@ BODIES: dict[str, Any] = {
         "email_minutes": 1,
     },
 }
+
+
+def body_for(name: str, ids: dict[str, str]) -> Any:
+    if name == "commandStations":
+        return {"command": {"kind": "restart"}, "station_ids": [ids["station_id"]]}
+    return BODIES.get(name)
 
 
 def things(api: Api, database: Engine, owner: str, base: str, member: str) -> dict[str, str]:
@@ -246,12 +257,21 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             ),
             {"organisation": base.split("/")[-1], "site": site, "station": station["id"]},
         )
+        bulk = db.scalar(
+            text(
+                "INSERT INTO bulk_commands (organisation_id, command)"
+                " VALUES (:organisation, :command) RETURNING id::text"
+            ),
+            {"organisation": base.split("/")[-1], "command": '{"kind": "restart"}'},
+        )
     assert command
     assert session
+    assert bulk
     assert alarm
     return {
         "session_id": session,
         "alarm_id": alarm,
+        "bulk_id": bulk,
         "command_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],
@@ -283,11 +303,11 @@ def test_everyone_can_do_what_their_role_allows(
     for role, token in people.items():
         for name, method, url in routes(api, base.split("/")[-1], ids):
             assert name in MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY, f"say who may use {name}"
-            status = api.call(method, url, BODIES.get(name), token)[0]
+            status = api.call(method, url, body_for(name, ids), token)[0]
             if name in MEMBERS_MAY:
                 assert status == 200, name
             elif name in OPERATORS_MAY and role == "operator":
-                assert status in {200, 201, 204, 409}, name
+                assert status in {200, 201, 202, 204, 409}, name
             else:
                 assert status == 403, name
     assert members(api, mira, base) == before
@@ -303,13 +323,13 @@ def test_outsiders_reach_nothing_of_an_organisation(
 
     checked = 0
     for name, method, url in routes(api, base.split("/")[-1], ids):
-        assert api.call(method, url, BODIES.get(name), outsider)[0] == 404, name
+        assert api.call(method, url, body_for(name, ids), outsider)[0] == 404, name
         checked += 1
     assert checked >= len(MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY)
     # Their own organisation in the address, with something of the other one.
     for name, method, url in routes(api, own, ids):
         if any(thing in url for thing in ids.values()):
-            assert api.call(method, url, BODIES.get(name), outsider)[0] == 404, name
+            assert api.call(method, url, body_for(name, ids), outsider)[0] == 404, name
     unknown = api.call("GET", f"/organisations/{uuid4()}", token=outsider)
     assert unknown == api.call("GET", base, token=outsider)
 

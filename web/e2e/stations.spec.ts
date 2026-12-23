@@ -332,3 +332,50 @@ test("a fault becomes an alarm, somebody takes it, and it closes by itself", asy
   await expect(page.getByText("Over since")).toBeVisible();
   charger.close();
 });
+
+test("one command for several stations", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const base = `/organisations/${id}`;
+  const chargers: Record<string, Charger> = {};
+  const asked: string[] = [];
+  for (const [site, names] of Object.entries({ Hafenparkhaus: ["Deck 1", "Deck 2", "Deck 3"], Betriebshof: ["Van 1"] })) {
+    const added = await call<{ id: string }>("POST", `${base}/sites`, { name: site, address: "Kiel" }, token);
+    for (const name of names) {
+      const identity = name.replace(" ", "-");
+      const { password } = await call<{ password: string }>("POST", `${base}/sites/${added.id}/stations`, { name, identity }, token);
+      if (name === "Deck 3") continue; // never connects
+      const charger = (chargers[name] = await Charger.connect(id, identity, password));
+      await charger.status(1, "Available");
+      charger.answer = (action) => {
+        if (action === "Reset") asked.push(name);
+        return { status: name === "Deck 2" ? "Rejected" : "Accepted" };
+      };
+    }
+  }
+
+  await page.goto(`/en${base}/stations`);
+  await page.getByRole("link", { name: "Several at once" }).click();
+  await expect(button(page, "Restart")).toBeDisabled();
+  await page.getByRole("checkbox", { name: "Hafenparkhaus" }).check();
+  await expect(page.getByText("3 chosen")).toBeVisible();
+  // What is chosen stays chosen while one looks for more.
+  await page.getByRole("searchbox").fill("betriebs van");
+  await expect(page.getByRole("checkbox", { name: "Hafenparkhaus" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "All 1 shown" }).check();
+  await expect(page.getByText("4 chosen")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Van 1" }).uncheck();
+  await button(page, "Restart").click();
+  const dialog = page.getByRole("dialog", { name: "Restart 3 stations?" });
+  await dialog.getByRole("button", { name: "Restart" }).click();
+
+  await expect(page.getByRole("heading", { name: "Restart", exact: true })).toBeVisible();
+  await expect(page.getByText("3 of 3 done")).toBeVisible(live);
+  const row = (name: string) => page.getByRole("listitem").filter({ has: page.getByRole("link", { name, exact: true }) });
+  await expect(row("Deck 1")).toContainText("Agreed");
+  await expect(row("Deck 2")).toContainText("Refused");
+  await expect(row("Deck 3")).toContainText("Not connected");
+  expect(asked.sort()).toEqual(["Deck 1", "Deck 2"]);
+  await page.getByRole("link", { name: "Several at once" }).click();
+  await expect(page.getByText("3 of 3 done")).toBeVisible();
+  Object.values(chargers).forEach((charger) => charger.close());
+});

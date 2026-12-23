@@ -31,7 +31,7 @@ export function Commands({ t, target, buttons, restart }: { t: Dictionary; targe
       }
       if ("error" in told) setResult({ text: told.error, failed: true });
       else if (!isOpen(told.status)) {
-        const status = told.status as Exclude<CommandStatus, "waiting" | "sent">;
+        const status = told.status as Exclude<CommandStatus, "waiting" | "sent" | "queued" | "cancelled" | "offline">;
         setResult({ text: t.commands[status], failed: status !== "accepted" && status !== "scheduled" });
       }
       router.refresh();

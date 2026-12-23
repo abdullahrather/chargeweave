@@ -383,6 +383,17 @@ class StationCommand(Base):
             unique=True,
             postgresql_where=text("card_number IS NOT NULL"),
         ),
+        ForeignKeyConstraint(
+            ["organisation_id", "bulk_id"],
+            ["bulk_commands.organisation_id", "bulk_commands.id"],
+            ondelete="CASCADE",
+        ),
+        Index(
+            "station_commands_bulk_id_idx",
+            "bulk_id",
+            "status",
+            postgresql_where=text("bulk_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -394,7 +405,30 @@ class StationCommand(Base):
     asked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     # A command to start stands in for a card, with a number of its own.
     card_number: Mapped[str | None]
+    bulk_id: Mapped[UUID | None]
+    # For one of many: when its turn came.
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class BulkCommand(Base):
+    """A command for many stations. Each of them has a StationCommand of its own."""
+
+    __tablename__ = "bulk_commands"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        Index("bulk_commands_asked_by_idx", "asked_by"),
+        Index("bulk_commands_unfinished_idx", "id", postgresql_where=text("finished_at IS NULL")),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    command: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    asked_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    stopped_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
 
 
 class Alarm(Base):
