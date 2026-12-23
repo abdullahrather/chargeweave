@@ -65,6 +65,11 @@ class Result:
             f"{len(self.grid.watched)} sites may only take so much from the grid. The fullest "
             f"phase carried {self.grid.fullest:.1%} of its limit"
             + (f", and it was too much {seconds} times." if seconds else ", and never too much.")
+            + (
+                f" When a building took more, the cars made room within {self.grid.surge} seconds."
+                if self.grid.surge
+                else ""
+            )
         ]
 
 

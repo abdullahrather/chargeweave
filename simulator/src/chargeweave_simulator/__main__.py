@@ -208,7 +208,7 @@ def _city(arguments: argparse.Namespace) -> None:
     shift = timedelta()
     if arguments.at:
         shift = arguments.at.replace(tzinfo=city.timezone) - datetime.now(UTC)
-    added = api.settle(city, sites)
+    added, meters = api.settle(city, sites)
     cut = {}
     if arguments.cut:
         if not arguments.seconds:
@@ -222,6 +222,7 @@ def _city(arguments: argparse.Namespace) -> None:
         address=f"{arguments.gateway}/ocpp/{arguments.organisation}",
         city=city,
         added=added,
+        meters=meters,
         versions=list(VERSIONS.values()),
         shift=shift,
         per_second=arguments.per_second,

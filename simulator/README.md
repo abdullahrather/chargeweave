@@ -41,8 +41,8 @@ This brings an organisation to life at real speed: 100 stations at 33 sites in a
 - `--at 2027-01-08T17:30` behaves as if it were Friday evening. The server is still told the real time.
 - `--size 10` has ten times as many sites.
 - Things go wrong now and then: a charging point breaks down and is repaired some hours later, all stations of an area lose their signal for a while, answers get lost. The scenario says how often.
-- Each site has a limit for what it takes from the grid, well below what all its cars could use at once, and its stations are wired to a circuit with that limit. The run adds up what the cars really take on each phase, every second.
-- `--check --seconds 1800` ends after half an hour and then compares every session and reading with the server's, as [described below](#does-the-server-get-it-right). It also says how full the fullest phase of any site was, and fails if one ever carried more than its limit.
+- Each site has a limit for what it takes from the grid, well below what all its cars could use at once, and its stations are wired to a circuit with that limit. The run adds up what the cars really take on each phase, every second. At homes, offices and shops the building takes power too, now more, now less, and its meter reports that every ten seconds.
+- `--check --seconds 1800` ends after half an hour and then compares every session and reading with the server's, as [described below](#does-the-server-get-it-right). It also says how full the fullest phase of any site was, and fails if one ever carried more than its limit. Only when a building suddenly takes more, the cars have 30 seconds to make room.
 - `--cut 0.2` cuts the connections of a fifth of the stations for a minute, halfway through the `--seconds`.
 - `--scenario` takes a file of your own. [hannover.toml](src/chargeweave_simulator/hannover.toml) explains what goes into one. The same file is always the same city: the same sites, and on the same day the same cars and the same faults at the same times. It starts one process for every 700 stations.
 

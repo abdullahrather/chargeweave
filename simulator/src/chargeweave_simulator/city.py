@@ -109,6 +109,8 @@ class Place:
     # What it may take from the grid, as a share of what all its charging points could take at once.
     # Without it, they are only limited by themselves.
     grid: float | None = None
+    # The most that the building takes, as a share of that.
+    building: float = 0
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,8 @@ class Site:
     points: int
     # The most that each phase of its connection to the grid may carry.
     grid_amps: int | None = None
+    # How much of that everything but the charging stations takes at most.
+    building_amps: int = 0
 
     @property
     def station_amps(self) -> int:
@@ -168,6 +172,7 @@ class City:
                 together = (
                     place.stations * place.points * Settings(power_w=kind.kilowatts * 1000).amps
                 )
+                grid = round(place.grid * together) if place.grid else None
                 km = place.within_km * math.sqrt(chance.random())
                 direction = chance.uniform(0, 2 * math.pi)
                 latitude = place.latitude + km * math.cos(direction) / 111.2
@@ -184,7 +189,8 @@ class City:
                             for station in range(1, place.stations + 1)
                         ],
                         place.points,
-                        round(place.grid * together) if place.grid else None,
+                        grid,
+                        round(place.building * grid) if grid else 0,
                     )
                 )
         return found

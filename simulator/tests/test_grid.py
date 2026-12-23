@@ -1,8 +1,11 @@
 """What a site takes from the grid, and whether that is too much."""
 
+from datetime import datetime, timedelta
+
 from chargeweave_simulator import city as module
+from chargeweave_simulator.building import taken
 from chargeweave_simulator.city import SCENARIO, Site, read
-from chargeweave_simulator.grid import Grid, carried
+from chargeweave_simulator.grid import SURGE, Grid, carried
 from chargeweave_simulator.station import Limit, Settings, Station
 from chargeweave_simulator.v16 import Talk16
 from tests.test_limits import SMALL
@@ -55,3 +58,38 @@ def test_the_sites_of_the_city_have_a_limit() -> None:
     # Two stations with two charging points of 11 kW: half of 4 times 15.9 A.
     assert limits["Lindenhof 1"] == (32, 16)
     assert limits["Van depot 1"] == (112, 32)
+
+
+def test_cars_may_take_a_moment_to_make_room_for_the_building() -> None:
+    one = station("1")
+    one.points[0].car = car()
+    one.start(1, "04A1")
+    for evse in (1, 2):
+        one.set_limit(evse, 0, Limit(evse, 12, None))
+    site = Site("Office 1", module.KINDS["work"], "", 0, 0, ["1"], 2, 20, building_amps=10)
+    grid = Grid()
+    grid.look(site, [one], (8, 0, 0))
+    assert (grid.fullest, grid.surge) == (1, 0)
+    for _ in range(SURGE):
+        grid.look(site, [one], (9, 0, 0))
+    assert (grid.overloads, grid.fullest, grid.surge) == ([], 1, SURGE)
+    grid.look(site, [one], (9, 0, 0))
+    assert grid.overloads == ["Office 1: 21.0 A on L1 of 20"]
+    grid.look(site, [one], (8, 0, 0))
+    grid.look(site, [one], (9, 0, 0))
+    assert len(grid.overloads) == 1
+    assert (grid + Grid(surge=40)).surge == 40
+
+
+def test_a_building_takes_no_more_than_it_can() -> None:
+    city = read(SCENARIO)
+    site = next(site for site in city.sites() if site.name == "Office park 1")
+    assert site.grid_amps
+    assert site.building_amps == round(0.4 * site.grid_amps)
+    noon = datetime(2027, 1, 8, 12, tzinfo=city.timezone)
+    day = [taken(city, site, noon + timedelta(minutes=minutes)) for minutes in range(0, 180, 3)]
+    night = [taken(city, site, noon + timedelta(hours=12, minutes=m)) for m in range(0, 180, 3)]
+    assert max(map(max, day)) > 0.9 * site.building_amps
+    assert all(0 < amps <= site.building_amps for phases in day for amps in phases)
+    assert max(map(max, night)) <= 0.3 * site.building_amps + 0.05
+    assert taken(city, site, noon) == taken(city, site, noon + timedelta(minutes=2)) == day[0]
