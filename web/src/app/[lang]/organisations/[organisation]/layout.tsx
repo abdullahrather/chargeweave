@@ -3,6 +3,7 @@ import { countAlarms } from "@/lib/alarms";
 import { getOrganisation, listOrganisations, organisationPath } from "@/lib/organisations";
 import { localeOf } from "../../locale";
 import { OrganisationSwitch, Tabs } from "../navigation";
+import { Palette } from "../palette";
 
 export default async function OrganisationLayout({ children, params }: LayoutProps<"/[lang]/organisations/[organisation]">) {
   const lang = await localeOf(params);
@@ -27,9 +28,22 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
         ]
       : []),
   ];
+  const more = [
+    { href: page("stations/map"), label: t.map.title },
+    ...(organisation.role === "viewer"
+      ? []
+      : [
+          { href: page("stations/bulk"), label: t.bulk.title },
+          { href: page("sites/new"), label: t.sites.add },
+        ]),
+    { href: `/${lang}/organisations`, label: t.organisations.all },
+  ];
   return (
     <>
-      <OrganisationSwitch t={t} lang={lang} current={organisation} all={all} />
+      <div className="flex items-center justify-between gap-4">
+        <OrganisationSwitch t={t} lang={lang} current={organisation} all={all} />
+        <Palette t={t.search} base={page("")} pages={[...tabs, ...more].map(({ href, label }) => ({ href, label }))} />
+      </div>
       <Tabs label={t.nav.main} tabs={tabs} />
       {children}
     </>
