@@ -34,6 +34,8 @@ CHANNEL = "sites"
 # All sites are looked at this often, in seconds, also if nobody has heard of anything.
 EVERY = 30.0
 AT_ONCE = 4
+# How long to wait, in seconds, when another server is looking at the site.
+TRY_AGAIN = 0.5
 
 # A station that takes longer to answer isn't counted on, but is asked again after a while.
 PATIENCE = timedelta(seconds=35)
@@ -122,6 +124,7 @@ class Balancer:
             if not await db.scalar(select(func.pg_try_advisory_xact_lock(key))):
                 # It may have looked before what happened now.
                 self._due.add((organisation_id, site_id))
+                asyncio.get_running_loop().call_later(TRY_AGAIN, self._news.set)
                 return
             now = (await db.execute(select(func.now()))).scalar_one()
             circuits = await db.scalars(

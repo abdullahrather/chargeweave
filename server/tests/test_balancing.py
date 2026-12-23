@@ -271,3 +271,28 @@ def test_it_starts_by_itself_and_hears_of_changes(
 
     site.station("a")
     site.api.in_server(work)
+
+
+def test_it_looks_again_soon_after_another_server(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(balancing, "EVERY", 1000.0)
+    site.station("a")
+
+    async def work(sessions: Any) -> None:
+        async with sessions.begin() as other:
+            key = text("SELECT pg_advisory_xact_lock(hashtextextended(:name, 0))")
+            await other.execute(key, {"name": f"power {site.id}"})
+            running = asyncio.create_task(RUN(Balancer(sessions)))
+            await asyncio.sleep(0.3)
+            assert await asyncio.to_thread(site.asked) == {}
+        try:
+            async with asyncio.timeout(5):
+                while not await asyncio.to_thread(site.asked):  # noqa: ASYNC110
+                    await asyncio.sleep(0.02)
+        finally:
+            running.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await running
+
+    site.api.in_server(work)
