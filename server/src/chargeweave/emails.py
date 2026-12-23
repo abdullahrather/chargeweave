@@ -145,7 +145,7 @@ _BUTTON = """\
 <a href="{url}" style="display:inline-block;padding:12px 22px;color:#ffffff;font-weight:600;\
 text-decoration:none">{label}</a>
 </td></tr></table>
-<p class="quiet" style="margin:0 0 24px;color:#4a5268;font-size:13px;\\
+<p class="quiet" style="margin:0 0 24px;color:#4a5268;font-size:13px;\
 word-break:break-all">{url}</p>"""
 
 _PAGE = """\
