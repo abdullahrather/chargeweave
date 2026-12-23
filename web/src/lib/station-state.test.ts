@@ -17,6 +17,7 @@ function station(connectors: [evse: number, connector: number, status: Connector
     firmware_version: null,
     status: null,
     error: null,
+    keeps_cards: false,
     connectors: connectors.map(([evse, connector, status]) => ({ evse, connector, status, error: null, updated_at: "2027-01-01T10:00:00Z" })),
   };
 }
