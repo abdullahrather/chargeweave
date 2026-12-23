@@ -9,11 +9,13 @@ import math
 import random
 import time
 import tomllib
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from heapq import merge
+from operator import attrgetter
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -308,10 +310,12 @@ async def live(
     meter_seconds: float = 60,
     patience: float = 30,
     record: bool = False,
+    cut: Mapping[str, Span] | None = None,
 ) -> list[Station]:
     """Runs the sites. In the end the cars leave, and the server hears of it.
 
-    The last reports may take as many seconds as there is patience.
+    The last reports may take as many seconds as there is patience. Stations that are cut have no
+    connection for that time, whatever the scenario says.
     """
     begin = datetime.now(UTC)
     stations = [
@@ -330,7 +334,11 @@ async def live(
             random.Random(f"{city.seed}-{identity}"),  # noqa: S311
             visits=partial(city.visits, site.kind, identity, begin=begin, shift=shift),
             faults=partial(city.faults, identity, begin=begin, shift=shift),
-            silences=city.silences(site, begin, shift),
+            silences=merge(
+                city.silences(site, begin, shift),
+                [cut[identity]] if cut and identity in cut else [],
+                key=attrgetter("begins"),
+            ),
             free_since=added[identity].free_since,
         )
         for number, (site, identity) in enumerate(
