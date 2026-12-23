@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import case, func, select
 
-from chargeweave.models import ChargingSession, Station
+from chargeweave.models import Card, ChargingSession, Station, StationCommand, User
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 
@@ -19,6 +19,11 @@ class ChargingSessionOut(BaseModel):
     station: str = Field(description="The station's name.")
     evse: int | None
     connector: int | None
+    card: str | None = Field(description="The label of the card it was started with, if known.")
+    card_number: str | None = Field(
+        description="Its number, if the card is not known. Only for owners and operators."
+    )
+    person: str | None = Field(description="Who started it on the website.")
     started_at: datetime
     ended_at: datetime | None = Field(description="Null while it goes on.")
     stop_reason: str | None = Field(description="In the words of OCPP, such as EVDisconnected.")
@@ -80,6 +85,11 @@ async def list_charging_sessions(
             Station.name.label("station"),
             ChargingSession.evse,
             ChargingSession.connector,
+            Card.label.label("card"),
+            User.name.label("person"),
+            case(
+                (Card.id.is_(None) & StationCommand.id.is_(None), ChargingSession.card_number)
+            ).label("card_number"),
             ChargingSession.started_at,
             _ENDED_AT.label("ended_at"),
             ChargingSession.stop_reason,
@@ -89,6 +99,17 @@ async def list_charging_sessions(
             _DOUBT.label("doubt"),
         )
         .join(Station, Station.id == ChargingSession.station_id)
+        .outerjoin(
+            Card,
+            (Card.organisation_id == ChargingSession.organisation_id)
+            & (Card.number == ChargingSession.card_number),
+        )
+        .outerjoin(
+            StationCommand,
+            (StationCommand.station_id == ChargingSession.station_id)
+            & (StationCommand.card_number == ChargingSession.card_number),
+        )
+        .outerjoin(User, User.id == StationCommand.asked_by)
         .where(ChargingSession.organisation_id == tenant.id)
         .order_by(ChargingSession.id.desc())
         .limit(limit)
@@ -99,6 +120,10 @@ async def list_charging_sessions(
         query = query.where(GOES_ON)
     if before:
         query = query.where(ChargingSession.id < before)
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_member() as (db, role):
         rows = await db.execute(query)
-        return [ChargingSessionOut.model_validate(row, from_attributes=True) for row in rows]
+        sessions = [ChargingSessionOut.model_validate(row, from_attributes=True) for row in rows]
+    if role == "viewer":
+        for session in sessions:
+            session.card_number = None
+    return sessions

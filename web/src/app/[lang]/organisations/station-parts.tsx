@@ -110,13 +110,17 @@ export function Sessions({
               <tr key={session.id}>
                 <td className={`${cell} wrap-anywhere`}>
                   {ofOneStation ? (
-                    (point ?? session.station)
+                    <>
+                      {point ?? session.station}
+                      <StartedBy {...{ t, lang, organisation, session }} />
+                    </>
                   ) : (
                     <>
                       <Link href={organisationPath(lang, organisation, `stations/${session.station_id}`)} className={linkClass}>
                         {session.station}
                       </Link>
                       {point && <span className="block text-sm text-muted">{point}</span>}
+                      <StartedBy {...{ t, lang, organisation, session }} />
                     </>
                   )}
                 </td>
@@ -125,6 +129,7 @@ export function Sessions({
                   <span className="block text-sm text-muted">
                     {session.ended_at ? duration(session.started_at, session.ended_at) : t.sessions.ongoing}
                   </span>
+                  {session.doubt && <span className="block text-sm text-danger">{t.sessions[session.doubt]}</span>}
                 </td>
                 <td className={`${cell} text-right tabular-nums`}>
                   {session.energy_wh === null ? "–" : energy(lang, session.energy_wh)}
@@ -138,5 +143,24 @@ export function Sessions({
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** The card a session was started with, or the person who pressed start. */
+function StartedBy({ t, lang, organisation, session }: { t: Dictionary; lang: Locale; organisation: string; session: ChargingSession }) {
+  const name = session.card ?? session.person;
+  if (name) return <span className="block text-sm text-muted">{name}</span>;
+  if (!session.card_number) return null;
+  return (
+    <span className="block text-sm text-muted">
+      {t.sessions.unknownCard}{" "}
+      <Link
+        href={`${organisationPath(lang, organisation, "cards")}?number=${encodeURIComponent(session.card_number)}`}
+        aria-label={fill(t.sessions.addCard, { number: session.card_number })}
+        className={`${linkClass} font-mono`}
+      >
+        {session.card_number}
+      </Link>
+    </span>
   );
 }

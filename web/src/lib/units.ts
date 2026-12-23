@@ -24,3 +24,8 @@ export function duration(from: string, to: string): string {
   const hours = Math.floor(minutes / 60);
   return `${hours > 0 ? `${hours}\u00a0h ` : ""}${minutes % 60}\u00a0min`;
 }
+
+/** The day of a moment, in UTC. */
+export function day(lang: Locale, at: string): string {
+  return new Intl.DateTimeFormat(tags[lang], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(at));
+}

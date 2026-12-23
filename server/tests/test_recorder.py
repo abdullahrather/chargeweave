@@ -83,6 +83,7 @@ def whole_session(name: str, random: Random) -> list[SessionReport]:
     register = Decimal(random.randrange(1_000_000))
     reports = []
     last = random.randrange(3, 12)
+    known = random.choice([0, 1])
     for number in range(last + 1):
         # Now and then the clock is set, forwards or back.
         when = at(number * 5 + random.choice([0, 0, 0, -37, 90]))
@@ -107,6 +108,8 @@ def whole_session(name: str, random: Random) -> list[SessionReport]:
                 started=number == 0,
                 ended=number == last,
                 stop_reason="EVDisconnected" if number == last else None,
+                # Shown at the start, or once the cable is in. Someone else's stops it.
+                card_number={known: "04a1", last: "04B2"}.get(number),
                 readings=[reading],
             )
         )
@@ -133,6 +136,7 @@ def test_the_order_of_reports_and_repeats_change_nothing(bench: Bench, seed: int
     assert one["started_at"] == reports[0].at.strftime("%Y-%m-%dT%H:%M:%SZ")
     assert (one["ended_at"] is None, one["stop_reason"]) == (False, "EVDisconnected")
     assert one["doubt"] is None
+    assert one["card_number"] == "04A1"
     assert two | {"id": ""} == one | {"id": ""}
     assert bench.readings(two["id"]) == bench.readings(one["id"])
 
@@ -154,7 +158,7 @@ def test_a_missing_report_is_noticed_until_it_arrives(bench: Bench) -> None:
 def test_the_next_car_ends_a_session_whose_end_never_came(bench: Bench) -> None:
     async def two_cars(recorder: Recorder) -> None:
         # The second start has an earlier time: the station lost its clock when it lost power.
-        assert await recorder.start_numbered(1, 1, at(0), Decimal(100)) == 1
+        assert await recorder.start_numbered(1, 1, at(0), Decimal(100), "a") == 1
         await recorder.report(
             SessionReport(
                 "1",
@@ -163,9 +167,9 @@ def test_the_next_car_ends_a_session_whose_end_never_came(bench: Bench) -> None:
                 readings=[Reading(at(10), Decimal(900), Decimal(11000))],
             )
         )
-        assert await recorder.start_numbered(1, 1, at(-500), Decimal(1200)) == 2
+        assert await recorder.start_numbered(1, 1, at(-500), Decimal(1200), "b") == 2
         # Another charging point has nothing to do with it.
-        assert await recorder.start_numbered(2, 1, at(1), Decimal(50)) == 3
+        assert await recorder.start_numbered(2, 1, at(1), Decimal(50), "c") == 3
 
     bench.record(two_cars)
     other, new, old = bench.sessions()

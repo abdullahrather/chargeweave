@@ -1,0 +1,103 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getDictionary } from "@/i18n/dictionaries";
+import type { Card } from "@/lib/api/client";
+import { CARDS_PAGE, listCards } from "@/lib/cards";
+import { getOrganisation, organisationPath } from "@/lib/organisations";
+import { day } from "@/lib/units";
+import { localeOf, queryValue } from "../../../locale";
+import { buttonClass, cardClass, inputClass, linkClass } from "../../../styles";
+import { AddCardForm, BlockCardButton, DeleteCardButton } from "../../card-forms";
+import { State } from "../../station-parts";
+
+type Props = PageProps<"/[lang]/organisations/[organisation]/cards">;
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  return { title: getDictionary(await localeOf(params)).cards.title };
+}
+
+export default async function CardsPage({ params, searchParams }: Props) {
+  const lang = await localeOf(params);
+  const t = getDictionary(lang);
+  const { organisation: id } = await params;
+  const [search, before, number] = await Promise.all(
+    ["search", "before", "number"].map((name) => queryValue(searchParams, name)),
+  );
+  const organisation = await getOrganisation(lang, id);
+  if (organisation.role === "viewer") notFound();
+  const cards = await listCards(lang, id, { search: search || undefined, before: before || undefined });
+  const path = organisationPath(lang, id, "cards");
+  const older = new URLSearchParams({ ...(search && { search }), before: cards.at(-1)?.id ?? "" });
+  const common = { t, lang, organisation: organisation.id };
+  const c = t.cards;
+  return (
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <section className="flex min-w-0 flex-col gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-xl font-semibold tracking-tight">{c.title}</h1>
+          <p className="text-muted">
+            {organisation.accept_unknown_cards ? c.unknownAccepted : c.unknownRefused}{" "}
+            {organisation.role === "owner" && (
+              <Link href={organisationPath(lang, id, "settings")} className={linkClass}>
+                {c.change}
+              </Link>
+            )}
+          </p>
+        </div>
+        <form action={path} role="search" className="flex gap-3">
+          <input type="search" name="search" defaultValue={search} key={search} aria-label={c.search} placeholder={c.search} maxLength={100} className={inputClass} />
+          <button type="submit" className={buttonClass("secondary")}>
+            {c.find}
+          </button>
+        </form>
+        {cards.length > 0 ? (
+          <ul className={`${cardClass} divide-y divide-line`}>
+            {cards.map((card) => (
+              <li key={card.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
+                <div className="min-w-0 flex-1 basis-56">
+                  <p className="font-medium wrap-anywhere">{card.label}</p>
+                  <p className="font-mono text-sm text-muted wrap-anywhere">{card.number}</p>
+                  {card.expires_at && (
+                    <p className="text-sm text-muted">
+                      {c.until} <time dateTime={card.expires_at}>{day(lang, card.expires_at)}</time>
+                    </p>
+                  )}
+                </div>
+                <CardState t={t} card={card} />
+                <div className="flex flex-wrap items-center gap-3">
+                  <BlockCardButton {...common} card={card} />
+                  <DeleteCardButton {...common} card={card} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-muted">{search ? c.notFound : before ? c.end : c.none}</p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          {(before || search) && (
+            <Link href={path} className={buttonClass("secondary", "sm")}>
+              {c.all}
+            </Link>
+          )}
+          {cards.length === CARDS_PAGE && (
+            <Link href={`${path}?${older}`} className={buttonClass("secondary", "sm")}>
+              {c.older}
+            </Link>
+          )}
+        </div>
+      </section>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-xl font-semibold tracking-tight">{c.add}</h2>
+        <AddCardForm key={number} {...common} number={number} />
+      </section>
+    </div>
+  );
+}
+
+function CardState({ t, card }: { t: ReturnType<typeof getDictionary>; card: Card }) {
+  if (card.blocked) return <State tone="danger">{t.cards.blocked}</State>;
+  if (card.expired) return <State tone="off">{t.cards.expired}</State>;
+  return <State tone="free">{t.cards.valid}</State>;
+}

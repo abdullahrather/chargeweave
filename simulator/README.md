@@ -15,7 +15,7 @@ export STATION_PASSWORD=…
 uv run chargeweave-simulator run ws://localhost:8401/ocpp/<organisation id> CW-1 --cars --speed 60
 ```
 
-- With `--cars`, cars come, charge and leave by themselves. Without it, a car comes when somebody starts charging from the website.
+- With `--cars`, cars come, charge and leave by themselves. Their drivers use the cards `SIM-1`, `SIM-2` and `SIM-3`, or those you name with `--card`. Add them on the website, or allow unknown cards in the organisation's settings; otherwise the station turns the cars away. Without `--cars`, a car comes when somebody starts charging from the website.
 - `--speed 60` fills batteries 60 times as fast. The power it reports stays that of the real car.
 - `--version 1.6` speaks the older OCPP. `--messages` shows every message. `--seed 4` always brings the same cars.
 
@@ -30,7 +30,7 @@ export CHARGEWEAVE_EMAIL=… CHARGEWEAVE_PASSWORD=…
 uv run chargeweave-simulator load <organisation id> --stations 5000
 ```
 
-This adds stations to one of your organisations, half of them with each version of OCPP, connects them, lets a fifth of them charge, prints how fast the server answered, and removes the stations again. Don't run it against a network that real people use.
+This adds stations to one of your organisations, half of them with each version of OCPP, connects them, lets a fifth of them charge, prints how fast the server answered, and removes the stations and its card again. Don't run it against a network that real people use.
 
 ## Checks
 

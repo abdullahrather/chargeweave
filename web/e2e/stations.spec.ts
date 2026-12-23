@@ -130,3 +130,45 @@ test("a viewer looks, and changes nothing", async ({ page, baseURL }) => {
   await expect(page.getByRole("heading", { name: "Diese Seite gibt es nicht" })).toBeVisible();
   charger.close();
 });
+
+test("cards decide who charges", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const base = `/organisations/${id}`;
+  const site = await call<{ id: string }>("POST", `${base}/sites`, { name: "Hafenparkhaus", address: "Kaistraße 4" }, token);
+  const station = await call<{ password: string }>("POST", `${base}/sites/${site.id}/stations`, { name: "Deck 1", identity: "CW-1" }, token);
+  const charger = await Charger.connect(id, "CW-1", station.password);
+  const verdict = async () => ((await charger.call("Authorize", { idTag: "04A1B2C3" })).idTagInfo as { status: string }).status;
+  expect(await verdict()).toBe("Invalid");
+
+  // It charges once anyone may, and its number shows up.
+  await page.goto(`/en/organisations/${id}/settings`);
+  await page.getByRole("checkbox", { name: /Let every card charge/ }).check();
+  await button(page, "Save").click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  expect(await verdict()).toBe("Accepted");
+  await charger.charge(1);
+  await page.getByRole("link", { name: "Charging sessions" }).click();
+  await page.getByRole("link", { name: "Add the card 04A1B2C3" }).click();
+  await expect(field(page, "Card number")).toHaveValue("04A1B2C3");
+  await field(page, "Label").fill("Van 1");
+  await field(page, "Valid until (optional)").fill("2099-12-31");
+  await button(page, "Add the card").click();
+  await expect(page.getByText("Van 1 can charge now.")).toBeVisible();
+  await expect(page.getByText("Valid until 31 Dec 2099")).toBeVisible();
+  await expect(field(page, "Label")).toHaveValue("");
+
+  await button(page, "Block: Van 1").click();
+  await expect(page.getByText("Blocked", { exact: true })).toBeVisible();
+  expect(await verdict()).toBe("Blocked");
+  await page.getByRole("link", { name: "Charging sessions" }).click();
+  await expect(page.getByRole("row", { name: /Deck 1/ })).toContainText("Van 1");
+  await page.getByRole("link", { name: "Cards" }).click();
+  await field(page, "Search by label or number").fill("nobody");
+  await button(page, "Search").click();
+  await expect(page.getByText("No card matches.")).toBeVisible();
+  await page.getByRole("link", { name: "Show all cards" }).click();
+  await button(page, "Delete: Van 1").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("There are no cards yet.")).toBeVisible();
+  charger.close();
+});

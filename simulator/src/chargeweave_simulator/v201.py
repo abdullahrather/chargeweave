@@ -44,6 +44,7 @@ TRIGGERS = {
     "EVDisconnected": TriggerReasonEnumType.ev_communication_lost,
     "Remote": TriggerReasonEnumType.remote_stop,
     "ImmediateReset": TriggerReasonEnumType.reset_command,
+    "DeAuthorized": TriggerReasonEnumType.deauthorized,
 }
 
 
@@ -82,15 +83,23 @@ class Talk201(Talk, ChargePoint):
             )
         )
 
-    async def started(self, session: Session, reading: Reading) -> None:
+    async def authorised(self, card: str) -> bool:
+        answer = await self.ask(
+            call.Authorize(id_token=IdTokenType(id_token=card, type=IdTokenEnumType.iso14443))
+        )
+        return bool(answer.id_token_info["status"] == "Accepted")
+
+    async def started(self, session: Session, reading: Reading) -> bool:
         trigger = (
             TriggerReasonEnumType.authorized
             if session.remote_start_id is None
             else TriggerReasonEnumType.remote_start
         )
-        await self._event(
+        answer = await self._event(
             TransactionEventEnumType.started, trigger, session, reading, card=session.card
         )
+        # A server that says nothing about the card has nothing against it.
+        return bool((answer.id_token_info or {}).get("status", "Accepted") == "Accepted")
 
     async def measured(self, session: Session, reading: Reading) -> None:
         await self._event(
@@ -114,14 +123,14 @@ class Talk201(Talk, ChargePoint):
         *,
         reason: str | None = None,
         card: str | None = None,
-    ) -> None:
+    ) -> Any:
         values = [
             _sample(reading.energy_wh, MeasurandEnumType.energy_active_import_register, "Wh"),
             _sample(reading.power_w, MeasurandEnumType.power_active_import, "W"),
         ]
         if reading.soc is not None:
             values.append(_sample(reading.soc, MeasurandEnumType.soc, "Percent"))
-        await self.ask(
+        answer = await self.ask(
             call.TransactionEvent(
                 event_type=kind,
                 timestamp=reading.at.isoformat(),
@@ -143,6 +152,7 @@ class Talk201(Talk, ChargePoint):
             )
         )
         session.messages += 1
+        return answer
 
     @on(Action.request_start_transaction)
     def remote_start(

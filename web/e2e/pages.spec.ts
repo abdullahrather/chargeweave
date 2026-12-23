@@ -16,6 +16,9 @@ test.beforeAll(async () => {
   organisation = (await call<{ id: string }>("POST", "/organisations", { name }, token)).id;
   await call("POST", `/organisations/${organisation}/invitations`, { email: newAddress("lena"), role: "viewer" }, token);
 
+  const card = { number: "04B7719A22C3D4E5F60718293A4B5C6D7E8F", label: "Lieferfahrzeug Schifffahrtsverwaltung 1" };
+  await call("POST", `/organisations/${organisation}/cards`, { ...card, expires_at: "2099-12-31T23:59:59Z" }, token);
+
   // A site with a station that has a bit of everything, and one that never connected.
   const place = { name: "Betriebshof Schifffahrtsverwaltung", address: "Westliche Uferpromenadenstraße 128a, 94032 Passau" };
   site = (await call<{ id: string }>("POST", `/organisations/${organisation}/sites`, place, token)).id;
@@ -36,7 +39,7 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/{station}", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "members", "history", "settings"].map(
+  ...["stations", "stations/{station}", "sites/new", "sites/{site}", "sites/{site}/new-station", "sessions", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];

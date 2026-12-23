@@ -19,6 +19,7 @@ export type Dictionary = {
     identity_taken: string;
     station_offline: string;
     session_over: string;
+    card_known: string;
   };
   signUp: { title: string; done: string; haveAccount: string };
   resend: { question: string; submit: string; done: string };
@@ -132,7 +133,41 @@ export type Dictionary = {
     not_supported: string;
     unanswered: string;
   };
+  cards: {
+    title: string;
+    unknownRefused: string;
+    unknownAccepted: string;
+    change: string;
+    search: string;
+    find: string;
+    none: string;
+    notFound: string;
+    end: string;
+    older: string;
+    all: string;
+    valid: string;
+    blocked: string;
+    expired: string;
+    until: string;
+    block: string;
+    unblock: string;
+    add: string;
+    label: string;
+    labelHint: string;
+    number: string;
+    numberHint: string;
+    expires: string;
+    submit: string;
+    added: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+  };
   sessions: {
+    unknownCard: string;
+    addCard: string;
+    end_unknown: string;
+    reports_missing: string;
     title: string;
     none: string;
     end: string;
@@ -176,7 +211,16 @@ export type Dictionary = {
     actions: Record<Schemas["Action"], string>;
     commands: Record<Schemas["Command"]["kind"], string>;
   };
-  settings: { title: string; rename: string; submit: string; done: string };
+  settings: {
+    title: string;
+    rename: string;
+    submit: string;
+    done: string;
+    unknownCards: string;
+    unknownCardsText: string;
+    save: string;
+    saved: string;
+  };
 };
 
 export const en: Dictionary = {
@@ -217,6 +261,7 @@ export const en: Dictionary = {
     identity_taken: "Another station of yours has this identity already.",
     station_offline: "The station isn't connected right now.",
     session_over: "This charging session is already over.",
+    card_known: "A card with this number is there already.",
   },
   signUp: {
     title: "Create your account",
@@ -378,7 +423,41 @@ export const en: Dictionary = {
     not_supported: "The station can't do this.",
     unanswered: "The station didn't answer.",
   },
+  cards: {
+    title: "Cards",
+    unknownRefused: "Only these cards can charge at your stations.",
+    unknownAccepted: "Every card can charge at your stations, unless it is blocked or expired here.",
+    change: "Change that",
+    search: "Search by label or number",
+    find: "Search",
+    none: "There are no cards yet.",
+    notFound: "No card matches.",
+    end: "There are no older cards.",
+    older: "Older cards",
+    all: "Show all cards",
+    valid: "Valid",
+    blocked: "Blocked",
+    expired: "Expired",
+    until: "Valid until",
+    block: "Block",
+    unblock: "Unblock",
+    add: "Add a card",
+    label: "Label",
+    labelHint: "Whose it is, or which car it belongs to.",
+    number: "Card number",
+    numberHint: "As the station reads it. Hold the card to a station: its number then shows up in the charging sessions if every card can charge.",
+    expires: "Valid until (optional)",
+    submit: "Add the card",
+    added: "{label} can charge now.",
+    remove: "Delete",
+    removeTitle: "Delete the card {label}?",
+    removeText: "Its label disappears from past charging sessions too. To keep it there, block the card instead.",
+  },
   sessions: {
+    unknownCard: "Unknown card",
+    addCard: "Add the card {number}",
+    end_unknown: "The station never reported the end.",
+    reports_missing: "Some of the station's reports are missing.",
     title: "Charging sessions",
     none: "No car has charged yet.",
     end: "There are no older sessions.",
@@ -436,6 +515,13 @@ export const en: Dictionary = {
       "station.password_replaced": "{actor} gave the station {name} a new password",
       "station.deleted": "{actor} removed the station {name}",
       "station.commanded": "{actor} told the station {name}: {command}",
+      "card.added": "{actor} added the card {label}",
+      "card.changed": "{actor} changed the card {after}",
+      "card.blocked": "{actor} blocked the card {label}",
+      "card.unblocked": "{actor} unblocked the card {label}",
+      "card.deleted": "{actor} deleted the card {label}",
+      "unknown_cards.accepted": "{actor} let every card charge",
+      "unknown_cards.refused": "{actor} let only known cards charge",
     },
     commands: {
       start: "start charging",
@@ -445,5 +531,14 @@ export const en: Dictionary = {
       set_availability: "change availability",
     },
   },
-  settings: { title: "Settings", rename: "Name", submit: "Save the name", done: "The new name is saved." },
+  settings: {
+    title: "Settings",
+    rename: "Name",
+    submit: "Save the name",
+    done: "The new name is saved.",
+    unknownCards: "Let every card charge",
+    unknownCardsText: "Otherwise only cards you added can. Blocked and expired cards never can.",
+    save: "Save",
+    saved: "Saved.",
+  },
 };

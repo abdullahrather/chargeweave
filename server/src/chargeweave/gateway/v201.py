@@ -17,7 +17,14 @@ from ocpp.v201.enums import (
     ResetEnumType,
 )
 
-from chargeweave.commands import Command, Restart, SetAvailability, StartCharging, Unlock
+from chargeweave.commands import (
+    Command,
+    Restart,
+    SetAvailability,
+    StartCharging,
+    Unlock,
+    card_number,
+)
 from chargeweave.gateway.events import (
     HEARTBEAT_SECONDS,
     Booted,
@@ -25,7 +32,7 @@ from chargeweave.gateway.events import (
     SessionReport,
     Status,
 )
-from chargeweave.gateway.link import Link, now
+from chargeweave.gateway.link import Link, format_time, now
 from chargeweave.gateway.meter import parse_time, readings
 
 STATUSES: dict[str, Status] = {
@@ -44,11 +51,12 @@ CHARGING_STATES: dict[str, Status] = {
     "SuspendedEVSE": "suspended_by_station",
 }
 
-# Every card may charge until there are cards to check it against.
-ACCEPTED = IdTokenInfoType(status=AuthorizationStatusEnumType.accepted)
-
-# Starts sessions for people who press the button on the website.
-OUR_CARD = IdTokenType(id_token="CHARGEWEAVE", type=IdTokenEnumType.central)  # noqa: S106  # a name, no secret
+VERDICTS = {
+    "accepted": AuthorizationStatusEnumType.accepted,
+    "blocked": AuthorizationStatusEnumType.blocked,
+    "expired": AuthorizationStatusEnumType.expired,
+    "unknown": AuthorizationStatusEnumType.unknown,
+}
 
 
 class Link201(Link, ChargePoint):
@@ -82,8 +90,8 @@ class Link201(Link, ChargePoint):
         return call_result.StatusNotification()
 
     @on(Action.authorize)
-    def authorise(self, **_: Any) -> call_result.Authorize:
-        return call_result.Authorize(id_token_info=ACCEPTED)
+    async def authorise(self, id_token: dict[str, Any], **_: Any) -> call_result.Authorize:
+        return call_result.Authorize(id_token_info=await self._verdict(id_token))
 
     @on(Action.transaction_event)
     async def session_event(
@@ -115,10 +123,23 @@ class Link201(Link, ChargePoint):
                 ended=ended,
                 # OCPP leaves the reason out when the driver stopped it at the station.
                 stop_reason=transaction_info.get("stopped_reason", "Local") if ended else None,
+                card_number=(id_token or {}).get("id_token") or None,
                 readings=read,
             )
         )
-        return call_result.TransactionEvent(id_token_info=ACCEPTED if id_token else None)
+        return call_result.TransactionEvent(
+            id_token_info=await self._verdict(id_token) if id_token else None
+        )
+
+    async def _verdict(self, id_token: dict[str, Any]) -> IdTokenInfoType:
+        # The station is set to let everyone charge.
+        if id_token["type"] == IdTokenEnumType.no_authorization:
+            return IdTokenInfoType(status=AuthorizationStatusEnumType.accepted)
+        found = await self.station.permission(id_token["id_token"])
+        return IdTokenInfoType(
+            status=VERDICTS[found.verdict],
+            cache_expiry_date_time=format_time(found.expires_at) if found.expires_at else None,
+        )
 
     @on(Action.meter_values)
     def measured(self, **_: Any) -> call_result.MeterValues:
@@ -154,7 +175,9 @@ class Link201(Link, ChargePoint):
             case StartCharging():
                 return await self._ask(
                     call.RequestStartTransaction(
-                        id_token=OUR_CARD,
+                        id_token=IdTokenType(
+                            id_token=card_number(command_id), type=IdTokenEnumType.central
+                        ),
                         # The station names it again when the session starts.
                         remote_start_id=command_id.int & 0x7FFFFFFF,
                         evse_id=command.evse,
