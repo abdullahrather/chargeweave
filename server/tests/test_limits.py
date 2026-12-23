@@ -54,7 +54,8 @@ def known(setup: Setup) -> dict[str, dict[str, Any]]:
                 name: value
                 for name, value in row.items()
                 if value is not None
-                and name not in {"organisation_id", "station_id", "evse", "kind", "asked_at"}
+                and name not in {"organisation_id", "station_id", "evse", "kind"}
+                and name not in {"asked_at", "answered_at", "turned_at"}
             }
             for row in rows
         }

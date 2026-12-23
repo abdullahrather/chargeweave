@@ -1,0 +1,273 @@
+"""Load management with a real database. What it asks for in general is in test_planning.py."""
+
+import asyncio
+import contextlib
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from typing import Any
+from uuid import UUID
+
+import pytest
+from sqlalchemy import Engine, text
+
+from chargeweave import balancing
+from chargeweave.balancing import Balancer, needs
+
+from .conftest import Api
+
+RUN = Balancer.run  # before the fixture takes it away
+
+
+@dataclass
+class Site:
+    """A site whose stations do what they are told, or not, straight in the database."""
+
+    api: Api
+    owner: Engine
+    token: str
+    base: str
+    id: str
+    circuit: str
+    stations: dict[str, str] = field(default_factory=dict)
+
+    def sql(self, statement: str, **values: Any) -> list[Any]:
+        with self.owner.begin() as db:
+            found = db.execute(text(statement), values)
+            return list(found) if found.returns_rows else []
+
+    def station(self, name: str, amps: int = 32) -> None:
+        path = f"{self.base}/sites/{self.id}/stations"
+        self.stations[name] = self.api.post(path, 201, self.token, name=name, identity=name)["id"]
+        self.wire(name, {"circuit_id": self.circuit, "amps": amps, "phases": "L1L2L3"})
+        self.sql(
+            "UPDATE stations SET last_seen_at = now(), connection_id = uuidv7() WHERE name = :name",
+            name=name,
+        )
+
+    def wire(self, name: str, wiring: dict[str, Any] | None) -> None:
+        path = f"{self.base}/stations/{self.stations[name]}/wiring"
+        assert self.api.call("PUT", path, {"wiring": wiring}, self.token)[0] == 200
+
+    def car(self, name: str) -> None:
+        self.sql(
+            "INSERT INTO charging_sessions"
+            " (organisation_id, station_id, transaction_id, evse, started_at)"
+            " SELECT organisation_id, id, 'x', 1, now() FROM stations WHERE name = :name",
+            name=name,
+        )
+
+    def takes(self, name: str, amps: int) -> None:
+        self.sql(
+            "UPDATE charging_sessions SET amps = ARRAY[:amps, 0, 0],"
+            " measured_at = now() + interval '3 minutes'"
+            " WHERE station_id = (SELECT id FROM stations WHERE name = :name)",
+            name=name,
+            amps=amps,
+        )
+
+    def balance(self) -> None:
+        async def work(sessions: Any) -> None:
+            await Balancer(sessions).balance(UUID(self.base.split("/")[-1]), UUID(self.id))
+
+        self.api.in_server(work)
+
+    def asked(self) -> dict[str, int | None]:
+        rows = self.sql(
+            "SELECT name || ' ' || kind AS what, asked_amps FROM charging_limits"
+            " JOIN stations ON stations.id = station_id WHERE asked_at IS NOT NULL ORDER BY what"
+        )
+        return {row.what: row.asked_amps for row in rows}
+
+    def answer(self, *names: str) -> None:
+        """What the gateway does when the station agrees."""
+        self.sql(
+            "UPDATE charging_limits SET amps = asked_amps, until = asked_until, asked_at = NULL,"
+            " asked_amps = NULL, asked_until = NULL, doubt_amps = NULL, doubt_until = NULL,"
+            " answered_at = now(), turned_at = now()"
+            " FROM stations WHERE stations.id = station_id AND name = ANY(:names)"
+            " AND asked_at IS NOT NULL",
+            names=list(names or self.stations),
+        )
+
+    def settle(self) -> dict[str, int]:
+        """What everyone may take in the end."""
+        for _ in range(6):
+            self.balance()
+            if not self.asked():
+                rows = self.sql(
+                    "SELECT name, charging_limits.amps FROM charging_limits"
+                    " JOIN stations ON stations.id = station_id WHERE kind = 'now' ORDER BY name"
+                )
+                return {row.name: row.amps for row in rows}
+            self.answer()
+        raise AssertionError("it never comes to rest")
+
+
+@pytest.fixture
+def site(api: Api, owner: Engine) -> Iterator[Site]:
+    token = api.account("mira@example.com")
+    base = f"/organisations/{api.organisation(token)}"
+    made = api.post(f"{base}/sites", 201, token, name="Harbour", address="Kiel")["id"]
+    circuit = api.post(f"{base}/sites/{made}/circuits", 201, token, name="Main", amps=40)["id"]
+    yield Site(api, owner, token, base, made, circuit)
+
+
+def test_less_comes_before_more(site: Site) -> None:
+    for name in "ab":
+        site.station(name)
+    site.car("a")
+    site.balance()
+    assert site.asked() == {"a fallback": 20, "b fallback": 20}
+    site.answer()
+    site.balance()
+    assert site.asked() == {"b now": 0}
+    site.balance()
+    assert site.asked() == {"b now": 0}, "it isn't asked twice"
+    site.answer()
+    assert site.settle() == {"a": 32, "b": 0}
+
+    site.car("b")
+    site.balance()
+    assert site.asked() == {"a now": 20}
+    # It hasn't answered, so the other has to wait.
+    site.balance()
+    assert site.asked() == {"a now": 20}
+    site.answer()
+    site.balance()
+    assert site.asked() == {"b now": 20}
+    assert site.settle() == {"a": 20, "b": 20}
+
+
+def test_a_silent_station_is_not_counted_on_and_asked_again_later(site: Site) -> None:
+    for name in "ab":
+        site.station(name)
+        site.car(name)
+    assert site.settle() == {}, "the fallback is the right limit already"
+    site.sql("UPDATE circuits SET amps = 30")
+    site.balance()
+    assert site.asked() == {"a fallback": 15, "b fallback": 15, "a now": 15, "b now": 15}
+    site.answer("b")
+    since = "UPDATE charging_limits SET asked_at = now() - make_interval(secs => :secs)"
+    site.sql(since + " WHERE asked_at IS NOT NULL", secs=60)
+    site.balance()
+    assert site.asked() == {
+        "a fallback": 15,
+        "a now": 15,
+        "b fallback": 10,
+        "b now": 10,
+    }, "a may still take 20"
+    site.sql(since + " WHERE asked_at IS NOT NULL", secs=150)
+    assert site.settle() == {"a": 15, "b": 15}
+
+
+def test_a_station_that_refuses_counts_with_all_it_can_take(site: Site) -> None:
+    for name in "ab":
+        site.station(name)
+        site.car(name)
+    site.balance()
+    site.answer("b")
+    site.sql(
+        "UPDATE charging_limits SET refusal = 'NotSupported', answered_at = now(),"
+        " asked_at = NULL, asked_amps = NULL WHERE amps IS NULL"
+    )
+    assert site.settle() == {"b": 8}
+    # After a while it is asked again.
+    site.sql("UPDATE charging_limits SET answered_at = now() - interval '11 minutes'")
+    site.balance()
+    assert site.asked() == {"a fallback": 20}, "the other can only have more once it agrees"
+    assert site.settle() == {"b": 20}
+
+
+def test_a_station_that_ignores_its_limit_counts_in_full(site: Site) -> None:
+    for name in "ab":
+        site.station(name, amps=24)
+        site.car(name)
+    site.sql("UPDATE circuits SET amps = 30")
+    assert site.settle() == {}
+    site.sql("UPDATE circuits SET amps = 32")
+    assert site.settle() == {"a": 16, "b": 16} or site.settle() == {}
+    site.takes("a", 24)
+    site.sql(
+        "INSERT INTO charging_limits (organisation_id, station_id, evse, kind, amps, until,"
+        " answered_at) SELECT organisation_id, id, 1, 'now', 10, now() + interval '9 minutes',"
+        " now() FROM stations WHERE name = 'a' ON CONFLICT (station_id, evse, kind)"
+        " DO UPDATE SET amps = 10, until = excluded.until, answered_at = now()"
+    )
+    site.balance()
+    assert site.asked()["b now"] == 8
+
+
+def test_what_a_car_does_not_take_goes_to_the_others(site: Site) -> None:
+    for name in "ab":
+        site.station(name)
+        site.car(name)
+    site.sql("UPDATE circuits SET amps = 38")
+    site.settle()
+    site.sql("UPDATE circuits SET amps = 40")
+    site.settle()
+    site.sql(
+        "INSERT INTO charging_limits (organisation_id, station_id, evse, kind, amps, until,"
+        " answered_at, turned_at) SELECT organisation_id, id, 1, 'now', 20,"
+        " now() + interval '9 minutes', now(), now() FROM stations"
+        " ON CONFLICT (station_id, evse, kind) DO UPDATE SET amps = 20, until = excluded.until"
+    )
+    site.takes("a", 10)
+    assert site.settle() == {"a": 12, "b": 28}
+
+
+def test_a_station_without_a_circuit_forgets_its_limits(site: Site) -> None:
+    site.station("a")
+    site.balance()
+    site.answer()
+    site.wire("a", None)
+    site.balance()
+    assert site.asked() == {"a fallback": None}
+
+
+def test_one_that_was_never_there_counts_too(site: Site) -> None:
+    for name in "ab":
+        site.station(name)
+    site.sql("UPDATE stations SET connection_id = NULL, last_seen_at = NULL WHERE name = 'a'")
+    site.car("b")
+    assert site.settle() in ({}, {"b": 8})
+    assert site.sql("SELECT amps FROM charging_limits WHERE kind = 'fallback'")[0].amps == 8
+
+
+@pytest.mark.parametrize(
+    ("taken", "may", "need"),
+    [(None, 16, None), (16, 16, None), (15.2, 16, None), (14, 16, 16), (9.3, 16, 12), (0.4, 16, 6)],
+)
+def test_what_a_car_needs(taken: float | None, may: int, need: int | None) -> None:
+    assert needs(taken, may) == need
+
+
+def test_it_starts_by_itself_and_hears_of_changes(
+    site: Site, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(balancing, "EVERY", 1000.0)
+
+    async def asked(want: dict[str, int | None]) -> None:
+        async with asyncio.timeout(5):
+            while await asyncio.to_thread(site.asked) != want:  # noqa: ASYNC110
+                await asyncio.sleep(0.02)
+
+    async def work(sessions: Any) -> None:
+        balancer = Balancer(sessions)
+        running = asyncio.create_task(RUN(balancer))
+        try:
+            await asked({"a fallback": 32})
+            site.answer()
+            site.sql("UPDATE circuits SET amps = 10")
+            balancer.hear_of_stations(f"{site.base.split('/')[-1]}:{site.stations['a']}")
+            await asked({"a fallback": 10, "a now": 0})
+            site.answer()
+            site.sql("UPDATE circuits SET amps = 8")
+            balancer.hear_of_site(f"{site.base.split('/')[-1]} {site.id}")
+            await asked({"a fallback": 8})
+        finally:
+            running.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await running
+
+    site.station("a")
+    site.api.in_server(work)

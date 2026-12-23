@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave.balancing import balance_soon
 from chargeweave.inventory import (
     StationOut,
     Wiring,
@@ -101,6 +102,7 @@ async def change_circuit(
         circuit.name, circuit.amps = body.name, body.amps
         if db.is_modified(circuit):
             tenant.record(db, "circuit.changed", name=body.name, amps=str(body.amps))
+            await balance_soon(db, tenant.id, circuit.site_id)
         return _out(circuit)
 
 
@@ -149,6 +151,7 @@ async def wire_station(tenant: InOrganisation, station_id: UUID, body: WiringIn)
             if isinstance(error.orig, ForeignKeyViolation):  # there is none at the station's site
                 raise not_found() from error
             raise
+        await balance_soon(db, tenant.id, station.site_id)
         [described] = await describe_stations(db, tenant.id, [station])
         return described
 

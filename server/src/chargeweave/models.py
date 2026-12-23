@@ -19,7 +19,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import INT4MULTIRANGE, JSONB, Range
+from sqlalchemy.dialects.postgresql import ARRAY, INT4MULTIRANGE, JSONB, Range
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -371,6 +371,9 @@ class ChargingLimit(Base):
     doubt_until: Mapped[datetime | None]
     # Why it didn't agree to the last limit it answered.
     refusal: Mapped[str | None]
+    answered_at: Mapped[datetime | None]
+    # When it was last allowed to charge after it wasn't, or the other way round.
+    turned_at: Mapped[datetime | None]
 
 
 class StationMessage(Base):
@@ -438,6 +441,8 @@ class ChargingSession(Base):
     meter_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     power_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    # What it takes from each of the station's phases.
+    amps: Mapped[list[Decimal] | None] = mapped_column(ARRAY(Numeric(7, 1)))
     measured_at: Mapped[datetime | None]
     # Whether the station has told us of the start, or only of what came after it.
     start_reported: Mapped[bool] = mapped_column(server_default=text("false"))

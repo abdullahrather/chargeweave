@@ -62,6 +62,9 @@ class Point:
     # What it was asked for and may have heard.
     maybe_fallback: tuple[int, ...] = ()
     maybe_now: tuple[Now, ...] = ()
+    # Of that, what it was just asked for, so its answer may be on the way.
+    asked_fallback: int | None = None
+    asked_now: Now | None = None
     want: Want | None = None
 
     @property
@@ -120,6 +123,8 @@ def plan[Id: Hashable](
 
     for id, amps in sorted(fallbacks.items(), key=lambda item: item[1]):
         agreed = points[id].fallback
+        if points[id].asked_fallback == amps:
+            continue
         if agreed is None or amps < agreed or amps >= agreed + WORTH_IT:
             ask(id, amps)
 
@@ -128,6 +133,8 @@ def plan[Id: Hashable](
     for id, amps in sorted(given.items(), key=lambda item: item[1] - _amps_now(points[item[0]])):
         point = points[id]
         until = high if amps > point.worst_fallback else low
+        if point.asked_now and point.asked_now.amps == amps and point.asked_now.until > at:
+            continue
         if point.now and point.now.until > at:
             fresh = point.now.until - at > RENEW * (until - at)
             if point.now.amps == amps and fresh:

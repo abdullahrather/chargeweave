@@ -33,6 +33,7 @@ _NEXT_READING = text("""
             meter_wh = coalesce(CAST(:energy_wh AS numeric), meter_wh),
             power_w = coalesce(CAST(:power_w AS numeric), power_w),
             soc = coalesce(CAST(:soc AS numeric), soc),
+            amps = coalesce(CAST(:amps AS numeric[]), amps),
             measured_at = :read_at
         WHERE station_id = :station AND transaction_id = :transaction
             AND start_reported AND ended_at IS NULL AND NOT abandoned
@@ -137,6 +138,7 @@ class Recorder:
                 "energy_wh": reading.energy_wh,
                 "power_w": reading.power_w,
                 "soc": reading.soc,
+                "amps": reading.amps and list(reading.amps),
                 "status": status,
                 "changeable": list(CHANGEABLE),
             },
@@ -223,6 +225,7 @@ class Recorder:
         )
 
     async def _measure(self, session: ChargingSession, readings: Iterable[Reading]) -> None:
+        readings = list(readings)
         merged: dict[datetime, dict[str, Decimal | None]] = {}
         for reading in readings:
             known = merged.setdefault(reading.at, dict.fromkeys(VALUES))
@@ -277,6 +280,11 @@ class Recorder:
         session.meter_wh = row.last_wh if session.end_wh is None else session.end_wh
         session.power_w = None if session.ended_at else row.power_w
         session.soc, session.measured_at = row.soc, row.at
+        for reading in readings:
+            if reading.amps and reading.at == row.at:
+                session.amps = list(reading.amps)
+        if session.ended_at:
+            session.amps = None
 
     async def _set_connector(
         self, session: ChargingSession, status: str, changeable: tuple[str, ...]

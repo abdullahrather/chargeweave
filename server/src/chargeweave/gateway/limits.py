@@ -4,13 +4,14 @@ import logging
 from typing import Any, cast
 
 from ocpp.exceptions import OCPPError
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import case, delete, func, select, update
 from websockets import ConnectionClosed
 
 from chargeweave.database import Sessions
 from chargeweave.gateway.link import Link
 from chargeweave.limits import Kind, Limit
 from chargeweave.models import ChargingLimit, Station
+from chargeweave.sharing import LEAST
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -108,7 +109,7 @@ class LimitSender:
                 )
                 if gone is not None:
                     return
-            values: dict[str, Any] = {"refusal": refusal}
+            values: dict[str, Any] = {"refusal": refusal, "answered_at": func.now()}
             if refusal is None:
                 # It hears the messages in order, so it is certain now what it goes by.
                 values |= {
@@ -116,6 +117,14 @@ class LimitSender:
                     "until": asked.asked_until,
                     "doubt_amps": None,
                     "doubt_until": None,
+                    "turned_at": case(
+                        (
+                            (func.coalesce(ChargingLimit.amps, 0) >= LEAST)
+                            == ((asked.asked_amps or 0) >= LEAST),
+                            func.coalesce(ChargingLimit.turned_at, func.now()),
+                        ),
+                        else_=func.now(),
+                    ),
                 }
             await db.execute(update(ChargingLimit).where(this).values(**values))
             await db.execute(
