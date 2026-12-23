@@ -138,7 +138,7 @@ def test_a_site_that_is_deleted_meanwhile_is_not_found(
     async def seen(*_: Any) -> None:
         """The site was still there when the server looked."""
 
-    monkeypatch.setattr(inventory, "_site", seen)
+    monkeypatch.setattr(inventory, "find_site", seen)
     api.post(f"{base}/sites/{uuid4()}/stations", 404, mira, name="One", identity="CW-1")
 
 

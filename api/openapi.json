@@ -2371,6 +2371,469 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/circuits": {
+      "get": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "A site's circuits",
+        "operationId": "listCircuits",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CircuitOut"
+                  },
+                  "title": "Response Listcircuits"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Add a circuit (owners and operators)",
+        "operationId": "addCircuit",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircuitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircuitOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/circuits/{circuit_id}": {
+      "patch": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Change a circuit's name and limit (owners and operators)",
+        "operationId": "changeCircuit",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CircuitChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CircuitOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Delete a circuit that nothing hangs on (owners and operators)",
+        "operationId": "deleteCircuit",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/wiring": {
+      "put": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Say which circuit a station hangs on (owners and operators)",
+        "operationId": "wireStation",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WiringIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/cards": {
       "get": {
         "tags": [
@@ -4634,6 +5097,11 @@
           "station.password_replaced",
           "station.deleted",
           "station.commanded",
+          "station.wired",
+          "station.unwired",
+          "circuit.added",
+          "circuit.changed",
+          "circuit.deleted",
           "stations.commanded",
           "card.added",
           "card.changed",
@@ -4928,6 +5396,11 @@
           "email_me"
         ],
         "title": "AlarmSettings"
+      },
+      "Amps": {
+        "type": "integer",
+        "maximum": 6300.0,
+        "minimum": 1.0
       },
       "AnswerOut": {
         "properties": {
@@ -5448,6 +5921,98 @@
           "doubt"
         ],
         "title": "ChargingSessionOut"
+      },
+      "CircuitChange": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "amps": {
+            "$ref": "#/components/schemas/Amps",
+            "description": "The most that each phase may carry."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "amps"
+        ],
+        "title": "CircuitChange"
+      },
+      "CircuitIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "amps": {
+            "$ref": "#/components/schemas/Amps",
+            "description": "The most that each phase may carry."
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id",
+            "description": "The circuit that feeds it. It can't be changed later."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "amps"
+        ],
+        "title": "CircuitIn"
+      },
+      "CircuitOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amps": {
+            "type": "integer",
+            "title": "Amps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "parent_id",
+          "name",
+          "amps"
+        ],
+        "title": "CircuitOut"
       },
       "Command": {
         "oneOf": [
@@ -5980,6 +6545,17 @@
             "title": "Keeps Cards",
             "description": "Whether it has the organisation's current cards itself, so that they can charge without a connection."
           },
+          "wiring": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wiring"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it hangs on no circuit."
+          },
           "connectors": {
             "items": {
               "$ref": "#/components/schemas/ConnectorOut"
@@ -6005,6 +6581,7 @@
           "status",
           "error",
           "keeps_cards",
+          "wiring",
           "connectors"
         ],
         "title": "NewStation"
@@ -6086,6 +6663,20 @@
           "role"
         ],
         "title": "OrganisationOut"
+      },
+      "Phases": {
+        "type": "string",
+        "enum": [
+          "L1L2L3",
+          "L2L3L1",
+          "L3L1L2",
+          "L1L3L2",
+          "L2L1L3",
+          "L3L2L1",
+          "L1",
+          "L2",
+          "L3"
+        ]
       },
       "Points": {
         "properties": {
@@ -6701,6 +7292,17 @@
             "title": "Keeps Cards",
             "description": "Whether it has the organisation's current cards itself, so that they can charge without a connection."
           },
+          "wiring": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wiring"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it hangs on no circuit."
+          },
           "connectors": {
             "items": {
               "$ref": "#/components/schemas/ConnectorOut"
@@ -6725,6 +7327,7 @@
           "status",
           "error",
           "keeps_cards",
+          "wiring",
           "connectors"
         ],
         "title": "StationOut"
@@ -6821,6 +7424,55 @@
         ],
         "title": "Unlock",
         "description": "Lets go of a stuck cable."
+      },
+      "Wiring": {
+        "properties": {
+          "circuit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Circuit Id",
+            "description": "A circuit of the station's site."
+          },
+          "amps": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 6.0,
+            "title": "Amps",
+            "description": "The most that each of its charging points can take from each phase."
+          },
+          "phases": {
+            "$ref": "#/components/schemas/Phases",
+            "description": "The phases of the circuit that the station's own L1, L2 and L3 are on, or the only one it has. Cars that charge on one phase use the station's L1."
+          }
+        },
+        "type": "object",
+        "required": [
+          "circuit_id",
+          "amps",
+          "phases"
+        ],
+        "title": "Wiring",
+        "description": "How a station is connected to the grid."
+      },
+      "WiringIn": {
+        "properties": {
+          "wiring": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wiring"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null takes the station off its circuit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "wiring"
+        ],
+        "title": "WiringIn"
       }
     },
     "securitySchemes": {

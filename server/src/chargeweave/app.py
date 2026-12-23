@@ -15,6 +15,7 @@ from chargeweave import (
     cards,
     changes,
     charging,
+    circuits,
     commands,
     gateways,
     health,
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(accounts.router)
     app.include_router(organisations.router)
     app.include_router(inventory.router)
+    app.include_router(circuits.router)
     app.include_router(cards.router)
     app.include_router(charging.router)
     app.include_router(commands.router)

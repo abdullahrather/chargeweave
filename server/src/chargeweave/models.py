@@ -211,6 +211,41 @@ class Site(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Circuit(Base):
+    """A circuit of a site. Its fuse trips when one of its phases carries too much."""
+
+    __tablename__ = "circuits"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "site_id", "id"),
+        ForeignKeyConstraint(
+            ["organisation_id", "site_id"],
+            ["sites.organisation_id", "sites.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "site_id", "parent_id"],
+            ["circuits.organisation_id", "circuits.site_id", "circuits.id"],
+        ),
+        Index(
+            "circuits_organisation_id_site_id_parent_id_idx",
+            "organisation_id",
+            "site_id",
+            "parent_id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    site_id: Mapped[UUID]
+    # The circuit that feeds it. The server may not change it, so no circuit is below itself.
+    parent_id: Mapped[UUID | None]
+    name: Mapped[str]
+    amps: Mapped[int]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Gateway(Base):
     """A running gateway. It belongs to no organisation."""
 
@@ -228,7 +263,18 @@ class Station(Base):
         UniqueConstraint("organisation_id", "identity"),
         UniqueConstraint("organisation_id", "id"),
         ForeignKeyConstraint(["organisation_id", "site_id"], ["sites.organisation_id", "sites.id"]),
+        ForeignKeyConstraint(
+            ["organisation_id", "site_id", "circuit_id"],
+            ["circuits.organisation_id", "circuits.site_id", "circuits.id"],
+        ),
         Index("stations_organisation_id_site_id_idx", "organisation_id", "site_id"),
+        Index(
+            "stations_circuit_id_idx",
+            "organisation_id",
+            "site_id",
+            "circuit_id",
+            postgresql_where=text("circuit_id IS NOT NULL"),
+        ),
         Index(
             "stations_gateway_id_idx",
             "gateway_id",
@@ -245,6 +291,11 @@ class Station(Base):
     identity: Mapped[str]
     password_hash: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # All three or none: the circuit it hangs on, the most amps per phase of each charging point,
+    # and the circuit's phases that its own are on.
+    circuit_id: Mapped[UUID | None]
+    amps: Mapped[int | None]
+    phases: Mapped[str | None]
     # The connection that speaks for the station now. Clearing it ends that connection.
     connection_id: Mapped[UUID | None]
     # The gateway that has it.
