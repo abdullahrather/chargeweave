@@ -7,3 +7,12 @@ export async function localeOf(params: Promise<{ lang: string }>): Promise<Local
   if (!hasLocale(lang)) notFound();
   return lang;
 }
+
+/** One value from the address's query, or an empty text. */
+export async function queryValue(
+  searchParams: Promise<Record<string, string | string[] | undefined>>,
+  name: string,
+): Promise<string> {
+  const value = (await searchParams)[name];
+  return typeof value === "string" ? value : "";
+}

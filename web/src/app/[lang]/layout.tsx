@@ -1,9 +1,15 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
+import { Suspense } from "react";
 import { getDictionary } from "@/i18n/dictionaries";
-import { locales } from "@/i18n/locales";
+import { locales, type Locale } from "@/i18n/locales";
+import type { Me } from "@/lib/api/client";
+import { currentUser } from "@/lib/session";
+import { AccountMenu, LanguageLink, LanguageSwitch } from "./header-parts";
 import { localeOf } from "./locale";
+import { buttonClass } from "./styles";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -13,7 +19,8 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }: LayoutProps<"/[lang]">): Promise<Metadata> {
-  return getDictionary(await localeOf(params)).meta;
+  const { title, description } = getDictionary(await localeOf(params)).meta;
+  return { title: { default: title, template: `%s · ${title}` }, description };
 }
 
 export default async function RootLayout({ children, params }: LayoutProps<"/[lang]">) {
@@ -34,9 +41,14 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
             <Link href={`/${lang}`} className="text-lg font-semibold tracking-tight">
               Chargeweave
             </Link>
-            <Link href={`/${other}`} hrefLang={other} lang={other} className="rounded-lg px-3 py-2 text-sm hover:bg-surface">
-              {t.nav.otherLanguage}
-            </Link>
+            <div className="flex items-center gap-2">
+              <Suspense fallback={<LanguageLink other={other} href={`/${other}`} />}>
+                <LanguageSwitch lang={lang} />
+              </Suspense>
+              <Suspense fallback={<div className="size-10" />}>
+                <Account lang={lang} />
+              </Suspense>
+            </div>
           </div>
         </header>
         <main id="content" tabIndex={-1} className="flex flex-1 flex-col outline-none">
@@ -44,5 +56,23 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         </main>
       </body>
     </html>
+  );
+}
+
+async function Account({ lang }: { lang: Locale }) {
+  const t = getDictionary(lang);
+  let user: Me | null = null;
+  try {
+    user = await currentUser();
+  } catch (error) {
+    // Pages that need the API say so themselves; the header must not take the others down.
+    unstable_rethrow(error);
+    console.error("The API can't be reached", error);
+  }
+  if (user) return <AccountMenu t={t} lang={lang} name={user.name} email={user.email} />;
+  return (
+    <Link href={`/${lang}/sign-in`} className={buttonClass("secondary", "sm")}>
+      {t.nav.signIn}
+    </Link>
   );
 }

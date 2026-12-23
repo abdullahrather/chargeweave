@@ -16,6 +16,9 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Pages are prerendered; only what depends on the visitor is added per request.
+  cacheComponents: true,
+  partialPrefetching: true,
   async headers() {
     return [
       {

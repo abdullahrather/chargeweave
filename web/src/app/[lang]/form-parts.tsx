@@ -1,0 +1,98 @@
+"use client";
+
+import { useId, type ReactNode } from "react";
+import type { FormState } from "@/lib/form-state";
+import { buttonClass, inputClass } from "./styles";
+
+export function Field({
+  name,
+  label,
+  type = "text",
+  autoComplete = "off",
+  hint,
+  state,
+  initial,
+}: {
+  name: string;
+  label: string;
+  type?: string;
+  autoComplete?: string;
+  hint?: string;
+  state: FormState;
+  initial?: string;
+}) {
+  const id = useId();
+  const error = state.fields?.[name];
+  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={id}
+        name={name}
+        type={type}
+        autoComplete={autoComplete}
+        required
+        defaultValue={state.values?.[name] ?? initial}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={described || undefined}
+        className={inputClass}
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="animate-enter text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Submit({
+  pending,
+  variant,
+  size,
+  label,
+  children,
+}: {
+  pending: boolean;
+  variant?: "primary" | "secondary" | "danger";
+  size?: "md" | "sm";
+  label?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button type="submit" disabled={pending} aria-busy={pending || undefined} aria-label={label} className={buttonClass(variant, size)}>
+      {pending && (
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4 animate-spin" fill="none" stroke="currentColor" strokeWidth="3">
+          <circle cx="12" cy="12" r="9" strokeOpacity="0.3" />
+          <path d="M21 12a9 9 0 0 0-9-9" strokeLinecap="round" />
+        </svg>
+      )}
+      {children}
+    </button>
+  );
+}
+
+/** What went wrong with the whole form. Always there, so screen readers notice when it fills. */
+export function ErrorMessage({ state }: { state: FormState }) {
+  return (
+    <p role="alert" className="animate-enter rounded-lg bg-danger-soft px-3 py-2.5 text-sm text-danger empty:hidden">
+      {state.error}
+    </p>
+  );
+}
+
+export function Done({ children }: { children: ReactNode }) {
+  return (
+    <p role="status" className="animate-enter rounded-lg bg-success-soft px-4 py-3 text-success">
+      {children}
+    </p>
+  );
+}

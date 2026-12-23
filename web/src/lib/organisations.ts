@@ -1,0 +1,59 @@
+import "server-only";
+import { notFound } from "next/navigation";
+import { cache } from "react";
+import type { Locale } from "@/i18n/locales";
+import { api } from "./api/client";
+import { authorization, signInFirst } from "./session";
+
+// What the pages of an organisation read. Each call happens once per request, however many parts of
+// the page ask.
+
+export function organisationPath(lang: Locale, id: string, page = ""): string {
+  return `/${lang}/organisations/${encodeURIComponent(id)}${page && `/${page}`}`;
+}
+
+/**
+ * The data of an answer. Whatever the person may not see is "not found": 403 for pages only owners
+ * have, 404 for other organisations, and 422 for an address that isn't an ID.
+ */
+function dataOf<T>(lang: Locale, back: string, answer: { data?: T; response: Response }): T {
+  const { status } = answer.response;
+  if (status === 401) signInFirst(lang, back);
+  if (status === 403 || status === 404 || status === 422) notFound();
+  if (answer.data === undefined) throw new Error(`The API answered ${status}`);
+  return answer.data;
+}
+
+export const listOrganisations = cache(async (lang: Locale) => {
+  const back = `/${lang}/organisations`;
+  return dataOf(lang, back, await api.GET("/organisations", { headers: await authorization(lang, back) }));
+});
+
+export const getOrganisation = cache(async (lang: Locale, id: string) => {
+  const back = organisationPath(lang, id);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}", options));
+});
+
+export const listMembers = cache(async (lang: Locale, id: string) => {
+  const back = organisationPath(lang, id, "members");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/members", options));
+});
+
+export const listInvitations = cache(async (lang: Locale, id: string) => {
+  const back = organisationPath(lang, id, "members");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/invitations", options));
+});
+
+export const HISTORY_PAGE = 50;
+
+export const listHistory = cache(async (lang: Locale, id: string, before?: string) => {
+  const back = organisationPath(lang, id, "history");
+  const options = {
+    headers: await authorization(lang, back),
+    params: { path: { organisation_id: id }, query: { before, limit: HISTORY_PAGE } },
+  };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/audit-log", options));
+});
