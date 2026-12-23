@@ -4,7 +4,9 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { api, type Command, type CommandStatus } from "./api/client";
 import { localeOfForm, text, type FormState } from "./form-state";
+import { getDictionary } from "@/i18n/dictionaries";
 import { defaultLocale, hasLocale } from "@/i18n/locales";
+import { readPosition } from "./map";
 import { organisationPath } from "./organisations";
 import { send } from "./send";
 
@@ -16,7 +18,10 @@ export async function saveSite(_: FormState, form: FormData): Promise<FormState>
   const lang = localeOfForm(form);
   const id = text(form, "organisation");
   const site = text(form, "site");
-  const body = { name: text(form, "name"), address: text(form, "address") };
+  const values = { name: text(form, "name"), address: text(form, "address"), position: text(form, "position") };
+  const position = readPosition(values.position);
+  if (values.position.trim() && !position) return { fields: { position: getDictionary(lang).map.wrongPosition }, values };
+  const body = { ...values, position };
   const page = site ? `sites/${encodeURIComponent(site)}` : "sites/new";
   const { refused } = await send(
     lang,
@@ -29,12 +34,12 @@ export async function saveSite(_: FormState, form: FormData): Promise<FormState>
             body,
           })
         : api.POST("/organisations/{organisation_id}/sites", { headers, params: { path: { organisation_id: id } }, body }),
-    body,
+    values,
   );
   if (refused) return refused;
   if (!site) redirect(organisationPath(lang, id, "stations"));
   refresh();
-  return { done: true, values: body };
+  return { done: true, values };
 }
 
 export async function deleteSite(_: FormState, form: FormData): Promise<FormState> {

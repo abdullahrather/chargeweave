@@ -44,7 +44,10 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     assert [(s["name"], s["stations"]) for s in listed] == [("Depot", 1), ("Harbour", 1)]
 
     change = {"name": "Old harbour", "address": "Kiel"}
-    assert api.call("PATCH", site, change, mira) == (200, change | {"id": harbour["id"]})
+    assert api.call("PATCH", site, change, mira) == (
+        200,
+        change | {"id": harbour["id"], "position": None},
+    )
     renamed = api.call("PATCH", f"{base}/stations/{one['id']}", {"name": "Uno"}, mira)
     assert renamed == (200, one | {"name": "Uno"})
 
@@ -53,6 +56,22 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     assert api.call("DELETE", f"{base}/stations/{one['id']}", token=mira)[0] == 204
     assert api.call("DELETE", site, token=mira)[0] == 204
     assert api.call("GET", site, token=mira)[0] == 404
+
+
+def test_a_site_has_a_position_on_the_map(api: Api, mira: str, base: str) -> None:
+    kiel = {"latitude": 54.3233, "longitude": 10.1394}
+    site = api.post(f"{base}/sites", 201, mira, name="Depot", address="Kiel", position=kiel)
+    path = f"{base}/sites/{site['id']}"
+    assert site["position"] == kiel
+    assert api.call("GET", f"{base}/sites", token=mira)[1] == [site | {"stations": 0}]
+
+    # Who doesn't know about positions doesn't remove them.
+    named = {"name": "Yard", "address": "Kiel"}
+    assert api.call("PATCH", path, named, mira)[1]["position"] == kiel
+    for wrong in ({"latitude": 91, "longitude": 0}, {"latitude": 0, "longitude": 181}):
+        assert api.call("PATCH", path, named | {"position": wrong}, mira)[0] == 422
+    assert api.call("PATCH", path, named | {"position": {"latitude": 1}}, mira)[0] == 422
+    assert api.call("PATCH", path, named | {"position": None}, mira)[1]["position"] is None
 
 
 def test_a_site_that_is_deleted_meanwhile_is_not_found(

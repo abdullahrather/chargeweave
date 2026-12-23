@@ -33,15 +33,24 @@ Identity = Annotated[
 ]
 
 
+class Position(BaseModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
 class SiteIn(BaseModel):
     name: Name
     address: Annotated[Line, Field(min_length=1)]
+    position: Position | None = Field(
+        default=None, description="On the map. A change that leaves it out keeps it."
+    )
 
 
 class SiteOut(BaseModel):
     id: UUID
     name: str
     address: str
+    position: Position | None
 
 
 class SiteWithCount(SiteOut):
@@ -105,13 +114,16 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Sites and s
 async def list_sites(tenant: InOrganisation) -> list[SiteWithCount]:
     async with tenant.as_member() as (db, _):
         rows = await db.execute(
-            select(Site.id, Site.name, Site.address, func.count(Station.id).label("stations"))
+            select(Site, func.count(Station.id))
             .outerjoin(Station, Station.site_id == Site.id)
             .where(Site.organisation_id == tenant.id)
             .group_by(Site.id)
             .order_by(Site.name, Site.id)
         )
-        return [SiteWithCount.model_validate(row, from_attributes=True) for row in rows]
+        return [
+            SiteWithCount(**_describe_site(site).model_dump(), stations=stations)
+            for site, stations in rows
+        ]
 
 
 @router.post(
@@ -124,10 +136,11 @@ async def list_sites(tenant: InOrganisation) -> list[SiteWithCount]:
 async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
     async with tenant.as_operator() as db:
         site = Site(organisation_id=tenant.id, name=body.name, address=body.address)
+        _place(site, body.position)
         db.add(site)
         tenant.record(db, "site.created", name=body.name)
         await db.flush()
-        return SiteOut.model_validate(site, from_attributes=True)
+        return _describe_site(site)
 
 
 @router.get(
@@ -139,7 +152,7 @@ async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
 async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
     async with tenant.as_member() as (db, _):
         site = await _site(db, tenant.id, site_id)
-        return SiteOut.model_validate(site, from_attributes=True)
+        return _describe_site(site)
 
 
 @router.patch(
@@ -152,9 +165,11 @@ async def change_site(tenant: InOrganisation, site_id: UUID, body: SiteIn) -> Si
     async with tenant.as_operator() as db:
         site = await _site(db, tenant.id, site_id)
         site.name, site.address = body.name, body.address
+        if "position" in body.model_fields_set:
+            _place(site, body.position)
         if db.is_modified(site):
             tenant.record(db, "site.changed", name=body.name)
-        return SiteOut.model_validate(site, from_attributes=True)
+        return _describe_site(site)
 
 
 @router.delete(
@@ -283,6 +298,18 @@ async def delete_station(tenant: InOrganisation, station_id: UUID) -> None:
         station = await find_station(db, tenant.id, station_id)
         tenant.record(db, "station.deleted", name=station.name)
         await db.delete(station)
+
+
+def _place(site: Site, position: Position | None) -> None:
+    site.latitude = position.latitude if position else None
+    site.longitude = position.longitude if position else None
+
+
+def _describe_site(site: Site) -> SiteOut:
+    position = None
+    if site.latitude is not None and site.longitude is not None:
+        position = Position(latitude=site.latitude, longitude=site.longitude)
+    return SiteOut(id=site.id, name=site.name, address=site.address, position=position)
 
 
 async def _describe(

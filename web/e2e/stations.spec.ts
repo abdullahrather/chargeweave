@@ -1,8 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { Charger } from "./charger";
+import { emptyMap } from "./map";
 import { call, linkFromMail, newAddress, newPerson } from "./people";
 
 async function newOrganisation(page: Page, baseURL: string) {
+  await emptyMap(page.context());
   const token = await newPerson("Mira Kowalski", newAddress("mira"));
   const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
   await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL }]);
@@ -219,4 +221,71 @@ test("cards decide who charges", async ({ page, baseURL }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("There are no cards yet.")).toBeVisible();
   charger.close();
+});
+
+test("sites on the map", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const base = `/organisations/${id}`;
+  const add = (name: string, latitude: number, longitude: number) =>
+    call<{ id: string }>("POST", `${base}/sites`, { name, address: "Kiel", position: { latitude, longitude } }, token);
+  const harbour = await add("Hafenparkhaus", 54.3165, 10.1365);
+  await add("Betriebshof Nord", 54.327, 10.178);
+  await add("Marienplatz", 48.1374, 11.5755);
+
+  // A position is typed or chosen on the map.
+  await page.goto(`/en${base}/sites/new`);
+  await field(page, "Name of the site").fill("Yard");
+  await field(page, "Address").fill("Preetz");
+  const position = field(page, "Position on the map");
+  await position.fill("somewhere");
+  await button(page, "Add the site").click();
+  await expect(page.getByText("Please enter latitude and longitude")).toBeVisible();
+  const map = page.getByRole("region", { name: "Map" }).filter({ visible: true });
+  await map.click({ position: { x: 120, y: 90 } });
+  await expect(position).toHaveValue(/^\d+\.\d{5}, -?\d+\.\d{5}$/);
+  await position.fill("54,2350; 10,2820");
+  await button(page, "Add the site").click();
+  await page.getByRole("link", { name: "Edit site: Yard" }).click();
+  await expect(position).toHaveValue("54.23500, 10.28200");
+  await position.fill("");
+  await button(page, "Save the changes").click();
+  await expect(page.getByText("The changes are saved.")).toBeVisible();
+
+  await page.goto(`/en${base}/stations`);
+  await page.getByRole("link", { name: "Map", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Put Yard on the map" })).toBeVisible();
+  const marker = (name: string) => page.locator(".maplibregl-marker").getByRole("button", { name, exact: true });
+  // The two in Kiel are one from far away, and apart from near.
+  await expect(marker("Marienplatz")).toBeVisible();
+  await marker("2 sites").click();
+  await marker("Hafenparkhaus").click();
+  const chosen = page.getByRole("region", { name: "Hafenparkhaus" });
+  await expect(chosen.getByText("No stations here yet.")).toBeVisible();
+
+  // What happens there shows up by itself, and leaves the map where it is.
+  const { password } = await call<{ password: string }>("POST", `${base}/sites/${harbour.id}/stations`, { name: "Deck 1", identity: "CW-1" }, token);
+  const charger = await Charger.connect(id, "CW-1", password);
+  await charger.status(1, "Available");
+  await expect(chosen.getByText("1 Free")).toBeVisible(live);
+  await expect(marker("Betriebshof Nord")).toBeVisible();
+
+  // The list does the same without a mouse.
+  await page.getByRole("button", { name: /^Marienplatz/, pressed: false }).press("Enter");
+  await expect(page.getByRole("region", { name: "Marienplatz" })).toBeVisible();
+  await expect(marker("Marienplatz")).toBeInViewport();
+  await page.getByRole("button", { name: /^Hafenparkhaus/, pressed: false }).press("Enter");
+  await chosen.getByRole("link", { name: "Show the stations: Hafenparkhaus" }).click();
+  await expect(page.getByRole("link", { name: "Deck 1" })).toBeInViewport();
+  charger.close();
+});
+
+test("the map's sites stay when its background doesn't load", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  await page.context().route("https://tiles.openfreemap.org/**", (route) => route.abort());
+  const position = { latitude: 54.3165, longitude: 10.1365 };
+  await call("POST", `/organisations/${id}/sites`, { name: "Hafenparkhaus", address: "Kiel", position }, token);
+  await page.goto(`/en/organisations/${id}/stations/map`);
+  await expect(page.getByText("The map's background can't be loaded right now.")).toBeVisible();
+  await page.locator(".maplibregl-marker").getByRole("button", { name: "Hafenparkhaus" }).click();
+  await expect(page.getByRole("region", { name: "Hafenparkhaus" })).toBeVisible();
 });

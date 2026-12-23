@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { listSites, mayOperate } from "@/lib/stations";
 import { Fresh } from "../../../../fresh";
 import { localeOf } from "../../../../locale";
 import { SiteForm } from "../../../station-forms";
@@ -18,16 +18,17 @@ export default async function NewSitePage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  const [sites, operator] = await Promise.all([listSites(lang, id), mayOperate(lang, id)]);
+  if (!operator) notFound();
   return (
-    <section className="flex max-w-sm flex-col gap-6">
+    <section className="flex max-w-md flex-col gap-6">
       <Back href={organisationPath(lang, id, "stations")}>{t.stations.title}</Back>
       <div className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold tracking-tight">{t.sites.add}</h1>
         <p className="text-muted">{t.sites.addIntro}</p>
       </div>
       <Fresh>
-        <SiteForm t={t} lang={lang} organisation={id} />
+        <SiteForm t={t} lang={lang} organisation={id} around={sites.flatMap(({ position }) => position ?? [])} />
       </Fresh>
     </section>
   );

@@ -10,7 +10,7 @@ import { Live } from "../../../live";
 import { LocalTime } from "../../../local-time";
 import { localeOf } from "../../../locale";
 import { buttonClass, cardClass } from "../../../styles";
-import { Online, State } from "../../station-parts";
+import { Online, State, Views } from "../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/stations">;
 
@@ -33,9 +33,10 @@ export default async function StationsPage({ params }: Props) {
   return (
     <div className="flex flex-col gap-8">
       <Live />
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-xl font-semibold tracking-tight">{t.stations.title}</h1>
-        {operator && sites.length > 0 && addSite("secondary")}
+        {sites.length > 0 && <Views t={t} stations={page("stations")} current="list" />}
+        {operator && sites.length > 0 && <div className="ml-auto">{addSite("secondary")}</div>}
       </div>
       {sites.length === 0 && (
         <section className={`${cardClass} flex flex-col items-start gap-4 p-8`}>
@@ -57,7 +58,7 @@ export default async function StationsPage({ params }: Props) {
       {sites.map((site) => {
         const here = stations.filter((station) => station.site_id === site.id);
         return (
-          <section key={site.id} className="flex flex-col gap-3">
+          <section key={site.id} id={`site-${site.id}`} className="flex scroll-mt-6 flex-col gap-3">
             <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold tracking-tight wrap-anywhere">{site.name}</h2>

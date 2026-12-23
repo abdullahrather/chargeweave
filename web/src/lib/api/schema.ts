@@ -972,6 +972,13 @@ export interface components {
             /** @description The role of the person asking. */
             role: components["schemas"]["Role"];
         };
+        /** Position */
+        Position: {
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+        };
         /** ProblemBody */
         ProblemBody: {
             /** Code */
@@ -1090,6 +1097,8 @@ export interface components {
             name: string;
             /** Address */
             address: string;
+            /** @description On the map. A change that leaves it out keeps it. */
+            position?: components["schemas"]["Position"] | null;
         };
         /** SiteOut */
         SiteOut: {
@@ -1102,6 +1111,7 @@ export interface components {
             name: string;
             /** Address */
             address: string;
+            position: components["schemas"]["Position"] | null;
         };
         /** SiteWithCount */
         SiteWithCount: {
@@ -1114,6 +1124,7 @@ export interface components {
             name: string;
             /** Address */
             address: string;
+            position: components["schemas"]["Position"] | null;
             /**
              * Stations
              * @description How many stations are there.

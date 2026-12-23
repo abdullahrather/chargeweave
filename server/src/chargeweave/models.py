@@ -193,6 +193,8 @@ class Site(Base):
     )
     name: Mapped[str]
     address: Mapped[str]
+    latitude: Mapped[float | None]
+    longitude: Mapped[float | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

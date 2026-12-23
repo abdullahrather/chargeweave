@@ -13,6 +13,8 @@ export function Field({
   state,
   initial,
   optional,
+  value,
+  onChange,
 }: {
   name: string;
   label: string;
@@ -22,6 +24,9 @@ export function Field({
   state: FormState;
   initial?: string;
   optional?: boolean;
+  /** For a field that something else fills in too. */
+  value?: string;
+  onChange?: (value: string) => void;
 }) {
   const id = useId();
   const error = state.fields?.[name];
@@ -37,7 +42,9 @@ export function Field({
         type={type}
         autoComplete={autoComplete}
         required={!optional}
-        defaultValue={state.values?.[name] ?? initial}
+        {...(value === undefined
+          ? { defaultValue: state.values?.[name] ?? initial }
+          : { value, onChange: (event) => onChange?.(event.target.value) })}
         aria-invalid={error ? true : undefined}
         aria-describedby={described || undefined}
         className={inputClass}

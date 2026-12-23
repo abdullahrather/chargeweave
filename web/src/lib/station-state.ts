@@ -47,11 +47,11 @@ function rank(status: ConnectorStatus): number {
   return ["active", "busy", "free", "danger", "off"].indexOf(toneOf(status));
 }
 
-export type Counts = { free: number; charging: number; outOfOrder: number; offline: number };
+export type Counts = { free: number; charging: number; busy: number; outOfOrder: number; offline: number };
 
 /** Charging points by what they do, and stations nobody knows that of. */
 export function countPoints(stations: Station[]): Counts {
-  const counts = { free: 0, charging: 0, outOfOrder: 0, offline: 0 };
+  const counts = { free: 0, charging: 0, busy: 0, outOfOrder: 0, offline: 0 };
   for (const station of stations) {
     if (!station.online) {
       counts.offline++;
@@ -61,6 +61,7 @@ export function countPoints(stations: Station[]): Counts {
       const tone = toneOf(status);
       if (tone === "free") counts.free++;
       if (tone === "active") counts.charging++;
+      if (tone === "busy") counts.busy++;
       if (tone === "off" || tone === "danger") counts.outOfOrder++;
     }
   }
