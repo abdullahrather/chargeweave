@@ -7,8 +7,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from sqlalchemy import Engine, text
 
+from chargeweave.roaming.fetching import Reader
 from chargeweave.roaming.outside import PartnerError
-from chargeweave.roaming.tokens import Reader
 
 from .conftest import Api
 from .test_partners import Network, join
@@ -110,14 +110,14 @@ def test_what_it_sends_is_checked(friend: Friend) -> None:
     wrong: list[Any] = [{}, [], {**TOKEN, "whitelist": "SOMETIMES"}]
     for body in wrong:
         assert friend.send("PUT", path, body)[1]["status_code"] == 2001
-    assert friend.send("PUT", "DE/TWO/OTHER", TOKEN)[0] == 400
+    assert friend.send("PUT", "DE/TWO/OTHER", TOKEN)[1]["status_code"] == 2001
     # It can't speak for somebody else.
     assert friend.send("PUT", "DE/ABC/04A1B2C3", {**TOKEN, "party_id": "ABC"})[0] == 404
     assert friend.known() == []
     friend.send("PUT", path, TOKEN)
-    assert friend.send("PATCH", path, {"valid": False})[0] == 400
+    assert friend.send("PATCH", path, {"valid": False})[1]["status_code"] == 2001
     later = {"last_updated": "2027-02-01T00:00:00Z"}
-    assert friend.send("PATCH", path, {**later, "uid": "OTHER"})[0] == 400
+    assert friend.send("PATCH", path, {**later, "uid": "OTHER"})[1]["status_code"] == 2001
     assert friend.send("PATCH", path, {**later, "valid": "maybe"})[1]["status_code"] == 2001
     assert friend.known() == [("04A1B2C3", True)]
 

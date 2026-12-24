@@ -33,6 +33,9 @@ MOST_BYTES = 1_000_000
 
 
 class OcpiError(Exception):
+    """OCPI wants HTTP errors only for what isn't there, isn't allowed or isn't JSON. Whatever is
+    wrong in a request beyond that is told with 200 and a code of OCPI's."""
+
     def __init__(self, status: int, code: int, message: str) -> None:
         self.status = status
         self.code = code
@@ -150,6 +153,11 @@ async def details(request: Request) -> Response:
             ("tokens", "RECEIVER"),
             ("tokens", "SENDER"),
         )
+    ]
+    # Theirs, which are found by more than their id, so that they need other addresses than ours.
+    endpoints += [
+        {"identifier": module, "role": "RECEIVER", "url": f"{url}/yours/{module}"}
+        for module in ("locations", "tariffs")
     ]
     return answer({"version": VERSION, "endpoints": endpoints})
 

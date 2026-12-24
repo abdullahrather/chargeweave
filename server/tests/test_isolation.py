@@ -133,6 +133,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " type, uid, valid, whitelist, body, changed_at) SELECT organisation_id, id, 'DE',"
                 " 'ABC', 'RFID', 'X', true, 'NEVER', '{}', now() FROM partners"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO partner_objects (organisation_id, partner_id, kind, country_code,"
+                " party_id, id, body, changed_at) SELECT organisation_id, id, 'tariff', 'DE',"
+                " 'ABC', 'x', '{}', now() FROM partners WHERE organisation_id = :organisation",
                 "INSERT INTO partner_permissions (organisation_id, station_id, country_code,"
                 " party_id, type, uid, contract_id, method, place)"
                 " VALUES (:organisation, :station, 'DE', 'ABC', 'RFID', 'X', 'X', 'WHITELIST',"
@@ -282,6 +285,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO partner_tokens (organisation_id, partner_id, country_code, party_id, type,"
         " uid, valid, whitelist, body, changed_at)"
         " VALUES (:theirs, uuidv7(), 'DE', 'ABC', 'RFID', 'X', true, 'NEVER', '{}', now())",
+        "INSERT INTO partner_objects (organisation_id, partner_id, kind, country_code, party_id,"
+        " id, body, changed_at)"
+        " VALUES (:theirs, uuidv7(), 'tariff', 'DE', 'ABC', 'x', '{}', now())",
         "INSERT INTO partner_permissions (organisation_id, station_id, country_code, party_id,"
         " type, uid, contract_id, method, place)"
         " VALUES (:theirs, uuidv7(), 'DE', 'ABC', 'RFID', 'X', 'X', 'WHITELIST', '{}')",

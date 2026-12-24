@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 from sqlalchemy import Engine, text
 
-from chargeweave.roaming.tokens import Reader as TokenReader
+from chargeweave.roaming.fetching import Reader as TokenReader
 
 from .conftest import Api
 from .test_partners import Network, join

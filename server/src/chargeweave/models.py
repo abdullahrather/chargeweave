@@ -1954,8 +1954,10 @@ class Partner(Base):
     # When it gets the next news, and how often it couldn't be reached since the last time.
     push_at: Mapped[datetime] = mapped_column(server_default=func.now())
     push_failures: Mapped[int] = mapped_column(server_default=text("0"))
-    # When it is asked for all of its tokens again.
+    # When it is asked for all of these again.
     tokens_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    locations_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    tariffs_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     @property
     def reachable(self) -> bool:
@@ -1994,6 +1996,34 @@ class PartnerToken(Base):
     # Whether we may decide ourselves: see gateway/visitors.py.
     whitelist: Mapped[str]
     # All of it, as in roaming.tokens.Token.
+    body: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # By the partner's clock, and by ours.
+    changed_at: Mapped[datetime]
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PartnerObject(Base):
+    """A location or tariff of a partner, as it said it."""
+
+    __tablename__ = "partner_objects"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "partner_id"],
+            ["partners.organisation_id", "partners.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("kind IN ('location', 'tariff')", name="partner_objects_kind_check"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(primary_key=True)
+    partner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    # Whose it is: a partner can speak for several parties.
+    country_code: Mapped[str] = mapped_column(primary_key=True)
+    party_id: Mapped[str] = mapped_column(primary_key=True)
+    # In lower case, because OCPI doesn't care. The body has it as the partner writes it.
+    id: Mapped[str] = mapped_column(primary_key=True)
+    # As in roaming/theirs.py.
     body: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # By the partner's clock, and by ours.
     changed_at: Mapped[datetime]
