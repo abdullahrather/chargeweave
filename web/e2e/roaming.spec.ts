@@ -75,3 +75,31 @@ test("a site is shown to partners, and hidden again", async ({ page, baseURL }) 
   await section.getByRole("button", { name: "Don't show it to partners any more" }).click();
   await expect(section.getByRole("button", { name: "Show to partners", exact: true })).toBeVisible();
 });
+
+test("a card may charge at partners' stations", async ({ page, baseURL }) => {
+  const token = await newPerson("Mira Kowalski", newAddress("mira"));
+  const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
+  await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
+  await page.goto(`/en/organisations/${id}/cards`);
+  const box = page.getByRole("checkbox", { name: /Charge at roaming partners too/ });
+  // There is nobody to share it with.
+  await expect(page.getByRole("button", { name: "Add the card" })).toBeVisible();
+  await expect(box).toBeHidden();
+  await call("PUT", `/organisations/${id}/roaming`, { country: some(LETTERS, 2), party: some(LETTERS, 3) }, token);
+  await page.reload();
+  await page.getByRole("textbox", { name: "Label" }).fill("Van 7");
+  await box.check();
+  await page.getByRole("button", { name: "Add the card" }).click();
+  // The number is missing, and the box stays as it was.
+  await expect(page.getByLabel("Card number")).toHaveAttribute("aria-invalid", "true");
+  await expect(box).toBeChecked();
+  await page.getByLabel("Card number").fill("04A1B2C3");
+  await page.getByRole("button", { name: "Add the card" }).click();
+  await expect(page.getByText("Also at partners")).toBeVisible();
+  // Blocking it changes nothing else.
+  await page.getByRole("button", { name: "Block: Van 7" }).click();
+  await expect(page.getByRole("button", { name: "Unblock: Van 7" })).toBeVisible();
+  await expect(page.getByText("Also at partners")).toBeVisible();
+  await page.getByRole("button", { name: "Not at partners any more: Van 7" }).click();
+  await expect(page.getByRole("button", { name: "Allow at partners: Van 7" })).toBeVisible();
+});

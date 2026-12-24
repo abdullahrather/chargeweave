@@ -9,7 +9,7 @@ import { listVehicles } from "@/lib/vehicles";
 import { day } from "@/lib/units";
 import { localeOf, queryValue } from "../../../locale";
 import { buttonClass, cardClass, inputClass, linkClass } from "../../../styles";
-import { AddCardForm, BlockCardButton, CardVehicleForm, DeleteCardButton } from "../../card-forms";
+import { AddCardForm, BlockCardButton, CardAtPartnersButton, CardVehicleForm, DeleteCardButton } from "../../card-forms";
 import { State } from "../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/cards">;
@@ -68,9 +68,11 @@ export default async function CardsPage({ params, searchParams }: Props) {
                     </p>
                   )}
                 </div>
+                {card.at_partners && <p className="text-sm text-muted">{c.alsoAtPartners}</p>}
                 <CardState t={t} card={card} />
                 {vehicles.length > 0 && <CardVehicleForm key={card.vehicle_id} {...common} card={card} vehicles={vehicles} />}
                 <div className="flex flex-wrap items-center gap-3">
+                  {(organisation.roaming || card.at_partners) && <CardAtPartnersButton {...common} card={card} />}
                   <BlockCardButton {...common} card={card} />
                   <DeleteCardButton {...common} card={card} />
                 </div>
@@ -95,7 +97,7 @@ export default async function CardsPage({ params, searchParams }: Props) {
       </section>
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold tracking-tight">{c.add}</h2>
-        <AddCardForm key={`${number} ${vehicle}`} {...common} vehicles={vehicles} number={number} vehicle={vehicle} />
+        <AddCardForm key={`${number} ${vehicle}`} {...common} vehicles={vehicles} roaming={organisation.roaming} number={number} vehicle={vehicle} />
       </section>
     </div>
   );

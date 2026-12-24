@@ -53,7 +53,7 @@ from chargeweave.mail import Mailer, SmtpMailer
 from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
 from chargeweave.push import Phones
-from chargeweave.roaming import ocpi, partners, pull, pushing, remote, tokens
+from chargeweave.roaming import ocpi, own_cards, partners, pull, pushing, remote, tokens
 from chargeweave.roaming.handshake import make_roaming
 from chargeweave.roaming.outside import Ask
 from chargeweave.stripe import Stripe, over_http
@@ -166,6 +166,7 @@ def create_app(
     app.include_router(ocpi.router)
     app.include_router(pull.router)
     app.include_router(tokens.router)
+    app.include_router(own_cards.router)
     app.include_router(remote.router)
     app.include_router(search.router)
     return app

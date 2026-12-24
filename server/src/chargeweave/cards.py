@@ -35,6 +35,11 @@ class CardChange(BaseModel):
     blocked: bool = False
     expires_at: AwareDatetime | None = Field(None, description="Null if it doesn't.")
     vehicle_id: UUID | None = Field(None, description="The vehicle it belongs to, if any.")
+    at_partners: bool = Field(
+        False,
+        description="Whether it may also charge at the stations of roaming partners, who are told "
+        "its number for that.",
+    )
 
 
 class CardIn(CardChange):
@@ -50,6 +55,7 @@ class CardOut(BaseModel):
     expired: bool
     vehicle_id: UUID | None
     vehicle: str | None = Field(description="The vehicle's name.")
+    at_partners: bool
     created_at: datetime
 
 
@@ -128,12 +134,13 @@ async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -
             tenant.record(
                 db, "card.blocked" if body.blocked else "card.unblocked", label=body.label
             )
-        changed = (body.label, body.expires_at, body.vehicle_id)
-        if (card.label, card.expires_at, card.vehicle_id) != changed:
+        changed = (body.label, body.expires_at, body.vehicle_id, body.at_partners)
+        if (card.label, card.expires_at, card.vehicle_id, card.at_partners) != changed:
             tenant.record(db, "card.changed", before=card.label, after=body.label)
         if (card.blocked, card.expires_at) != (body.blocked, body.expires_at):
             await _tell_stations(db, tenant.id)
         card.label, card.blocked, card.expires_at = body.label, body.blocked, body.expires_at
+        card.at_partners = body.at_partners
         if card.vehicle_id != body.vehicle_id:
             card.vehicle_id = body.vehicle_id
             await db.flush()
@@ -192,6 +199,7 @@ def _out(card: Card, vehicle: str | None) -> CardOut:
         expired=card.expires_at is not None and card.expires_at <= datetime.now(UTC),
         vehicle_id=card.vehicle_id,
         vehicle=vehicle,
+        at_partners=card.at_partners,
         created_at=card.created_at,
     )
 

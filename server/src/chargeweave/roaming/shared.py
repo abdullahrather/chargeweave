@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.inventory import is_online
 from chargeweave.models import (
+    Card,
     Connector,
     Organisation,
     PriceList,
@@ -32,7 +33,9 @@ from chargeweave.roaming import shown
 from chargeweave.roaming.bills import refresh_sessions
 
 AT_ONCE = 1000
-ORDER = ("tariff", "location", "evse")
+ORDER = ("token", "tariff", "location", "evse")
+
+IS_VALID = ~Card.blocked & (Card.expires_at.is_(None) | (Card.expires_at > func.now()))
 
 type Key = tuple[str, UUID]
 type Json = dict[str, Any]
@@ -94,6 +97,14 @@ async def _now(
     organisation_id = organisation.id
     if organisation.roaming_party is None:
         return objects
+    party = (organisation.roaming_country, organisation.roaming_party)
+    for card_number, valid in await db.execute(
+        select(Card.number, IS_VALID).where(
+            Card.organisation_id == organisation_id, Card.at_partners
+        )
+    ):
+        body = shown.card(organisation_id, party, organisation.name, card_number, valid=valid)
+        objects["token", shown.card_id(organisation_id, card_number)] = (None, body)
     sites = {
         site.id: site
         for site in await db.scalars(
@@ -197,6 +208,12 @@ async def _prices(
             ones.clear()
         ones.append(version)
     return usual, versions
+
+
+def card_of(one: RoamingObject, ours: Json) -> Json:
+    """One of our cards. In OCPI none is ever gone, only not valid any more."""
+    valid = one.body["valid"] and not one.removed
+    return {**ours, **one.body, "valid": valid, "last_updated": shown.moment(one.updated_at)}
 
 
 def plain(one: RoamingObject, ours: Json) -> Json:

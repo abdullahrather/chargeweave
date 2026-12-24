@@ -252,6 +252,8 @@ class Card(Base):
     number: Mapped[str]
     label: Mapped[str]
     blocked: Mapped[bool] = mapped_column(server_default=text("false"))
+    # Roaming partners are told its number, and it may charge at their stations.
+    at_partners: Mapped[bool] = mapped_column(server_default=text("false"))
     vehicle_id: Mapped[UUID | None]
     expires_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -2084,12 +2086,13 @@ class RoamingObject(Base):
     """Something as partners are shown it, to notice when it changes.
 
     Sessions and bills (`cdr`) are only for the partner whose driver it was. A bill never changes.
+    A `token` is one of our cards.
     """
 
     __tablename__ = "roaming_objects"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('location', 'evse', 'tariff', 'session', 'cdr')",
+            "kind IN ('location', 'evse', 'tariff', 'session', 'cdr', 'token')",
             name="roaming_objects_kind_check",
         ),
         CheckConstraint(

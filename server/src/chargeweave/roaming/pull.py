@@ -40,7 +40,7 @@ Partner = Annotated[Asking, Depends(connected)]
 
 
 @asynccontextmanager
-async def _shown_to(request: Request, asking: Asking) -> AsyncIterator[tuple[AsyncSession, Json]]:
+async def shown_to(request: Request, asking: Asking) -> AsyncIterator[tuple[AsyncSession, Json]]:
     """What there is right now, and whose it is."""
     sessions: Sessions = request.app.state.sessions
     async with sessions.begin() as db:
@@ -66,7 +66,7 @@ class Page:
         return self.since is not None
 
 
-def _page(request: Request) -> Page:
+def page_of(request: Request) -> Page:
     asked = request.query_params
     try:
         offset, limit = int(asked.get("offset", 0)), int(asked.get("limit", MOST))
@@ -86,7 +86,7 @@ def _moment(said: str) -> datetime:
     return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
-async def _find(
+async def find(
     db: AsyncSession,
     asking: Asking,
     kind: str,
@@ -114,7 +114,7 @@ async def _find(
     return [(one, at) for one, at in found], total or 0
 
 
-def _answer_page(
+def answer_page(
     request: Request, asking: Asking, objects: list[Json], total: int, page: Page
 ) -> Response:
     headers = {"X-Total-Count": str(total), "X-Limit": str(MOST)}
@@ -128,8 +128,8 @@ def _answer_page(
 
 @router.get(f"/{VERSION}/locations")
 async def list_locations(request: Request, asking: Partner) -> Response:
-    page = _page(request)
-    async with _shown_to(request, asking) as (db, ours):
+    page = page_of(request)
+    async with shown_to(request, asking) as (db, ours):
         point = aliased(RoamingObject)
         # A location is as new as the newest of its charging points.
         updated_at = func.greatest(
@@ -141,21 +141,21 @@ async def list_locations(request: Request, asking: Partner) -> Response:
             )
             .scalar_subquery(),
         )
-        found, total = await _find(db, asking, "location", updated_at, page)
+        found, total = await find(db, asking, "location", updated_at, page)
         locations = await locations_of(db, [one for one, _ in found], ours, gone_too=page.changes)
-    return _answer_page(request, asking, locations, total, page)
+    return answer_page(request, asking, locations, total, page)
 
 
 @router.get(f"/{VERSION}/tariffs")
 async def list_tariffs(request: Request, asking: Partner) -> Response:
-    page = _page(request)
-    async with _shown_to(request, asking) as (db, ours):
+    page = page_of(request)
+    async with shown_to(request, asking) as (db, ours):
         # There is no way to say in a list that one is gone, so it just isn't there.
-        found, total = await _find(
+        found, total = await find(
             db, asking, "tariff", RoamingObject.updated_at, page, gone_too=False
         )
         tariffs = [plain(one, ours) for one, _ in found]
-    return _answer_page(request, asking, tariffs, total, page)
+    return answer_page(request, asking, tariffs, total, page)
 
 
 @router.get(f"/{VERSION}/sessions")
@@ -169,11 +169,11 @@ async def list_bills(request: Request, asking: Partner) -> Response:
 
 
 async def _list(request: Request, asking: Asking, kind: str) -> Response:
-    page = _page(request)
-    async with _shown_to(request, asking) as (db, ours):
-        found, total = await _find(db, asking, kind, RoamingObject.updated_at, page)
+    page = page_of(request)
+    async with shown_to(request, asking) as (db, ours):
+        found, total = await find(db, asking, kind, RoamingObject.updated_at, page)
         objects = [plain(one, ours) for one, _ in found]
-    return _answer_page(request, asking, objects, total, page)
+    return answer_page(request, asking, objects, total, page)
 
 
 @router.get(f"/{VERSION}/locations/{{location_id}}")
@@ -211,7 +211,7 @@ async def _one_location(request: Request, asking: Asking, location_id: str) -> J
         wanted = UUID(location_id)
     except ValueError:
         raise UNKNOWN_OBJECT from None
-    async with _shown_to(request, asking) as (db, ours):
+    async with shown_to(request, asking) as (db, ours):
         found = await db.get(RoamingObject, (asking.organisation_id, "location", wanted))
         if found is None:
             raise UNKNOWN_OBJECT

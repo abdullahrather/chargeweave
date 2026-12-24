@@ -44,6 +44,7 @@ class OrganisationOut(BaseModel):
     accept_unknown_cards: bool = Field(
         description="Whether every card may charge, or only those that were added."
     )
+    roaming: bool = Field(description="Whether it has said who it is to roaming partners.")
     role: Role = Field(description="The role of the person asking.")
 
 
@@ -99,6 +100,7 @@ async def list_organisations(current: RequireSignIn, sessions: Database) -> list
                 Organisation.id,
                 Organisation.name,
                 Organisation.accept_unknown_cards,
+                Organisation.roaming_party.is_not(None).label("roaming"),
                 Membership.role,
             )
             .join(Membership, Membership.organisation_id == Organisation.id)
@@ -126,7 +128,9 @@ async def create_organisation(
         await db.flush()
         db.add(Membership(organisation_id=new_id, user_id=current.user.id, role="owner"))
         record(db, new_id, current.user.id, "organisation.created", name=body.name)
-    return OrganisationOut(id=new_id, name=body.name, accept_unknown_cards=False, role="owner")
+    return OrganisationOut(
+        id=new_id, name=body.name, accept_unknown_cards=False, roaming=False, role="owner"
+    )
 
 
 @router.get(
@@ -419,6 +423,7 @@ def _out(organisation: Organisation, role: str) -> OrganisationOut:
             "id": organisation.id,
             "name": organisation.name,
             "accept_unknown_cards": organisation.accept_unknown_cards,
+            "roaming": organisation.roaming_party is not None,
             "role": role,
         }
     )
