@@ -249,3 +249,18 @@ class Bill(Owned):
     remark: Annotated[str, words(255)] | None = None
     credit: bool = False
     credit_reference_id: Annotated[str, words(39, least=1)] | None = None
+
+
+class FirstAnswer(Said):
+    """Whether the partner passes a command on, and how many seconds its station has."""
+
+    result: Word
+    timeout: Annotated[int, Field(ge=0)]
+    message: list[DisplayText] = []
+
+
+class SecondAnswer(Said):
+    """What the station said."""
+
+    result: Word
+    message: list[DisplayText] = []

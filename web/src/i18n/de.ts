@@ -1504,6 +1504,8 @@ export const de: Dictionary = {
       "partner.ended": "{actor} hat die Partnerschaft mit {name} beendet",
       "partner.left": "Der Roaming-Partner {name} hat die Partnerschaft beendet",
       "partner.deleted": "{actor} hat {name} aus der Liste der Roaming-Partner entfernt",
+      "partner.start_asked": "{actor} hat {name} gebeten, für eine Ihrer Karten das Laden zu starten",
+      "partner.stop_asked": "{actor} hat {name} gebeten, für eine Ihrer Karten das Laden zu beenden",
       "part.added": "{actor} hat das Ersatzteil {name} hinzugefügt",
       "part.changed": "{actor} hat das Ersatzteil {name} geändert",
       "part.deleted": "{actor} hat das Ersatzteil {name} gelöscht",

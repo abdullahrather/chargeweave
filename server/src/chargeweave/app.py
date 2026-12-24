@@ -57,6 +57,7 @@ from chargeweave.roaming import (
     elsewhere,
     fetching,
     ocpi,
+    orders,
     own_cards,
     partners,
     pull,
@@ -174,12 +175,14 @@ def create_app(
     app.include_router(configuration.router)
     app.include_router(uptime.router)
     app.include_router(partners.router)
+    app.include_router(orders.router)
     app.include_router(ocpi.router)
     app.include_router(pull.router)
     app.include_router(tokens.router)
     app.include_router(own_cards.router)
     app.include_router(elsewhere.router)
     app.include_router(their_bills.router)
+    app.include_router(orders.for_partners)
     app.include_router(remote.router)
     app.include_router(search.router)
     return app

@@ -2751,6 +2751,8 @@ export const en: Dictionary = {
       "partner.ended": "{actor} ended the partnership with {name}",
       "partner.left": "The roaming partner {name} ended the partnership",
       "partner.deleted": "{actor} took {name} off the list of roaming partners",
+      "partner.start_asked": "{actor} asked {name} to start charging for one of your cards",
+      "partner.stop_asked": "{actor} asked {name} to stop charging for one of your cards",
       "part.added": "{actor} added the spare part {name}",
       "part.changed": "{actor} changed the spare part {name}",
       "part.deleted": "{actor} deleted the spare part {name}",
