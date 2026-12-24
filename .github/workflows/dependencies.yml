@@ -48,7 +48,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [web]
+        project: [web, app]
     defaults:
       run:
         working-directory: ${{ matrix.project }}
