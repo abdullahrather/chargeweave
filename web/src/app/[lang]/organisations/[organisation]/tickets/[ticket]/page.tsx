@@ -3,6 +3,7 @@ import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { listChecklists } from "@/lib/checklists";
 import { organisationPath } from "@/lib/organisations";
+import { listPartPlaces, listParts } from "@/lib/parts";
 import { atSite } from "@/lib/site-pages";
 import { mayWork } from "@/lib/stations";
 import { describeChanges } from "@/lib/ticket-story";
@@ -13,6 +14,7 @@ import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
 import { Back, Rows } from "../../../station-parts";
+import { PartsOfTicket } from "../../../part-forms";
 import { ChecklistOfTicket, GiveChecklistForm } from "../../../ticket-checklists";
 import { EditTicketForm, UpdateTicketForm } from "../../../ticket-forms";
 import { Due, TicketState } from "../../../ticket-parts";
@@ -35,7 +37,12 @@ export default async function TicketPage({ params }: Props) {
   const { organisation: id, ticket: ticketId } = await params;
   const [ticket, worker] = await Promise.all([getTicket(lang, id, ticketId), mayWork(lang, id)]);
   const open = worker && ticket.state !== "done";
-  const [workers, checklists] = await Promise.all([worker ? listWorkers(lang, id) : [], open ? listChecklists(lang, id) : []]);
+  const [workers, checklists, parts, places] = await Promise.all([
+    worker ? listWorkers(lang, id) : [],
+    open ? listChecklists(lang, id) : [],
+    open ? listParts(lang, id) : [],
+    open ? listPartPlaces(lang, id) : [],
+  ]);
   const used = new Set(ticket.checklists.map(({ name }) => name));
   const others = checklists.filter(({ name }) => !used.has(name));
   const loose = ticket.photos.filter(({ step_id }) => step_id === null);
@@ -69,6 +76,12 @@ export default async function TicketPage({ params }: Props) {
             <section className="flex flex-col gap-4">
               <h2 className={heading}>{t.photos.title}</h2>
               <Photos {...common} photos={loose} open={open} label={ticket.title} />
+            </section>
+          )}
+          {(ticket.parts.length > 0 || (parts.length > 0 && places.length > 0)) && (
+            <section className="flex flex-col gap-4">
+              <h2 className={heading}>{t.parts.title}</h2>
+              <PartsOfTicket {...common} used={ticket.parts} parts={parts} places={places} open={open} />
             </section>
           )}
           <section className="flex min-w-0 flex-col gap-4">

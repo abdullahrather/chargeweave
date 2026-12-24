@@ -16,6 +16,7 @@ let bulk: string;
 let vehicle: string;
 let ticket: string;
 let checklist: string;
+let part: string;
 let priceList: string;
 let code: string;
 let guest: string;
@@ -86,6 +87,11 @@ test.beforeAll(async () => {
   await call("PUT", `/organisations/${organisation}/tickets/${ticket}/photos/${randomUUID()}`, photo(600, 400), token);
   await call("PUT", `/organisations/${organisation}/tickets/${ticket}/photos/${randomUUID()}?step_id=${made.checklists[0].steps[3].id}`, photo(400, 600), token);
   await call("PATCH", `/organisations/${organisation}/tickets/${ticket}`, { state: "waiting", note: "Das Ersatzteil ist bestellt." }, token);
+  part = (await call<{ id: string }>("POST", `/organisations/${organisation}/parts`, { name: "Isolationsüberwachungseinrichtung", number: "IMD-160-4711-0815", few: 2 }, token)).id;
+  const shelf = await call<{ id: string }>("POST", `/organisations/${organisation}/part-places`, { name: "Servicefahrzeug Niedersachsen" }, token);
+  const some = { part_id: part, place_id: shelf.id, count: 1 };
+  await call("PUT", `/organisations/${organisation}/part-movements/${randomUUID()}`, { ...some, kind: "arrived", note: "Lieferschein 2026-1187" }, token);
+  await call("PUT", `/organisations/${organisation}/tickets/${ticket}/parts/${randomUUID()}`, { ...some, count: 2 }, token);
   await charger.status(4, "SuspendedEV");
   await charger.status(5, "Available");
   await call("PUT", `/organisations/${organisation}/invoice-details`, invoiceDetails, token);
@@ -102,13 +108,13 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/map", "/map/{site}", "/charge/{code}/1", "/charge/{code}/5", "{guest}", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "sessions", "sessions/{session}", "sessions/{paid}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];
 
 async function check(page: Page, path: string) {
-  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{paid}", paid).replace("{bulk}", bulk).replace("{vehicle}", vehicle).replace("{ticket}", ticket).replace("{checklist}", checklist).replace("{price_list}", priceList).replace("{code}", code).replace("{guest}", guest));
+  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{paid}", paid).replace("{bulk}", bulk).replace("{vehicle}", vehicle).replace("{ticket}", ticket).replace("{checklist}", checklist).replace("{part}", part).replace("{price_list}", priceList).replace("{code}", code).replace("{guest}", guest));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("status", { name: /Loading|Wird geladen/ })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).analyze();

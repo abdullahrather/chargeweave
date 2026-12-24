@@ -59,6 +59,10 @@ export default async function TicketsPage({ params, searchParams }: Props) {
         <Link href={`${path}/checklists`} className={linkClass}>
           {t.checklists.title}
         </Link>
+        {" · "}
+        <Link href={`${path}/parts`} className={linkClass}>
+          {t.parts.title}
+        </Link>
       </p>
       {tickets.length > 0 ? (
         <Tickets t={t} lang={lang} organisation={id} tickets={tickets} />
