@@ -155,7 +155,8 @@ def compare_cost(
         for place in sorted(mine.keys() | theirs.keys())
         if mine.get(place, 0) != theirs.get(place, 0)
     ]
-    in_ledger = sum(one["total"] for one in booked)
+    # What was paid is booked there, too.
+    in_ledger = sum(one["total"] for one in booked if one["kind"] == "session")
     if in_ledger != result["total"]:
         differences.append(f"it costs {result['total']} cents, but {in_ledger} are booked")
     return Compared(sum(mine.values()), result["currency"], was_held, differences)

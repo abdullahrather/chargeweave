@@ -33,6 +33,8 @@ FIRST_WAIT = 1.0
 FROM_GRID = 0.95
 # How often a station that has been running for a while has read its meter before we came.
 READ_EVERY = timedelta(minutes=15)
+# How many seconds a guest who has paid waits for the station.
+GUEST_WAITS = 60
 
 type Status = Literal[
     "available",
@@ -117,6 +119,8 @@ class Visit:
     leaves: datetime
     car: Car
     card: str
+    # Has no card for the station, and pays with one of a bank.
+    is_guest: bool = False
 
 
 @dataclass(frozen=True)
@@ -305,6 +309,8 @@ class Station:
         silences: Iterable[Span] = (),
         # A car that is already here came no earlier.
         free_since: datetime | None = None,
+        # What a guest at a charging point does to pay. Returns whether it worked.
+        pay: Callable[[int], Awaitable[bool]] | None = None,
     ) -> None:
         self.identity = identity
         self.settings = settings
@@ -314,6 +320,7 @@ class Station:
         self._faults = faults
         self._silences = silences
         self._free_since = free_since
+        self._pay = pay
         self._chance = chance or random.Random()  # noqa: S311  # for cars, not for secrets
         self.clock = Clock()
         if settings.wrong_clock:
@@ -602,11 +609,30 @@ class Station:
                     continue  # and drives on
                 self.plug_in(point.evse, visit.car)
                 await self._pause(5, 30)
-                if not point.session:
+                if visit.is_guest and self._pay:
+                    if not await self._come_as_guest(point, visit.car):
+                        continue  # and looks for another station
+                elif not point.session:
                     await self.hold_card(point.evse, visit.card)
             await asyncio.sleep((visit.leaves - datetime.now(UTC)).total_seconds())
             if point.car is visit.car:
                 self.unplug(point.evse)
+
+    async def _come_as_guest(self, point: Point, car: Car) -> bool:
+        """Pays, and waits until the server has the station start."""
+        assert self._pay  # noqa: S101
+        waited = 0
+        if await self._pay(point.evse):
+            while not point.session and point.car is car and waited < GUEST_WAITS:
+                await asyncio.sleep(1)
+                waited += 1
+            if point.session:
+                self.troubles["guests who paid and charged"] += 1
+                return True
+        self.troubles["guests who drove on"] += 1
+        if point.car is car:
+            self.unplug(point.evse)
+        return False
 
     def _be_here(self, point: Point, visit: Visit, now: datetime) -> None:
         """The car came before the station was started here. The server hears of it late."""

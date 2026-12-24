@@ -13,6 +13,7 @@ from pathlib import Path
 from chargeweave_simulator.api import Api
 from chargeweave_simulator.check import check
 from chargeweave_simulator.city import SCENARIO, read
+from chargeweave_simulator.guest import Phones
 from chargeweave_simulator.load import load
 from chargeweave_simulator.station import Settings, Span, Station, Talk
 from chargeweave_simulator.town import Town, run
@@ -228,6 +229,7 @@ def _city(arguments: argparse.Namespace) -> None:
         per_second=arguments.per_second,
         meter_seconds=arguments.meter,
         cut=cut,
+        phones=Phones(arguments.api) if any(site.guests for site in sites) else None,
         api=api if arguments.check else None,
     )
     print(f"{len(town.added)} stations at {len(sites)} sites. Ctrl+C ends it.", flush=True)

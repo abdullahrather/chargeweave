@@ -9,7 +9,7 @@ import math
 import random
 import time
 import tomllib
-from collections.abc import Callable, Coroutine, Iterator, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Iterator, Mapping, Sequence
 from copy import copy
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
@@ -126,6 +126,8 @@ class Place:
     vans: bool = False
     # The name of one of the city's price lists. Without it, the first one counts.
     price_list: str | None = None
+    # The share of drivers without a card, who pay with one of their bank.
+    guests: float = 0
 
 
 @dataclass(frozen=True)
@@ -193,6 +195,7 @@ class Site:
     # By the station and the charging point.
     vans: Mapping[tuple[str, int], Van] = field(default_factory=dict)
     price_list: str | None = None
+    guests: float = 0
 
     @property
     def station_amps(self) -> int:
@@ -258,6 +261,7 @@ class City:
                         else None,
                         self._vans(identities, place.points) if place.vans else {},
                         place.price_list,
+                        place.guests,
                     )
                 )
         return found
@@ -322,13 +326,21 @@ class City:
         return leaves, back, van.kwh * chance.uniform(0.8, 1.2)
 
     def visits(
-        self, kind: Kind, station: str, evse: int, begin: datetime, shift: timedelta = timedelta()
+        self,
+        kind: Kind,
+        station: str,
+        evse: int,
+        begin: datetime,
+        shift: timedelta = timedelta(),
+        guests: float = 0,
     ) -> Iterator[Visit]:
         """The cars that come to a charging point, one after the other, without an end.
 
         They come as if it were later by the shift. The first may have come before the beginning.
         """
         chance = random.Random(f"{self.seed}-{station}-{evse}")  # noqa: S311
+        # On its own, so that the same cars come with and without guests.
+        who = random.Random(f"{self.seed}-guest-{station}-{evse}")  # noqa: S311
         most = max(cars for line in (kind.workdays, kind.weekends) for _, cars in line)
         at = self._yesterday(begin + shift)
         while True:
@@ -347,9 +359,10 @@ class City:
             if kind.waits:
                 stays = min(stays, self._until_done(car, kind) + timedelta(minutes=2))
             card = chance.choice(self.cards)
+            is_guest = who.random() < guests
             arrives, at = at, at + stays
             if at - shift > begin:
-                yield Visit(arrives - shift, at - shift, car, card)
+                yield Visit(arrives - shift, at - shift, car, card, is_guest)
 
     def _yesterday(self, at: datetime) -> datetime:
         """Its first moment. What happens is worked out from there, so that starting again on the
@@ -400,7 +413,7 @@ def _visits(
 ) -> Iterator[Visit]:
     if van := site.vans.get((station, evse)):
         return city.van_visits(van, begin, shift)
-    return city.visits(site.kind, station, evse, begin, shift)
+    return city.visits(site.kind, station, evse, begin, shift, site.guests)
 
 
 def _km(one: Site, other: Site) -> float:
@@ -451,6 +464,10 @@ def read(path: Path) -> City:
             raise ValueError(f"{path}: {place.name} has to be a depot to have vans")
         if place.solar_kw and not (place.grid and place.building):
             raise ValueError(f"{path}: {place.name} needs grid and building to have solar_kw")
+        if not 0 <= place.guests <= 1:
+            raise ValueError(f"{path}: guests of {place.name} has to be a share from 0 to 1")
+        if place.guests and not names:
+            raise ValueError(f"{path}: guests of {place.name} can only pay with a price_list")
         if place.price_list and place.price_list not in names:
             raise ValueError(f"{path}: {place.name} has a price_list that isn't there")
     if len({place.name for place in places}) < len(places):
@@ -466,6 +483,8 @@ class Added:
     password: str
     free_since: datetime | None = None
     last_session: str | None = None
+    # In the address of its pages for guests.
+    guest_code: str = ""
 
 
 async def live(
@@ -483,6 +502,8 @@ async def live(
     record: bool = False,
     cut: Mapping[str, Span] | None = None,
     watch: Callable[[Sequence[Station]], Coroutine[Any, Any, None]] | None = None,
+    # What a guest does to pay, by the code of the station and the charging point.
+    pay: Callable[[str, int], Awaitable[bool]] | None = None,
 ) -> list[Station]:
     """Runs the sites. In the end the cars leave, and the server hears of it.
 
@@ -512,6 +533,7 @@ async def live(
                 key=attrgetter("begins"),
             ),
             free_since=added[identity].free_since,
+            pay=partial(pay, added[identity].guest_code) if pay else None,
         )
         for number, (site, identity) in enumerate(
             (site, identity) for site in sites for identity in site.stations

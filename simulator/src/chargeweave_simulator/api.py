@@ -4,7 +4,7 @@ import json
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -13,6 +13,8 @@ from chargeweave_simulator.city import Added, City, Site, Van
 from chargeweave_simulator.grid import ROTATIONS
 
 AT_SITE = 10
+# What guests have to reserve, in whole euros.
+RESERVE = 60
 
 
 @dataclass(frozen=True)
@@ -146,6 +148,17 @@ class Api:
                     self._call("PUT", path, {"price_list_id": lists[site.price_list]})
 
             list(pool.map(choose_prices, sites))
+            for_guests = [site for site in sites if site.guests]
+            if for_guests:
+                self._let_guests_pay([there[site.name] for site in for_guests])
+                codes = {
+                    station["identity"]: station["guest_code"]
+                    for station in self._call("GET", f"{self._base}/stations")
+                }
+                added = {
+                    identity: replace(one, guest_code=codes[identity])
+                    for identity, one in added.items()
+                }
             known = self._call("GET", f"{self._base}/vehicles")
             vehicles = {one["name"]: one["id"] for one in known}
 
@@ -186,6 +199,19 @@ class Api:
 
             list(pool.map(arrange, [site for site in sites if site.vans]))
             return added, keys
+
+    def _let_guests_pay(self, sites: list[str]) -> None:
+        path = f"{self._base}/invoice-details"
+        if self._call("GET", path) is None:
+            seller = {
+                "name": "Simulated Charging GmbH",
+                "address": "Musterstraße 1\n30159 Hannover",
+                "tax_number": "DE000000000",
+                "prefix": "SIM-",
+            }
+            self._call("PUT", path, seller)
+        for site in sites:
+            self._call("PUT", f"{self._base}/sites/{site}/guests", {"reserve": RESERVE})
 
     def _price_lists(self, city: City) -> dict[str, str]:
         """Adds those that aren't there. The others stay as they are."""
@@ -287,6 +313,17 @@ class Api:
                 return dict(costs)
             time.sleep(1)
         raise TimeoutError(f"the cost of session {session} was not written down")
+
+    def payment(self, session: str) -> dict[str, Any] | None:
+        """The guest's, if one has paid for it, once everything is done with it."""
+        for _ in range(30):
+            found = self._call("GET", f"{self._base}/payments?session_id={session}")
+            if not found:
+                return None
+            if found[0]["state"] != "reserved":
+                return dict(found[0])
+            time.sleep(1)
+        raise TimeoutError(f"session {session} was not paid")
 
     def booked(self, session: str) -> list[dict[str, Any]]:
         return list(self._call("GET", f"{self._base}/ledger?limit=100&session_id={session}"))

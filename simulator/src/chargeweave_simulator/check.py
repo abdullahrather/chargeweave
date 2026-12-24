@@ -2,8 +2,9 @@
 
 import asyncio
 import random
+import time
 from collections import Counter
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Collection
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -19,6 +20,8 @@ STRANGER = "SIM-STRANGER"
 PATIENCE = 180
 # Of longer sessions the server shows about this many readings.
 MOST_READINGS = 300
+# Stripe charges no less, in cents. What costs less is free for guests.
+LEAST = 50
 
 
 @dataclass(frozen=True)
@@ -37,6 +40,9 @@ class Result:
     priced: int = 0
     # Those whose time without charging was not compared.
     held: int = 0
+    # What guests have paid.
+    paid: Counter[str] = field(default_factory=Counter)
+    guests: int = 0
 
     def __add__(self, other: Result) -> Result:
         return Result(
@@ -51,6 +57,8 @@ class Result:
             self.owed + other.owed,
             self.priced + other.priced,
             self.held + other.held,
+            self.paid + other.paid,
+            self.guests + other.guests,
         )
 
     @property
@@ -95,16 +103,23 @@ class Result:
     def _on_the_bill(self) -> list[str]:
         if not self.priced:
             return []
-        sums = " and ".join(
-            f"{amount / 100:,.2f} {currency}" for currency, amount in sorted(self.owed.items())
+        found = (
+            f"{self.priced} sessions have a price: {_sums(self.owed)} by the simulator's own bill."
         )
-        found = f"{self.priced} sessions have a price: {sums} by the simulator's own bill."
         if self.held:
             found += (
                 f" In {self.held} of them load management let the car have nothing for a time, so "
                 "what they pay for standing there was not compared and is not in the sum."
             )
+        if self.guests:
+            found += f" {self.guests} of them were paid by guests: {_sums(self.paid)}."
         return [found]
+
+
+def _sums(amounts: Counter[str]) -> str:
+    return " and ".join(
+        f"{amount / 100:,.2f} {currency}" for currency, amount in sorted(amounts.items())
+    )
 
 
 def _times(overloads: list[Overload]) -> str:
@@ -183,6 +198,11 @@ def compare_all(api: Api, stations: list[Station], known: list[Known]) -> Result
             for session in reversed(api.sessions(theirs.id, after=theirs.last_session))
         ]
         bills = _bills(api, station.sessions, [session for session, _ in found])
+        payments = {
+            session["id"]: payment
+            for session, _ in found
+            if (payment := _payment_of(api, session["id"]))
+        }
         result += Result(
             stations=1,
             sessions=len(station.sessions),
@@ -196,17 +216,22 @@ def compare_all(api: Api, stations: list[Station], known: list[Known]) -> Result
             differences=[
                 f"{station.identity}: {difference}"
                 for difference in [
-                    *compare(station.sessions, found, station.is_16),
+                    *compare(station.sessions, found, station.is_16, set(payments)),
                     *(
                         f"session {number}: {difference}"
                         for number, one in bills
                         for difference in one.differences
                     ),
+                    *(problem for _, problem in payments.values() if problem),
                 ]
             ],
             owed=sum((Counter({one.currency: one.mine}) for _, one in bills), Counter()),
             priced=len(bills),
             held=sum(one.was_held for _, one in bills),
+            paid=sum(
+                (Counter({one["currency"]: _paid(one)}) for one, _ in payments.values()), Counter()
+            ),
+            guests=len(payments),
         )
     return result
 
@@ -226,8 +251,40 @@ def _bills(
     return bills
 
 
+def _paid(payment: dict[str, Any]) -> int:
+    return int(payment["captured"] - payment["refunded"])
+
+
+def _payment_of(api: Api, session: str) -> tuple[dict[str, Any], str | None] | None:
+    """What a guest paid for it, if one did, and what is wrong with that."""
+    payment = api.payment(session)
+    if payment is None:
+        return None
+    costs = api.costs(session)
+    total = costs["results"][0]["total"] if costs else 0
+    for _ in range(30):
+        if not (problem := compare_payment(total, payment)):
+            return payment, None
+        # Something may still be on its way back to the guest.
+        time.sleep(1)
+        payment = api.payment(session) or payment
+    return payment, problem
+
+
+def compare_payment(total: int, payment: dict[str, Any]) -> str | None:
+    owed = min(total, payment["reserved"])
+    if owed < LEAST:
+        owed = 0
+    if _paid(payment) == owed:
+        return None
+    return f"a guest has paid {_paid(payment)} cents, but the session costs {owed}"
+
+
 def compare(
-    mine: list[Session], known: list[tuple[dict[str, Any], list[dict[str, Any]]]], is_16: bool
+    mine: list[Session],
+    known: list[tuple[dict[str, Any], list[dict[str, Any]]]],
+    is_16: bool,
+    paid: Collection[str] = (),
 ) -> list[str]:
     """Both in the order they began."""
     if len(mine) != len(known):
@@ -237,7 +294,8 @@ def compare(
         first, last = session.readings[0], session.readings[-1]
         expected: dict[str, Any] = {
             "evse": session.point.evse,
-            "card": session.card,
+            # The number that a guest's session has is good only once, so nobody needs to see it.
+            "card": None if theirs["id"] in paid else session.card,
             "started_at": first.at,
             "ended_at": last.at,
             "stop_reason": session.stop_reason,
