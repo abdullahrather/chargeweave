@@ -9,6 +9,7 @@ import contextlib
 import json
 import logging
 from collections.abc import Callable, Coroutine
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -22,14 +23,19 @@ from sqlalchemy import func, select
 
 from chargeweave.database import Sessions
 from chargeweave.models import Organisation, Partner
-from chargeweave.roaming.handshake import VERSION, Credentials, NoCommonVersion, Roaming
+from chargeweave.roaming.handshake import Credentials, NoCommonVersion, Roaming
 from chargeweave.roaming.outside import PartnerError
+from chargeweave.roaming.versions import VERSIONS, spoken, understood
 from chargeweave.security import hash_token
 from chargeweave.tenancy import enter, record
 
 log = logging.getLogger(__name__)
 
 MOST_BYTES = 1_000_000
+
+PREFIX = "/ocpi"
+# Of OCPI, in which the request is that we are answering.
+version_now: ContextVar[str] = ContextVar("version_now", default=VERSIONS[-1])
 
 
 class OcpiError(Exception):
@@ -53,7 +59,7 @@ def answer(
     now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     body = {"status_code": code, "timestamp": now}
     if data is not None:
-        body["data"] = data
+        body["data"] = spoken(version_now.get(), data)
     if message:
         body["status_message"] = message
     return JSONResponse(body, status, headers)
@@ -77,19 +83,24 @@ class Route(APIRoute):
         handle = super().get_route_handler()
 
         async def careful(request: Request) -> Response:
+            asked = request.url.path.removeprefix(f"{PREFIX}/").partition("/")[0]
+            if asked in VERSIONS:
+                version_now.set(asked)
             try:
                 answered = await handle(request)
             except OcpiError as error:
                 answered = answer(status=error.status, code=error.code, message=error.message)
-            for name, asked in ECHOED.items():
-                if asked in request.headers:
-                    answered.headers[name] = request.headers[asked]
+            for name, theirs in ECHOED.items():
+                if theirs in request.headers:
+                    answered.headers[name] = request.headers[theirs]
             return answered
 
         return careful
 
 
-router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+# The same in each version, except for this one address.
+start = APIRouter(route_class=Route, include_in_schema=False)
+router = APIRouter(route_class=Route, include_in_schema=False)
 
 
 @dataclass(frozen=True)
@@ -130,16 +141,19 @@ async def who(request: Request) -> Asking:
     raise UNKNOWN
 
 
-@router.get("/versions")
+@start.get("/versions")
 async def versions(request: Request) -> Response:
     asking = await who(request)
-    return answer([{"version": VERSION, "url": f"{asking.roaming.url}/{VERSION}"}])
+    return answer(
+        [{"version": version, "url": f"{asking.roaming.url}/{version}"} for version in VERSIONS]
+    )
 
 
-@router.get(f"/{VERSION}")
+@router.get("")
 async def details(request: Request) -> Response:
     asking = await who(request)
-    url = f"{asking.roaming.url}/{VERSION}"
+    version = version_now.get()
+    url = f"{asking.roaming.url}/{version}"
     # Which role has no meaning for the credentials, but the field has to be there.
     endpoints = [
         {"identifier": module, "role": role, "url": f"{url}/{module}"}
@@ -159,10 +173,10 @@ async def details(request: Request) -> Response:
         {"identifier": module, "role": "RECEIVER", "url": f"{url}/yours/{module}"}
         for module in ("locations", "tariffs", "sessions", "cdrs")
     ]
-    return answer({"version": VERSION, "endpoints": endpoints})
+    return answer({"version": version, "endpoints": endpoints})
 
 
-@router.get(f"/{VERSION}/credentials")
+@router.get("/credentials")
 async def get_credentials(request: Request) -> Response:
     asking = await who(request)
     sessions: Sessions = request.app.state.sessions
@@ -181,12 +195,12 @@ def _shown(request: Request) -> str:
         return shown
 
 
-@router.post(f"/{VERSION}/credentials")
+@router.post("/credentials")
 async def register(request: Request) -> Response:
     return await _introduce(request, ("invited",))
 
 
-@router.put(f"/{VERSION}/credentials")
+@router.put("/credentials")
 async def update_credentials(request: Request) -> Response:
     return await _introduce(request, ("connected",))
 
@@ -198,7 +212,7 @@ async def _introduce(request: Request, states: tuple[str, ...]) -> Response:
     theirs = check(Credentials, await read_json(request))
     try:
         ours = await asking.roaming.introduced(
-            asking.organisation_id, asking.partner_id, asking.token_hash, theirs
+            asking.organisation_id, asking.partner_id, asking.token_hash, theirs, version_now.get()
         )
     except NoCommonVersion as error:
         raise OcpiError(200, 3002, str(error)) from error
@@ -215,7 +229,7 @@ async def _introduce(request: Request, states: tuple[str, ...]) -> Response:
     return answer(ours)
 
 
-@router.delete(f"/{VERSION}/credentials")
+@router.delete("/credentials")
 async def unregister(request: Request) -> Response:
     asking = await who(request)
     if asking.state != "connected":
@@ -239,9 +253,10 @@ async def read_json(request: Request, *, optional: bool = False) -> Any:
     if optional and not content:
         return None
     try:
-        return json.loads(content)
+        said = json.loads(content)
     except ValueError as error:
         raise OcpiError(400, 2000, "No JSON.") from error
+    return understood(version_now.get(), said)
 
 
 def check[T: BaseModel](kind: type[T], data: Any) -> T:

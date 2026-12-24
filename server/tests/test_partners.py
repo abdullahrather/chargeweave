@@ -64,7 +64,7 @@ def join(one: Network, two: Network) -> Any:
 
 def test_two_networks_become_partners(one: Network, two: Network, owner: Engine) -> None:
     joined = join(one, two)
-    assert (joined["state"], joined["version"]) == ("connected", "2.2.1")
+    assert (joined["state"], joined["version"]) == ("connected", "2.3.0")
     assert {(r["role"], r["country_code"], r["party_id"], r["name"]) for r in joined["roles"]} == {
         ("CPO", "DE", "ONE", "ONE"),
         ("EMSP", "DE", "ONE", "ONE"),

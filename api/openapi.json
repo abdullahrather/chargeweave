@@ -15529,7 +15529,7 @@
           "Roaming"
         ],
         "summary": "Take up the invitation of a roaming partner (owners)",
-        "description": "Registers with the partner's server at once. 409 `partner_unreachable` if that can't be reached or refuses, and `no_common_version` if it doesn't speak OCPI 2.2.1.",
+        "description": "Registers with the partner's server at once. 409 `partner_unreachable` if that can't be reached or refuses, and `no_common_version` if it speaks neither OCPI 2.3.0 nor 2.2.1.",
         "operationId": "joinPartner",
         "security": [
           {
@@ -21687,7 +21687,14 @@
             "$ref": "#/components/schemas/PriceKind"
           },
           "net": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Net",
             "description": "For a kWh or an hour, or once."
           },
@@ -21701,7 +21708,7 @@
               }
             ],
             "title": "Gross",
-            "description": "None if the partner doesn't say the tax."
+            "description": "One of them is none if the tax isn't known."
           },
           "limits": {
             "anyOf": [
@@ -26836,6 +26843,7 @@
           "period",
           "power",
           "reservation",
+          "tax",
           "time_zone",
           "which_prices"
         ]

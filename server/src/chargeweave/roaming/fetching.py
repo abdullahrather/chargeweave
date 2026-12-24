@@ -149,13 +149,12 @@ class Reader:
     ) -> bool:
         """Whether all of them could be used."""
         base = endpoint_of(partner, name, "SENDER") or ""
-        their_token = self._roaming.open(partner.their_token or b"")
         asked = {"date_from": moment(since.astimezone(UTC))} if since else {}
         offset, before, all_read = 0, None, True
         while offset < MOST:
             query = urlencode({**asked, "offset": offset, "limit": module.page})
             url = f"{base}{'&' if '?' in base else '?'}{query}"
-            page = await self._roaming.ask("GET", url, their_token, None)
+            page = await self._roaming.tell(partner, "GET", url)
             if not isinstance(page, list):
                 raise PartnerError(f"its {name} aren't a list")
             if not page:

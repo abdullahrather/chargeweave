@@ -19,7 +19,15 @@ from chargeweave.problems import not_found, problems
 from chargeweave.roaming.handshake import Country, Party
 from chargeweave.roaming.reckoning import Why
 from chargeweave.roaming.shown import PLUGS
-from chargeweave.roaming.theirs import Connector, Id, Location, Restrictions, Session, Tariff
+from chargeweave.roaming.theirs import (
+    Connector,
+    Id,
+    Location,
+    PriceComponent,
+    Restrictions,
+    Session,
+    Tariff,
+)
 from chargeweave.tenancy import InOrganisation
 
 router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Roaming"])
@@ -88,8 +96,8 @@ class PartnerPoint(BaseModel):
 
 class PartnerPrice(BaseModel):
     kind: PriceKind
-    net: Decimal = Field(description="For a kWh or an hour, or once.")
-    gross: Decimal | None = Field(description="None if the partner doesn't say the tax.")
+    net: Decimal | None = Field(description="For a kWh or an hour, or once.")
+    gross: Decimal | None = Field(description="One of them is none if the tax isn't known.")
     limits: Restrictions | None = Field(description="When it counts. The first that fits does.")
 
 
@@ -321,8 +329,7 @@ def _tariff(tariff: Tariff) -> dict[str, Any]:
         "prices": [
             {
                 "kind": KINDS[price.type],
-                "net": price.price,
-                "gross": None if price.vat is None else price.price * (1 + price.vat / 100),
+                **_amounts(price, with_tax=tariff.tax_unknown),
                 "limits": element.restrictions,
             }
             for element in tariff.elements
@@ -330,6 +337,15 @@ def _tariff(tariff: Tariff) -> dict[str, Any]:
         ],
         "least_net": tariff.min_price and tariff.min_price.excl_vat,
         "most_net": tariff.max_price and tariff.max_price.excl_vat,
+    }
+
+
+def _amounts(price: PriceComponent, *, with_tax: bool) -> dict[str, Decimal | None]:
+    if with_tax:
+        return {"net": None, "gross": price.price}
+    return {
+        "net": price.price,
+        "gross": None if price.vat is None else price.price * (1 + price.vat / 100),
     }
 
 

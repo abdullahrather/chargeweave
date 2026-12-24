@@ -14,14 +14,13 @@ from chargeweave.database import Sessions
 from chargeweave.models import Card, Organisation, RoamingObject
 from chargeweave.models import Partner as PartnerRow
 from chargeweave.roaming import shown
-from chargeweave.roaming.handshake import VERSION
 from chargeweave.roaming.ocpi import Route, answer, check, read_json
 from chargeweave.roaming.pull import Partner, answer_page, find, page_of, shown_to
 from chargeweave.roaming.shared import IS_VALID, card_of
 from chargeweave.roaming.tokens import UNKNOWN_TOKEN
 from chargeweave.tenancy import enter
 
-router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+router = APIRouter(route_class=Route, include_in_schema=False)
 
 
 class LocationReferences(BaseModel):
@@ -29,7 +28,7 @@ class LocationReferences(BaseModel):
     evse_uids: list[Annotated[str, StringConstraints(max_length=36)]] = []
 
 
-@router.get(f"/{VERSION}/tokens")
+@router.get("/tokens")
 async def list_cards(request: Request, asking: Partner) -> Response:
     page = page_of(request)
     async with shown_to(request, asking) as (db, ours):
@@ -43,7 +42,7 @@ async def list_cards(request: Request, asking: Partner) -> Response:
 
 
 # A number may have a slash in it.
-@router.post(f"/{VERSION}/tokens/{{uid:path}}/authorize")
+@router.post("/tokens/{uid:path}/authorize")
 async def may_charge(request: Request, asking: Partner, uid: str) -> Response:
     asked = await _where(request)
     if request.query_params.get("type", "RFID").upper() != "RFID":

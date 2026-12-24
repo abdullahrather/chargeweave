@@ -14,14 +14,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import Sessions
 from chargeweave.models import PartnerObject
-from chargeweave.roaming.handshake import VERSION
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, check, read_json
 from chargeweave.roaming.pull import Partner as Connected
 from chargeweave.roaming.theirs import Connector, Evse, Location, Owned, Session, Tariff
 from chargeweave.roaming.tokens import parties_of
 from chargeweave.tenancy import enter
 
-router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+router = APIRouter(route_class=Route, include_in_schema=False)
 
 UNKNOWN_PLACE = OcpiError(404, 2003, "There is no such location.")
 OTHER_ADDRESS = OcpiError(200, 2001, "The address is of something else.")
@@ -61,9 +60,9 @@ def _address(request: Request) -> Address:
 
 At = Annotated[Address, Depends(_address)]
 
-PLACE = f"/{VERSION}/yours/locations/{{country}}/{{party}}/{{id}}"
-TARIFF = f"/{VERSION}/yours/tariffs/{{country}}/{{party}}/{{id}}"
-SESSION = f"/{VERSION}/yours/sessions/{{country}}/{{party}}/{{id}}"
+PLACE = "/yours/locations/{country}/{party}/{id}"
+TARIFF = "/yours/tariffs/{country}/{party}/{id}"
+SESSION = "/yours/sessions/{country}/{party}/{id}"
 
 KINDS: dict[type[Owned], str] = {Location: "location", Session: "session", Tariff: "tariff"}
 UNKNOWN_SESSION = OcpiError(404, 2003, "There is no such session.")

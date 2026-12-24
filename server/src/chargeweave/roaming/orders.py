@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave.database import Sessions
 from chargeweave.models import Card, Organisation, Partner, PartnerObject, PartnerOrder
 from chargeweave.problems import Problem, not_found, problems
-from chargeweave.roaming.handshake import VERSION, Country, Party, endpoint_of, route
+from chargeweave.roaming.handshake import Country, Party, endpoint_of, route
 from chargeweave.roaming.ocpi import OcpiError, Route, answer, check, read_json
 from chargeweave.roaming.outside import PATIENCE, PartnerError, Refused
 from chargeweave.roaming.own_cards import token_of
@@ -76,7 +76,7 @@ class PartnerCommandOut(BaseModel):
 
 
 router = APIRouter(prefix="/organisations/{organisation_id}/partner-commands", tags=["Roaming"])
-for_partners = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+for_partners = APIRouter(route_class=Route, include_in_schema=False)
 
 
 @router.post(
@@ -121,13 +121,13 @@ async def command_partner(
                 answer_by=datetime.now(UTC) + timedelta(seconds=PATIENCE + 5),
             )
         )
-    said["response_url"] = f"{roaming.url}/{VERSION}/yours/commands/{order_id}"
+    said["response_url"] = f"{roaming.url}/{partner.version}/yours/commands/{order_id}"
     try:
         first = FirstAnswer.model_validate(
-            await roaming.ask(
+            await roaming.tell(
+                partner,
                 "POST",
                 f"{url.rstrip('/')}/{name}",
-                roaming.open(partner.their_token),
                 said,
                 route(organisation, body.country_code, body.party_id),
             )
@@ -217,7 +217,7 @@ async def get_partner_command(tenant: InOrganisation, order_id: UUID) -> Partner
         return _out(order)
 
 
-@for_partners.post(f"/{VERSION}/yours/commands/{{order}}")
+@for_partners.post("/yours/commands/{order}")
 async def take_answer(request: Request, asking: Connected, order: str) -> Response:
     """What the partner's station said."""
     said = check(SecondAnswer, await read_json(request))

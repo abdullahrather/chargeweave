@@ -35,7 +35,7 @@ from chargeweave.models import (
     Station,
     StationCommand,
 )
-from chargeweave.roaming.handshake import VERSION, Roaming, Url, route
+from chargeweave.roaming.handshake import Roaming, Url, route
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, check, read_json
 from chargeweave.roaming.outside import PartnerError
 from chargeweave.roaming.places import find_evse, place_of
@@ -92,10 +92,10 @@ class No(Exception):
         self.result = result
 
 
-router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+router = APIRouter(route_class=Route, include_in_schema=False)
 
 
-@router.post(f"/{VERSION}/commands/{{command}}")
+@router.post("/commands/{command}")
 async def take_command(request: Request, asking: Connected, command: str) -> Response:
     work = {
         "START_SESSION": _start,
@@ -300,10 +300,10 @@ class Answerer:
         failed = False
         if partner.their_token:  # else it is no partner any more
             try:
-                await self._roaming.ask(
+                await self._roaming.tell(
+                    partner,
                     "POST",
                     asked.response_url,
-                    self._roaming.open(partner.their_token),
                     {"result": result},
                     route(organisation, asked.country_code, asked.party_id),
                 )

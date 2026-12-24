@@ -1980,7 +1980,8 @@ class PartnerToken(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "type IN ('AD_HOC_USER', 'APP_USER', 'OTHER', 'RFID')", name="partner_tokens_type_check"
+            "type IN ('AD_HOC_USER', 'APP_USER', 'EMAID', 'OTHER', 'RFID')",
+            name="partner_tokens_type_check",
         ),
         CheckConstraint(
             "whitelist IN ('ALWAYS', 'ALLOWED', 'ALLOWED_OFFLINE', 'NEVER')",
