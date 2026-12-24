@@ -106,3 +106,13 @@ test('a copy from before there were parts can still be opened', async () => {
   expect(await screen.findByText('Cable is torn')).toBeOnTheScreen();
   expect(screen.queryByText('Spare parts')).not.toBeOnTheScreen();
 });
+
+test('is up to date although the parts couldn’t be asked for', async () => {
+  await signedIn();
+  withParts();
+  server.answers['/organisations/o1/part-places'] = 'no connection';
+  await open();
+  await act(async () => sync());
+  expect(server.asked.some(({ url }) => url.pathname.endsWith('/part-places'))).toBe(true);
+  expect(await screen.findByText(/^Up to date/)).toBeOnTheScreen();
+});
