@@ -141,14 +141,19 @@ def file_name(invoice: Invoice) -> str:
 
 
 def draw(invoice: Invoice) -> bytes:
-    page = json.dumps(_words(invoice))
+    return draw_page(_words(invoice), invoice.issued_at)
+
+
+def draw_page(words: dict[str, Any], at: datetime) -> bytes:
+    """Of what the template needs, see _words."""
+    page = json.dumps(words)
     standards: list[Any] = ["a-2a", "ua-1"]
     try:
-        return _compile(page, standards, invoice.issued_at)
+        return _compile(page, standards, at)
     except typst.TypstError as error:
         # Names can have letters that the font doesn't, which these standards don't allow.
-        log.warning("invoice %s doesn't meet the PDF standards: %s", invoice.id, error.message)
-        return _compile(page, [], invoice.issued_at)
+        log.warning("a page doesn't meet the PDF standards: %s", error.message)
+        return _compile(page, [], at)
 
 
 def _compile(page: str, standards: list[Any], at: datetime) -> bytes:
@@ -169,21 +174,21 @@ def _words(invoice: Invoice) -> dict[str, Any]:
     sign = -1 if content.cancels else 1
 
     def money(hundredths: int) -> str:
-        return _money(lang, hundredths / 100, invoice.currency)
+        return write_money(lang, hundredths / 100, invoice.currency)
 
     rows = []
     for line in content.lines:
         quantity = price = ""
         if line.kind not in ("start", "not_charged"):
             energy = line.kind == "energy"
-            quantity = _number(lang, sign * (line.quantity or 0), 3 if energy else 2)
+            quantity = write_number(lang, sign * (line.quantity or 0), 3 if energy else 2)
             quantity += " kWh" if energy else " h"
-            price = _money(lang, line.price or 0, invoice.currency, most=4)
+            price = write_money(lang, line.price or 0, invoice.currency, most=4)
         rows.append([texts[line.kind], quantity, price, money(sign * line.amount)])
-    percent = _number(lang, content.tax_percent, 0, most=2)
+    percent = write_number(lang, content.tax_percent, 0, most=2)
     facts = [
         [texts["number"], invoice.number],
-        [texts["date"], _moment(lang, invoice.issued_at).split(",")[0]],
+        [texts["date"], write_moment(lang, invoice.issued_at).split(",")[0]],
         [
             texts["place"],
             "\n".join(
@@ -197,8 +202,8 @@ def _words(invoice: Invoice) -> dict[str, Any]:
                 )
             ),
         ],
-        [texts["from"], _moment(lang, content.started_at)],
-        [texts["until"], _moment(lang, content.ended_at)],
+        [texts["from"], write_moment(lang, content.started_at)],
+        [texts["until"], write_moment(lang, content.ended_at)],
     ]
     return {
         "lang": lang,
@@ -220,7 +225,7 @@ def _words(invoice: Invoice) -> dict[str, Any]:
     }
 
 
-def _number(lang: str, value: float, decimals: int, *, most: int | None = None) -> str:
+def write_number(lang: str, value: float, decimals: int, *, most: int | None = None) -> str:
     """With `most`, up to so many decimals if they aren't zero."""
     whole, _, rest = f"{value:,.{most or decimals}f}".partition(".")
     rest = rest[:decimals] + rest[decimals:].rstrip("0")
@@ -229,18 +234,18 @@ def _number(lang: str, value: float, decimals: int, *, most: int | None = None) 
     return whole + ("." + rest if rest else "")
 
 
-def _money(lang: str, value: float, currency: str, *, most: int = 2) -> str:
+def write_money(lang: str, value: float, currency: str, *, most: int = 2) -> str:
     symbol = "€" if currency == "EUR" else currency
     if lang == "de":
-        return f"{_number(lang, value, 2, most=most)}\u00a0{symbol}"
-    number = _number(lang, abs(value), 2, most=most)
+        return f"{write_number(lang, value, 2, most=most)}\u00a0{symbol}"
+    number = write_number(lang, abs(value), 2, most=most)
     return ("-" if value < 0 else "") + symbol + ("" if symbol == "€" else "\u00a0") + number
 
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
 
-def _moment(lang: str, at: datetime) -> str:
+def write_moment(lang: str, at: datetime) -> str:
     """By the clock at the site."""
     here = at.astimezone(MARKET)
     if lang == "de":

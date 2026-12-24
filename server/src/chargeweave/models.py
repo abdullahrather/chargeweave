@@ -765,11 +765,13 @@ class SessionCost(Base):
     tax: Mapped[int] = mapped_column(BigInteger)
     # As in price_lists.CostLine.
     lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    # What the session charged, also without a price for it.
+    kwh: Mapped[Decimal | None] = mapped_column(Numeric)
 
 
 class LedgerTransaction(Base):
     """A booking of what a session costs, or the opposite of one that turned out wrong. Or a
-    booking of money that was taken or given back.
+    booking of money that was taken or given back, or of what the owner of a site gets.
 
     It names the session and the places without pointing at them, because it stays when they are
     deleted. The database refuses changes, and bookings that don't add up to zero.
@@ -789,7 +791,21 @@ class LedgerTransaction(Base):
             unique=True,
             postgresql_where=text("takes_back IS NULL"),
         ),
-        CheckConstraint("num_nonnulls(cost_id, order_id) = 1", name="ledger_transactions_of_check"),
+        CheckConstraint(
+            "num_nonnulls(cost_id, order_id, statement_id) = 1",
+            name="ledger_transactions_of_check",
+        ),
+        CheckConstraint(
+            "statement_id IS NOT NULL OR num_nonnulls(session_id, station) = 2",
+            name="ledger_transactions_session_check",
+        ),
+        Index(
+            "ledger_transactions_statement_id_idx",
+            "organisation_id",
+            "statement_id",
+            unique=True,
+            postgresql_where=text("statement_id IS NOT NULL"),
+        ),
         Index(
             "ledger_transactions_order_id_idx",
             "organisation_id",
@@ -818,16 +834,19 @@ class LedgerTransaction(Base):
         ForeignKey("organisations.id", ondelete="CASCADE")
     )
     booked_at: Mapped[datetime] = mapped_column(server_default=func.now())
-    session_id: Mapped[UUID]
+    session_id: Mapped[UUID | None]
     cost_id: Mapped[UUID | None]
     # The payment order that moved money.
     order_id: Mapped[UUID | None]
-    # When the session began.
+    statement_id: Mapped[UUID | None]
+    # When the session began, or the month that is settled.
     charged_at: Mapped[datetime]
+    # What the session charged.
+    kwh: Mapped[Decimal | None] = mapped_column(Numeric)
     # As they were called then.
     site_id: Mapped[UUID]
     site: Mapped[str]
-    station: Mapped[str]
+    station: Mapped[str | None]
     currency: Mapped[str]
     takes_back: Mapped[UUID | None]
 
@@ -841,7 +860,7 @@ class LedgerEntry(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "account IN ('drivers', 'revenue', 'tax', 'provider', 'fees')",
+            "account IN ('drivers', 'revenue', 'tax', 'provider', 'fees', 'shares', 'owners')",
             name="ledger_entries_account_check",
         ),
         CheckConstraint("amount <> 0", name="ledger_entries_amount_check"),
@@ -857,6 +876,62 @@ class LedgerEntry(Base):
     account: Mapped[str] = mapped_column(primary_key=True)
     # In hundredths. Above zero is debit, below is credit.
     amount: Mapped[int] = mapped_column(BigInteger)
+
+
+class Agreement(Base):
+    """What the owner of a site gets of what it earns.
+
+    It names the site without pointing at it, because the last month of a site that was deleted
+    is still to be settled.
+    """
+
+    __tablename__ = "agreements"
+    __table_args__ = (
+        CheckConstraint("percent BETWEEN 0 AND 100", name="agreements_percent_check"),
+        CheckConstraint("per_kwh >= 0", name="agreements_per_kwh_check"),
+        CheckConstraint("percent > 0 OR per_kwh > 0", name="agreements_check"),
+        Index("agreements_organisation_id_idx", "organisation_id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    site_id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str]
+    address: Mapped[str]
+    # Of the revenue without the tax.
+    percent: Mapped[Decimal] = mapped_column(Numeric)
+    # In whole euros or whatever the prices are in.
+    per_kwh: Mapped[Decimal] = mapped_column(Numeric)
+    # The first one that isn't settled yet, such as 2027-01.
+    next_month: Mapped[str]
+
+
+class Statement(Base):
+    """What the owner of a site gets for a month. It is never changed."""
+
+    __tablename__ = "statements"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "site_id", "month", "currency"),
+        Index("statements_organisation_id_id_idx", "organisation_id", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    site_id: Mapped[UUID]
+    site: Mapped[str]
+    month: Mapped[str]
+    currency: Mapped[str]
+    sessions: Mapped[int]
+    kwh: Mapped[Decimal] = mapped_column(Numeric)
+    # In hundredths, without the tax. Below zero if more was taken back than earned.
+    revenue: Mapped[int] = mapped_column(BigInteger)
+    amount: Mapped[int] = mapped_column(BigInteger)
+    # As in settlements.Content.
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
 
 
 class Payment(Base):

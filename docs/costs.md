@@ -73,6 +73,24 @@ As soon as the money is taken, there is an invoice over exactly that amount. The
 - The email address is used for that one email and not stored.
 - The files meet PDF/A-2a, made for keeping, and PDF/UA-1, for screen readers. If a name has letters that the font doesn't have, the file is made without these standards.
 
+## Shares of site owners
+
+Stations often stand on someone else's ground, such as the car park of a hotel. For each site an owner of the organisation can enter what that someone gets: a part of the revenue without tax, an amount for each kWh, or both. The page of the site shows how much it is so far this month.
+
+- About an hour after a month is over, the server writes the statement and books what is owed: `shares` against `owners`.
+- A month is what was booked in it. Bookings never move to another month, so whatever a station reports late is in the next statement, and that one can be below zero.
+- What is agreed when the month ends counts for all of it.
+- A statement is never changed. It keeps names, addresses and shares as they were, and can be downloaded as a PDF.
+- If the server was off when a month ended, the statement is written when it is back.
+
+| Account | Session: 5.35 € for 10 kWh | Month: 40 % and 0.02 € for a kWh |
+|---|---|---|
+| `drivers` | +5.35 € | |
+| `revenue` | −4.50 € | |
+| `tax` | −0.85 € | |
+| `shares` | | +2.00 € |
+| `owners` | | −2.00 € |
+
 ## Is it right?
 
 The [simulator](../simulator/README.md) works out a bill of its own for every session, from what its meters really counted and with code of its own. Then it compares every line with the server's, and the total with the ledger.
@@ -88,3 +106,6 @@ For these runs the price lists were dated back in the database, so that cars tha
 - A price list has one currency. Invoices are PDF files without the data of an e-invoice (ZUGFeRD or XRechnung). In Germany, invoices up to 250 € don't need that.
 - Payments have been tried with the stand-in only, not with Stripe itself.
 - A refund that Stripe accepts and that fails later on is not noticed yet.
+- Sessions that cost nothing aren't booked, so they aren't in a statement, not even their kilowatt-hours.
+- The shares are worked out before the fees of the payment provider.
+- Money for the owners of sites is transferred outside of Chargeweave, and it isn't recorded that this was done.

@@ -7511,6 +7511,461 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/agreement": {
+      "get": {
+        "tags": [
+          "Settlements"
+        ],
+        "summary": "What the owner of a site gets, and how much that is so far this month",
+        "description": "Null if nothing is agreed.",
+        "operationId": "getAgreement",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AgreementOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Getagreement"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settlements"
+        ],
+        "summary": "Say what the owner of a site gets (owners)",
+        "description": "It counts from the month on that isn't settled yet, for all of that month.",
+        "operationId": "setAgreement",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Settlements"
+        ],
+        "summary": "The owner of a site gets nothing any more (owners)",
+        "description": "Months that aren't settled yet are not settled any more.",
+        "operationId": "deleteAgreement",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/statements": {
+      "get": {
+        "tags": [
+          "Settlements"
+        ],
+        "summary": "What owners of sites got, newest first",
+        "operationId": "listStatements",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last one of the page before, for the next one.",
+              "title": "Before"
+            },
+            "description": "The last one of the page before, for the next one."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StatementOut"
+                  },
+                  "title": "Response Liststatements"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/statements/{statement_id}": {
+      "get": {
+        "tags": [
+          "Settlements"
+        ],
+        "summary": "A statement as a PDF file",
+        "operationId": "getStatement",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "statement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Statement Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "en",
+                "de"
+              ],
+              "type": "string",
+              "default": "en",
+              "title": "Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/guests/points/{code}/{evse}": {
       "get": {
         "tags": [
@@ -9835,7 +10290,9 @@
           "revenue",
           "tax",
           "provider",
-          "fees"
+          "fees",
+          "shares",
+          "owners"
         ]
       },
       "Action": {
@@ -9859,6 +10316,8 @@
           "guests.allowed",
           "guests.refused",
           "invoices.changed",
+          "agreement.changed",
+          "agreement.removed",
           "station.created",
           "station.renamed",
           "station.password_replaced",
@@ -9898,6 +10357,98 @@
           "unknown_cards.refused",
           "alarms.changed"
         ]
+      },
+      "AgreementIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "description": "Who the owner of the site is."
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x09\\x0b-\\x1f\\x7f]*$",
+            "title": "Address"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Percent",
+            "description": "Of the revenue without the tax."
+          },
+          "per_kwh": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Per Kwh",
+            "description": "For each kWh, in whole euros or whatever the prices are in."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "percent",
+          "per_kwh"
+        ],
+        "title": "AgreementIn"
+      },
+      "AgreementOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "percent": {
+            "type": "number",
+            "title": "Percent"
+          },
+          "per_kwh": {
+            "type": "number",
+            "title": "Per Kwh"
+          },
+          "so_far": {
+            "items": {
+              "$ref": "#/components/schemas/Share"
+            },
+            "type": "array",
+            "title": "So Far",
+            "description": "This month, one for each currency."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "percent",
+          "per_kwh",
+          "so_far"
+        ],
+        "title": "AgreementOut"
       },
       "AlarmCount": {
         "properties": {
@@ -10331,7 +10882,7 @@
           },
           "account": {
             "$ref": "#/components/schemas/Account",
-            "description": "`drivers`: what they still owe. `provider`: what lies with Stripe."
+            "description": "`drivers`: what they still owe. `provider`: what lies with Stripe. `owners`: what is owed to the owners of sites."
           },
           "amount": {
             "type": "integer",
@@ -12111,7 +12662,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/chargeweave__ledger__Kind",
-            "description": "What a session costs, or money that was paid or given back."
+            "description": "What a session costs, money that was paid or given back, or what the owner of a site gets for a month."
           },
           "booked_at": {
             "type": "string",
@@ -12122,7 +12673,7 @@
             "type": "string",
             "format": "date-time",
             "title": "Charged At",
-            "description": "When the session began."
+            "description": "When the session began, or the month that was settled."
           },
           "session_id": {
             "anyOf": [
@@ -12135,7 +12686,7 @@
               }
             ],
             "title": "Session Id",
-            "description": "Null if the session was deleted."
+            "description": "Null for settlements, and if the session was deleted."
           },
           "site": {
             "type": "string",
@@ -12143,8 +12694,16 @@
             "description": "As it was called then, like the station."
           },
           "station": {
-            "type": "string",
-            "title": "Station"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station",
+            "description": "Null for settlements."
           },
           "currency": {
             "$ref": "#/components/schemas/Currency"
@@ -12157,7 +12716,7 @@
           "revenue": {
             "type": "integer",
             "title": "Revenue",
-            "description": "What of that is left without the tax. 0 for payments."
+            "description": "What of that is left without the tax. Only for sessions."
           },
           "tax": {
             "type": "integer",
@@ -12167,6 +12726,11 @@
             "type": "integer",
             "title": "Fee",
             "description": "What the payment provider kept of what was paid."
+          },
+          "share": {
+            "type": "integer",
+            "title": "Share",
+            "description": "What the owner of the site gets."
           },
           "takes_back": {
             "anyOf": [
@@ -12201,6 +12765,7 @@
           "revenue",
           "tax",
           "fee",
+          "share",
           "takes_back",
           "taken_back"
         ],
@@ -14046,6 +14611,47 @@
         ],
         "title": "SetAvailability"
       },
+      "Share": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "Such as 2027-01, by the clock in Germany."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Those booked in that month, less those taken back."
+          },
+          "kwh": {
+            "type": "number",
+            "title": "Kwh"
+          },
+          "revenue": {
+            "type": "integer",
+            "title": "Revenue",
+            "description": "In hundredths, without the tax."
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "currency",
+          "sessions",
+          "kwh",
+          "revenue",
+          "amount"
+        ],
+        "title": "Share",
+        "description": "What the owner gets for a month."
+      },
       "SignIn": {
         "properties": {
           "email": {
@@ -14398,6 +15004,69 @@
           "evse"
         ],
         "title": "StartCharging"
+      },
+      "StatementOut": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "Such as 2027-01, by the clock in Germany."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Those booked in that month, less those taken back."
+          },
+          "kwh": {
+            "type": "number",
+            "title": "Kwh"
+          },
+          "revenue": {
+            "type": "integer",
+            "title": "Revenue",
+            "description": "In hundredths, without the tax."
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site",
+            "description": "As it was called then."
+          },
+          "owner": {
+            "type": "string",
+            "title": "Owner"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "currency",
+          "sessions",
+          "kwh",
+          "revenue",
+          "amount",
+          "id",
+          "created_at",
+          "site",
+          "owner"
+        ],
+        "title": "StatementOut"
       },
       "StationIn": {
         "properties": {
@@ -15465,7 +16134,8 @@
         "enum": [
           "session",
           "payment",
-          "refund"
+          "refund",
+          "settlement"
         ]
       },
       "chargeweave__power__State": {

@@ -44,6 +44,16 @@ export function euros(lang: Locale, value: number): string {
   return new Intl.NumberFormat(tags[lang], { style: "currency", currency: "EUR" }).format(value);
 }
 
+/** Such as "January 2027", from "2027-01". */
+export function monthName(lang: Locale, month: string): string {
+  return new Intl.DateTimeFormat(tags[lang], { month: "long", year: "numeric", timeZone: "UTC" }).format(Date.parse(`${month}-01`));
+}
+
+/** The month of a moment, by the clock in Germany. */
+export function monthOf(lang: Locale, at: string): string {
+  return new Intl.DateTimeFormat(tags[lang], { month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(new Date(at));
+}
+
 /** An amount in hundredths of its currency. */
 export function money(lang: Locale, hundredths: number, currency: string): string {
   return new Intl.NumberFormat(tags[lang], { style: "currency", currency }).format(hundredths / 100);
