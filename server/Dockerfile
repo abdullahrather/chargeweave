@@ -7,7 +7,7 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.14-slim-trixie
-RUN useradd --system --no-create-home chargeweave
+RUN useradd --system --no-create-home chargeweave && install -d -o chargeweave /data
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1
 USER chargeweave

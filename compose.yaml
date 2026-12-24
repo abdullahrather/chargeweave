@@ -95,5 +95,18 @@ services:
     ports:
       - '127.0.0.1:8027:8025'
 
+  # Stands in for Stripe, so that paying can be tried without an account. No money moves.
+  pretend-stripe:
+    image: chargeweave-server
+    build: server
+    command: uvicorn --factory chargeweave.pretend_stripe:create_app --host 0.0.0.0 --port 8402
+    environment:
+      PRETEND_STRIPE_FILE: /data/pretend-stripe.sqlite
+    volumes:
+      - pretend-stripe:/data
+    ports:
+      - '127.0.0.1:8402:8402'
+
 volumes:
   postgres:
+  pretend-stripe:
