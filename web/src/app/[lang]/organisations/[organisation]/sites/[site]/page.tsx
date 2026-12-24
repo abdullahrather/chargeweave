@@ -7,6 +7,7 @@ import { getSite, listSites, mayOperate } from "@/lib/stations";
 import { localeOf } from "../../../../locale";
 import { money, quantity } from "@/lib/units";
 import { AgreementForm } from "../../../agreement-form";
+import { ShareSiteForm, UnshareSiteButton } from "../../../roaming-forms";
 import { DeleteSiteButton, SiteForm } from "../../../station-forms";
 import { GuestsForm } from "../../../stay-forms";
 import { Back } from "../../../station-parts";
@@ -38,6 +39,14 @@ export default async function SitePage({ params }: Props) {
           <p className="text-sm text-muted">{t.guests.settingsText}</p>
         </div>
         <GuestsForm t={t} lang={lang} organisation={id} site={site.id} reserve={site.guest_reserve} />
+      </section>
+      <section className="flex flex-col gap-4 border-t border-line pt-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold tracking-tight">{t.roaming.share}</h2>
+          <p className="text-sm text-muted">{t.roaming.shareText}</p>
+        </div>
+        <ShareSiteForm t={t} lang={lang} organisation={id} site={site} />
+        {site.roaming && <UnshareSiteButton t={t} lang={lang} organisation={id} site={site} />}
       </section>
       {owner && (
         <section className="flex flex-col gap-4 border-t border-line pt-6">

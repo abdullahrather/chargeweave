@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { api } from "./api/client";
+import { api, type Site } from "./api/client";
 import { localeOfForm, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
 import { send } from "./send";
@@ -53,4 +53,22 @@ export async function endPartner(_: FormState, form: FormData): Promise<FormStat
   if (refused) return refused;
   refresh();
   return { done: true };
+}
+
+/** Shows a site to partners, by the address they need, or stops that. */
+export async function shareSite(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const path = { organisation_id: text(form, "organisation"), site_id: text(form, "site") };
+  const values = { street: text(form, "street"), postal_code: text(form, "postal_code"), city: text(form, "city"), country: text(form, "country") };
+  // The API says no to any other country.
+  const address = form.has("stop") ? null : { ...values, country: values.country as NonNullable<Site["roaming"]>["country"] };
+  const { refused } = await send(
+    lang,
+    organisationPath(lang, path.organisation_id, `sites/${path.site_id}`),
+    (headers) => api.PUT("/organisations/{organisation_id}/sites/{site_id}/roaming", { headers, params: { path }, body: { address } }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
 }
