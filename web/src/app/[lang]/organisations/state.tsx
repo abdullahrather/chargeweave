@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Tone } from "@/lib/station-state";
 
-const dots: Record<Tone, string> = {
+export const dots: Record<Tone, string> = {
   free: "bg-success",
   active: "bg-primary",
   busy: "bg-link",

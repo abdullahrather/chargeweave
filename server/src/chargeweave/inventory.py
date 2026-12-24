@@ -8,7 +8,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query
 from psycopg.errors import ForeignKeyViolation
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -167,6 +167,36 @@ class Wiring(BaseModel):
     )
 
 
+# Squares of a site plan, in each direction.
+MOST_SQUARES = 40
+Square = Annotated[int, Field(ge=0, lt=MOST_SQUARES)]
+
+
+class Spot(BaseModel):
+    """A square on the plan of a site, counted from zero at the top left."""
+
+    column: Square
+    row: Square
+
+
+class Placed(Spot):
+    station_id: UUID
+
+
+class SitePlan(BaseModel):
+    stations: Annotated[list[Placed], Field(max_length=MOST_SQUARES**2)] = Field(
+        description="Those of the site that aren't here are on the plan no longer."
+    )
+
+    @field_validator("stations")
+    @classmethod
+    def _one_each(cls, stations: list[Placed]) -> list[Placed]:
+        squares = {(one.column, one.row) for one in stations}
+        if not len(squares) == len({one.station_id for one in stations}) == len(stations):
+            raise ValueError("one square for each station, and one station on each square")
+        return stations
+
+
 class StationOut(BaseModel):
     id: UUID
     site_id: UUID
@@ -186,6 +216,7 @@ class StationOut(BaseModel):
         " charge without a connection."
     )
     wiring: Wiring | None = Field(description="Null while it hangs on no circuit.")
+    spot: Spot | None = Field(description="Where it is on the plan of the site, if it is there.")
     connectors: list[ConnectorOut]
 
 
@@ -291,6 +322,40 @@ async def set_stay(tenant: InOrganisation, site_id: UUID, body: StayIn) -> SiteO
                 tenant.record(db, "stay.removed", name=site.name)
             await plan_soon(db, tenant.id, site_id)
         return _describe_site(site)
+
+
+@router.put(
+    "/sites/{site_id}/plan",
+    status_code=204,
+    operation_id="arrangeSite",
+    summary="Say where the stations are on the plan of the site (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def arrange_site(tenant: InOrganisation, site_id: UUID, body: SitePlan) -> None:
+    async with tenant.as_operator() as db:
+        # One plan at a time.
+        site = await find_site(db, tenant.id, site_id, lock=True)
+        here = (Station.organisation_id == tenant.id) & (Station.site_id == site_id)
+        stations = {
+            station.id: station for station in await db.scalars(select(Station).where(here))
+        }
+        if any(one.station_id not in stations for one in body.stations):
+            raise not_found()
+        before = {
+            (station.id, station.plan_column, station.plan_row)
+            for station in stations.values()
+            if station.plan_column is not None
+        }
+        if before == {(one.station_id, one.column, one.row) for one in body.stations}:
+            return
+        # First off the plan, because two may change places.
+        for station in stations.values():
+            station.plan_column = station.plan_row = None
+        await db.flush()
+        for one in body.stations:
+            station = stations[one.station_id]
+            station.plan_column, station.plan_row = one.column, one.row
+        tenant.record(db, "site.arranged", name=site.name)
 
 
 @router.put(
@@ -488,6 +553,9 @@ async def describe_stations(
                 }
                 if station.circuit_id
                 else None,
+                "spot": None
+                if station.plan_column is None
+                else {"column": station.plan_column, "row": station.plan_row},
                 "connectors": connectors[station.id],
             }
         )
@@ -510,10 +578,11 @@ def _new_password() -> tuple[str, bytes]:
     return password, hash_token(password)
 
 
-async def find_site(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> Site:
-    site = await db.scalar(
-        select(Site).where(Site.organisation_id == organisation_id, Site.id == site_id)
-    )
+async def find_site(
+    db: AsyncSession, organisation_id: UUID, site_id: UUID, *, lock: bool = False
+) -> Site:
+    query = select(Site).where(Site.organisation_id == organisation_id, Site.id == site_id)
+    site = await db.scalar(query.with_for_update() if lock else query)
     if site is None:
         raise not_found()
     return site

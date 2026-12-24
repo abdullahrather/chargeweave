@@ -601,6 +601,10 @@ def test_sessions_come_in_pages(setup: Setup) -> None:
     first = setup.api.call("GET", path, token=setup.token)[1]
     second = setup.api.call("GET", f"{path}&before={first[-1]['id']}", token=setup.token)[1]
     assert [s["started_at"][11:13] for s in first + second] == ["10", "09", "08"]
+    site = setup.station["site_id"]
+    assert setup.api.call("GET", f"{path}&site_id={site}", token=setup.token)[1] == first
+    other = setup.station["id"]
+    assert setup.api.call("GET", f"{path}&site_id={other}", token=setup.token)[1] == []
 
 
 def test_card_numbers_stay_out_of_the_log(setup: Setup, caplog: pytest.LogCaptureFixture) -> None:

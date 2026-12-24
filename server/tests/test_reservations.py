@@ -77,6 +77,8 @@ def test_a_charging_point_is_kept_until_it_is_cancelled(setup: Setup, version: s
             assert (one["card"], one["vehicle"], one["station"]) == ("Van 1", "Van 1", "One")
             assert datetime.fromisoformat(one["until"]) == UNTIL
             assert await kept(setup, f"?vehicle_id={van}") == [one]
+            assert await kept(setup, f"?site_id={setup.station['site_id']}") == [one]
+            assert await kept(setup, f"?site_id={van}") == []
             assert await kept(setup, f"?vehicle_id={given['id']}") == []
 
             status, cancelled = await call(setup, "POST", f"/reservations/{one['id']}/cancel")

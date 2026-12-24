@@ -1927,6 +1927,97 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/plan": {
+      "put": {
+        "tags": [
+          "Sites and stations"
+        ],
+        "summary": "Say where the stations are on the plan of the site (owners and operators)",
+        "operationId": "arrangeSite",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SitePlan"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/sites/{site_id}/tariff": {
       "put": {
         "tags": [
@@ -4963,7 +5054,7 @@
         "tags": [
           "Charging"
         ],
-        "summary": "Charging sessions, newest first, of all stations and vehicles or one",
+        "summary": "Charging sessions, newest first, of everything or one site, station or vehicle",
         "operationId": "listChargingSessions",
         "security": [
           {
@@ -5013,6 +5104,23 @@
                 }
               ],
               "title": "Vehicle Id"
+            }
+          },
+          {
+            "name": "site_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site Id"
             }
           },
           {
@@ -5911,6 +6019,25 @@
               "format": "uuid",
               "title": "Organisation Id"
             }
+          },
+          {
+            "name": "site_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those at this site.",
+              "title": "Site Id"
+            },
+            "description": "Only those at this site."
           },
           {
             "name": "station_id",
@@ -7341,6 +7468,7 @@
           "site.created",
           "site.changed",
           "site.deleted",
+          "site.arranged",
           "stay.changed",
           "stay.removed",
           "tariff.changed",
@@ -9297,6 +9425,17 @@
             ],
             "description": "Null while it hangs on no circuit."
           },
+          "spot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is on the plan of the site, if it is there."
+          },
           "connectors": {
             "items": {
               "$ref": "#/components/schemas/ConnectorOut"
@@ -9323,6 +9462,7 @@
           "error",
           "keeps_cards",
           "wiring",
+          "spot",
           "connectors"
         ],
         "title": "NewStation"
@@ -9438,6 +9578,34 @@
           "L2",
           "L3"
         ]
+      },
+      "Placed": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "exclusiveMaximum": 40.0,
+            "minimum": 0.0,
+            "title": "Column"
+          },
+          "row": {
+            "type": "integer",
+            "exclusiveMaximum": 40.0,
+            "minimum": 0.0,
+            "title": "Row"
+          },
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "row",
+          "station_id"
+        ],
+        "title": "Placed"
       },
       "PointPower": {
         "properties": {
@@ -10343,6 +10511,24 @@
         ],
         "title": "SiteOut"
       },
+      "SitePlan": {
+        "properties": {
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/Placed"
+            },
+            "type": "array",
+            "maxItems": 1600,
+            "title": "Stations",
+            "description": "Those of the site that aren't here are on the plan no longer."
+          }
+        },
+        "type": "object",
+        "required": [
+          "stations"
+        ],
+        "title": "SitePlan"
+      },
       "SitePower": {
         "properties": {
           "circuits": {
@@ -10436,6 +10622,29 @@
           "timetable",
           "site"
         ]
+      },
+      "Spot": {
+        "properties": {
+          "column": {
+            "type": "integer",
+            "exclusiveMaximum": 40.0,
+            "minimum": 0.0,
+            "title": "Column"
+          },
+          "row": {
+            "type": "integer",
+            "exclusiveMaximum": 40.0,
+            "minimum": 0.0,
+            "title": "Row"
+          }
+        },
+        "type": "object",
+        "required": [
+          "column",
+          "row"
+        ],
+        "title": "Spot",
+        "description": "A square on the plan of a site, counted from zero at the top left."
       },
       "StartCharging": {
         "properties": {
@@ -10628,6 +10837,17 @@
             ],
             "description": "Null while it hangs on no circuit."
           },
+          "spot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Spot"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is on the plan of the site, if it is there."
+          },
           "connectors": {
             "items": {
               "$ref": "#/components/schemas/ConnectorOut"
@@ -10653,6 +10873,7 @@
           "error",
           "keeps_cards",
           "wiring",
+          "spot",
           "connectors"
         ],
         "title": "StationOut"

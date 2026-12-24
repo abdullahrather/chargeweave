@@ -9,6 +9,7 @@ import { defaultLocale, hasLocale } from "@/i18n/locales";
 import { readPosition } from "./map";
 import { organisationPath } from "./organisations";
 import { send } from "./send";
+import type { Plan } from "./site-plan";
 
 export type AddedStation = { id: string; name: string; identity: string; password: string };
 export type StationForm = FormState & { added?: AddedStation };
@@ -51,6 +52,22 @@ export async function deleteSite(_: FormState, form: FormData): Promise<FormStat
   );
   if (refused) return refused;
   redirect(organisationPath(lang, id, "stations"));
+}
+
+/** Saves the plan of a site and goes back to it. Gives back what went wrong. */
+export async function arrangeSite(lang: string, id: string, site: string, plan: Plan): Promise<string | undefined> {
+  const locale = hasLocale(lang) ? lang : defaultLocale;
+  const page = organisationPath(locale, id, `sites/${encodeURIComponent(site)}/plan`);
+  const stations = Object.entries(plan).map(([station_id, spot]) => ({ station_id, ...spot }));
+  const { refused } = await send(locale, page, (headers) =>
+    api.PUT("/organisations/{organisation_id}/sites/{site_id}/plan", {
+      headers,
+      params: { path: { organisation_id: id, site_id: site } },
+      body: { stations },
+    }),
+  );
+  if (refused) return refused.error ?? getDictionary(locale).errors.generic;
+  redirect(page);
 }
 
 export async function addStation(_: StationForm, form: FormData): Promise<StationForm> {

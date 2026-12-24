@@ -406,7 +406,17 @@ class Station(Base):
             ["organisation_id", "site_id", "circuit_id"],
             ["circuits.organisation_id", "circuits.site_id", "circuits.id"],
         ),
+        CheckConstraint("(plan_column IS NULL) = (plan_row IS NULL)", name="stations_plan_check"),
         Index("stations_organisation_id_site_id_idx", "organisation_id", "site_id"),
+        Index(
+            "stations_plan_idx",
+            "organisation_id",
+            "site_id",
+            "plan_column",
+            "plan_row",
+            unique=True,
+            postgresql_where=text("plan_column IS NOT NULL"),
+        ),
         Index(
             "stations_circuit_id_idx",
             "organisation_id",
@@ -435,6 +445,9 @@ class Station(Base):
     circuit_id: Mapped[UUID | None]
     amps: Mapped[int | None]
     phases: Mapped[str | None]
+    # Its square on the plan of the site, counted from zero. Both or none.
+    plan_column: Mapped[int | None]
+    plan_row: Mapped[int | None]
     # The connection that speaks for the station now. Clearing it ends that connection.
     connection_id: Mapped[UUID | None]
     # The gateway that has it.
