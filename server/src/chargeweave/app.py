@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 from collections.abc import AsyncIterator
 
+from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -46,11 +47,13 @@ from chargeweave import (
     tickets,
     uptime,
     vehicles,
+    webhooks,
     what_if,
 )
 from chargeweave.background import Background, clean_up_hourly
 from chargeweave.config import Settings
 from chargeweave.database import connect
+from chargeweave.deliveries import Sender
 from chargeweave.mail import Mailer, SmtpMailer
 from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
@@ -91,6 +94,8 @@ def create_app(
         Phones.from_file(settings.firebase_credentials) if settings.firebase_credentials else None
     )
     roaming = make_roaming(settings, sessions, ask)
+    secrets_key = settings.secrets_key.get_secret_value()
+    vault = Fernet(secrets_key) if secrets_key else None
     watch = alarms.Watch(sessions, mailer, str(settings.web_url))
 
     @contextlib.asynccontextmanager
@@ -113,6 +118,8 @@ def create_app(
             if stripe:
                 working.append(asyncio.create_task(cashier.Cashier(sessions, stripe, phones).run()))
                 working.append(asyncio.create_task(reconciliation.Reader(sessions, stripe).run()))
+            if vault:
+                working.append(asyncio.create_task(Sender(sessions, vault).run()))
             if roaming:
                 working.append(asyncio.create_task(pushing.Pusher(sessions, roaming).run()))
                 working.append(asyncio.create_task(fetching.Reader(sessions, roaming).run()))
@@ -139,6 +146,7 @@ def create_app(
     app.state.stripe = stripe
     app.state.phones = phones
     app.state.roaming = roaming
+    app.state.vault = vault
     app.state.web_url = str(settings.web_url)
     app.state.mailer = mailer
     app.state.stripe_webhook_secret = settings.stripe_webhook_secret.get_secret_value()
@@ -150,6 +158,7 @@ def create_app(
     app.include_router(organisations.router)
     app.include_router(roles.router)
     app.include_router(api_keys.router)
+    app.include_router(webhooks.router)
     app.include_router(inventory.router)
     app.include_router(circuits.router)
     app.include_router(batteries.router)

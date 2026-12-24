@@ -209,4 +209,4 @@ def test_a_lost_key_is_said_and_not_a_crash(
         token=Fernet(Fernet.generate_key()).encrypt(b"x"),
     )
     assert friend.told() == []
-    assert "ROAMING_KEY" in caplog.text
+    assert "SECRETS_KEY" in caplog.text

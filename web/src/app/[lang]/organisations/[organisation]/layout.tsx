@@ -53,7 +53,12 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
           { href: page("sites/new"), label: t.sites.add },
         ]),
     ...(may("members.manage") ? [{ href: page("members/roles"), label: t.ownRoles.title }] : []),
-    ...(may("integrations.manage") ? [{ href: page("settings/api-keys"), label: t.apiKeys.title }] : []),
+    ...(may("integrations.manage")
+      ? [
+          { href: page("settings/api-keys"), label: t.apiKeys.title },
+          { href: page("settings/webhooks"), label: t.webhooks.title },
+        ]
+      : []),
     ...(may("partners.manage") ? [{ href: page("settings/roaming"), label: t.roaming.title }] : []),
     { href: `/${lang}/organisations`, label: t.organisations.all },
   ];

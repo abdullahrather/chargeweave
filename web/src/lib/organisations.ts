@@ -2,7 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { Locale } from "@/i18n/locales";
-import { api, type Permission } from "./api/client";
+import { api, type Delivery, type Permission } from "./api/client";
 import { authorization, signInFirst } from "./session";
 
 // What the pages of an organisation read. Each call happens once per request, however many parts of
@@ -53,6 +53,19 @@ export const listRoles = cache(async (lang: Locale, id: string) => {
 export async function listApiKeys(lang: Locale, id: string) {
   const back = organisationPath(lang, id, "settings/api-keys");
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/api-keys", { headers: await authorization(lang, back), params: { path: { organisation_id: id } } }));
+}
+
+export async function listWebhooks(lang: Locale, id: string) {
+  const back = organisationPath(lang, id, "settings/webhooks");
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/webhooks", { headers: await authorization(lang, back), params: { path: { organisation_id: id } } }));
+}
+
+export const DELIVERY_PAGE = 50;
+
+export async function listDeliveries(lang: Locale, id: string, webhook: string, state?: Delivery["state"], before?: string) {
+  const back = organisationPath(lang, id, `settings/webhooks/${webhook}`);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, webhook_id: webhook }, query: { state, before } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/webhooks/{webhook_id}/deliveries", options));
 }
 
 export const listMembers = cache(async (lang: Locale, id: string) => {

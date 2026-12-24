@@ -24,3 +24,6 @@ export function initials(name: string): string {
   const letters = [words[0], words.length > 1 ? words[words.length - 1] : ""].map((word) => [...(word ?? "")][0] ?? "");
   return letters.join("").toLocaleUpperCase() || "?";
 }
+
+/** Around the state that a list can be narrowed down to. */
+export const chipClass = "block rounded-full hover:bg-hover [&:hover>span]:bg-hover aria-[current]:ring-2 aria-[current]:ring-link";

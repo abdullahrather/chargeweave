@@ -128,7 +128,7 @@ class Roaming:
         try:
             return self._secret.decrypt(sealed).decode()
         except InvalidToken as error:
-            raise PartnerError("ROAMING_KEY isn't the one it was saved with") from error
+            raise PartnerError("SECRETS_KEY isn't the one it was saved with") from error
 
     def credentials(self, organisation: Organisation, token: str) -> dict[str, Any]:
         """Who we are, and the token that the partner has to show us."""
@@ -275,6 +275,6 @@ class Roaming:
 
 def make_roaming(settings: Settings, sessions: Sessions, ask: Ask | None = None) -> Roaming | None:
     """Nothing without a key."""
-    key = settings.roaming_key.get_secret_value()
+    key = settings.secrets_key.get_secret_value()
     ask = ask or partners_over_http(private=settings.roaming_private_partners)
     return Roaming(sessions, settings.roaming_url, key, ask) if key else None

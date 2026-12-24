@@ -8,7 +8,7 @@ import { may, organisationPath } from "@/lib/organisations";
 import { Live } from "../../../../../live";
 import { LocalTime } from "../../../../../local-time";
 import { localeOf, queryValue } from "../../../../../locale";
-import { buttonClass, cardClass, linkClass } from "../../../../../styles";
+import { buttonClass, cardClass, chipClass, linkClass } from "../../../../../styles";
 import { StopBulkButton } from "../../../../bulk-forms";
 import { Back, State } from "../../../../station-parts";
 
@@ -30,7 +30,6 @@ export default async function BulkProgressPage({ params, searchParams }: Props) 
   const path = organisationPath(lang, id, `stations/bulk/${bulk.id}`);
   const some = { ...(status && { status: wanted }) };
   const more = new URLSearchParams({ ...some, after: stations.at(-1)?.station_id ?? "" });
-  const chipClass = "block rounded-full hover:bg-hover [&:hover>span]:bg-hover aria-[current]:ring-2 aria-[current]:ring-link";
   return (
     <div className="flex flex-col gap-6">
       <Live />

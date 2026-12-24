@@ -8,7 +8,7 @@ import { may, organisationPath } from "@/lib/organisations";
 import { Live } from "../../../../../live";
 import { LocalTime } from "../../../../../local-time";
 import { localeOf, queryValue } from "../../../../../locale";
-import { buttonClass, cardClass, linkClass } from "../../../../../styles";
+import { buttonClass, cardClass, chipClass, linkClass } from "../../../../../styles";
 import { ChangeFirmwareButton, StopFirmwareButton } from "../../../../firmware-forms";
 import { Back, Rows, State } from "../../../../station-parts";
 
@@ -34,7 +34,6 @@ export default async function FirmwareCampaignPage({ params, searchParams }: Pro
   const some = { ...(status && { status }) };
   const more = new URLSearchParams({ ...some, skip: String(skip + FIRMWARE_PAGE) });
   const buttons = { t, lang, organisation: id, campaign: campaign.id };
-  const chipClass = "block rounded-full hover:bg-hover [&:hover>span]:bg-hover aria-[current]:ring-2 aria-[current]:ring-link";
   const tryAgain = failed > 0 && <ChangeFirmwareButton {...buttons} change="try_again" />;
   const share = (count: number) => ({ width: `${all ? (count / all) * 100 : 0}%` });
   return (
