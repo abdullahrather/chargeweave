@@ -127,6 +127,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " FROM stations WHERE id = :station",
                 "INSERT INTO partners (organisation_id, name, state)"
                 " VALUES (:organisation, 'x', 'ended')",
+                "INSERT INTO roaming_objects (organisation_id, kind, id, body)"
+                " VALUES (:organisation, 'tariff', uuidv7(), '{}')",
                 "INSERT INTO price_lists (organisation_id, name) VALUES (:organisation, 'Usual')",
                 "INSERT INTO price_list_versions"
                 " (organisation_id, price_list_id, valid_from, prices)"
@@ -263,6 +265,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO maintenance (organisation_id, site_id, begins_at, ends_at, reason)"
         " VALUES (:theirs, uuidv7(), now(), now() + interval '1 hour', 'x')",
         "INSERT INTO partners (organisation_id, name, state) VALUES (:theirs, 'x', 'ended')",
+        "INSERT INTO roaming_objects (organisation_id, kind, id, body)"
+        " VALUES (:theirs, 'tariff', uuidv7(), '{}')",
         "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
         "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
         " VALUES (:theirs, uuidv7(), now(), '{}')",

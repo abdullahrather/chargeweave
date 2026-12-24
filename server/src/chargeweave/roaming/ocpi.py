@@ -39,17 +39,24 @@ class OcpiError(Exception):
         self.message = message
 
 
-def answer(data: Any = None, *, status: int = 200, code: int = 1000, message: str = "") -> Response:
+def answer(
+    data: Any = None,
+    *,
+    status: int = 200,
+    code: int = 1000,
+    message: str = "",
+    headers: dict[str, str] | None = None,
+) -> Response:
     now = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
     body = {"status_code": code, "timestamp": now}
     if data is not None:
         body["data"] = data
     if message:
         body["status_message"] = message
-    return JSONResponse(body, status)
+    return JSONResponse(body, status, headers)
 
 
-class _Route(APIRoute):
+class Route(APIRoute):
     """Says no the way OCPI wants it."""
 
     def get_route_handler(self) -> Callable[[Request], Coroutine[Any, Any, Response]]:
@@ -64,7 +71,7 @@ class _Route(APIRoute):
         return careful
 
 
-router = APIRouter(prefix="/ocpi", route_class=_Route, include_in_schema=False)
+router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
 
 
 @dataclass(frozen=True)
@@ -114,10 +121,13 @@ async def versions(request: Request) -> Response:
 @router.get(f"/{VERSION}")
 async def details(request: Request) -> Response:
     asking = await who(request)
-    url = f"{asking.roaming.url}/{VERSION}/credentials"
-    # Which role has no meaning here, but the field has to be there.
-    credentials = {"identifier": "credentials", "role": "SENDER", "url": url}
-    return answer({"version": VERSION, "endpoints": [credentials]})
+    url = f"{asking.roaming.url}/{VERSION}"
+    # Which role has no meaning for the credentials, but the field has to be there.
+    endpoints = [
+        {"identifier": module, "role": "SENDER", "url": f"{url}/{module}"}
+        for module in ("credentials", "locations", "tariffs")
+    ]
+    return answer({"version": VERSION, "endpoints": endpoints})
 
 
 @router.get(f"/{VERSION}/credentials")

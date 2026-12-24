@@ -38,6 +38,8 @@ type Action = Literal[
     "site.changed",
     "site.deleted",
     "site.arranged",
+    "site.shared",
+    "site.unshared",
     "stay.changed",
     "stay.removed",
     "tariff.changed",
