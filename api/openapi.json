@@ -5359,6 +5359,18 @@
             "description": "Part of the label or the number."
           },
           {
+            "name": "at_partners",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only those that may charge at partners' stations right now.",
+              "default": false,
+              "title": "At Partners"
+            },
+            "description": "Only those that may charge at partners' stations right now."
+          },
+          {
             "name": "before",
             "in": "query",
             "required": false,
@@ -15903,6 +15915,454 @@
         }
       }
     },
+    "/organisations/{organisation_id}/partner-sites": {
+      "get": {
+        "tags": [
+          "Roaming"
+        ],
+        "summary": "Where partners have stations, by city",
+        "operationId": "listPartnerSites",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "description": "Words of the name, address or partner.",
+              "default": "",
+              "title": "Search"
+            },
+            "description": "Words of the name, address or partner."
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerSite"
+                  },
+                  "title": "Response Listpartnersites"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/partners/{partner_id}/site": {
+      "get": {
+        "tags": [
+          "Roaming"
+        ],
+        "summary": "A partner's charging points at one place, and their prices",
+        "operationId": "getPartnerSite",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "partner_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Partner Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "country_code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{2}$",
+              "title": "Country Code"
+            }
+          },
+          {
+            "name": "party_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9]{3}$",
+              "title": "Party Id"
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 36,
+              "pattern": "^[^\\x00]*$",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PartnerSiteDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/partner-sessions": {
+      "get": {
+        "tags": [
+          "Roaming"
+        ],
+        "summary": "What our cards do at partners' stations and there is no bill for yet, newest first",
+        "description": "Those that go on come first. At most 100.",
+        "operationId": "listPartnerSessions",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerSessionOut"
+                  },
+                  "title": "Response Listpartnersessions"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/partner-bills": {
+      "get": {
+        "tags": [
+          "Roaming"
+        ],
+        "summary": "What partners want for our cards' charging, the last that came first",
+        "description": "They stay as they came. What is wrong with one is for the partner to put right, with a bill that takes it back.",
+        "operationId": "listPartnerBills",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "wrong",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only those with a problem that weren't taken back.",
+              "default": false,
+              "title": "Wrong"
+            },
+            "description": "Only those with a problem that weren't taken back."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last one of the page before, for the next one.",
+              "title": "Before"
+            },
+            "description": "The last one of the page before, for the next one."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PartnerBillOut"
+                  },
+                  "title": "Response Listpartnerbills"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/search": {
       "get": {
         "tags": [
@@ -16839,6 +17299,37 @@
         ],
         "title": "BatterySize",
         "description": "It hangs on this circuit itself, and the meter of the building there doesn't count it."
+      },
+      "BillProblem": {
+        "type": "string",
+        "enum": [
+          "card",
+          "time",
+          "energy",
+          "prices",
+          "total",
+          "takes_back_nothing",
+          "twice"
+        ]
+      },
+      "BilledCard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "title": "BilledCard"
       },
       "BothBooks": {
         "properties": {
@@ -20361,6 +20852,9 @@
         ],
         "title": "NewTicket"
       },
+      "Number": {
+        "type": "number"
+      },
       "Order": {
         "properties": {
           "watts": {
@@ -20732,6 +21226,160 @@
         ],
         "title": "PartUse"
       },
+      "PartnerBillOut": {
+        "properties": {
+          "partner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Id",
+            "description": "None once the partner is deleted."
+          },
+          "partner": {
+            "type": "string",
+            "title": "Partner"
+          },
+          "country_code": {
+            "type": "string",
+            "title": "Country Code"
+          },
+          "party_id": {
+            "type": "string",
+            "title": "Party Id"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "place": {
+            "$ref": "#/components/schemas/PartnerPlace"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ended At"
+          },
+          "kwh": {
+            "type": "string",
+            "title": "Kwh"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BilledCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net"
+          },
+          "gross": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/BillProblem"
+            },
+            "type": "array",
+            "title": "Problems",
+            "description": "`twice` is on each bill for a session that an earlier one is for already."
+          },
+          "expected_net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Net",
+            "description": "What it should be by the prices in it."
+          },
+          "unchecked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Why"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why that can't be said."
+          },
+          "takes_back": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Back",
+            "description": "The number of the bill that this one cancels."
+          },
+          "taken_back": {
+            "type": "boolean",
+            "title": "Taken Back"
+          }
+        },
+        "type": "object",
+        "required": [
+          "partner_id",
+          "partner",
+          "country_code",
+          "party_id",
+          "id",
+          "number",
+          "place",
+          "started_at",
+          "ended_at",
+          "kwh",
+          "card",
+          "currency",
+          "net",
+          "gross",
+          "problems",
+          "expected_net",
+          "unchecked",
+          "takes_back",
+          "taken_back"
+        ],
+        "title": "PartnerBillOut"
+      },
       "PartnerCommandIn": {
         "oneOf": [
           {
@@ -20812,6 +21460,38 @@
           "refused",
           "unanswered"
         ]
+      },
+      "PartnerConnector": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "plug": {
+            "type": "string",
+            "title": "Plug",
+            "description": "Our word for it, or OCPI's if we have none."
+          },
+          "kilowatts": {
+            "type": "string",
+            "title": "Kilowatts"
+          },
+          "tariff_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tariff Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "plug",
+          "kilowatts",
+          "tariff_ids"
+        ],
+        "title": "PartnerConnector"
       },
       "PartnerInvitation": {
         "properties": {
@@ -20906,6 +21586,144 @@
         ],
         "title": "PartnerOut"
       },
+      "PartnerPlace": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Three letters."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "postal_code",
+          "city",
+          "country"
+        ],
+        "title": "PartnerPlace"
+      },
+      "PartnerPoint": {
+        "properties": {
+          "uid": {
+            "type": "string",
+            "title": "Uid"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Number",
+            "description": "What stands on the station."
+          },
+          "state": {
+            "$ref": "#/components/schemas/PartnerPointState"
+          },
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerConnector"
+            },
+            "type": "array",
+            "title": "Connectors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "uid",
+          "number",
+          "state",
+          "connectors"
+        ],
+        "title": "PartnerPoint"
+      },
+      "PartnerPointState": {
+        "type": "string",
+        "enum": [
+          "free",
+          "taken",
+          "out_of_order",
+          "unknown"
+        ]
+      },
+      "PartnerPrice": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PriceKind"
+          },
+          "net": {
+            "type": "string",
+            "title": "Net",
+            "description": "For a kWh or an hour, or once."
+          },
+          "gross": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross",
+            "description": "None if the partner doesn't say the tax."
+          },
+          "limits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Restrictions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it counts. The first that fits does."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "net",
+          "gross",
+          "limits"
+        ],
+        "title": "PartnerPrice"
+      },
       "PartnerRole": {
         "properties": {
           "role": {
@@ -20935,6 +21753,333 @@
         ],
         "title": "PartnerRole"
       },
+      "PartnerSessionOut": {
+        "properties": {
+          "partner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Id",
+            "description": "None once the partner is deleted."
+          },
+          "partner": {
+            "type": "string",
+            "title": "Partner"
+          },
+          "country_code": {
+            "type": "string",
+            "title": "Country Code"
+          },
+          "party_id": {
+            "type": "string",
+            "title": "Party Id"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PartnerPlace"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None if the partner hasn't told us of it."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "goes_on": {
+            "type": "boolean",
+            "title": "Goes On"
+          },
+          "kwh": {
+            "type": "string",
+            "title": "Kwh"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BilledCard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net",
+            "description": "So far, if the partner says it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "partner_id",
+          "partner",
+          "country_code",
+          "party_id",
+          "id",
+          "place",
+          "started_at",
+          "ended_at",
+          "goes_on",
+          "kwh",
+          "card",
+          "currency",
+          "net"
+        ],
+        "title": "PartnerSessionOut"
+      },
+      "PartnerSite": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Three letters."
+          },
+          "partner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Id",
+            "description": "None once the partner is deleted."
+          },
+          "partner": {
+            "type": "string",
+            "title": "Partner"
+          },
+          "country_code": {
+            "type": "string",
+            "title": "Country Code"
+          },
+          "party_id": {
+            "type": "string",
+            "title": "Party Id"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "free": {
+            "type": "integer",
+            "title": "Free"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "postal_code",
+          "city",
+          "country",
+          "partner_id",
+          "partner",
+          "country_code",
+          "party_id",
+          "id",
+          "points",
+          "free"
+        ],
+        "title": "PartnerSite"
+      },
+      "PartnerSiteDetails": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "postal_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postal Code"
+          },
+          "city": {
+            "type": "string",
+            "title": "City"
+          },
+          "country": {
+            "type": "string",
+            "title": "Country",
+            "description": "Three letters."
+          },
+          "partner_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner Id",
+            "description": "None once the partner is deleted."
+          },
+          "partner": {
+            "type": "string",
+            "title": "Partner"
+          },
+          "country_code": {
+            "type": "string",
+            "title": "Country Code"
+          },
+          "party_id": {
+            "type": "string",
+            "title": "Party Id"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "free": {
+            "type": "integer",
+            "title": "Free"
+          },
+          "latitude": {
+            "type": "number",
+            "title": "Latitude"
+          },
+          "longitude": {
+            "type": "number",
+            "title": "Longitude"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone"
+          },
+          "charging_points": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerPoint"
+            },
+            "type": "array",
+            "title": "Charging Points"
+          },
+          "tariffs": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerTariff"
+            },
+            "type": "array",
+            "title": "Tariffs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "postal_code",
+          "city",
+          "country",
+          "partner_id",
+          "partner",
+          "country_code",
+          "party_id",
+          "id",
+          "points",
+          "free",
+          "latitude",
+          "longitude",
+          "time_zone",
+          "charging_points",
+          "tariffs"
+        ],
+        "title": "PartnerSiteDetails"
+      },
       "PartnerState": {
         "type": "string",
         "enum": [
@@ -20943,6 +22088,65 @@
           "connected",
           "ended"
         ]
+      },
+      "PartnerTariff": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "texts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Texts",
+            "description": "The partner's own words, by language."
+          },
+          "prices": {
+            "items": {
+              "$ref": "#/components/schemas/PartnerPrice"
+            },
+            "type": "array",
+            "title": "Prices"
+          },
+          "least_net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Net"
+          },
+          "most_net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Net"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "currency",
+          "texts",
+          "prices",
+          "least_net",
+          "most_net"
+        ],
+        "title": "PartnerTariff"
       },
       "PayIn": {
         "properties": {
@@ -21555,6 +22759,15 @@
           "euros_per_mwh"
         ],
         "title": "Price"
+      },
+      "PriceKind": {
+        "type": "string",
+        "enum": [
+          "energy",
+          "charging_time",
+          "parking_time",
+          "flat"
+        ]
       },
       "PriceListIn": {
         "properties": {
@@ -22246,6 +23459,169 @@
           "kind"
         ],
         "title": "Restart"
+      },
+      "Restrictions": {
+        "properties": {
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
+          },
+          "end_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "min_kwh": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_kwh": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_current": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_power": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "max_power": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "min_duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Duration"
+          },
+          "max_duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Duration"
+          },
+          "day_of_week": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "MONDAY",
+                "TUESDAY",
+                "WEDNESDAY",
+                "THURSDAY",
+                "FRIDAY",
+                "SATURDAY",
+                "SUNDAY"
+              ]
+            },
+            "type": "array",
+            "title": "Day Of Week",
+            "default": []
+          },
+          "reservation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Word"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "Restrictions"
       },
       "ResultOut": {
         "properties": {
@@ -25451,6 +26827,19 @@
         ],
         "title": "WhatIfResult"
       },
+      "Why": {
+        "type": "string",
+        "enum": [
+          "currency",
+          "limits",
+          "no_prices",
+          "period",
+          "power",
+          "reservation",
+          "time_zone",
+          "which_prices"
+        ]
+      },
       "Wiring": {
         "properties": {
           "circuit_id": {
@@ -25585,6 +26974,12 @@
           "level_unknown"
         ],
         "title": "WishOut"
+      },
+      "Word": {
+        "type": "string",
+        "maxLength": 60,
+        "minLength": 0,
+        "pattern": "^[^\\x00]*$"
       },
       "chargeweave__alarms__Kind": {
         "type": "string",

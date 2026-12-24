@@ -72,6 +72,9 @@ router = APIRouter(prefix="/organisations/{organisation_id}/cards", tags=["Cards
 async def list_cards(
     tenant: InOrganisation,
     search: Annotated[Line, Query(description="Part of the label or the number.")] = "",
+    at_partners: Annotated[
+        bool, Query(description="Only those that may charge at partners' stations right now.")
+    ] = False,
     before: Annotated[
         UUID | None, Query(description="The last card of the page before, for the next one.")
     ] = None,
@@ -91,6 +94,9 @@ async def list_cards(
                 Card.number.contains(search.upper(), autoescape=True),
             )
         )
+    if at_partners:
+        expired = Card.expires_at <= func.now()
+        query = query.where(Card.at_partners, ~Card.blocked, expired.is_not(True))
     if before:
         query = query.where(Card.id < before)
     async with tenant.as_operator() as db:

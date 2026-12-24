@@ -2483,6 +2483,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/partner-sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where partners have stations, by city */
+        get: operations["listPartnerSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/partners/{partner_id}/site": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A partner's charging points at one place, and their prices */
+        get: operations["getPartnerSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/partner-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What our cards do at partners' stations and there is no bill for yet, newest first
+         * @description Those that go on come first. At most 100.
+         */
+        get: operations["listPartnerSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/partner-bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What partners want for our cards' charging, the last that came first
+         * @description They stay as they came. What is wrong with one is for the partner to put right, with a bill that takes it back.
+         */
+        get: operations["listPartnerBills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/search": {
         parameters: {
             query?: never;
@@ -2802,6 +2876,18 @@ export interface components {
              * @description The most power that it takes or gives, on all three phases.
              */
             kw: number;
+        };
+        /** @enum {string} */
+        BillProblem: "card" | "time" | "energy" | "prices" | "total" | "takes_back_nothing" | "twice";
+        /** BilledCard */
+        BilledCard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** BothBooks */
         BothBooks: {
@@ -4302,6 +4388,7 @@ export interface components {
              */
             checklist_id?: string | null;
         };
+        Number: number;
         /** Order */
         Order: {
             /**
@@ -4474,6 +4561,66 @@ export interface components {
             /** @default 1 */
             count: components["schemas"]["Count"];
         };
+        /** PartnerBillOut */
+        PartnerBillOut: {
+            /**
+             * Partner Id
+             * @description None once the partner is deleted.
+             */
+            partner_id: string | null;
+            /** Partner */
+            partner: string;
+            /** Country Code */
+            country_code: string;
+            /** Party Id */
+            party_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Number */
+            number: string;
+            place: components["schemas"]["PartnerPlace"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Kwh */
+            kwh: string;
+            card: components["schemas"]["BilledCard"] | null;
+            /** Currency */
+            currency: string;
+            /** Net */
+            net: string;
+            /** Gross */
+            gross: string | null;
+            /**
+             * Problems
+             * @description `twice` is on each bill for a session that an earlier one is for already.
+             */
+            problems: components["schemas"]["BillProblem"][];
+            /**
+             * Expected Net
+             * @description What it should be by the prices in it.
+             */
+            expected_net: string | null;
+            /** @description Why that can't be said. */
+            unchecked: components["schemas"]["Why"] | null;
+            /**
+             * Takes Back
+             * @description The number of the bill that this one cancels.
+             */
+            takes_back: string | null;
+            /** Taken Back */
+            taken_back: boolean;
+        };
         PartnerCommandIn: components["schemas"]["StartThere"] | components["schemas"]["StopThere"];
         /** PartnerCommandOut */
         PartnerCommandOut: {
@@ -4503,6 +4650,20 @@ export interface components {
         };
         /** @enum {string} */
         PartnerCommandStatus: "waiting" | "done" | "refused" | "unanswered";
+        /** PartnerConnector */
+        PartnerConnector: {
+            /** Id */
+            id: string;
+            /**
+             * Plug
+             * @description Our word for it, or OCPI's if we have none.
+             */
+            plug: string;
+            /** Kilowatts */
+            kilowatts: string;
+            /** Tariff Ids */
+            tariff_ids: string[];
+        };
         /** PartnerInvitation */
         PartnerInvitation: {
             partner: components["schemas"]["PartnerOut"];
@@ -4547,6 +4708,53 @@ export interface components {
              */
             reachable: boolean;
         };
+        /** PartnerPlace */
+        PartnerPlace: {
+            /** Name */
+            name: string | null;
+            /** Address */
+            address: string;
+            /** Postal Code */
+            postal_code: string | null;
+            /** City */
+            city: string;
+            /**
+             * Country
+             * @description Three letters.
+             */
+            country: string;
+        };
+        /** PartnerPoint */
+        PartnerPoint: {
+            /** Uid */
+            uid: string;
+            /**
+             * Number
+             * @description What stands on the station.
+             */
+            number: string | null;
+            state: components["schemas"]["PartnerPointState"];
+            /** Connectors */
+            connectors: components["schemas"]["PartnerConnector"][];
+        };
+        /** @enum {string} */
+        PartnerPointState: "free" | "taken" | "out_of_order" | "unknown";
+        /** PartnerPrice */
+        PartnerPrice: {
+            kind: components["schemas"]["PriceKind"];
+            /**
+             * Net
+             * @description For a kWh or an hour, or once.
+             */
+            net: string;
+            /**
+             * Gross
+             * @description None if the partner doesn't say the tax.
+             */
+            gross: string | null;
+            /** @description When it counts. The first that fits does. */
+            limits: components["schemas"]["Restrictions"] | null;
+        };
         /** PartnerRole */
         PartnerRole: {
             /**
@@ -4561,8 +4769,141 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** PartnerSessionOut */
+        PartnerSessionOut: {
+            /**
+             * Partner Id
+             * @description None once the partner is deleted.
+             */
+            partner_id: string | null;
+            /** Partner */
+            partner: string;
+            /** Country Code */
+            country_code: string;
+            /** Party Id */
+            party_id: string;
+            /** Id */
+            id: string;
+            /** @description None if the partner hasn't told us of it. */
+            place: components["schemas"]["PartnerPlace"] | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Goes On */
+            goes_on: boolean;
+            /** Kwh */
+            kwh: string;
+            card: components["schemas"]["BilledCard"] | null;
+            /** Currency */
+            currency: string;
+            /**
+             * Net
+             * @description So far, if the partner says it.
+             */
+            net: string | null;
+        };
+        /** PartnerSite */
+        PartnerSite: {
+            /** Name */
+            name: string | null;
+            /** Address */
+            address: string;
+            /** Postal Code */
+            postal_code: string | null;
+            /** City */
+            city: string;
+            /**
+             * Country
+             * @description Three letters.
+             */
+            country: string;
+            /**
+             * Partner Id
+             * @description None once the partner is deleted.
+             */
+            partner_id: string | null;
+            /** Partner */
+            partner: string;
+            /** Country Code */
+            country_code: string;
+            /** Party Id */
+            party_id: string;
+            /** Id */
+            id: string;
+            /** Points */
+            points: number;
+            /** Free */
+            free: number;
+        };
+        /** PartnerSiteDetails */
+        PartnerSiteDetails: {
+            /** Name */
+            name: string | null;
+            /** Address */
+            address: string;
+            /** Postal Code */
+            postal_code: string | null;
+            /** City */
+            city: string;
+            /**
+             * Country
+             * @description Three letters.
+             */
+            country: string;
+            /**
+             * Partner Id
+             * @description None once the partner is deleted.
+             */
+            partner_id: string | null;
+            /** Partner */
+            partner: string;
+            /** Country Code */
+            country_code: string;
+            /** Party Id */
+            party_id: string;
+            /** Id */
+            id: string;
+            /** Points */
+            points: number;
+            /** Free */
+            free: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** Time Zone */
+            time_zone: string;
+            /** Charging Points */
+            charging_points: components["schemas"]["PartnerPoint"][];
+            /** Tariffs */
+            tariffs: components["schemas"]["PartnerTariff"][];
+        };
         /** @enum {string} */
         PartnerState: "invited" | "connecting" | "connected" | "ended";
+        /** PartnerTariff */
+        PartnerTariff: {
+            /** Id */
+            id: string;
+            /** Currency */
+            currency: string;
+            /**
+             * Texts
+             * @description The partner's own words, by language.
+             */
+            texts: {
+                [key: string]: string;
+            };
+            /** Prices */
+            prices: components["schemas"]["PartnerPrice"][];
+            /** Least Net */
+            least_net: string | null;
+            /** Most Net */
+            most_net: string | null;
+        };
         /** PayIn */
         PayIn: {
             /**
@@ -4876,6 +5217,8 @@ export interface components {
             /** Euros Per Mwh */
             euros_per_mwh: number;
         };
+        /** @enum {string} */
+        PriceKind: "energy" | "charging_time" | "parking_time" | "flat";
         /** PriceListIn */
         PriceListIn: {
             /** Name */
@@ -5191,6 +5534,33 @@ export interface components {
              * @default false
              */
             at_once: boolean;
+        };
+        /** Restrictions */
+        Restrictions: {
+            /** Start Time */
+            start_time?: string | null;
+            /** End Time */
+            end_time?: string | null;
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            min_kwh?: components["schemas"]["Number"] | null;
+            max_kwh?: components["schemas"]["Number"] | null;
+            min_current?: components["schemas"]["Number"] | null;
+            max_current?: components["schemas"]["Number"] | null;
+            min_power?: components["schemas"]["Number"] | null;
+            max_power?: components["schemas"]["Number"] | null;
+            /** Min Duration */
+            min_duration?: number | null;
+            /** Max Duration */
+            max_duration?: number | null;
+            /**
+             * Day Of Week
+             * @default []
+             */
+            day_of_week: ("MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY")[];
+            reservation?: components["schemas"]["Word"] | null;
         };
         /** ResultOut */
         ResultOut: {
@@ -6475,6 +6845,8 @@ export interface components {
              */
             battery_kwh: number;
         };
+        /** @enum {string} */
+        Why: "currency" | "limits" | "no_prices" | "period" | "power" | "reservation" | "time_zone" | "which_prices";
         /**
          * Wiring
          * @description How a station is connected to the grid.
@@ -6542,6 +6914,7 @@ export interface components {
              */
             level_unknown: boolean;
         };
+        Word: string;
         /** @enum {string} */
         chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
         /** @enum {string} */
@@ -10205,6 +10578,8 @@ export interface operations {
             query?: {
                 /** @description Part of the label or the number. */
                 search?: string;
+                /** @description Only those that may charge at partners' stations right now. */
+                at_partners?: boolean;
                 /** @description The last card of the page before, for the next one. */
                 before?: string | null;
                 limit?: number;
@@ -16802,6 +17177,254 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PartnerCommandOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listPartnerSites: {
+        parameters: {
+            query?: {
+                /** @description Words of the name, address or partner. */
+                search?: string;
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSite"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getPartnerSite: {
+        parameters: {
+            query: {
+                country_code: string;
+                party_id: string;
+                id: string;
+            };
+            header?: never;
+            path: {
+                partner_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSiteDetails"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listPartnerSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerSessionOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listPartnerBills: {
+        parameters: {
+            query?: {
+                /** @description Only those with a problem that weren't taken back. */
+                wrong?: boolean;
+                /** @description The last one of the page before, for the next one. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartnerBillOut"][];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */
