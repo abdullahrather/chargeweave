@@ -278,6 +278,10 @@ async def change_ticket(
                 del wanted[name]
         changed = {name: new for name, new in wanted.items() if getattr(ticket, name) != new}
         if not changed and not body.note:
+            if body.id:
+                # Remembered all the same, or it could undo a later change when it's sent again.
+                _write(db, tenant, ticket, sent_as=body.id)
+                await db.flush()
             return await _story(db, tenant, ticket.id)
         if changed.get("state") == "done" and await missing(db, ticket):
             raise Problem(409, "steps_missing", "Some required steps have no answer yet.")
@@ -575,5 +579,6 @@ async def _story(db: AsyncSession, tenant: Tenant, ticket_id: UUID) -> TicketSto
                 }
             )
             for entry, name in entries
+            if entry.note or entry.changes or not entry.sent_as
         ],
     )

@@ -257,6 +257,13 @@ def test_a_change_sent_again_happens_once(network: Network) -> None:
     # Somebody went on meanwhile. The old change, sent once more, doesn't undo that.
     change(network, ticket, state="done")
     assert change(network, ticket, id=sent, note="Dried", state="waiting")["state"] == "done"
+    # Neither does one that changed nothing the first time. It isn't part of the story.
+    idle = str(uuid4())
+    entries = change(network, ticket, id=idle, state="done")["entries"]
+    assert len(entries) == 3
+    change(network, ticket, state="open")
+    again = change(network, ticket, id=idle, state="done")
+    assert (again["state"], len(again["entries"])) == ("open", 4)
     # Another ticket has nothing to do with it.
     other = add(network, title="Another one")
     assert len(change(network, other, id=sent, note="Dried")["entries"]) == 2
