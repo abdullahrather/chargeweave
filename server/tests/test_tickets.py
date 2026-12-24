@@ -242,3 +242,28 @@ def test_a_technician_sees_no_prices_of_a_site(network: Network) -> None:
             api.call("GET", path, token=token)[1],
         ):
             assert (seen["name"], seen["tariff"], seen["guest_reserve"]) == (site["name"], *shown)
+
+
+def test_a_change_sent_again_happens_once(network: Network) -> None:
+    ticket, sent = add(network), str(uuid4())
+    with ThreadPoolExecutor(4) as pool:
+        answers = list(
+            pool.map(
+                lambda _: change(network, ticket, id=sent, note="Dried", state="waiting"), range(4)
+            )
+        )
+    assert all(answer == answers[0] for answer in answers)
+    assert [entry["note"] for entry in answers[0]["entries"]] == [None, "Dried"]
+    # Somebody went on meanwhile. The old change, sent once more, doesn't undo that.
+    change(network, ticket, state="done")
+    assert change(network, ticket, id=sent, note="Dried", state="waiting")["state"] == "done"
+    # Neither does one that changed nothing the first time. It isn't part of the story.
+    idle = str(uuid4())
+    entries = change(network, ticket, id=idle, state="done")["entries"]
+    assert len(entries) == 3
+    change(network, ticket, state="open")
+    again = change(network, ticket, id=idle, state="done")
+    assert (again["state"], len(again["entries"])) == ("open", 4)
+    # Another ticket has nothing to do with it.
+    other = add(network, title="Another one")
+    assert len(change(network, other, id=sent, note="Dried")["entries"]) == 2

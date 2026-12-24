@@ -4520,6 +4520,11 @@ export interface components {
             assigned_to?: string | null;
             /** @description Said about it, as part of the same entry. */
             note?: components["schemas"]["Text"] | null;
+            /**
+             * Id
+             * @description A new UUID, made by whoever sends the change. The same one once more changes nothing, so it can be sent again if no answer came.
+             */
+            id?: string | null;
         };
         /** TicketChecklistOut */
         TicketChecklistOut: {
