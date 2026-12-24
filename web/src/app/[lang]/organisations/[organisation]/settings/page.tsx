@@ -21,8 +21,8 @@ export default async function SettingsPage({ params }: Props) {
   const t = getDictionary(lang);
   const { organisation: id } = await params;
   const [organisation, may] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id)]);
-  const [managing, billing, partners] = [may("organisation.manage"), may("billing.manage"), may("partners.manage")];
-  if (!managing && !billing && !partners) notFound();
+  const [managing, billing, partners, integrations] = [may("organisation.manage"), may("billing.manage"), may("partners.manage"), may("integrations.manage")];
+  if (!managing && !billing && !partners && !integrations) notFound();
   return (
     <div className="flex max-w-sm flex-col gap-10">
       <section className="flex flex-col gap-4">
@@ -54,6 +54,15 @@ export default async function SettingsPage({ params }: Props) {
           <p className="text-sm text-muted">{t.roaming.intro}</p>
           <Link href={organisationPath(lang, organisation.id, "settings/roaming")} className={buttonClass("secondary")}>
             {t.roaming.open}
+          </Link>
+        </section>
+      )}
+      {integrations && (
+        <section className="flex flex-col items-start gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.apiKeys.title}</h2>
+          <p className="text-sm text-muted">{t.apiKeys.intro}</p>
+          <Link href={organisationPath(lang, organisation.id, "settings/api-keys")} className={buttonClass("secondary")}>
+            {t.apiKeys.open}
           </Link>
         </section>
       )}

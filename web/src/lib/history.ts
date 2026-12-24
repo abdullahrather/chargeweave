@@ -21,7 +21,7 @@ export function describeEntry(t: Dictionary, entry: AuditEntry): string {
   if (entry.action === "station.commanded" || entry.action === "stations.commanded") {
     details.command = t.history.commands[details.command as keyof typeof t.history.commands] ?? details.command;
   }
-  return fill(t.history.actions[entry.action], { ...details, actor: entry.actor ?? t.history.someone });
+  return fill(t.history.actions[entry.action], { ...details, actor: entry.by_key ? fill(t.history.key, { name: entry.actor ?? "" }) : (entry.actor ?? t.history.someone) });
 }
 
 const permissionNames = (t: Dictionary, list: string) =>

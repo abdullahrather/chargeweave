@@ -548,6 +548,7 @@ async def _worker(db: AsyncSession, organisation_id: UUID, user_id: UUID) -> Use
             Membership.organisation_id == organisation_id,
             Membership.user_id == user_id,
             having("tickets.work"),
+            User.email.is_not(None),  # no API key
         )
         # Whoever is removed at this moment waits.
         .with_for_update(of=Membership, read=True, key_share=True)

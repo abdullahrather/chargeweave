@@ -350,6 +350,9 @@ OWNERS_MAY = {
     "invite",
     "revokeInvitation",
     "listAuditLog",
+    "listApiKeys",
+    "addApiKey",
+    "deleteApiKey",
     "listRoles",
     "addRole",
     "changeRole",
@@ -393,6 +396,7 @@ BODIES: dict[str, Any] = {
     "changeOrganisation": {"name": "Taken over"},
     "setMemberRole": {"role": "owner"},
     "addRole": {"name": "Another one", "permissions": []},
+    "addApiKey": {"name": "Another one", "role": "viewer", "days": 1},
     "changeRole": {"name": "Taken over", "permissions": []},
     "invite": {"email": "someone@example.com", "role": "owner"},
     "createSite": {"name": "Taken over", "address": "Kiel"},
@@ -658,6 +662,9 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "vehicle_id": api.post(f"{base}/vehicles", 201, owner, name="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],
         "invitation_id": pending["id"],
+        "key_id": api.post(f"{base}/api-keys", 201, owner, name="Import", role="viewer", days=1)[
+            "id"
+        ],
         "role_id": api.post(f"{base}/roles", 201, owner, name="Night shift", permissions=[])[
             "own_role"
         ]["id"],

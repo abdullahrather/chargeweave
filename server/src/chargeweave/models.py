@@ -43,13 +43,17 @@ class Base(DeclarativeBase):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("locale IN ('en', 'de')", name="users_locale_check"),)
+    __table_args__ = (
+        CheckConstraint("locale IN ('en', 'de')", name="users_locale_check"),
+        CheckConstraint("email IS NOT NULL OR password_hash IS NULL", name="users_password_check"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
     # Stored trimmed and in lower case, so one address can't sign up twice.
-    email: Mapped[str] = mapped_column(unique=True)
+    # Null for an API key, which nobody can write to or sign in as.
+    email: Mapped[str] = mapped_column(unique=True, nullable=True)
     name: Mapped[str]
-    password_hash: Mapped[str]
+    password_hash: Mapped[str | None]
     locale: Mapped[str]
     email_verified_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -179,6 +183,31 @@ class Membership(Base):
     # Whether they want emails about alarms. Viewers get none.
     alarm_emails: Mapped[bool] = mapped_column(server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ApiKey(Base):
+    """For a program. It acts as a user of its own. Only a hash of the key is stored."""
+
+    __tablename__ = "api_keys"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "user_id"],
+            ["memberships.organisation_id", "memberships.user_id"],
+            ondelete="CASCADE",
+        ),
+        Index("api_keys_organisation_id_user_id_idx", "organisation_id", "user_id"),
+        Index("api_keys_created_by_idx", "created_by"),
+    )
+
+    user_id: Mapped[UUID] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID]
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    # How it begins, to tell it from others.
+    begins: Mapped[str]
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    expires_at: Mapped[datetime]
+    last_used_at: Mapped[datetime | None]
 
 
 class Invitation(Base):

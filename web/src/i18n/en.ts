@@ -79,6 +79,32 @@ export type Dictionary = {
   account: { menu: string; organisations: string; signOut: string };
   roles: Record<Exclude<Schemas["Role"], "own">, { name: string; text: string }>;
   permissions: Record<Schemas["Permission"], { name: string; text: string }>;
+  apiKeys: {
+    title: string;
+    intro: string;
+    open: string;
+    none: string;
+    new: string;
+    name: string;
+    nameHint: string;
+    valid: string;
+    days: string;
+    add: string;
+    made: string;
+    once: string;
+    until: string;
+    expired: string;
+    used: string;
+    unused: string;
+    by: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    use: string;
+    useText: string;
+    header: string;
+    organisation: string;
+  };
   ownRoles: {
     title: string;
     intro: string;
@@ -1313,6 +1339,7 @@ export type Dictionary = {
     title: string;
     intro: string;
     someone: string;
+    key: string;
     older: string;
     newest: string;
     end: string;
@@ -1405,7 +1432,7 @@ export const en: Dictionary = {
     last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
     already_member: "This address already belongs to a member.",
     role_known: "Another role has this name already.",
-    role_in_use: "A member or an open invitation has this role. Give them another one first.",
+    role_in_use: "A member, an open invitation or an API key has this role. Give them another one first.",
     site_not_empty: "Remove the stations at this site first.",
     circuit_in_use: "Take the stations and circuits off it first.",
     identity_taken: "Another station of yours has this identity already.",
@@ -1489,8 +1516,35 @@ export const en: Dictionary = {
     "billing.manage": { name: "Invoices and shares", text: "Changes what is on invoices and the shares of site owners" },
     "partners.manage": { name: "Roaming partners", text: "Connects to other networks and ends that" },
     "organisation.manage": { name: "Settings", text: "Changes the name, unknown cards and when something is an alarm" },
+    "integrations.manage": { name: "API keys", text: "Makes and deletes keys for programs" },
     "members.manage": { name: "Members and roles", text: "Invites and removes members and gives them roles, up to what they may do themselves" },
     "audit.see": { name: "History", text: "Sees who did what" },
+  },
+  apiKeys: {
+    title: "API keys",
+    intro: "Programs use Chargeweave with a key, for example to fetch sessions for your accounting.",
+    open: "Manage API keys",
+    none: "There are no keys yet.",
+    new: "New key",
+    name: "Name",
+    nameHint: "What it is for. The history shows it.",
+    valid: "Valid for",
+    days: "{count} days",
+    add: "Make key",
+    made: "Key for {name}",
+    once: "Copy it now. It is shown only this once.",
+    until: "Valid until {day}",
+    expired: "Expired",
+    used: "last used",
+    unused: "never used",
+    by: "Made by {name} on {day}",
+    remove: "Delete",
+    removeTitle: "Delete the key {name}?",
+    removeText: "Programs that use it are refused at once.",
+    use: "How to use a key",
+    useText: "A key may do what its role allows. It never manages members, roles or other keys. Send it with every request.",
+    header: "Header",
+    organisation: "ID of this organisation",
   },
   ownRoles: {
     title: "Roles",
@@ -2900,6 +2954,7 @@ export const en: Dictionary = {
     title: "History",
     intro: "Who did what in this organisation. Entries can't be changed.",
     someone: "A deleted account",
+    key: "{name} (API key)",
     older: "Older entries",
     newest: "Back to the newest",
     end: "There are no older entries.",
@@ -2916,6 +2971,8 @@ export const en: Dictionary = {
       "role.renamed": "{actor} renamed the role {before} to {after}",
       "role.changed": "{actor} changed what the role {name} allows. Before: {before}. Now: {after}",
       "role.deleted": "{actor} deleted the role {name}",
+      "key.added": "{actor} made the API key {name} ({begins}…)",
+      "key.deleted": "{actor} deleted the API key {name} ({begins}…)",
       "site.created": "{actor} added the site {name}",
       "site.changed": "{actor} changed the site {name}",
       "stay.changed": "{actor} set that cars at {name} stay {hours} hours and need {kwh} kWh",

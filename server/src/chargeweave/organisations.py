@@ -6,7 +6,7 @@ from uuid import UUID, uuid7
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import ColumnElement, Select, delete, func, select
+from sqlalchemy import ColumnElement, Select, and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -94,6 +94,7 @@ class AuditEntryOut(BaseModel):
     id: UUID
     at: datetime
     actor: str | None = Field(description="Their name; null once their account is deleted.")
+    by_key: bool = Field(description="Whether it was an API key of this name.")
     action: Action
     details: dict[str, str]
 
@@ -172,7 +173,7 @@ async def create_organisation(
 async def get_organisation(tenant: InOrganisation) -> OrganisationOut:
     async with tenant.as_anyone() as db:
         organisation = await db.get_one(Organisation, tenant.id)
-        return _out(organisation, tenant.role, tenant.own_role)
+        return _out(organisation, tenant.role, tenant.own_role, is_key=tenant.is_key)
 
 
 @router.patch(
@@ -191,7 +192,7 @@ async def change_organisation(tenant: InOrganisation, body: OrganisationChange) 
         if accept is not None and accept != organisation.accept_unknown_cards:
             tenant.record(db, "unknown_cards.accepted" if accept else "unknown_cards.refused")
             organisation.accept_unknown_cards = accept
-        return _out(organisation, tenant.role, tenant.own_role)
+        return _out(organisation, tenant.role, tenant.own_role, is_key=tenant.is_key)
 
 
 @router.get(
@@ -206,7 +207,7 @@ async def list_members(tenant: InOrganisation) -> list[MemberOut]:
             select(Membership.user_id, User.name, User.email, Membership.role, OwnRole)
             .join(User, User.id == Membership.user_id)
             .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
-            .where(Membership.organisation_id == tenant.id)
+            .where(Membership.organisation_id == tenant.id, User.email.is_not(None))
             .order_by(User.name, User.id)
         )
         return [
@@ -227,9 +228,9 @@ async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleChoic
         member, had, email = await _member(db, tenant.id, user_id)
         if (member.role, member.own_role_id) == (body.role, body.own_role_id):
             return
-        gets = await _chosen(db, tenant.id, body)
-        tenant.must_have(_allowed(member.role, had), role=member.role)
-        tenant.must_have(_allowed(body.role, gets), role=body.role)
+        gets = await chosen_role(db, tenant.id, body)
+        tenant.must_have(allowed(member.role, had), role=member.role)
+        tenant.must_have(allowed(body.role, gets), role=body.role)
         if member.role == "owner":
             await _require_another_owner(db, tenant.id)
         details = _told("before", member.role, had) | _told("after", body.role, gets)
@@ -256,7 +257,7 @@ async def remove_member(tenant: InOrganisation, user_id: UUID) -> None:
 async def _remove(db: AsyncSession, tenant: InOrganisation, user_id: UUID) -> None:
     member, had, email = await _member(db, tenant.id, user_id)
     if user_id != tenant.user.id:
-        tenant.must_have(_allowed(member.role, had), role=member.role)
+        tenant.must_have(allowed(member.role, had), role=member.role)
     if member.role == "owner":
         await _require_another_owner(db, tenant.id)
     tenant.record(db, "member.left" if user_id == tenant.user.id else "member.removed", email=email)
@@ -309,8 +310,8 @@ async def invite(
             .where(Membership.organisation_id == tenant.id, User.email == body.email)
         ):
             raise Problem(409, "already_member", "This address belongs to a member already.")
-        gets = await _chosen(db, tenant.id, body)
-        tenant.must_have(_allowed(body.role, gets), role=body.role)
+        gets = await chosen_role(db, tenant.id, body)
+        tenant.must_have(allowed(body.role, gets), role=body.role)
         await _may_replace(db, tenant, Invitation.email == body.email)
         new = insert(Invitation).values(
             organisation_id=tenant.id,
@@ -433,6 +434,7 @@ async def list_audit_log(
             AuditEntry.id,
             AuditEntry.created_at.label("at"),
             User.name.label("actor"),
+            and_(User.id.is_not(None), User.email.is_(None)).label("by_key"),
             AuditEntry.action,
             AuditEntry.details,
         )
@@ -462,7 +464,11 @@ async def _member(
             select(Membership, OwnRole, User.email)
             .join(User, User.id == Membership.user_id)
             .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
-            .where(Membership.organisation_id == organisation_id, Membership.user_id == user_id)
+            .where(
+                Membership.organisation_id == organisation_id,
+                Membership.user_id == user_id,
+                User.email.is_not(None),  # API keys are no members
+            )
         )
     ).one_or_none()
     if row is None:
@@ -470,7 +476,9 @@ async def _member(
     return row[0], row[1], row[2]
 
 
-async def _chosen(db: AsyncSession, organisation_id: UUID, choice: RoleChoice) -> OwnRole | None:
+async def chosen_role(
+    db: AsyncSession, organisation_id: UUID, choice: RoleChoice
+) -> OwnRole | None:
     """The organisation's own role that was chosen, if it is one."""
     if choice.own_role_id is None:
         return None
@@ -497,19 +505,19 @@ async def _may_replace(
 ) -> None:
     """An invitation to more than the person may do isn't theirs to take back."""
     for one, own in await db.execute(_invitations(tenant.id).where(which)):
-        tenant.must_have(_allowed(one.role, own), role=one.role)
+        tenant.must_have(allowed(one.role, own), role=one.role)
 
 
-def _allowed(role: str, own: OwnRole | None) -> Permissions:
-    return permissions_of(role, own.permissions if own else None)
+def allowed(role: str, own: OwnRole | None, *, is_key: bool = False) -> Permissions:
+    return permissions_of(role, own.permissions if own else None, is_key=is_key)
 
 
-def role_fields(role: str, own: OwnRole | None) -> Any:
+def role_fields(role: str, own: OwnRole | None, *, is_key: bool = False) -> Any:
     """The fields of WithRole."""
     return {
         "role": role,
         "own_role": own and OwnRoleName(id=own.id, name=own.name),
-        "permissions": sorted(_allowed(role, own)),
+        "permissions": sorted(allowed(role, own, is_key=is_key)),
     }
 
 
@@ -531,11 +539,13 @@ async def _require_another_owner(db: AsyncSession, organisation_id: UUID) -> Non
         raise Problem(409, "last_owner", "The organisation needs at least one owner.")
 
 
-def _out(organisation: Organisation, role: str, own: OwnRole | None) -> OrganisationOut:
+def _out(
+    organisation: Organisation, role: str, own: OwnRole | None, *, is_key: bool = False
+) -> OrganisationOut:
     return OrganisationOut(
         id=organisation.id,
         name=organisation.name,
         accept_unknown_cards=organisation.accept_unknown_cards,
         roaming=organisation.roaming_party is not None,
-        **role_fields(role, own),
+        **role_fields(role, own, is_key=is_key),
     )

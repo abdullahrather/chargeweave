@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, BeforeValidator, EmailStr, Field, StringConstraints
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,10 +19,10 @@ from chargeweave import emails
 from chargeweave.background import Background
 from chargeweave.database import Database, Sessions
 from chargeweave.mail import Mailer
-from chargeweave.models import EmailToken, Session, User
+from chargeweave.models import ApiKey, EmailToken, Session, User
 from chargeweave.problems import Problem, problems, too_many_tries
 from chargeweave.rate_limits import Limit, allow, network, require
-from chargeweave.security import hash_password, hash_token, new_token, password_matches
+from chargeweave.security import KEY_PREFIX, hash_password, hash_token, new_token, password_matches
 
 SESSION_LIFETIME = timedelta(days=30)
 VERIFY_LINK_LIFETIME = timedelta(hours=24)
@@ -81,11 +81,16 @@ class ResetPassword(BaseModel):
     password: NewPassword
 
 
-class Me(BaseModel):
+class Caller(BaseModel):
+    """A person, or a program with an API key."""
+
     id: UUID
-    email: str
     name: str
     locale: Locale
+
+
+class Me(Caller):
+    email: str
 
     @classmethod
     def of(cls, user: User) -> Me:
@@ -125,10 +130,10 @@ class AccountMail:
     def reset_wanted(self, email: str) -> None:
         self._background.run("password email", self._reset_wanted(email))
 
-    def invited(self, email: str, inviter: Me, organisation: str, token: str) -> None:
+    def invited(self, email: str, inviter: Caller, organisation: str, token: str) -> None:
         self._background.run("invitation email", self._invited(email, inviter, organisation, token))
 
-    async def _invited(self, email: str, inviter: Me, organisation: str, token: str) -> None:
+    async def _invited(self, email: str, inviter: Caller, organisation: str, token: str) -> None:
         # In the invited person's language if they have an account, else in the inviter's.
         user = await self._find(email)
         locale = user.locale if user else inviter.locale
@@ -196,7 +201,10 @@ class CurrentSession(BaseModel):
     user: Me
 
 
-_bearer = HTTPBearer(auto_error=False, description="The token from signing in.")
+_bearer = HTTPBearer(
+    auto_error=False,
+    description="The token from signing in. For an organisation also one of its API keys.",
+)
 
 
 async def _signed_in(
@@ -217,6 +225,33 @@ async def _signed_in(
 
 
 RequireSignIn = Annotated[CurrentSession, Depends(_signed_in)]
+
+
+async def _asking(
+    sessions: Database,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> Caller:
+    if credentials is None or not credentials.credentials.startswith(KEY_PREFIX):
+        return (await _signed_in(sessions, credentials)).user
+    token_hash = hash_token(credentials.credentials)
+    async with sessions.begin() as db:
+        # The database shows a key to whoever has it.
+        await db.execute(select(func.set_config("chargeweave.api_key", token_hash.hex(), True)))
+        this = (ApiKey.token_hash == token_hash, ApiKey.expires_at > func.now())
+        user = await db.scalar(select(User).join(ApiKey, ApiKey.user_id == User.id).where(*this))
+        if user is None:
+            raise Problem(401, "unauthenticated", "This API key is unknown, deleted or expired.")
+        a_minute_ago = func.now() - timedelta(minutes=1)
+        await db.execute(
+            update(ApiKey)
+            .where(*this, or_(ApiKey.last_used_at.is_(None), ApiKey.last_used_at < a_minute_ago))
+            .values(last_used_at=func.now())
+        )
+        return Caller.model_validate(user, from_attributes=True)
+
+
+# A person or an API key.
+RequireCaller = Annotated[Caller, Depends(_asking)]
 
 router = APIRouter(tags=["Accounts"])
 

@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 
-from chargeweave.accounts import RequireSignIn
+from chargeweave.accounts import RequireCaller
 from chargeweave.database import UNREACHABLE, Database, Sessions
 from chargeweave.models import ExchangePrice
 from chargeweave.problems import problems
@@ -156,7 +156,7 @@ router = APIRouter(prefix="/prices", tags=["Prices"])
     " in Berlin. Source: Bundesnetzagentur | SMARD.de, CC BY 4.0.",
     responses=problems(401),
 )
-async def list_prices(sessions: Database, _: RequireSignIn) -> list[Price]:
+async def list_prices(sessions: Database, _: RequireCaller) -> list[Price]:
     async with sessions.begin() as db:
         rows = await db.scalars(
             select(ExchangePrice)

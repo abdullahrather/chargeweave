@@ -11,7 +11,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
   const { organisation: id } = await params;
   const [organisation, may, all, alarms] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id), listOrganisations(lang), countAlarms(lang, id)]);
   const page = (name: string) => organisationPath(lang, organisation.id, name);
-  const settings = may("organisation.manage") || may("billing.manage") || may("partners.manage");
+  const settings = may("organisation.manage") || may("billing.manage") || may("partners.manage") || may("integrations.manage");
   const tabs = [
     { href: page("stations"), label: t.stations.title, also: page("sites") },
     {
@@ -53,6 +53,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
           { href: page("sites/new"), label: t.sites.add },
         ]),
     ...(may("members.manage") ? [{ href: page("members/roles"), label: t.ownRoles.title }] : []),
+    ...(may("integrations.manage") ? [{ href: page("settings/api-keys"), label: t.apiKeys.title }] : []),
     ...(may("partners.manage") ? [{ href: page("settings/roaming"), label: t.roaming.title }] : []),
     { href: `/${lang}/organisations`, label: t.organisations.all },
   ];
