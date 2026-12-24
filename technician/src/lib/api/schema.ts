@@ -2534,7 +2534,7 @@ export interface components {
         CampaignChange: {
             /**
              * Do
-             * @description `try_again` goes on too, and gives those that failed another turn. After `stop` it can't go on. Stations that were asked already finish in any case.
+             * @description `try_again` goes on too, and gives those that failed another turn, also once it has finished, unless the model has had a newer campaign. After `stop` it can't go on. Stations that were asked already finish in any case.
              * @enum {string}
              */
             do: "pause" | "go_on" | "try_again" | "stop";

@@ -155,6 +155,28 @@ def test_too_many_failures_pause_it(fleet: Fleet) -> None:
     assert campaign.do("try_again")["counts"] == {"asked": 13, "waiting": 12}
 
 
+def test_the_last_ones_can_be_tried_again(fleet: Fleet) -> None:
+    campaign = Campaign(fleet, waves=[100])
+    campaign.look()
+    fleet.sql("UPDATE firmware_updates SET status = 'failed', failure = 'download'")
+    assert campaign.look()["finished_at"]
+    again = campaign.do("try_again")
+    assert (again["finished_at"], again["counts"]) == (None, {"waiting": 25})
+    assert campaign.counts() == {"asked": 13, "waiting": 12}
+
+    # Not after a newer one, whose firmware it would take away again.
+    fleet.sql("UPDATE firmware_updates SET status = 'failed', failure = 'download'")
+    assert campaign.look()["finished_at"]
+    newer = Campaign(fleet, version="3.0")
+    assert campaign.do("try_again", 409)["code"] == "campaign_over"
+    fleet.sql(
+        "UPDATE firmware_updates SET status = 'done', failure = NULL"
+        f" WHERE campaign_id = '{newer.id}'"
+    )
+    assert newer.look()["finished_at"]
+    assert campaign.do("try_again", 409)["code"] == "campaign_over"
+
+
 def test_a_person_pauses_and_stops_it(fleet: Fleet) -> None:
     campaign = Campaign(fleet, waves=[20, 100], wait_hours=0)
     campaign.look()

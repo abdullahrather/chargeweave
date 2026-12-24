@@ -525,8 +525,9 @@ async def list_firmware_updates(
 
 class CampaignChange(BaseModel):
     do: Literal["pause", "go_on", "try_again", "stop"] = Field(
-        description="`try_again` goes on too, and gives those that failed another turn. After "
-        "`stop` it can't go on. Stations that were asked already finish in any case."
+        description="`try_again` goes on too, and gives those that failed another turn, also once "
+        "it has finished, unless the model has had a newer campaign. After `stop` it can't go on. "
+        "Stations that were asked already finish in any case."
     )
 
 
@@ -549,7 +550,8 @@ async def change_firmware_campaign(
 ) -> CampaignOut:
     async with tenant.as_operator() as db:
         campaign = await _find(db, tenant.id, campaign_id, lock=True)
-        if campaign.finished_at or campaign.stopped_at:
+        again = body.do == "try_again" and not await _has_newer(db, campaign)
+        if campaign.stopped_at or (campaign.finished_at and not again):
             raise Problem(409, "campaign_over", "This campaign is over.")
         of_campaign = FirmwareUpdate.campaign_id == campaign_id
         match body.do:
@@ -570,7 +572,7 @@ async def change_firmware_campaign(
                             ended_at=None,
                         )
                     )
-                campaign.paused_at = campaign.paused_for = None
+                campaign.paused_at = campaign.paused_for = campaign.finished_at = None
                 # Those are known now. Only new ones pause it again.
                 campaign.known_failures = (await _count(db, campaign_id))["failed"]
             case "stop":
@@ -584,6 +586,17 @@ async def change_firmware_campaign(
         tenant.record(db, WRITTEN[body.do], name=campaign.model, version=campaign.version)
         await db.flush()
         return await _show(db, tenant.id, campaign_id)
+
+
+async def _has_newer(db: AsyncSession, campaign: FirmwareCampaign) -> bool:
+    """Whether trying again could take a newer firmware away from stations."""
+    newer = exists().where(
+        FirmwareCampaign.organisation_id == campaign.organisation_id,
+        FirmwareCampaign.vendor == campaign.vendor,
+        FirmwareCampaign.model == campaign.model,
+        FirmwareCampaign.id > campaign.id,
+    )
+    return bool(await db.scalar(select(newer)))
 
 
 async def _find(
