@@ -1892,7 +1892,7 @@ export interface components {
             station: string | null;
             /**
              * Detail
-             * @description What the station calls the fault, or the name of the vehicle.
+             * @description What the station calls the fault, or the name of the vehicle, which technicians don't see.
              */
             detail: string | null;
             /**
@@ -3083,7 +3083,7 @@ export interface components {
             action: string | null;
             /**
              * Content
-             * @description Exactly as it was sent.
+             * @description Exactly as it was sent, but with *** for card numbers if a technician asks.
              */
             content: string;
             /** @description What the other side said to it. */
@@ -3813,7 +3813,7 @@ export interface components {
             until: string;
             /**
              * Card
-             * @description Its label. Null if it was deleted since.
+             * @description Its label. Null if it was deleted since. Technicians see no cards or vehicles.
              */
             card: string | null;
             /** Vehicle Id */

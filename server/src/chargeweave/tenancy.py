@@ -112,6 +112,7 @@ class Tenant:
     def __init__(self, organisation_id: UUID, user: Me, sessions: Sessions) -> None:
         self.id = organisation_id
         self.user = user
+        self.role = ""  # known in a transaction
         self._sessions = sessions
 
     @contextlib.asynccontextmanager
@@ -172,6 +173,7 @@ class Tenant:
         if role is None:
             raise not_found()
         await enter(db, self.id)
+        self.role = role
         return role
 
     def record(self, db: AsyncSession, action: Action, **details: str) -> None:

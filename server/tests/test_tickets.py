@@ -219,6 +219,11 @@ def test_a_technician_sees_no_costs(network: Network) -> None:
     [seen_by_tilda] = api.call("GET", path, token=tilda)[1]
     assert (seen["cost"], seen_by_tilda["cost"]) == ({"currency": "EUR", "amount": 100}, None)
     assert (seen["card_number"], seen_by_tilda["card_number"]) == ("04A1", None)
+    van = api.post(f"{network.base}/vehicles", 201, network.token, name="Van 1")["id"]
+    known = {"number": "04A1", "label": "Van key", "vehicle_id": van}
+    api.post(f"{network.base}/cards", 201, network.token, **known)
+    assert api.call("GET", path, token=network.token)[1][0]["card"] == "Van key"
+    assert api.call("GET", path, token=tilda)[1][0]["card"] is None
 
 
 def test_a_technician_sees_no_prices_of_a_site(network: Network) -> None:

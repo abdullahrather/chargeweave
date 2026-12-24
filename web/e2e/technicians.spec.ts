@@ -56,6 +56,8 @@ test("a technician sees the stations and the work, and nothing about money", asy
     await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
     await expect(page.getByRole("main")).not.toContainText("€");
     await expect(page.getByRole("main")).not.toContainText("Van 1");
+    await expect(page.getByRole("main")).not.toContainText("Van key");
+    await expect(page.getByRole("main")).not.toContainText("04A1B2C3");
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
     for (const link of await page.getByRole("main").getByRole("link").all()) leadsTo.add(new URL((await link.getAttribute("href"))!, baseURL).pathname);
   }

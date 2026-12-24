@@ -76,6 +76,36 @@ def test_what_was_said_about_a_session(setup: Setup) -> None:
     assert json.loads(messages[1]["content"])[3]["connectorId"] == 2
 
 
+def test_technicians_see_no_card_numbers(setup: Setup) -> None:
+    listed_cards = [{"idTag": "04A1B2", "idTagInfo": {"status": "Accepted", "parentIdTag": "P-7"}}]
+    said = [
+        [2, "a", "Authorize", {"idTag": "04A1B2"}],
+        [2, "b", "Authorize", {"idToken": {"idToken": "04A1B2", "type": "ISO14443"}}],
+        [2, "c", "SendLocalList", {"localAuthorizationList": listed_cards}],
+        [2, "d", "DataTransfer", {"vendorId": "x", "data": json.dumps({"idTag": "04A1B2"})}],
+        # Too long, which the answer says with the number in it.
+        [2, "e", "Authorize", {"idTag": "04A1B2" * 5}],
+    ]
+
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            charger = Charger(socket)
+            await charger.call("BootNotification", BOOT_16)
+            for message in said:
+                await charger.say(message)
+            await socket.send('[2, "f", "Authorize", {"idTag": "04A1B2')
+
+    setup.run(scenario)
+    assert str(listed(setup)).count("04A1B2") > len(said)
+    organisation = setup.base.split("/")[-1]
+    setup.token = setup.api.join(setup.token, organisation, "tilda@example.com", "technician")
+    seen = listed(setup)
+    assert "04A1B2" not in str(seen)
+    assert "P-7" not in str(seen)
+    first = next(one for one in seen if one["content"].startswith('[2, "a"'))
+    assert json.loads(first["content"]) == [2, "a", "Authorize", {"idTag": "***"}]
+
+
 def test_only_those_who_run_the_network_read_messages(setup: Setup, api: Api) -> None:
     path = f"{setup.base}/stations/{setup.station['id']}/messages"
     unknown = "session_id=00000000-0000-7000-8000-000000000000"

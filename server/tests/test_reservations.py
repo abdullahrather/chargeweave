@@ -1,6 +1,7 @@
 """Keeping a charging point for a card. How commands get to a station is in test_gateway.py."""
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -77,6 +78,12 @@ def test_a_charging_point_is_kept_until_it_is_cancelled(setup: Setup, version: s
             assert (one["card"], one["vehicle"], one["station"]) == ("Van 1", "Van 1", "One")
             assert datetime.fromisoformat(one["until"]) == UNTIL
             assert await kept(setup, f"?vehicle_id={van}") == [one]
+            organisation = setup.base.split("/")[-1]
+            tilda = await asyncio.to_thread(
+                setup.api.join, setup.token, organisation, "tilda@example.com", "technician"
+            )
+            [seen] = await kept(replace(setup, token=tilda))
+            assert seen == one | {"card": None, "vehicle_id": None, "vehicle": None}
             assert await kept(setup, f"?site_id={setup.station['site_id']}") == [one]
             assert await kept(setup, f"?site_id={van}") == []
             assert await kept(setup, f"?vehicle_id={given['id']}") == []

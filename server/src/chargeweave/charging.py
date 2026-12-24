@@ -280,7 +280,7 @@ def _shown(row: Any, role: str) -> ChargingSessionOut:
     if role not in {"owner", "operator"}:
         session.card_number = None
     if role == "technician":
-        session.cost = session.vehicle_id = session.vehicle = None
+        session.cost = session.card = session.vehicle_id = session.vehicle = None
     return session
 
 

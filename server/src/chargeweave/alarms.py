@@ -111,7 +111,7 @@ class Letter:
     organisation_id: UUID
     organisation: str
     alarms: Sequence[Row[Alarm, str, str]]
-    people: Sequence[User]
+    people: Sequence[Row[User, str]]  # with their roles
 
 
 class Watch:
@@ -178,15 +178,15 @@ class Watch:
             return await _letter(db, organisation_id)
 
     async def _send(self, letter: Letter, few: asyncio.Semaphore) -> None:
-        async def tell(person: User) -> bool:
+        async def tell(person: User, role: str) -> bool:
             mail = emails.alarms(
                 person,
                 letter.organisation,
                 [
                     (
                         alarm.kind,
-                        f"{alarm.detail} ({station})"
-                        if alarm.kind == "at_risk"
+                        f"{detail} ({station})"
+                        if alarm.kind == "at_risk" and (detail := detail_for(role, alarm))
                         else station or site,
                     )
                     for alarm, site, station in letter.alarms
@@ -201,7 +201,7 @@ class Watch:
                 return False
             return True
 
-        told = await asyncio.gather(*map(tell, letter.people))
+        told = await asyncio.gather(*(tell(*person) for person in letter.people))
         if told and not any(told):
             # Nobody knows yet, so the next look tries again.
             async with self._sessions.begin() as db:
@@ -242,8 +242,8 @@ async def _letter(db: AsyncSession, organisation_id: UUID) -> Letter | None:
     await db.execute(
         update(Alarm).where(Alarm.id.in_([row[0].id for row in due])).values(emailed_at=func.now())
     )
-    people = await db.scalars(
-        select(User)
+    people = await db.execute(
+        select(User, Membership.role)
         .join(Membership, Membership.user_id == User.id)
         .where(
             Membership.organisation_id == organisation_id,
@@ -275,7 +275,8 @@ class AlarmOut(BaseModel):
     station_id: UUID | None = Field(description="Null if the whole site isn't connected.")
     station: str | None
     detail: str | None = Field(
-        description="What the station calls the fault, or the name of the vehicle."
+        description="What the station calls the fault, or the name of the vehicle, which "
+        "technicians don't see."
     )
     since: datetime = Field(description="How long it has been like this.")
     raised_at: datetime
@@ -284,6 +285,11 @@ class AlarmOut(BaseModel):
     taken_by: str | None = Field(description="Who takes care of it.")
     ticket_id: UUID | None = Field(description="The ticket that was made for it, if there is one.")
     ticket_number: int | None
+
+
+def detail_for(role: str, alarm: Alarm) -> str | None:
+    """Technicians see no vehicles."""
+    return None if role == "technician" and alarm.kind == "at_risk" else alarm.detail
 
 
 class AlarmCount(BaseModel):
@@ -351,11 +357,12 @@ async def list_alarms(
         query = query.where(Alarm.closed_at.is_(None) == is_open)
     if before:
         query = query.where(Alarm.id < before)
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as (db, role):
         return [
             AlarmOut.model_validate(
                 {
                     **{name: getattr(alarm, name, None) for name in AlarmOut.model_fields},
+                    "detail": detail_for(role, alarm),
                     "site": site,
                     "station": station,
                     "taken_by": person,

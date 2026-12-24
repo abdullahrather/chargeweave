@@ -21,6 +21,7 @@ export function Reserving({
   lang,
   evse,
   reservation,
+  hidden,
   target,
   cards,
 }: {
@@ -28,6 +29,8 @@ export function Reserving({
   lang: Locale;
   evse: number;
   reservation?: Reservation;
+  /** Technicians don't see who it is for. */
+  hidden: boolean;
   /** Those who may change it. */
   target?: Target;
   /** Where something can be reserved now. */
@@ -38,7 +41,7 @@ export function Reserving({
     <>
       {reservation && (
         <div className="flex flex-col gap-1 text-sm">
-          <p className="font-medium wrap-anywhere">{fill(r.keptFor, { name: reservation.vehicle ?? reservation.card ?? r.someone })}</p>
+          <p className="font-medium wrap-anywhere">{hidden ? t.statuses.reserved : fill(r.keptFor, { name: reservation.vehicle ?? reservation.card ?? r.someone })}</p>
           <p className="text-muted">
             {r.keptUntil} <LocalTime lang={lang} at={reservation.until} />
           </p>

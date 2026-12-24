@@ -4,7 +4,7 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Reservation, Station } from "@/lib/api/client";
 import { listCards } from "@/lib/cards";
-import { organisationPath } from "@/lib/organisations";
+import { getOrganisation, organisationPath } from "@/lib/organisations";
 import type { Target } from "@/lib/station-actions";
 import { isClosed, pointsOf, toneOf, type Point } from "@/lib/station-state";
 import { gatewayAddress, getStation, listCircuits, listReservations, listSessions, listSites, mayOperate, mayWork } from "@/lib/stations";
@@ -34,7 +34,7 @@ export default async function StationPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id, station: stationId } = await params;
-  const [station, sites, ongoing, latest, operator, reservations, tickets, worker] = await Promise.all([
+  const [station, sites, ongoing, latest, operator, reservations, tickets, worker, { role }] = await Promise.all([
     getStation(lang, id, stationId),
     listSites(lang, id),
     listSessions(lang, id, { station_id: stationId, ongoing: true, limit: 100 }),
@@ -43,6 +43,7 @@ export default async function StationPage({ params }: Props) {
     listReservations(lang, id, { station_id: stationId }),
     listTickets(lang, id, { station_id: stationId }),
     mayWork(lang, id),
+    getOrganisation(lang, id),
   ]);
   const [circuits, allCards] = operator ? await Promise.all([listCircuits(lang, id, station.site_id), listCards(lang, id, { limit: 100 })]) : [[], []];
   const cards = allCards.filter((card) => !card.blocked && !card.expired).map(({ id, label }) => ({ id, label }));
@@ -95,6 +96,7 @@ export default async function StationPage({ params }: Props) {
                     {...{ t, lang, station, point, cards }}
                     target={worker ? target : undefined}
                     reserving={operator}
+                    hidden={role === "technician"}
                     reservation={reservations.find(({ evse }) => evse === point.evse)}
                   />
                 </li>
@@ -173,9 +175,9 @@ export default async function StationPage({ params }: Props) {
   );
 }
 
-type PointProps = { t: Dictionary; lang: Locale; station: Station; point: Point; target?: Target; reserving: boolean; reservation?: Reservation; cards: CardChoice[] };
+type PointProps = { t: Dictionary; lang: Locale; station: Station; point: Point; target?: Target; reserving: boolean; hidden: boolean; reservation?: Reservation; cards: CardChoice[] };
 
-function PointCard({ t, lang, station, point, target, reserving, reservation, cards }: PointProps) {
+function PointCard({ t, lang, station, point, target, reserving, hidden, reservation, cards }: PointProps) {
   const { evse, status, connectors, session } = point;
   const several = connectors.length > 1;
   const works = status !== "unavailable" && status !== "faulted";
@@ -227,7 +229,7 @@ function PointCard({ t, lang, station, point, target, reserving, reservation, ca
         </ul>
       )}
       <Reserving
-        {...{ t, lang, evse, reservation }}
+        {...{ t, lang, evse, reservation, hidden }}
         target={station.online && reserving ? target : undefined}
         cards={status === "available" ? cards : undefined}
       />

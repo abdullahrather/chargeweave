@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave import emails
 from chargeweave.alarms import Kind as AlarmKind
-from chargeweave.alarms import announce_at, find_alarm, take
+from chargeweave.alarms import announce_at, detail_for, find_alarm, take
 from chargeweave.inventory import find_site, find_station
 from chargeweave.models import (
     Alarm,
@@ -197,7 +197,7 @@ async def add_ticket(tenant: InOrganisation, body: NewTicket, request: Request) 
         _write(db, tenant, ticket)
         await announce_at(db, tenant.id, ticket.site_id, ticket.station_id)
         organisation = await db.get_one(Organisation, tenant.id)
-        story = await _story(db, tenant.id, ticket.id)
+        story = await _story(db, tenant, ticket.id)
     _tell(request, tenant, organisation, story, worker)
     return story
 
@@ -210,7 +210,7 @@ async def add_ticket(tenant: InOrganisation, body: NewTicket, request: Request) 
 )
 async def get_ticket(tenant: InOrganisation, ticket_id: UUID) -> TicketStory:
     async with tenant.as_anyone() as (db, _):
-        return await _story(db, tenant.id, ticket_id)
+        return await _story(db, tenant, ticket_id)
 
 
 @router.patch(
@@ -236,7 +236,7 @@ async def change_ticket(
                 del wanted[name]
         changed = {name: new for name, new in wanted.items() if getattr(ticket, name) != new}
         if not changed and not body.note:
-            return await _story(db, tenant.id, ticket.id)
+            return await _story(db, tenant, ticket.id)
         said = {
             name: [_said(getattr(ticket, name)), _said(new)]
             for name, new in changed.items()
@@ -259,7 +259,7 @@ async def change_ticket(
         await db.flush()
         await announce_at(db, tenant.id, ticket.site_id, ticket.station_id)
         organisation = await db.get_one(Organisation, tenant.id)
-        story = await _story(db, tenant.id, ticket.id)
+        story = await _story(db, tenant, ticket.id)
     _tell(request, tenant, organisation, story, worker)
     return story
 
@@ -344,7 +344,8 @@ def _fields(ticket: Ticket, site: str, station: str | None, assignee: str | None
     return {name: getattr(ticket, name) for name in own} | names
 
 
-async def _story(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> TicketStory:
+async def _story(db: AsyncSession, tenant: Tenant, ticket_id: UUID) -> TicketStory:
+    organisation_id = tenant.id
     row = (
         await db.execute(
             _named(organisation_id)
@@ -364,7 +365,11 @@ async def _story(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> Ti
     )
     return TicketStory(
         **_fields(*row),
-        alarm=TicketAlarm.model_validate(alarm, from_attributes=True) if alarm else None,
+        alarm=TicketAlarm.model_validate(alarm, from_attributes=True).model_copy(
+            update={"detail": detail_for(tenant.role, alarm)}
+        )
+        if alarm
+        else None,
         entries=[
             TicketEntryOut.model_validate(
                 {
