@@ -928,7 +928,7 @@ export const de: Dictionary = {
       waiting: "Noch nicht an der Reihe",
       asked: "Wird beauftragt",
       downloading: "Lädt herunter",
-      installing: "Installiert",
+      installing: "Wird installiert",
       done: "Hat sie",
       failed: "Fehlgeschlagen",
       cancelled: "Ausgelassen",

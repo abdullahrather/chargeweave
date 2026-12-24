@@ -77,7 +77,7 @@ export default async function FirmwareCampaignPage({ params, searchParams }: Pro
           </p>
         </div>
         <div role="progressbar" aria-label={f.progress} aria-valuemin={0} aria-valuemax={all} aria-valuenow={done} className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-line">
-          <div className="h-full bg-primary transition-[width] duration-500 ease-out" style={share(done)} />
+          <div className="h-full bg-success transition-[width] duration-500 ease-out" style={share(done)} />
           <div className="h-full bg-danger transition-[width] duration-500 ease-out" style={share(failed)} />
         </div>
         <ul className="flex flex-wrap gap-2">
