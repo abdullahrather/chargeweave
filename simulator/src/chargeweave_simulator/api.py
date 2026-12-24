@@ -162,7 +162,7 @@ class Api:
                 self._call("PUT", f"{path}/{id}/timetable", {"timetable": table})
                 # The server writes cards in capitals.
                 if van.card.upper() not in cards:
-                    card = {"number": van.card, "label": van.name, "vehicle_id": id}
+                    card = {"number": van.card, "label": van.card, "vehicle_id": id}
                     self._call("POST", f"{self._base}/cards", card)
 
             list(pool.map(add_van, [(site, van) for site in sites for van in site.vans.values()]))

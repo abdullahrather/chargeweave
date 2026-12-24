@@ -32,6 +32,14 @@ In the ledger the first booking is taken back by its opposite, and the new amoun
 
 Every booking adds up to zero. PostgreSQL checks that itself at the end of each transaction. It also refuses changes, entries added later, and a second booking of the same result. The server's login can only read and add.
 
+## Is it right?
+
+The [simulator](../simulator/README.md) works out a bill of its own for every session, from what its meters really counted and with code of its own. Then it compares every line with the server's, and the total with the ledger.
+
+On 24 December 2026 it did that for two runs of the city with 100 stations, lost signals, repeated messages and connections that were cut: 91 sessions in 45 minutes (993.36 €) and 69 sessions in 15 minutes (891.18 €). Every line was the same to the cent. In two sessions load management had let the car have nothing for a time. What those pay for standing there was not compared, because only the server knows how long that was.
+
+For these runs the price lists were dated back in the database, so that cars that had already been there for hours had a price too.
+
 ## Limits
 
 - When a station itself pauses a car, and not load management, that counts as standing.

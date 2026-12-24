@@ -63,8 +63,8 @@ A simulated city of 5,000 stations, while it runs.
 | ![A charging session in dark colours: the car may take up to 3.5 kW, because the main circuit is full and two cars share it](docs/screenshots/15-why.webp) | ![A day with seven cars: 39.57 euros as it was, 38.36 with all at once, 35.27 planned, with a grid connection of 32 amps](docs/screenshots/16-what-if.webp) |
 | **Which vans will be ready** | **The depot as it really is** |
 | ![Departures of a depot in dark colours: each van with its battery level, when it leaves, and when it will have enough](docs/screenshots/17-departures.webp) | ![The plan of a depot: two rows of stations with a lane between them, each with its van and battery level](docs/screenshots/18-site-plan.webp) |
-| **What electricity costs today** | |
-| ![Exchange prices of a day as bars: almost nothing until seven in the morning, up to 15 cents in the evening](docs/screenshots/14-prices.webp) | |
+| **What electricity costs today** | **What a driver pays, line by line** |
+| ![Exchange prices of a day as bars: almost nothing until seven in the morning, up to 15 cents in the evening](docs/screenshots/14-prices.webp) | ![The cost of a charging session: 26 kWh at the night price and 27.5 kWh at the day price, with the times and the tax](docs/screenshots/19-cost.webp) |
 | **The start page** | **On a phone, in German** |
 | ![The start page: what Chargeweave is for, beside a weave of cables with one lit up](docs/screenshots/1-start.webp) | ![The same station in German on a phone](docs/screenshots/4-phone.webp) |
 
