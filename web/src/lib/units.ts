@@ -10,6 +10,11 @@ export function energy(lang: Locale, wattHours: number): string {
   return `${number(lang, wattHours / 1000, 2)}\u00a0kWh`;
 }
 
+/** What a station can give, such as "150 kW" or "3.7 kW". */
+export function kilowatts(lang: Locale, value: number): string {
+  return `${new Intl.NumberFormat(tags[lang], { maximumFractionDigits: 1 }).format(value)}\u00a0kW`;
+}
+
 export function power(lang: Locale, watts: number): string {
   return `${number(lang, watts / 1000, 1)}\u00a0kW`;
 }

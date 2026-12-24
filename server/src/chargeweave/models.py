@@ -326,6 +326,12 @@ class Site(Base):
         CheckConstraint("guest_reserve BETWEEN 20 AND 5000", name="sites_guest_reserve_check"),
         _of_price_list("SET NULL (price_list_id)"),
         Index("sites_organisation_id_price_list_id_idx", "organisation_id", "price_list_id"),
+        Index(
+            "sites_for_guests_idx",
+            "latitude",
+            "longitude",
+            postgresql_where=text("guest_reserve IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -487,6 +493,9 @@ class Station(Base):
             ["circuits.organisation_id", "circuits.site_id", "circuits.id"],
         ),
         CheckConstraint("(plan_column IS NULL) = (plan_row IS NULL)", name="stations_plan_check"),
+        CheckConstraint("kilowatts BETWEEN 1 AND 1000", name="stations_kilowatts_check"),
+        CheckConstraint("plug IN ('type_2', 'ccs', 'chademo')", name="stations_plug_check"),
+        CheckConstraint("(kilowatts IS NULL) = (plug IS NULL)", name="stations_outlet_check"),
         _of_price_list("SET NULL (price_list_id)"),
         Index("stations_organisation_id_price_list_id_idx", "organisation_id", "price_list_id"),
         Index("stations_organisation_id_site_id_idx", "organisation_id", "site_id"),
@@ -533,6 +542,9 @@ class Station(Base):
     circuit_id: Mapped[UUID | None]
     amps: Mapped[int | None]
     phases: Mapped[str | None]
+    # The most that each of its charging points gives, and what they have for the car. Both or none.
+    kilowatts: Mapped[Decimal | None] = mapped_column(Numeric(5, 1))
+    plug: Mapped[str | None]
     # Its square on the plan of the site, counted from zero. Both or none.
     plan_column: Mapped[int | None]
     plan_row: Mapped[int | None]

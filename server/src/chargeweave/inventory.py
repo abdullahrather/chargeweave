@@ -153,6 +153,19 @@ class SiteWithCounts(SiteOut):
     points: Points
 
 
+class Outlet(BaseModel):
+    """What the charging points of a station have for cars."""
+
+    kilowatts: Annotated[float, Field(ge=1, le=1000)] = Field(
+        description="The most that each gives, to one decimal."
+    )
+    plug: Literal["type_2", "ccs", "chademo"]
+
+
+class OutletIn(BaseModel):
+    outlet: Outlet | None
+
+
 class StationName(BaseModel):
     name: Name
 
@@ -235,6 +248,7 @@ class StationOut(BaseModel):
     )
     wiring: Wiring | None = Field(description="Null while it hangs on no circuit.")
     spot: Spot | None = Field(description="Where it is on the plan of the site, if it is there.")
+    outlet: Outlet | None = Field(description="Null as long as nobody has said so.")
     guest_code: str = Field(description="What the addresses of its pages for guests contain.")
     connectors: list[ConnectorOut]
 
@@ -514,6 +528,25 @@ async def rename_station(tenant: InOrganisation, station_id: UUID, body: Station
         return described
 
 
+@router.put(
+    "/stations/{station_id}/outlet",
+    operation_id="setOutlet",
+    summary="Say how much its charging points give, and with which plug (owners and operators)",
+    description="Drivers see it on the map.",
+    responses=problems(401, 403, 404, 422),
+)
+async def set_outlet(tenant: InOrganisation, station_id: UUID, body: OutletIn) -> StationOut:
+    async with tenant.as_operator() as db:
+        station = await find_station(db, tenant.id, station_id)
+        wanted = body.outlet
+        station.kilowatts = round(Decimal(str(wanted.kilowatts)), 1) if wanted else None
+        station.plug = wanted.plug if wanted else None
+        if db.is_modified(station):
+            tenant.record(db, "station.outlet_changed", name=station.name)
+        [described] = await describe_stations(db, tenant.id, [station])
+        return described
+
+
 @router.post(
     "/stations/{station_id}/password",
     operation_id="replaceStationPassword",
@@ -597,6 +630,9 @@ async def describe_stations(
                 "spot": None
                 if station.plan_column is None
                 else {"column": station.plan_column, "row": station.plan_row},
+                "outlet": None
+                if station.plug is None
+                else {"kilowatts": station.kilowatts, "plug": station.plug},
                 "connectors": connectors[station.id],
             }
         )

@@ -345,3 +345,140 @@ def test_what_guests_reserve_has_limits(visit: Visit) -> None:
     for reserve in (0, 19, 5001):
         body = {"reserve": reserve}
         assert visit.api.call("PUT", path, body, visit.bench.token)[0] == 422
+
+
+# The map
+
+
+KIEL = "south=54.2&west=10&north=54.4&east=10.3"
+
+
+def sites(visit: Visit, section: str = KIEL) -> list[dict[str, Any]]:
+    status, found = visit.api.call("GET", f"/guests/sites?{section}")
+    assert (status, found["more"]) == (200, False), found
+    return list(found["sites"])
+
+
+def details(visit: Visit, site: str) -> tuple[int, Any]:
+    return visit.api.call("GET", f"/guests/sites/{site}")
+
+
+@pytest.fixture
+def on_the_map(visit: Visit) -> Visit:
+    visit.do("UPDATE sites SET latitude = 54.3, longitude = 10.1")
+    return visit
+
+
+def set_outlet(visit: Visit, outlet: Any) -> tuple[int, Any]:
+    station = visit.ask("SELECT id::text FROM stations")
+    path = f"/organisations/{visit.bench.organisation}/stations/{station}/outlet"
+    return visit.api.call("PUT", path, {"outlet": outlet}, visit.bench.token)
+
+
+def test_a_driver_finds_a_place_to_charge(on_the_map: Visit) -> None:
+    visit = on_the_map
+    [site] = sites(visit)
+    assert (site["id"], site["points"], site["free"]) == (visit.site, 2, 2)
+    assert (site["kilowatts"], site["plugs"]) == (None, [])
+    outlet = {"kilowatts": 22.0, "plug": "type_2"}
+    status, station = set_outlet(visit, outlet)
+    assert (status, station["outlet"]) == (200, outlet)
+    [site] = sites(visit)
+    assert (site["kilowatts"], site["plugs"]) == (22, ["type_2"])
+    assert site["position"] == {"latitude": 54.3, "longitude": 10.1}
+
+    status, found = details(visit, visit.site)
+    assert (status, found["reserve"], found["name"]) == (200, 5000, site["name"])
+    [station] = found["stations"]
+    assert (station["code"], station["kilowatts"]) == (visit.code, 22)
+    # Whoever goes there gets the same price.
+    assert station["prices"] == visit.point()["prices"]
+    assert station["points"] == [{"evse": 1, "state": "free"}, {"evse": 2, "state": "free"}]
+
+    # A car that is plugged in is in the way of others, but its driver can still pay.
+    visit.do("UPDATE connectors SET status = 'preparing' WHERE evse = 1")
+    assert sites(visit)[0]["free"] == 1
+    assert details(visit, visit.site)[1]["stations"][0]["points"][0]["state"] == "in_use"
+    assert visit.point()["state"] == "free"
+    visit.do("UPDATE stations SET last_seen_at = now() - interval '1 day'")
+    assert sites(visit)[0]["free"] == 0
+    assert details(visit, visit.site)[1]["stations"][0]["points"][1]["state"] == "offline"
+    assert set_outlet(visit, None)[1]["outlet"] is None
+
+
+def states(visit: Visit) -> list[str]:
+    [station] = details(visit, visit.site)[1]["stations"]
+    return [point["state"] for point in station["points"]]
+
+
+def test_a_point_that_somebody_uses_isnt_free(on_the_map: Visit) -> None:
+    visit = on_the_map
+    # Somebody has paid and is about to plug in. The station says nothing about that yet.
+    visit.pay()
+    visit.work()
+    assert visit.commands()
+    assert (sites(visit)[0]["free"], states(visit)) == (1, ["in_use", "free"])
+    # The car charges, and the station hasn't said that the connector is in use.
+    visit.begin()
+    assert (sites(visit)[0]["free"], states(visit)) == (1, ["in_use", "free"])
+
+
+def test_no_station_without_prices_is_on_the_map(on_the_map: Visit) -> None:
+    visit = on_the_map
+    visit.do("UPDATE price_lists SET usual = false")
+    assert sites(visit) == []
+    assert details(visit, visit.site)[0] == 404
+    # A list of its own is enough.
+    visit.do("UPDATE stations SET price_list_id = (SELECT id FROM price_lists)")
+    assert len(sites(visit)) == 1
+    assert len(details(visit, visit.site)[1]["stations"]) == 1
+
+
+def test_only_where_guests_can_pay(on_the_map: Visit) -> None:
+    visit = on_the_map
+    visit.allow(None)
+    assert sites(visit) == []
+    assert details(visit, visit.site)[0] == 404
+    visit.allow(50)
+    assert len(sites(visit)) == 1
+    visit.api._app.state.stripe = None
+    assert sites(visit) == []
+    assert details(visit, visit.site)[0] == 404
+
+
+@pytest.mark.parametrize(
+    ("section", "there"),
+    [
+        ("south=54.31&west=10&north=54.4&east=10.3", False),
+        ("south=54.2&west=10.2&north=54.4&east=10.3", False),
+        # From Fiji to Samoa, and around the other way.
+        ("south=54.2&west=170&north=54.4&east=-170", False),
+        ("south=54.2&west=10&north=54.4&east=-170", True),
+        ("south=-90&west=-180&north=90&east=180", True),
+    ],
+)
+def test_sections_of_the_map(on_the_map: Visit, section: str, there: bool) -> None:
+    assert bool(sites(on_the_map, section)) == there
+
+
+def test_the_nearest_sites_come_first(on_the_map: Visit, monkeypatch: pytest.MonkeyPatch) -> None:
+    visit = on_the_map
+    base = f"/organisations/{visit.bench.organisation}"
+    for name, longitude in (("Far", 10.28), ("Near", 10.151)):
+        position = {"latitude": 54.3, "longitude": longitude}
+        body = {"name": name, "address": "Kiel", "position": position}
+        site = visit.api.call("POST", f"{base}/sites", body, visit.bench.token)[1]["id"]
+        visit.api.call("PUT", f"{base}/sites/{site}/guests", {"reserve": 20}, visit.bench.token)
+        # A site without charging points is of no use to anyone.
+        assert name not in [one["name"] for one in sites(visit)]
+        body = {"name": name, "identity": name}
+        visit.api.call("POST", f"{base}/sites/{site}/stations", body, visit.bench.token)
+        visit.do(
+            "INSERT INTO connectors (organisation_id, station_id, evse, connector, status)"
+            f" SELECT organisation_id, id, 1, 1, 'available' FROM stations WHERE name = '{name}'"
+        )
+    names = [one["name"] for one in sites(visit)]
+    assert (names[0], names[2]) == ("Near", "Far")
+    monkeypatch.setattr("chargeweave.guests.MOST_SITES", 2)
+    found = visit.api.call("GET", f"/guests/sites?{KIEL}")[1]
+    assert ([one["name"] for one in found["sites"]], found["more"]) == (names[:2], True)

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { getGuestPoint } from "@/lib/guests";
-import type { Tone } from "@/lib/station-state";
 import { money } from "@/lib/units";
 import { Again } from "../../../again";
 import { PayButton } from "../../../guest-forms";
+import { TONES } from "../../../guest-tones";
 import { localeOf } from "../../../locale";
 import { PartList } from "../../../organisations/price-parts";
 import { State } from "../../../organisations/state";
@@ -17,8 +17,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const point = await getGuestPoint(code, evse);
   return { title: `${point.site}, ${point.station}`, robots: { index: false } };
 }
-
-const TONES: Record<"free" | "in_use" | "out_of_order" | "offline", Tone> = { free: "free", in_use: "active", out_of_order: "danger", offline: "off" };
 
 /** What the QR code at a charging point leads to. */
 export default async function ChargePage({ params }: Props) {

@@ -159,6 +159,17 @@ class Api:
                     identity: replace(one, guest_code=codes[identity])
                     for identity, one in added.items()
                 }
+
+            def tell_outlet(wanted: tuple[Site, str]) -> None:
+                """For drivers who look for a station on the public map."""
+                site, identity = wanted
+                kilowatts = site.kind.kilowatts
+                outlet = {"kilowatts": kilowatts, "plug": "ccs" if kilowatts > 22 else "type_2"}
+                path = f"{self._base}/stations/{added[identity].id}/outlet"
+                self._call("PUT", path, {"outlet": outlet})
+
+            told = [(site, identity) for site in for_guests for identity in site.stations]
+            list(pool.map(tell_outlet, told))
             known = self._call("GET", f"{self._base}/vehicles")
             vehicles = {one["name"]: one["id"] for one in known}
 

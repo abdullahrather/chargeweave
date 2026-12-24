@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Path, Request, Response
+from fastapi import APIRouter, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +21,7 @@ from chargeweave.commands import Evse
 from chargeweave.costs import work_out
 from chargeweave.database import Database
 from chargeweave.emails import invoices as invoices_mail
-from chargeweave.inventory import is_online
+from chargeweave.inventory import SILENCE, Position, is_online
 from chargeweave.invoice_pdf import Address, draw, file_name
 from chargeweave.invoices import PDF, InvoiceOut, as_file, invoices_of
 from chargeweave.mail import File, Mailer
@@ -35,6 +35,7 @@ from chargeweave.models import (
     SessionCost,
     Site,
     Station,
+    sorted_as_read,
 )
 from chargeweave.price_lists import CostLine, CostOut, prices_now
 from chargeweave.pricing import Currency, Prices
@@ -48,12 +49,15 @@ log = logging.getLogger(__name__)
 
 # Stripe wants half an hour at least.
 PAY_WITHIN = timedelta(minutes=31)
+# How many sites one section of the map shows.
+MOST_SITES = 300
 # A whole car park may come from one address.
 PAYING = Limit("guest-payment", 60, timedelta(hours=1))
 # So that nobody fills the mailboxes of others.
 MAILING = Limit("guest-invoice", 5, timedelta(days=1))
 
 type PointState = Literal["free", "in_use", "out_of_order", "offline"]
+type Plug = Literal["type_2", "ccs", "chademo"]
 type GuestStep = Literal[
     "paying",  # on Stripe's page, or gone from there
     "expired",  # not paid in time
@@ -80,6 +84,48 @@ class GuestPoint(BaseModel):
     reserve: int | None = Field(
         description="What has to be reserved on the card, in hundredths. Null if guests can't pay."
     )
+
+
+class GuestSite(BaseModel):
+    """A site on the map, where guests can pay."""
+
+    id: UUID
+    name: str
+    address: str
+    position: Position
+    points: int = Field(description="How many cars can charge there at once.")
+    free: int = Field(description="How many of the points are free now.")
+    kilowatts: float | None = Field(description="Of its fastest point. Null if nobody said so.")
+    plugs: list[Plug]
+
+
+class GuestSites(BaseModel):
+    sites: list[GuestSite] = Field(description="Those nearest to the middle first.")
+    more: bool = Field(description="Whether there are others in this section of the map.")
+
+
+class PointInList(BaseModel):
+    evse: int
+    state: PointState
+
+
+class GuestStation(BaseModel):
+    code: str = Field(description="Of its pages, with which a guest pays.")
+    name: str
+    kilowatts: float | None = Field(description="Of each point. Null if nobody said so.")
+    plug: Plug | None
+    prices: Prices
+    points: list[PointInList]
+
+
+class GuestSiteDetails(BaseModel):
+    id: UUID
+    organisation: str = Field(description="Who runs it.")
+    name: str
+    address: str
+    position: Position | None
+    reserve: int = Field(description="What has to be reserved on the card, in hundredths.")
+    stations: list[GuestStation]
 
 
 class PayIn(BaseModel):
@@ -127,6 +173,77 @@ router = APIRouter(prefix="/guests", tags=["Guests"])
 
 Code = Annotated[str, Path(max_length=20)]
 Token = Annotated[str, Path(max_length=100)]
+
+
+Latitude = Annotated[float, Query(ge=-90, le=90)]
+Longitude = Annotated[float, Query(ge=-180, le=180)]
+
+
+@router.get(
+    "/sites",
+    operation_id="findGuestSites",
+    summary="Where guests can pay, in a section of the map",
+    responses=problems(422),
+)
+async def find_guest_sites(
+    request: Request,
+    sessions: Database,
+    south: Latitude,
+    west: Longitude,
+    north: Latitude,
+    east: Longitude,
+) -> GuestSites:
+    if _stripe(request) is None:
+        return GuestSites(sites=[], more=False)
+    query = select("*").select_from(
+        func.sites_for_guests(south, west, north, east, SILENCE, MOST_SITES + 1)
+    )
+    async with sessions() as db:
+        found = (await db.execute(query)).all()
+    sites = [
+        GuestSite.model_validate(
+            row._asdict() | {"position": {"latitude": row.latitude, "longitude": row.longitude}}
+        )
+        for row in found[:MOST_SITES]
+    ]
+    return GuestSites(sites=sites, more=len(found) > MOST_SITES)
+
+
+@router.get(
+    "/sites/{site_id}",
+    operation_id="getGuestSite",
+    summary="A site where guests can pay, with its stations and prices",
+    responses=problems(404, 422),
+)
+async def get_guest_site(request: Request, sessions: Database, site_id: UUID) -> GuestSiteDetails:
+    async with sessions.begin() as db:
+        organisation_id = await db.scalar(select(func.find_guest_site(site_id)))
+        if organisation_id is None or _stripe(request) is None:
+            raise not_found()
+        await enter(db, organisation_id)
+        site = await db.get_one(Site, site_id)
+        stations = await db.scalars(
+            select(Station)
+            .where(Station.organisation_id == organisation_id, Station.site_id == site_id)
+            .order_by(sorted_as_read(Station.name), Station.id)
+        )
+        described = [await _describe_station(db, site, station) for station in stations]
+        payable = [station for station in described if station and station.points]
+        if not payable:
+            raise not_found()
+        name = await db.scalar(select(Organisation.name).where(Organisation.id == organisation_id))
+    position = None
+    if site.latitude is not None and site.longitude is not None:
+        position = Position(latitude=site.latitude, longitude=site.longitude)
+    return GuestSiteDetails(
+        id=site.id,
+        organisation=name or "",
+        name=site.name,
+        address=site.address,
+        position=position,
+        reserve=(site.guest_reserve or 0) * 100,
+        stations=payable,
+    )
 
 
 @router.get(
@@ -309,26 +426,58 @@ async def _enter_payment(db: AsyncSession, token: str, *, lock: bool = False) ->
     return await db.get_one(Payment, payment_id, with_for_update=lock)
 
 
+async def _statuses(db: AsyncSession, station: Station) -> dict[int, set[str]]:
+    """What the connectors of each charging point say."""
+    found = await db.execute(
+        select(Connector.evse, func.array_agg(Connector.status))
+        .where(Connector.station_id == station.id)
+        .group_by(Connector.evse)
+        .order_by(Connector.evse)
+    )
+    return {evse: set(statuses) for evse, statuses in found}
+
+
+async def _state_of(
+    db: AsyncSession, station: Station, evse: int, statuses: set[str]
+) -> PointState:
+    if not is_online(station):
+        return "offline"
+    if statuses <= {"faulted", "unavailable"}:
+        return "out_of_order"
+    return "free" if await is_free(db, station, evse) else "in_use"
+
+
+async def _describe_station(db: AsyncSession, site: Site, station: Station) -> GuestStation | None:
+    """Nothing if it has no prices, because guests can't pay there."""
+    prices = await prices_now(db, site, station)
+    if prices is None:
+        return None
+    points = []
+    for evse, statuses in (await _statuses(db, station)).items():
+        state = await _state_of(db, station, evse, statuses)
+        # Where a car is plugged in already, only its driver can pay.
+        if state == "free" and statuses != {"available"}:
+            state = "in_use"
+        points.append(PointInList(evse=evse, state=state))
+    return GuestStation.model_validate(
+        {
+            "code": station.guest_code,
+            "name": station.name,
+            "kilowatts": station.kilowatts,
+            "plug": station.plug,
+            "prices": prices,
+            "points": points,
+        }
+    )
+
+
 async def _describe_point(
     db: AsyncSession, site: Site, station: Station, evse: int, payments_work: bool
 ) -> GuestPoint:
-    points = {
-        point: set(states)
-        for point, states in await db.execute(
-            select(Connector.evse, func.array_agg(Connector.status))
-            .where(Connector.station_id == station.id)
-            .group_by(Connector.evse)
-        )
-    }
+    points = await _statuses(db, station)
     if evse not in points:
         raise not_found()
-    state: PointState
-    if not is_online(station):
-        state = "offline"
-    elif points[evse] <= {"faulted", "unavailable"}:
-        state = "out_of_order"
-    else:
-        state = "free" if await is_free(db, station, evse) else "in_use"
+    state = await _state_of(db, station, evse, points[evse])
     prices = await prices_now(db, site, station)
     name = await db.scalar(
         select(Organisation.name).where(Organisation.id == station.organisation_id)
