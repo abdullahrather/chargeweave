@@ -19,6 +19,7 @@ from chargeweave.gateway.events import (
     Booted,
     ConnectorStatus,
     Event,
+    ReservationEnded,
     SessionReport,
     StationStatus,
     Status,
@@ -130,15 +131,23 @@ class ConnectedStation:
                     await self._set_connector(db, event)
                 case SessionReport():
                     await self._recorder(db).report(event)
+                case ReservationEnded():
+                    await self._recorder(db).end_reservation(event.number)
 
     async def start_numbered_session(
-        self, evse: int, connector: int, at: datetime, meter_wh: int, card_number: str
+        self,
+        evse: int,
+        connector: int,
+        at: datetime,
+        meter_wh: int,
+        card_number: str,
+        reservation: int | None = None,
     ) -> int:
         """A session in OCPP 1.6, where the server gives it a number."""
         self.power_changed = True
         async with self._begin() as db:
             return await self._recorder(db).start_numbered(
-                evse, connector, at, Decimal(meter_wh), card_number, self.next_number
+                evse, connector, at, Decimal(meter_wh), card_number, self.next_number, reservation
             )
 
     async def permission(self, card_number: str) -> Permission:

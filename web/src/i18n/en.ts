@@ -24,6 +24,8 @@ export type Dictionary = {
     vehicle_known: string;
     plate_known: string;
     battery_size_unknown: string;
+    card_refused: string;
+    card_too_long: string;
   };
   signUp: { title: string; done: string; haveAccount: string };
   resend: { question: string; submit: string; done: string };
@@ -239,6 +241,25 @@ export type Dictionary = {
     rejected: string;
     not_supported: string;
     unanswered: string;
+  };
+  reservations: {
+    reserve: string;
+    title: string;
+    text: string;
+    card: string;
+    cardHint: string;
+    until: string;
+    untilHint: string;
+    noCards: string;
+    keptFor: string;
+    someone: string;
+    keptUntil: string;
+    unsure: string;
+    cancel: string;
+    cancelled: string;
+    here: string;
+    place: string;
+    refused: Record<"Occupied" | "Faulted" | "Unavailable", string>;
   };
   bulk: {
     title: string;
@@ -574,7 +595,7 @@ export type Dictionary = {
     newest: string;
     end: string;
     actions: Record<Schemas["Action"], string>;
-    commands: Record<Schemas["Command"]["kind"], string>;
+    commands: Record<Schemas["AnyCommand"]["kind"], string>;
   };
   settings: {
     title: string;
@@ -642,6 +663,8 @@ export const en: Dictionary = {
     vehicle_known: "Another vehicle has this name already.",
     battery_size_unknown: "Say first how much the battery holds: a percentage needs that.",
     plate_known: "Another vehicle has this licence plate already.",
+    card_refused: "This card is blocked or has expired.",
+    card_too_long: "This station takes no card numbers longer than 20 characters.",
   },
   signUp: {
     title: "Create your account",
@@ -923,6 +946,29 @@ export const en: Dictionary = {
     rejected: "The station refused.",
     not_supported: "The station can't do this.",
     unanswered: "The station didn't answer.",
+  },
+  reservations: {
+    reserve: "Reserve",
+    title: "Reserve charging point {number}",
+    text: "Until then the station turns everyone else away. The reservation ends when this card charges.",
+    card: "Card",
+    cardHint: "These are the 100 newest cards that may charge.",
+    until: "Until",
+    untilHint: "Today, or tomorrow if that time is over.",
+    noCards: "There is no card yet that may charge.",
+    keptFor: "Kept for {name}",
+    someone: "a card that was deleted",
+    keptUntil: "until",
+    unsure: "The station never answered, so it may not know about this.",
+    cancel: "Cancel the reservation",
+    cancelled: "Everyone can charge there again.",
+    here: "Reserved for it:",
+    place: "{station}, charging point {number}",
+    refused: {
+      Occupied: "Refused: the charging point is in use or reserved already.",
+      Faulted: "Refused: the charging point is out of order.",
+      Unavailable: "Refused: the charging point is out of service.",
+    },
   },
   bulk: {
     title: "Several at once",
@@ -1346,6 +1392,8 @@ export const en: Dictionary = {
       unlock: "unlock the cable",
       restart: "restart",
       set_availability: "change availability",
+      reserve: "reserve a charging point",
+      cancel_reservation: "cancel a reservation",
     },
   },
   settings: {

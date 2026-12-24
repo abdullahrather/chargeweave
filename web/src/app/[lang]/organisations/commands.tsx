@@ -1,47 +1,26 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
-import type { Command, CommandStatus } from "@/lib/api/client";
+import type { Command } from "@/lib/api/client";
 import type { FormState } from "@/lib/form-state";
-import { commandResult, tellStation, type Target } from "@/lib/station-actions";
+import { tellStation, type Target } from "@/lib/station-actions";
 import { Confirm } from "../confirm";
 import { buttonClass } from "../styles";
+import { Answer, useTelling } from "./telling";
 
 export type CommandButton = { label: string; command: Command; main?: boolean };
 
-const pause = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
-const isOpen = (status: CommandStatus) => status === "waiting" || status === "sent";
-
 /** Buttons that tell a station what to do, and what it said to that. */
 export function Commands({ t, target, buttons, restart }: { t: Dictionary; target: Target; buttons: CommandButton[]; restart?: { station: string } }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [result, setResult] = useState<{ text: string; failed?: boolean }>();
+  const { pending, result, tell } = useTelling(t, target);
   const [restarting, setRestarting] = useState<FormState>({});
-
-  const tell = (command: Command) =>
-    start(async () => {
-      setResult({ text: t.commands.waiting });
-      let told = await tellStation(target, command);
-      while ("id" in told && isOpen(told.status)) {
-        await pause(500);
-        told = await commandResult(target, told.id);
-      }
-      if ("error" in told) setResult({ text: told.error, failed: true });
-      else if (!isOpen(told.status)) {
-        const status = told.status as Exclude<CommandStatus, "waiting" | "sent" | "queued" | "cancelled" | "offline">;
-        setResult({ text: t.commands[status], failed: status !== "accepted" && status !== "scheduled" });
-      }
-      router.refresh();
-    });
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap gap-2">
         {buttons.map(({ label, command, main }) => (
-          <button key={label} type="button" disabled={pending} onClick={() => tell(command)} className={buttonClass(main ? "primary" : "secondary", "sm")}>
+          <button key={label} type="button" disabled={pending} onClick={() => tell(() => tellStation(target, command))} className={buttonClass(main ? "primary" : "secondary", "sm")}>
             {label}
           </button>
         ))}
@@ -57,7 +36,8 @@ export function Commands({ t, target, buttons, restart }: { t: Dictionary; targe
             <form
               action={(form) => {
                 setRestarting({ done: true });
-                tell({ kind: "restart", at_once: form.get("at_once") === "on" });
+                const at_once = form.get("at_once") === "on";
+                tell(() => tellStation(target, { kind: "restart", at_once }));
               }}
               className="flex w-full flex-wrap items-center justify-between gap-4 sm:order-first"
             >
@@ -72,9 +52,7 @@ export function Commands({ t, target, buttons, restart }: { t: Dictionary; targe
           </Confirm>
         )}
       </div>
-      <p role="status" className={`animate-enter text-sm empty:hidden ${result?.failed ? "text-danger" : "text-muted"}`}>
-        {result?.text}
-      </p>
+      <Answer result={result} />
     </div>
   );
 }

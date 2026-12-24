@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { Station } from "@/lib/api/client";
+import type { Reservation, Station } from "@/lib/api/client";
+import { listCards } from "@/lib/cards";
 import { organisationPath } from "@/lib/organisations";
 import type { Target } from "@/lib/station-actions";
 import { isClosed, pointsOf, toneOf, type Point } from "@/lib/station-state";
-import { gatewayAddress, getStation, listCircuits, listSessions, listSites, mayOperate } from "@/lib/stations";
+import { gatewayAddress, getStation, listCircuits, listReservations, listSessions, listSites, mayOperate } from "@/lib/stations";
 import { energy, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
@@ -16,6 +17,7 @@ import { cardClass, linkClass } from "../../../../styles";
 import { Commands, type CommandButton } from "../../../commands";
 import { WiringForm } from "../../../circuit-forms";
 import { Copy } from "../../../copy";
+import { Reserving, type CardChoice } from "../../../reservation-forms";
 import { NewPasswordButton, RemoveStationButton, RenameStationForm } from "../../../station-forms";
 import { Back, Battery, Online, Rows, Sessions, State } from "../../../station-parts";
 
@@ -30,14 +32,16 @@ export default async function StationPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id, station: stationId } = await params;
-  const [station, sites, ongoing, latest, operator] = await Promise.all([
+  const [station, sites, ongoing, latest, operator, reservations] = await Promise.all([
     getStation(lang, id, stationId),
     listSites(lang, id),
     listSessions(lang, id, { station_id: stationId, ongoing: true, limit: 100 }),
     listSessions(lang, id, { station_id: stationId, limit: 10 }),
     mayOperate(lang, id),
+    listReservations(lang, id, { station_id: stationId }),
   ]);
-  const circuits = operator ? await listCircuits(lang, id, station.site_id) : [];
+  const [circuits, allCards] = operator ? await Promise.all([listCircuits(lang, id, station.site_id), listCards(lang, id, { limit: 100 })]) : [[], []];
+  const cards = allCards.filter((card) => !card.blocked && !card.expired).map(({ id, label }) => ({ id, label }));
   const site = sites.find((site) => site.id === station.site_id);
   const target = { lang, organisation: id, station: station.id };
   const points = pointsOf(station, ongoing);
@@ -83,7 +87,11 @@ export default async function StationPage({ params }: Props) {
             <ul className="grid gap-4 md:grid-cols-2">
               {points.map((point) => (
                 <li key={point.evse}>
-                  <PointCard t={t} lang={lang} station={station} point={point} target={operator ? target : undefined} />
+                  <PointCard
+                    {...{ t, lang, station, point, cards }}
+                    target={operator ? target : undefined}
+                    reservation={reservations.find(({ evse }) => evse === point.evse)}
+                  />
                 </li>
               ))}
             </ul>
@@ -136,14 +144,16 @@ export default async function StationPage({ params }: Props) {
   );
 }
 
-function PointCard({ t, lang, station, point, target }: { t: Dictionary; lang: Locale; station: Station; point: Point; target?: Target }) {
+type PointProps = { t: Dictionary; lang: Locale; station: Station; point: Point; target?: Target; reservation?: Reservation; cards: CardChoice[] };
+
+function PointCard({ t, lang, station, point, target, reservation, cards }: PointProps) {
   const { evse, status, connectors, session } = point;
   const several = connectors.length > 1;
   const works = status !== "unavailable" && status !== "faulted";
   const buttons: CommandButton[] = [
     ...(session
       ? [{ label: t.commands.stop, command: { kind: "stop", session_id: session.id } as const, main: true }]
-      : works
+      : works && status !== "reserved"
         ? [{ label: t.commands.start, command: { kind: "start", evse } as const, main: true }]
         : []),
     ...connectors.map(({ connector }) => ({
@@ -187,6 +197,11 @@ function PointCard({ t, lang, station, point, target }: { t: Dictionary; lang: L
           ))}
         </ul>
       )}
+      <Reserving
+        {...{ t, lang, evse, reservation }}
+        target={station.online ? target : undefined}
+        cards={status === "available" ? cards : undefined}
+      />
       {target && station.online && (
         <div className="mt-auto">
           <Commands t={t} target={target} buttons={buttons} />

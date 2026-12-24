@@ -19,6 +19,7 @@ from ocpp.v201.datatypes import (
 from ocpp.v201.enums import (
     Action,
     BootReasonEnumType,
+    CancelReservationStatusEnumType,
     ChangeAvailabilityStatusEnumType,
     ChargingProfileStatusEnumType,
     ChargingStateEnumType,
@@ -30,6 +31,8 @@ from ocpp.v201.enums import (
     PhaseEnumType,
     ReasonEnumType,
     RequestStartStopStatusEnumType,
+    ReservationUpdateStatusEnumType,
+    ReserveNowStatusEnumType,
     ResetStatusEnumType,
     SendLocalListStatusEnumType,
     SetVariableStatusEnumType,
@@ -39,7 +42,7 @@ from ocpp.v201.enums import (
 )
 from websockets.typing import Subprotocol
 
-from chargeweave_simulator.station import Reading, Session, Status, Talk
+from chargeweave_simulator.station import Reading, Reservation, Session, Status, Talk
 
 # The settings about the list of cards, as component and variable.
 LIST_SWITCHES = (
@@ -93,6 +96,7 @@ class Talk201(Talk, ChargePoint):
     async def status(self, evse: int, status: Status) -> None:
         known: dict[Status, ConnectorStatusEnumType] = {
             "available": ConnectorStatusEnumType.available,
+            "reserved": ConnectorStatusEnumType.reserved,
             "unavailable": ConnectorStatusEnumType.unavailable,
             "faulted": ConnectorStatusEnumType.faulted,
         }
@@ -171,6 +175,7 @@ class Talk201(Talk, ChargePoint):
                     remote_start_id=session.remote_start_id,
                 ),
                 evse=EVSEType(id=session.point.evse, connector_id=1),
+                reservation_id=session.reservation,
                 meter_value=[
                     MeterValueType(timestamp=reading.at.isoformat(), sampled_value=values)
                 ],
@@ -198,6 +203,38 @@ class Talk201(Talk, ChargePoint):
     def remote_stop(self, transaction_id: str) -> call_result.RequestStopTransaction:
         return call_result.RequestStopTransaction(
             RequestStartStopStatusEnumType(self.station.remote_stop(transaction_id))
+        )
+
+    # Reservations
+
+    @on(Action.reserve_now)
+    def reserve_now(
+        self,
+        id: int,
+        expiry_date_time: str,
+        id_token: dict[str, Any],
+        evse_id: int | None = None,
+        **_: Any,
+    ) -> call_result.ReserveNow:
+        until = datetime.fromisoformat(expiry_date_time)
+        return call_result.ReserveNow(
+            ReserveNowStatusEnumType(
+                self.station.reserve(evse_id, Reservation(id, id_token["id_token"], until))
+            )
+        )
+
+    @on(Action.cancel_reservation)
+    def cancel_reservation(self, reservation_id: int) -> call_result.CancelReservation:
+        return call_result.CancelReservation(
+            CancelReservationStatusEnumType(self.station.cancel_reservation(reservation_id))
+        )
+
+    async def reservation_expired(self, number: int) -> None:
+        await self.ask(
+            call.ReservationStatusUpdate(
+                reservation_id=number,
+                reservation_update_status=ReservationUpdateStatusEnumType.expired,
+            )
         )
 
     # The list of cards

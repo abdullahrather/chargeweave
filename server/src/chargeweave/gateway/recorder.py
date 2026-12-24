@@ -18,7 +18,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 
 from chargeweave.gateway.events import OCCUPIED, SessionReport
 from chargeweave.gateway.meter import Reading
-from chargeweave.models import ChargingSession, Connector, MeterReading, Station
+from chargeweave.models import ChargingSession, Connector, MeterReading, Reservation, Station
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +72,7 @@ class Recorder:
         meter_wh: Decimal,
         card_number: str,
         number: int | None = None,
+        reservation: int | None = None,
     ) -> int:
         """A session in OCPP 1.6, where the server gives it a number.
 
@@ -107,6 +108,7 @@ class Recorder:
                 connector=connector,
                 started=True,
                 card_number=card_number,
+                reservation=reservation,
                 readings=[Reading(at, meter_wh, moment="begin")],
             ),
             number,
@@ -182,6 +184,8 @@ class Recorder:
             await self._mark_received(session, report.sequence)
         if placed:
             await self._abandon_earlier(session)
+        if report.reservation is not None:
+            await self.end_reservation(report.reservation)
         if report.readings or report.ended:
             await self._measure(session, report.readings)
         ongoing = ongoing and not session.abandoned
@@ -195,6 +199,17 @@ class Recorder:
             await self._set_connector(session, "finishing", OCCUPIED)
         elif report.status and newest and session.ended_at is None:
             await self._set_connector(session, report.status, CHANGEABLE)
+
+    async def end_reservation(self, number: int) -> None:
+        await self._db.execute(
+            update(Reservation)
+            .where(
+                Reservation.station_id == self._station_id,
+                Reservation.number == number,
+                Reservation.ended_at.is_(None),
+            )
+            .values(ended_at=func.now())
+        )
 
     async def _mark_received(self, session: ChargingSession, sequence: int) -> None:
         one = func.int4multirange(func.int4range(sequence, sequence + 1))

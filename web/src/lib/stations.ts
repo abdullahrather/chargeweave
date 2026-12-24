@@ -111,3 +111,10 @@ export async function listSessions(lang: Locale, id: string, query: SessionQuery
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query } };
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions", options));
 }
+
+/** The charging points that are kept for a card right now. */
+export async function listReservations(lang: Locale, id: string, query: { station_id?: string; vehicle_id?: string }) {
+  const back = organisationPath(lang, id, "stations");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/reservations", options));
+}

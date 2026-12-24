@@ -10,6 +10,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
+    Identity,
     Index,
     Integer,
     LargeBinary,
@@ -221,8 +222,8 @@ class Card(Base):
     __tablename__ = "cards"
     __table_args__ = (
         UniqueConstraint("organisation_id", "number"),
+        UniqueConstraint("organisation_id", "id"),
         _of_vehicle(),
-        Index("cards_organisation_id_id_idx", "organisation_id", "id"),
         Index(
             "cards_organisation_id_vehicle_id_idx",
             "organisation_id",
@@ -736,6 +737,35 @@ class StationCommand(Base):
     bulk_id: Mapped[UUID | None]
     # For one of many: when its turn came.
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Reservation(Base):
+    """A charging point that a station keeps for a card. It has the id of the command for it."""
+
+    __tablename__ = "reservations"
+    __table_args__ = (
+        _of_station(),
+        ForeignKeyConstraint(
+            ["organisation_id", "card_id"],
+            ["cards.organisation_id", "cards.id"],
+            ondelete="SET NULL (card_id)",
+        ),
+        Index("reservations_organisation_id_station_id_idx", "organisation_id", "station_id"),
+        Index("reservations_organisation_id_card_id_idx", "organisation_id", "card_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        ForeignKey("station_commands.id", ondelete="CASCADE"), primary_key=True
+    )
+    # What stations call it.
+    number: Mapped[int] = mapped_column(Identity(always=True), unique=True)
+    organisation_id: Mapped[UUID]
+    station_id: Mapped[UUID]
+    evse: Mapped[int]
+    card_id: Mapped[UUID | None]
+    until: Mapped[datetime]
+    # Before that, because it was used, cancelled or dropped by the station.
+    ended_at: Mapped[datetime | None]
 
 
 class BulkCommand(Base):

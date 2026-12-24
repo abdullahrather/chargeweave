@@ -77,9 +77,18 @@ class SessionReport:
     started: bool = False
     ended: bool = False
     stop_reason: str | None = None
+    # The number of the reservation it was started with.
+    reservation: int | None = None
     # The card it was started with.
     card_number: str | None = None
     readings: Sequence[Reading] = field(default=())
 
 
-type Event = Booted | StationStatus | ConnectorStatus | SessionReport
+@dataclass(frozen=True)
+class ReservationEnded:
+    """The station keeps the charging point no longer. Only OCPP 2.0.1 reports it."""
+
+    number: int
+
+
+type Event = Booted | StationStatus | ConnectorStatus | SessionReport | ReservationEnded

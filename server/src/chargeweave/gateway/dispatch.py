@@ -2,7 +2,8 @@
 
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from functools import partial
 from uuid import UUID
 
 from ocpp.exceptions import NotImplementedError as NotImplementedCallError
@@ -14,13 +15,22 @@ from websockets import ConnectionClosed
 from chargeweave.background import Background
 from chargeweave.cards import CHANNEL as CARDS
 from chargeweave.changes import Announcer
-from chargeweave.commands import CHANNEL, COMMAND, LIFETIME, CommandStatus, StopCharging
+from chargeweave.commands import (
+    CHANNEL,
+    COMMAND,
+    LIFETIME,
+    AnyCommand,
+    CancelReservation,
+    CommandStatus,
+    Reserve,
+    StopCharging,
+)
 from chargeweave.database import Sessions
 from chargeweave.gateway.card_lists import CardLists
 from chargeweave.gateway.limits import LimitSender
 from chargeweave.gateway.link import Link
 from chargeweave.limits import CHANNEL as LIMITS
-from chargeweave.models import ChargingSession, Station, StationCommand
+from chargeweave.models import Card, ChargingSession, Reservation, Station, StationCommand
 from chargeweave.notifications import listen
 from chargeweave.tenancy import enter
 
@@ -130,18 +140,14 @@ class Dispatcher:
             if stored is None:
                 return
             command = COMMAND.validate_python(stored)
-            transaction_id = (
-                await _transaction_id(db, command) if isinstance(command, StopCharging) else None
-            )
+            tell = await _what_to_tell(db, link, command_id, command)
 
         status: CommandStatus
         try:
-            answer = (
-                await link.stop(transaction_id)
-                if transaction_id
-                else await link.command(command_id, command)
-            )
+            answer = await tell()
             status = STATUSES.get(answer, "rejected")
+            if isinstance(command, CancelReservation) and answer == "Rejected":
+                status = "accepted"  # it doesn't know it any more, so it keeps nothing
         except (NotSupportedError, NotImplementedCallError) as error:
             status, answer = "not_supported", error.code
         except OCPPError as error:
@@ -155,10 +161,37 @@ class Dispatcher:
                 .where(StationCommand.id == command_id)
                 .values(status=status, answer=answer)
             )
+            if isinstance(command, CancelReservation) and status == "accepted":
+                await db.execute(
+                    update(Reservation)
+                    .where(Reservation.id == command.reservation_id, Reservation.ended_at.is_(None))
+                    .values(ended_at=func.now())
+                )
         self.changed(link)
 
 
-async def _transaction_id(db: AsyncSession, command: StopCharging) -> str | None:
-    return await db.scalar(
-        select(ChargingSession.transaction_id).where(ChargingSession.id == command.session_id)
-    )
+async def _what_to_tell(
+    db: AsyncSession, link: Link, command_id: UUID, command: AnyCommand
+) -> Callable[[], Awaitable[str]]:
+    """The message for a command. Some need to know what the station calls things."""
+    match command:
+        case StopCharging():
+            id = command.session_id
+            query = select(ChargingSession.transaction_id).where(ChargingSession.id == id)
+            return partial(link.stop, (await db.scalars(query)).one())
+        case Reserve():
+            number, card = (
+                await db.execute(
+                    select(Reservation.number, Card.number)
+                    .join(Card, Card.id == Reservation.card_id)
+                    .where(Reservation.id == command_id)
+                )
+            ).one()
+            return partial(link.reserve, number, command.evse, card, command.until)
+        case CancelReservation():
+            query_number = select(Reservation.number).where(
+                Reservation.id == command.reservation_id
+            )
+            return partial(link.cancel_reservation, (await db.scalars(query_number)).one())
+        case _:
+            return partial(link.command, command_id, command)

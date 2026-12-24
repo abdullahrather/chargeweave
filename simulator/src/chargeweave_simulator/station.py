@@ -41,6 +41,7 @@ type Status = Literal[
     "suspended_by_car",
     "suspended_by_station",
     "finishing",
+    "reserved",
     "unavailable",
     "faulted",
 ]
@@ -135,6 +136,15 @@ class Limit:
     until: datetime | None
 
 
+@dataclass(frozen=True)
+class Reservation:
+    """A charging point that is kept for a card."""
+
+    number: int
+    card: str
+    until: datetime
+
+
 @dataclass
 class Session:
     """A car's charging session. The id is the station's in 2.0.1, and the server's in 1.6."""
@@ -143,6 +153,8 @@ class Session:
     card: str
     id: str = field(default_factory=lambda: str(uuid4()))
     remote_start_id: int | None = None
+    # The number of the reservation that it used.
+    reservation: int | None = None
     # What was reported, in order.
     messages: int = 0
     readings: list[Reading] = field(default_factory=list)
@@ -163,6 +175,7 @@ class Point:
     has_charged: bool = False  # the car that is here
     # A limit leaves too little for the car.
     held_back: bool = False
+    reserved: Reservation | None = None
     # By their level. The highest one counts, until it runs out.
     limits: dict[int, Limit] = field(default_factory=dict)
     # By time.monotonic(), up to when its car has been charged.
@@ -176,6 +189,10 @@ class Point:
     def works(self) -> bool:
         return self.available and not self.faulted
 
+    def takes(self, card: str) -> bool:
+        """Whether it isn't kept for another card. Upper and lower case are the same in OCPP."""
+        return self.reserved is None or self.reserved.card.upper() == card.upper()
+
     @property
     def status(self) -> Status:
         if self.session and self.car:
@@ -187,7 +204,7 @@ class Point:
         if not self.available:
             return "unavailable"
         if not self.car:
-            return "available"
+            return "reserved" if self.reserved else "available"
         return "finishing" if self.has_charged else "preparing"
 
 
@@ -268,6 +285,9 @@ class Talk(ChargePoint, ABC):
 
     @abstractmethod
     async def ended(self, session: Session, reading: Reading, reason: str) -> None: ...
+
+    @abstractmethod
+    async def reservation_expired(self, number: int) -> None: ...
 
 
 class Station:
@@ -483,6 +503,8 @@ class Station:
     ) -> None:
         point = self._point(evse)
         session = point.session = Session(point, card, remote_start_id=remote_start_id)
+        if point.reserved:
+            session.reservation, point.reserved = point.reserved.number, None
         point.charged_until = time.monotonic()
         self._set_power(point)
         if self.settings.record:
@@ -518,7 +540,7 @@ class Station:
             self._refused(card)
             return False
         point = self._point(evse)
-        if point.session or not point.car or point.faulted:
+        if point.session or not point.car or point.faulted or not point.takes(card):
             return False
         self.start(evse, card)
         return True
@@ -556,12 +578,14 @@ class Station:
         """Cars come, charge until they have what they want, and leave after a while."""
         while True:
             await self._pause(2, 60)
-            if point.car or not point.works:
+            # The one that it is kept for comes, or nobody.
+            cards = [card for card in self.settings.cards if point.takes(card)]
+            if point.car or not point.works or not cards:
                 continue
             self.plug_in(point.evse, any_car(self._chance, self.settings.outside_c))
             await self._pause(1, 5)
             if not point.session:
-                await self.hold_card(point.evse, self._chance.choice(self.settings.cards))
+                await self.hold_card(point.evse, self._chance.choice(cards))
             await self._leave(point)
 
     async def _visitors(self, point: Point, visits: Iterable[Visit]) -> None:
@@ -574,7 +598,7 @@ class Station:
                 self._be_here(point, visit, now)
             else:
                 await asyncio.sleep((visit.arrives - now).total_seconds())
-                if point.car or not point.works:
+                if point.car or not point.works or not point.takes(visit.card):
                     continue  # and drives on
                 self.plug_in(point.evse, visit.car)
                 await self._pause(5, 30)
@@ -718,7 +742,11 @@ class Station:
 
     def remote_start(self, evse: int | None, card: str, remote_start_id: int | None = None) -> str:
         """Starts charging, and lets a car come if there is none."""
-        free = [point for point in self.points if not point.session and point.works]
+        free = [
+            point
+            for point in self.points
+            if not point.session and point.works and point.takes(card)
+        ]
         point = next((point for point in free if evse in {None, point.evse}), None)
         if not point:
             return "Rejected"
@@ -755,6 +783,38 @@ class Station:
             if not point.session:
                 self._tell_status(point)
         return "Scheduled" if any(point.session for point in points) else "Accepted"
+
+    def reserve(self, evse: int | None, reservation: Reservation) -> str:
+        """Keeps a charging point for a card. The same number again replaces the one before."""
+        if evse is None or not 1 <= evse <= len(self.points):
+            return "Rejected"
+        point = self._point(evse)
+        if point.faulted:
+            return "Faulted"
+        if not point.available:
+            return "Unavailable"
+        other = point.reserved and point.reserved.number != reservation.number
+        if point.car or point.session or other:
+            return "Occupied"
+        point.reserved = reservation
+        self._tell_status(point)
+        self._do(self._expire(point, reservation))
+        return "Accepted"
+
+    async def _expire(self, point: Point, reservation: Reservation) -> None:
+        await asyncio.sleep(max((reservation.until - self.clock.now()).total_seconds(), 0))
+        if point.reserved is reservation:
+            point.reserved = None
+            self._tell(lambda talk: talk.reservation_expired(reservation.number))
+            self._tell_status(point)
+
+    def cancel_reservation(self, number: int) -> str:
+        for point in self.points:
+            if point.reserved and point.reserved.number == number:
+                point.reserved = None
+                self._tell_status(point)
+                return "Accepted"
+        return "Rejected"
 
     def take_card_list(
         self, number: int, cards: dict[str, datetime | None], *, full: bool
