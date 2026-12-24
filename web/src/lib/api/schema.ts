@@ -2768,8 +2768,7 @@ export interface components {
              */
             kilowatts: number | null;
             plug: components["schemas"]["Plug"] | null;
-            /** @description Null if there are none. Guests can't pay then. */
-            prices: components["schemas"]["Prices-Output"] | null;
+            prices: components["schemas"]["Prices-Output"];
             /** Points */
             points: components["schemas"]["PointInList"][];
         };

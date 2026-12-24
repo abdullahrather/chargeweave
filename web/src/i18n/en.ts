@@ -333,7 +333,6 @@ export type Dictionary = {
     directions: string;
     reserve: string;
     points: string;
-    noPoints: string;
     outlet: string;
     outletHint: string;
     notStated: string;
@@ -1317,7 +1316,6 @@ export const en: Dictionary = {
     directions: "Directions on OpenStreetMap",
     reserve: "{amount} are reserved on your card. You pay only what it costs.",
     points: "Charging points",
-    noPoints: "No station has connected here yet.",
     outlet: "Plug and power",
     outletHint: "Drivers see it on the public map if guests can pay at the site.",
     notStated: "Not stated",

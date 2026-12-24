@@ -19,7 +19,8 @@ def upgrade() -> None:
         WHERE guest_reserve IS NOT NULL
     """)
     # Of all organisations, but nothing that a passer-by couldn't see. The nearest to the middle
-    # come first.
+    # come first. A point is free if is_free() in cashier.py says so and no car is plugged in, and
+    # stations without a price don't count, because guests can't pay there (prices_now()).
     op.execute("""
         CREATE FUNCTION sites_for_guests(
             south float, west float, north float, east float, silence interval, most integer
@@ -43,7 +44,24 @@ def upgrade() -> None:
                 FROM public.stations CROSS JOIN LATERAL (
                     SELECT bool_and(connectors.status = 'available')
                         AND stations.connection_id IS NOT NULL
-                        AND coalesce(stations.last_seen_at > now() - silence, false) AS free
+                        AND coalesce(stations.last_seen_at > now() - silence, false)
+                        AND NOT EXISTS (
+                            SELECT FROM public.charging_sessions
+                            WHERE charging_sessions.station_id = stations.id
+                                AND charging_sessions.evse = connectors.evse
+                                AND charging_sessions.ended_at IS NULL
+                                AND NOT charging_sessions.abandoned
+                        )
+                        AND NOT EXISTS (
+                            SELECT FROM public.payments
+                            WHERE payments.organisation_id = stations.organisation_id
+                                AND payments.station_id = stations.id
+                                AND payments.evse = connectors.evse
+                                AND payments.state = 'reserved'
+                                AND payments.session_id IS NULL
+                                AND payments.command_id IS NOT NULL
+                                AND NOT payments.stop_wanted
+                        ) AS free
                     FROM public.connectors
                     WHERE connectors.organisation_id = stations.organisation_id
                         AND connectors.station_id = stations.id
@@ -51,6 +69,20 @@ def upgrade() -> None:
                 ) AS point
                 WHERE stations.organisation_id = sites.organisation_id
                     AND stations.site_id = sites.id
+                    AND EXISTS (
+                        SELECT FROM public.price_list_versions
+                        WHERE price_list_versions.organisation_id = stations.organisation_id
+                            AND price_list_versions.price_list_id = coalesce(
+                                stations.price_list_id,
+                                sites.price_list_id,
+                                (
+                                    SELECT price_lists.id FROM public.price_lists
+                                    WHERE price_lists.organisation_id = stations.organisation_id
+                                        AND price_lists.usual
+                                )
+                            )
+                            AND price_list_versions.valid_from <= now()
+                    )
             ) AS there
             WHERE sites.guest_reserve IS NOT NULL AND there.points > 0
                 AND sites.latitude BETWEEN south AND north

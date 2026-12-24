@@ -406,6 +406,34 @@ def test_a_driver_finds_a_place_to_charge(on_the_map: Visit) -> None:
     assert set_outlet(visit, None)[1]["outlet"] is None
 
 
+def states(visit: Visit) -> list[str]:
+    [station] = details(visit, visit.site)[1]["stations"]
+    return [point["state"] for point in station["points"]]
+
+
+def test_a_point_that_somebody_uses_isnt_free(on_the_map: Visit) -> None:
+    visit = on_the_map
+    # Somebody has paid and is about to plug in. The station says nothing about that yet.
+    visit.pay()
+    visit.work()
+    assert visit.commands()
+    assert (sites(visit)[0]["free"], states(visit)) == (1, ["in_use", "free"])
+    # The car charges, and the station hasn't said that the connector is in use.
+    visit.begin()
+    assert (sites(visit)[0]["free"], states(visit)) == (1, ["in_use", "free"])
+
+
+def test_no_station_without_prices_is_on_the_map(on_the_map: Visit) -> None:
+    visit = on_the_map
+    visit.do("UPDATE price_lists SET usual = false")
+    assert sites(visit) == []
+    assert details(visit, visit.site)[0] == 404
+    # A list of its own is enough.
+    visit.do("UPDATE stations SET price_list_id = (SELECT id FROM price_lists)")
+    assert len(sites(visit)) == 1
+    assert len(details(visit, visit.site)[1]["stations"]) == 1
+
+
 def test_only_where_guests_can_pay(on_the_map: Visit) -> None:
     visit = on_the_map
     visit.allow(None)

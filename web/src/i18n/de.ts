@@ -421,7 +421,6 @@ export const de: Dictionary = {
     directions: "Route auf OpenStreetMap",
     reserve: "{amount} werden auf Ihrer Karte reserviert. Sie zahlen nur, was das Laden kostet.",
     points: "Ladepunkte",
-    noPoints: "Hier hat sich noch keine Ladestation verbunden.",
     outlet: "Stecker und Leistung",
     outletHint: "Autofahrer sehen das auf der öffentlichen Karte, wenn Gäste am Standort zahlen können.",
     notStated: "Keine Angabe",

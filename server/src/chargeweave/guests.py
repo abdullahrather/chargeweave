@@ -114,7 +114,7 @@ class GuestStation(BaseModel):
     name: str
     kilowatts: float | None = Field(description="Of each point. Null if nobody said so.")
     plug: Plug | None
-    prices: Prices | None = Field(description="Null if there are none. Guests can't pay then.")
+    prices: Prices
     points: list[PointInList]
 
 
@@ -228,6 +228,9 @@ async def get_guest_site(request: Request, sessions: Database, site_id: UUID) ->
             .order_by(sorted_as_read(Station.name), Station.id)
         )
         described = [await _describe_station(db, site, station) for station in stations]
+        payable = [station for station in described if station and station.points]
+        if not payable:
+            raise not_found()
         name = await db.scalar(select(Organisation.name).where(Organisation.id == organisation_id))
     position = None
     if site.latitude is not None and site.longitude is not None:
@@ -239,7 +242,7 @@ async def get_guest_site(request: Request, sessions: Database, site_id: UUID) ->
         address=site.address,
         position=position,
         reserve=(site.guest_reserve or 0) * 100,
-        stations=[one for one in described if one.points],
+        stations=payable,
     )
 
 
@@ -444,7 +447,11 @@ async def _state_of(
     return "free" if await is_free(db, station, evse) else "in_use"
 
 
-async def _describe_station(db: AsyncSession, site: Site, station: Station) -> GuestStation:
+async def _describe_station(db: AsyncSession, site: Site, station: Station) -> GuestStation | None:
+    """Nothing if it has no prices, because guests can't pay there."""
+    prices = await prices_now(db, site, station)
+    if prices is None:
+        return None
     points = []
     for evse, statuses in (await _statuses(db, station)).items():
         state = await _state_of(db, station, evse, statuses)
@@ -458,7 +465,7 @@ async def _describe_station(db: AsyncSession, site: Site, station: Station) -> G
             "name": station.name,
             "kilowatts": station.kilowatts,
             "plug": station.plug,
-            "prices": await prices_now(db, site, station),
+            "prices": prices,
             "points": points,
         }
     )

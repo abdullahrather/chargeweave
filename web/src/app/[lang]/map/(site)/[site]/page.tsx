@@ -26,9 +26,8 @@ export default async function GuestSitePage({ params }: Props) {
   const m = t.publicMap;
   const site = await getGuestSite((await params).site);
   const { position } = site;
-  const priced = site.stations.find(({ prices }) => prices)?.prices;
   // Said once if they are the same everywhere, as they mostly are.
-  const common = priced && samePrices(site.stations) ? priced : null;
+  const common = samePrices(site.stations) ? site.stations[0].prices : null;
   return (
     <div className="flex animate-enter flex-col gap-6">
       <Again seconds={15} />
@@ -58,7 +57,6 @@ export default async function GuestSitePage({ params }: Props) {
         <h2 id="points" className="text-lg font-semibold tracking-tight">
           {m.points}
         </h2>
-        {site.stations.length === 0 && <p className="text-muted">{m.noPoints}</p>}
         {site.stations.map((station) => (
           <section key={station.code} aria-labelledby={station.code} className={`${cardClass} flex flex-col gap-3 p-5`}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
@@ -71,7 +69,7 @@ export default async function GuestSitePage({ params }: Props) {
                 </p>
               )}
             </div>
-            {!common && station.prices && (
+            {!common && (
               <>
                 <PartList t={t} lang={lang} prices={station.prices} />
                 <p className="text-sm text-muted">{fill(m.reserve, { amount: money(lang, site.reserve, station.prices.currency) })}</p>

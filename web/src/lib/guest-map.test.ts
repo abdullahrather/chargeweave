@@ -29,6 +29,5 @@ it("knows whether prices have to be said only once", () => {
   const prices = { currency: "EUR", tax_percent: "19", idle_free_minutes: 0, parts: [] };
   const station = (prices: unknown) => ({ code: "a", name: "A", kilowatts: null, plug: null, points: [], prices }) as unknown as GuestStation;
   expect(samePrices([station(prices), station({ ...prices })])).toBe(true);
-  expect(samePrices([station(prices), station(null)])).toBe(false);
-  expect(samePrices([])).toBe(true);
+  expect(samePrices([station(prices), station({ ...prices, currency: "CHF" })])).toBe(false);
 });
