@@ -18,6 +18,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
       label: t.alarms.title,
       ...(alarms.waiting > 0 && { count: alarms.waiting, countLabel: fill(t.alarms.waiting, { count: String(alarms.waiting) }) }),
     },
+    { href: page("tickets"), label: t.tickets.title },
     { href: page("sessions"), label: t.sessions.title },
     { href: page("vehicles"), label: t.vehicles.title, also: page("departures") },
     { href: page("prices"), label: t.prices.title },
@@ -38,6 +39,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
       ? []
       : [
           { href: page("stations/bulk"), label: t.bulk.title },
+          { href: page("tickets/new"), label: t.tickets.add },
           { href: page("sites/new"), label: t.sites.add },
         ]),
     { href: `/${lang}/organisations`, label: t.organisations.all },

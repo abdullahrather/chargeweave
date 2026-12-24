@@ -182,6 +182,8 @@ MEMBERS_MAY = {
     "followChanges",
     "getStationCommand",
     "listAlarms",
+    "listTickets",
+    "getTicket",
     "countAlarms",
     "getAlarmSettings",
     "search",
@@ -235,6 +237,8 @@ OPERATORS_MAY = {
     "setPriceListOfSite",
     "setPriceListOfStation",
     "takeAlarm",
+    "addTicket",
+    "changeTicket",
     "emailMeAlarms",
     "commandStations",
     "listBulkCommands",
@@ -299,6 +303,7 @@ BODIES: dict[str, Any] = {
     "changeVehicle": {"name": "Taken over"},
     "setTimetable": {"timetable": {"leaves_at": ["06:30"] * 7, "kwh": 20}},
     "emailMeAlarms": {"email_me": False},
+    "changeTicket": {"note": "Taken over"},
     "setAlarmRules": {
         "offline_minutes": 1,
         "fault_minutes": 1,
@@ -323,6 +328,8 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "reserve":
         until = datetime.now(UTC) + timedelta(hours=1)
         return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
+    if name == "addTicket":
+        return {"title": "Another one", "site_id": ids["site_id"]}
     if name == "setUsualPriceList":
         return {"price_list_id": ids["price_list_id"]}
     return BODIES.get(name)
@@ -445,6 +452,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             "id"
         ],
         "station_id": station["id"],
+        "ticket_id": api.post(f"{base}/tickets", 201, owner, title="Broken", site_id=site)["id"],
     }
 
 

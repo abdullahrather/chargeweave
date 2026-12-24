@@ -13,6 +13,7 @@ export type Dictionary = {
   reasons: Record<Schemas["FieldProblem"], string>;
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
+    ticket_known: string;
     last_owner: string;
     already_member: string;
     site_not_empty: string;
@@ -227,6 +228,54 @@ export type Dictionary = {
     save: string;
     kinds: Record<Schemas["AlarmOut"]["kind"], string>;
     rules: Record<keyof Schemas["AlarmRules"], string>;
+  };
+  tickets: {
+    title: string;
+    intro: string;
+    one: string;
+    views: string;
+    open: string;
+    mine: string;
+    done: string;
+    none: string;
+    noneText: string;
+    noneMine: string;
+    noneDone: string;
+    next: string;
+    first: string;
+    add: string;
+    addFor: string;
+    name: string;
+    description: string;
+    where: string;
+    wholeSite: string;
+    kind: string;
+    priority: string;
+    state: string;
+    due: string;
+    dueOn: string;
+    late: string;
+    assignee: string;
+    nobody: string;
+    submit: string;
+    update: string;
+    updateSubmit: string;
+    note: string;
+    edit: string;
+    save: string;
+    saved: string;
+    alarm: string;
+    story: string;
+    made: string;
+    changed: string;
+    given: string;
+    taken: string;
+    renamed: string;
+    described: string;
+    dueGone: string;
+    kinds: Record<Schemas["TicketOut"]["kind"], string>;
+    priorities: Record<Schemas["TicketOut"]["priority"], string>;
+    states: Record<Schemas["TicketOut"]["state"], string>;
   };
   statuses: Record<Schemas["Status"], string>;
   commands: {
@@ -931,6 +980,7 @@ export const en: Dictionary = {
     gone: "This has changed in the meantime. Please reload the page.",
   },
   conflicts: {
+    ticket_known: "This alarm already has a ticket. Reload the page to see it.",
     last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
     already_member: "This address already belongs to a member.",
     site_not_empty: "Remove the stations at this site first.",
@@ -1200,6 +1250,54 @@ export const en: Dictionary = {
       at_risk_minutes: "This many minutes before a vehicle leaves without enough",
       email_minutes: "Send emails if nobody takes an alarm for this many minutes",
     },
+  },
+  tickets: {
+    title: "Tickets",
+    intro: "Work at your stations: who does what, and what has happened so far.",
+    one: "Ticket #{number}",
+    views: "Which tickets to show",
+    open: "Open",
+    mine: "Mine",
+    done: "Done",
+    none: "Nothing to do",
+    noneText: "Make a ticket for a repair, maintenance or an installation, or from an alarm.",
+    noneMine: "You have no open tickets.",
+    noneDone: "There are no more tickets here.",
+    next: "More tickets",
+    first: "Back to the first",
+    add: "New ticket",
+    addFor: "New ticket for {name}",
+    name: "What is to be done?",
+    description: "Details",
+    where: "Where",
+    wholeSite: "{site}, the whole site",
+    kind: "Kind of work",
+    priority: "Priority",
+    state: "State",
+    due: "Due on",
+    dueOn: "Due on {day}",
+    late: "Late since {day}",
+    assignee: "Who does it",
+    nobody: "Nobody yet",
+    submit: "Make the ticket",
+    update: "What's new?",
+    updateSubmit: "Add to the ticket",
+    note: "Note",
+    edit: "Change the title, details or kind",
+    save: "Save",
+    saved: "Saved.",
+    alarm: "Made for an alarm",
+    story: "What has happened",
+    made: "{name} made the ticket",
+    changed: "{what}: {before} → {after}",
+    given: "Given to {name}",
+    taken: "Taken from {name}",
+    renamed: "New title: {title}",
+    described: "Changed the details",
+    dueGone: "No longer due on a certain day",
+    kinds: { repair: "Repair", maintenance: "Maintenance", installation: "Installation" },
+    priorities: { urgent: "Urgent", high: "High", normal: "Normal", low: "Low" },
+    states: { open: "Open", in_progress: "In progress", waiting: "Waiting", done: "Done" },
   },
   statuses: {
     available: "Free",

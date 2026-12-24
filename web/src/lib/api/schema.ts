@@ -1680,6 +1680,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tickets that are not done, the most urgent first, or those that are, newest first */
+        get: operations["listTickets"];
+        put?: never;
+        /** Make a ticket (owners and operators) */
+        post: operations["addTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/tickets/{ticket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A ticket and what has happened to it */
+        get: operations["getTicket"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change a ticket or say something about it (owners and operators) */
+        patch: operations["changeTicket"];
+        trace?: never;
+    };
     "/organisations/{organisation_id}/bulk-commands": {
         parameters: {
             query?: never;
@@ -1882,6 +1918,13 @@ export interface components {
              * @description Who takes care of it.
              */
             taken_by: string | null;
+            /**
+             * Ticket Id
+             * @description The ticket that was made for it, if there is one.
+             */
+            ticket_id: string | null;
+            /** Ticket Number */
+            ticket_number: number | null;
         };
         /**
          * AlarmRules
@@ -2898,6 +2941,8 @@ export interface components {
              */
             cancels: string | null;
         };
+        /** @enum {string} */
+        "Kind-Input": "repair" | "maintenance" | "installation";
         /** LedgerTransactionOut */
         LedgerTransactionOut: {
             /**
@@ -3120,6 +3165,35 @@ export interface components {
             guest_code: string;
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
+        };
+        /** NewTicket */
+        NewTicket: {
+            /** Title */
+            title: string;
+            description?: components["schemas"]["Text"] | null;
+            /** @default repair */
+            kind: components["schemas"]["Kind-Input"];
+            /** @default normal */
+            priority: components["schemas"]["Priority"];
+            /** Due On */
+            due_on?: string | null;
+            /**
+             * Assigned To
+             * @description A member who isn't a viewer.
+             */
+            assigned_to?: string | null;
+            /**
+             * Site Id
+             * @description If it is about a site as a whole.
+             */
+            site_id?: string | null;
+            /** Station Id */
+            station_id?: string | null;
+            /**
+             * Alarm Id
+             * @description Then it is about the station or site of the alarm, and takes it.
+             */
+            alarm_id?: string | null;
         };
         /** Order */
         Order: {
@@ -3568,6 +3642,8 @@ export interface components {
              */
             idle_free_minutes: number;
         };
+        /** @enum {string} */
+        Priority: "urgent" | "high" | "normal" | "low";
         /** ProblemBody */
         ProblemBody: {
             /** Code */
@@ -4043,6 +4119,8 @@ export interface components {
             /** Evse */
             evse: number;
         };
+        /** @enum {string} */
+        "State-Input": "open" | "in_progress" | "waiting" | "done";
         /** StatementOut */
         StatementOut: {
             /**
@@ -4211,6 +4289,202 @@ export interface components {
             on_top: components["schemas"]["Cents"];
             /** @description Earned with solar power that is fed into the grid. */
             fed_in: components["schemas"]["Cents"];
+        };
+        Text: string;
+        /** TicketAlarm */
+        TicketAlarm: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["chargeweave__alarms__Kind"];
+            /** Detail */
+            detail: string | null;
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Closed At
+             * @description Null as long as it goes on.
+             */
+            closed_at: string | null;
+        };
+        /**
+         * TicketChange
+         * @description What isn't there stays as it is.
+         */
+        TicketChange: {
+            /**
+             * Title
+             * @description Null: it stays.
+             */
+            title?: string | null;
+            description?: components["schemas"]["Text"] | null;
+            /** @description Null: it stays. */
+            kind?: components["schemas"]["Kind-Input"] | null;
+            /** @description Null: it stays. */
+            priority?: components["schemas"]["Priority"] | null;
+            /** @description Null: it stays. */
+            state?: components["schemas"]["State-Input"] | null;
+            /** Due On */
+            due_on?: string | null;
+            /**
+             * Assigned To
+             * @description A member who isn't a viewer.
+             */
+            assigned_to?: string | null;
+            /** @description Said about it, as part of the same entry. */
+            note?: components["schemas"]["Text"] | null;
+        };
+        /** TicketEntryOut */
+        TicketEntryOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @description Null if the person has no account any more.
+             */
+            by: string | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Changes
+             * @description What was changed, each with the value before and after. People by name.
+             */
+            changes: {
+                [key: string]: [
+                    string | null,
+                    string | null
+                ];
+            };
+        };
+        /** TicketOut */
+        TicketOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Number
+             * @description What people call it. Each organisation counts from 1.
+             */
+            number: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            kind: components["schemas"]["chargeweave__tickets__Kind"];
+            priority: components["schemas"]["Priority"];
+            state: components["schemas"]["chargeweave__tickets__State"];
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Site */
+            site: string;
+            /**
+             * Station Id
+             * @description Null if it is about the whole site.
+             */
+            station_id: string | null;
+            /** Station */
+            station: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Assigned To */
+            assigned_to: string | null;
+            /**
+             * Assignee
+             * @description The name of the person who does it.
+             */
+            assignee: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Done At */
+            done_at: string | null;
+        };
+        /** TicketStory */
+        TicketStory: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Number
+             * @description What people call it. Each organisation counts from 1.
+             */
+            number: number;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            kind: components["schemas"]["chargeweave__tickets__Kind"];
+            priority: components["schemas"]["Priority"];
+            state: components["schemas"]["chargeweave__tickets__State"];
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Site */
+            site: string;
+            /**
+             * Station Id
+             * @description Null if it is about the whole site.
+             */
+            station_id: string | null;
+            /** Station */
+            station: string | null;
+            /** Due On */
+            due_on: string | null;
+            /** Assigned To */
+            assigned_to: string | null;
+            /**
+             * Assignee
+             * @description The name of the person who does it.
+             */
+            assignee: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Done At */
+            done_at: string | null;
+            /** @description The one it was made for. */
+            alarm: components["schemas"]["TicketAlarm"] | null;
+            /**
+             * Entries
+             * @description What happened to it, the oldest first. The first is its beginning.
+             */
+            entries: components["schemas"]["TicketEntryOut"][];
         };
         /**
          * Times
@@ -4522,6 +4796,10 @@ export interface components {
         chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
         /** @enum {string} */
         chargeweave__readiness__State: "ready" | "on_track" | "at_risk" | "unknown" | "away";
+        /** @enum {string} */
+        chargeweave__tickets__Kind: "repair" | "maintenance" | "installation";
+        /** @enum {string} */
+        chargeweave__tickets__State: "open" | "in_progress" | "waiting" | "done";
     };
     responses: never;
     parameters: never;
@@ -11011,6 +11289,247 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listTickets: {
+        parameters: {
+            query?: {
+                done?: boolean;
+                /** @description Only those of the person asking. */
+                mine?: boolean;
+                site_id?: string | null;
+                station_id?: string | null;
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    addTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewTicket"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketStory"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketStory"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    changeTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketStory"];
+                };
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {

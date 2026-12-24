@@ -24,10 +24,10 @@ from chargeweave.changes import announce
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import SILENCE
 from chargeweave.mail import Mailer
-from chargeweave.models import Alarm, Membership, Organisation, Site, Station, User
+from chargeweave.models import Alarm, Membership, Organisation, Site, Station, Ticket, User
 from chargeweave.problems import not_found, problems
 from chargeweave.readiness import at_risk
-from chargeweave.tenancy import InOrganisation, enter
+from chargeweave.tenancy import InOrganisation, Tenant, enter
 
 log = logging.getLogger(__name__)
 
@@ -282,6 +282,8 @@ class AlarmOut(BaseModel):
     closed_at: datetime | None = Field(description="When it was over.")
     taken_at: datetime | None
     taken_by: str | None = Field(description="Who takes care of it.")
+    ticket_id: UUID | None = Field(description="The ticket that was made for it, if there is one.")
+    ticket_number: int | None
 
 
 class AlarmCount(BaseModel):
@@ -335,8 +337,12 @@ async def list_alarms(
 ) -> list[AlarmOut]:
     query = (
         _named()
-        .add_columns(User.name)
+        .add_columns(User.name, Ticket.id, Ticket.number)
         .outerjoin(User, User.id == Alarm.taken_by)
+        .outerjoin(
+            Ticket,
+            (Ticket.organisation_id == Alarm.organisation_id) & (Ticket.alarm_id == Alarm.id),
+        )
         .where(Alarm.organisation_id == tenant.id)
         .order_by(Alarm.id.desc())
         .limit(limit)
@@ -353,9 +359,11 @@ async def list_alarms(
                     "site": site,
                     "station": station,
                     "taken_by": person,
+                    "ticket_id": ticket_id,
+                    "ticket_number": number,
                 }
             )
-            for alarm, site, station, person in await db.execute(query)
+            for alarm, site, station, person, ticket_id, number in await db.execute(query)
         ]
 
 
@@ -388,20 +396,36 @@ async def count_alarms(tenant: InOrganisation) -> AlarmCount:
 )
 async def take_alarm(tenant: InOrganisation, alarm_id: UUID) -> None:
     async with tenant.as_operator() as db:
-        alarm = await db.scalar(
-            select(Alarm)
-            .where(Alarm.organisation_id == tenant.id, Alarm.id == alarm_id)
-            .with_for_update()
-        )
-        if alarm is None:
-            raise not_found()
-        if alarm.taken_at is None:
-            alarm.taken_at, alarm.taken_by = func.now(), tenant.user.id
-            station = alarm.station_id or await db.scalar(
-                select(Station.id).where(Station.site_id == alarm.site_id).limit(1)
-            )
-            if station:
-                await announce(db, [(tenant.id, station)])
+        await take(db, tenant, await find_alarm(db, tenant.id, alarm_id))
+
+
+async def find_alarm(db: AsyncSession, organisation_id: UUID, alarm_id: UUID) -> Alarm:
+    """It stays as it is until the end of the transaction."""
+    alarm = await db.scalar(
+        select(Alarm)
+        .where(Alarm.organisation_id == organisation_id, Alarm.id == alarm_id)
+        .with_for_update()
+    )
+    if alarm is None:
+        raise not_found()
+    return alarm
+
+
+async def take(db: AsyncSession, tenant: Tenant, alarm: Alarm) -> None:
+    if alarm.taken_at is None:
+        alarm.taken_at, alarm.taken_by = func.now(), tenant.user.id
+        await announce_at(db, tenant.id, alarm.site_id, alarm.station_id)
+
+
+async def announce_at(
+    db: AsyncSession, organisation_id: UUID, site_id: UUID, station_id: UUID | None
+) -> None:
+    """Pages listen for stations. Any of the site stands for the whole of it."""
+    station = station_id or await db.scalar(
+        select(Station.id).where(Station.site_id == site_id).limit(1)
+    )
+    if station:
+        await announce(db, [(organisation_id, station)])
 
 
 @router.get(
