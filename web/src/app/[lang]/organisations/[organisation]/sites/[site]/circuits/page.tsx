@@ -78,6 +78,11 @@ export default async function CircuitsPage({ params }: Props) {
         <Back href={organisationPath(lang, id, "stations")}>{t.stations.title}</Back>
         <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{fill(c.of, { name: site.name })}</h1>
         <p className="text-muted">{c.intro}</p>
+        {circuits.length > 0 && (
+          <Link href={organisationPath(lang, id, `sites/${siteId}/what-if`)} className={`${linkClass} self-start`}>
+            {t.whatIf.open}
+          </Link>
+        )}
       </div>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-8">
