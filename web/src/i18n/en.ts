@@ -19,6 +19,10 @@ export type Dictionary = {
     checklist_used: string;
     checklist_begun: string;
     checklist_known: string;
+    part_known: string;
+    place_known: string;
+    parts_left: string;
+    too_few: string;
     last_owner: string;
     already_member: string;
     site_not_empty: string;
@@ -322,6 +326,55 @@ export type Dictionary = {
     ofTicket: string;
     noneFor: string;
     answers: Record<Schemas["TicketStepOut"]["answer"], string>;
+  };
+  parts: {
+    title: string;
+    intro: string;
+    none: string;
+    add: string;
+    addText: string;
+    name: string;
+    number: string;
+    few: string;
+    fewHint: string;
+    save: string;
+    change: string;
+    delete: string;
+    deleteTitle: string;
+    deleteText: string;
+    left: string;
+    nowhere: string;
+    runningOut: string;
+    countAgain: string;
+    places: string;
+    placesText: string;
+    noPlaces: string;
+    place: string;
+    placeName: string;
+    addPlace: string;
+    renamePlace: string;
+    deletePlace: string;
+    saveOf: string;
+    deleteOf: string;
+    move: string;
+    what: string;
+    kinds: Record<"arrived" | "moved" | "removed" | "counted", string>;
+    to: string;
+    count: string;
+    countNow: string;
+    note: string;
+    moveSubmit: string;
+    story: string;
+    nothing: string;
+    told: Record<Schemas["MovementOut"]["kind"], string>;
+    before: string;
+    first: string;
+    use: string;
+    from: string;
+    useSubmit: string;
+    used: string;
+    giveBack: string;
+    giveBackOf: string;
   };
   photos: {
     title: string;
@@ -1047,10 +1100,14 @@ export const en: Dictionary = {
   conflicts: {
     ticket_known: "This alarm already has a ticket. Reload the page to see it.",
     steps_missing: "Some required steps of the checklist have no answer yet.",
-    ticket_done: "This ticket is done. Open it again to change its checklists.",
+    ticket_done: "This ticket is done. Open it again to change this.",
     checklist_used: "The ticket has this checklist already.",
     checklist_begun: "Somebody has begun with this checklist. Take back its answers and photos first.",
     checklist_known: "Another checklist has this name already.",
+    part_known: "Another part has this name already.",
+    place_known: "Another place has this name already.",
+    parts_left: "There are still parts. Move or remove them first.",
+    too_few: "There aren't that many there. Count again if there are.",
     last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
     already_member: "This address already belongs to a member.",
     site_not_empty: "Remove the stations at this site first.",
@@ -1410,6 +1467,62 @@ export const en: Dictionary = {
     ofTicket: "Checklist",
     noneFor: "No checklist",
     answers: { check: "Fine or not", number: "Number", text: "Text", photo: "Photo" },
+  },
+  parts: {
+    title: "Spare parts",
+    intro: "Which parts there are, how many are where, and what became of them.",
+    none: "There are no spare parts yet.",
+    add: "New spare part",
+    addText: "Then say how many have arrived, and where.",
+    name: "Name of the part",
+    number: "Manufacturer's number",
+    few: "Running out with",
+    fewHint: "This many or fewer in all places together. Leave it empty if it doesn't matter.",
+    save: "Save the part",
+    change: "Change the part",
+    delete: "Delete the part",
+    deleteTitle: "Delete {name}?",
+    deleteText: "Tickets that used it still show it.",
+    left: "{count} left",
+    nowhere: "None anywhere",
+    runningOut: "Running out",
+    countAgain: "More were used than there should have been. Count again.",
+    places: "Places",
+    placesText: "Where parts are kept, such as a store or a van.",
+    noPlaces: "Add a place first, such as a store or a van.",
+    place: "Place",
+    placeName: "Name of the place",
+    addPlace: "Add the place",
+    renamePlace: "Save",
+    deletePlace: "Delete",
+    saveOf: "Save: {name}",
+    deleteOf: "Delete: {name}",
+    move: "What has happened?",
+    what: "What",
+    kinds: { arrived: "Arrived", moved: "Moved", removed: "Removed", counted: "Counted" },
+    to: "To",
+    count: "How many",
+    countNow: "How many there are now",
+    note: "Note (optional)",
+    moveSubmit: "Save",
+    story: "What has happened so far",
+    nothing: "Nothing yet.",
+    told: {
+      arrived: "{count} arrived at {place}",
+      moved: "{count} moved from {place} to {to}",
+      removed: "{count} removed from {place}",
+      counted: "Counted at {place}: {change}",
+      used: "{count} from {place} used",
+      returned: "{count} back to {place}",
+    },
+    before: "Earlier",
+    first: "Back to the newest",
+    use: "Part",
+    from: "Taken from",
+    useSubmit: "Add the part",
+    used: "{count} from {place}",
+    giveBack: "Put back",
+    giveBackOf: "Put back: {name}",
   },
   photos: {
     title: "Photos",
@@ -2216,6 +2329,12 @@ export const en: Dictionary = {
       "checklist.added": "{actor} added the checklist {name}",
       "checklist.changed": "{actor} changed the checklist {name}",
       "checklist.deleted": "{actor} deleted the checklist {name}",
+      "part.added": "{actor} added the spare part {name}",
+      "part.changed": "{actor} changed the spare part {name}",
+      "part.deleted": "{actor} deleted the spare part {name}",
+      "part_place.added": "{actor} added {name} as a place for spare parts",
+      "part_place.changed": "{actor} renamed a place for spare parts to {name}",
+      "part_place.deleted": "{actor} deleted {name} as a place for spare parts",
       "price_list.added": "{actor} added the price list {name}",
       "price_list.renamed": "{actor} renamed the price list {before} to {after}",
       "price_list.deleted": "{actor} deleted the price list {name}",

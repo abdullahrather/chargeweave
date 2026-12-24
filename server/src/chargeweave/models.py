@@ -1558,3 +1558,126 @@ class TicketPhoto(Base):
     height: Mapped[int]
     image: Mapped[bytes]
     small: Mapped[bytes]
+
+
+class Part(Base):
+    """A kind of spare part. One that was deleted stays, because movements tell of it."""
+
+    __tablename__ = "parts"
+    __table_args__ = (
+        CheckConstraint("few >= 0", name="parts_few_check"),
+        UniqueConstraint("organisation_id", "id"),
+        Index(
+            "parts_name_idx",
+            "organisation_id",
+            "name",
+            unique=True,
+            postgresql_where=text("gone_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    name: Mapped[str]
+    # The manufacturer's.
+    number: Mapped[str | None]
+    # With this many or fewer left it is running out.
+    few: Mapped[int | None]
+    gone_at: Mapped[datetime | None]
+
+
+class PartPlace(Base):
+    """Where spare parts are, such as a store or a van."""
+
+    __tablename__ = "part_places"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        Index(
+            "part_places_name_idx",
+            "organisation_id",
+            "name",
+            unique=True,
+            postgresql_where=text("gone_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    name: Mapped[str]
+    gone_at: Mapped[datetime | None]
+
+
+class PartMovement(Base):
+    """Spare parts that came, went or were counted. The server can't change it afterwards."""
+
+    __tablename__ = "part_movements"
+    __table_args__ = (
+        CheckConstraint(
+            """
+            CASE kind
+                WHEN 'arrived' THEN change > 0
+                WHEN 'removed' THEN change < 0
+                WHEN 'counted' THEN true
+                WHEN 'moved' THEN change < 0
+                WHEN 'used' THEN change < 0
+                WHEN 'returned' THEN change > 0
+                ELSE false
+            END
+            AND (kind = 'moved') = (to_place_id IS NOT NULL)
+            AND (kind = 'returned') = (undoes IS NOT NULL)
+            AND to_place_id IS DISTINCT FROM place_id
+            """,
+            name="part_movements_kind_check",
+        ),
+        UniqueConstraint("organisation_id", "undoes"),
+        ForeignKeyConstraint(
+            ["organisation_id", "part_id"],
+            ["parts.organisation_id", "parts.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "place_id"],
+            ["part_places.organisation_id", "part_places.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "to_place_id"],
+            ["part_places.organisation_id", "part_places.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "ticket_id"],
+            ["tickets.organisation_id", "tickets.id"],
+            ondelete="SET NULL (ticket_id)",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "undoes"],
+            ["part_movements.organisation_id", "part_movements.id"],
+            ondelete="CASCADE",
+        ),
+        Index("part_movements_organisation_id_part_id_at_idx", "organisation_id", "part_id", "at"),
+        Index("part_movements_organisation_id_place_id_idx", "organisation_id", "place_id"),
+        Index("part_movements_organisation_id_to_place_id_idx", "organisation_id", "to_place_id"),
+        Index("part_movements_organisation_id_ticket_id_idx", "organisation_id", "ticket_id"),
+        Index("part_movements_by_id_idx", "by_id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(primary_key=True)
+    # Made by whoever sends it, so that it can be sent again without happening twice.
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    by_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str]
+    part_id: Mapped[UUID]
+    place_id: Mapped[UUID]
+    # At the place. A move adds as many to the other one.
+    change: Mapped[int]
+    to_place_id: Mapped[UUID | None]
+    ticket_id: Mapped[UUID | None]
+    # The use that it gives back.
+    undoes: Mapped[UUID | None]
+    note: Mapped[str | None]

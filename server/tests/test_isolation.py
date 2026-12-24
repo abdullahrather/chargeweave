@@ -176,6 +176,13 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " (organisation_id, id, ticket_id, width, height, image, small)"
                 " SELECT organisation_id, uuidv7(), id, 1, 1, '', '' FROM tickets"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO parts (organisation_id, name) VALUES (:organisation, 'x')",
+                "INSERT INTO part_places (organisation_id, name) VALUES (:organisation, 'x')",
+                "INSERT INTO part_movements"
+                " (organisation_id, id, kind, part_id, place_id, change)"
+                " SELECT organisation_id, uuidv7(), 'arrived', parts.id, part_places.id, 1"
+                " FROM parts JOIN part_places USING (organisation_id)"
+                " WHERE organisation_id = :organisation",
             ):
                 db.execute(text(insert), {"organisation": organisation, "station": station["id"]})
     for table, column in tenant_tables(owner).items():
@@ -270,6 +277,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO ticket_photos"
         " (organisation_id, id, ticket_id, width, height, image, small)"
         " VALUES (:theirs, uuidv7(), uuidv7(), 1, 1, '', '')",
+        "INSERT INTO parts (organisation_id, name) VALUES (:theirs, 'x')",
+        "INSERT INTO part_places (organisation_id, name) VALUES (:theirs, 'x')",
+        "INSERT INTO part_movements (organisation_id, id, kind, part_id, place_id, change)"
+        " VALUES (:theirs, uuidv7(), 'arrived', uuidv7(), uuidv7(), 1)",
         "INSERT INTO meter_readings (organisation_id, session_id, at)"
         " VALUES (:theirs, uuidv7(), now())",
     ],
@@ -358,12 +369,15 @@ def test_the_audit_log_can_not_be_changed(api: Api, app_db: Connection) -> None:
                 app_db.execute(text(statement))
 
 
-@pytest.mark.parametrize("table", ["invoices", "statements"])
-def test_what_was_issued_can_not_be_changed_or_deleted(
-    api: Api, app_db: Connection, table: str
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [("invoices", "currency"), ("statements", "currency"), ("part_movements", "note")],
+)
+def test_what_was_issued_or_moved_can_not_be_changed_or_deleted(
+    api: Api, app_db: Connection, table: str, column: str
 ) -> None:
     ours = api.organisation(api.account("mira@example.com"))
-    for statement in (f"UPDATE {table} SET currency = 'x'", f"DELETE FROM {table}"):
+    for statement in (f"UPDATE {table} SET {column} = 'x'", f"DELETE FROM {table}"):
         with pytest.raises(ProgrammingError, match="permission denied"), app_db.begin():
             enter(app_db, ours)
             app_db.execute(text(statement))

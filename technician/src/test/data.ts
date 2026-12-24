@@ -33,5 +33,6 @@ export const ticket: Ticket = {
     },
   ],
   photos: [],
+  parts: [],
   entries: [{ id: 'e1', at: '2026-12-20T08:00:00Z', by: 'Jonas Weber', note: null, changes: {} }],
 };

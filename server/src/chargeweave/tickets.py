@@ -38,6 +38,7 @@ from chargeweave.models import (
     User,
 )
 from chargeweave.organisations import Name
+from chargeweave.parts import PartUse, TicketPartOut, give_back, parts_of, use
 from chargeweave.photos import (
     TicketPhotoOut,
     is_there,
@@ -150,6 +151,7 @@ class TicketStory(TicketOut):
     alarm: TicketAlarm | None = Field(description="The one it was made for.")
     checklists: list[TicketChecklistOut]
     photos: list[TicketPhotoOut] = Field(description="The oldest first.")
+    parts: list[TicketPartOut] = Field(description="What it used, the first one first.")
     entries: list[TicketEntryOut] = Field(
         description="What happened to it, the oldest first. The first is its beginning."
     )
@@ -430,6 +432,38 @@ async def delete_photo(tenant: InOrganisation, ticket_id: UUID, photo_id: UUID) 
         return await _touched(db, tenant, ticket)
 
 
+@router.put(
+    "/{ticket_id}/parts/{use_id}",
+    operation_id="usePart",
+    summary="Note that a ticket used a spare part (everyone but viewers)",
+    description="Whoever sends it makes its id, a new UUID. The same id once more changes nothing, "
+    "so it can be sent again if no answer came. It counts even if there shouldn't be that many.",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def use_part(
+    tenant: InOrganisation, ticket_id: UUID, use_id: UUID, body: PartUse
+) -> TicketStory:
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        if await use(db, ticket, use_id, body, tenant.user.id):
+            return await _touched(db, tenant, ticket)
+        return await _story(db, tenant, ticket.id)
+
+
+@router.delete(
+    "/{ticket_id}/parts/{use_id}",
+    operation_id="giveBackPart",
+    summary="Put a spare part back that a ticket didn't use after all (everyone but viewers)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def give_back_part(tenant: InOrganisation, ticket_id: UUID, use_id: UUID) -> TicketStory:
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        if await give_back(db, ticket, use_id, tenant.user.id):
+            return await _touched(db, tenant, ticket)
+        return await _story(db, tenant, ticket.id)
+
+
 async def _locked(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> Ticket:
     """The ticket, which nobody else can change until this is over."""
     ticket = await db.scalar(
@@ -568,6 +602,7 @@ async def _story(db: AsyncSession, tenant: Tenant, ticket_id: UUID) -> TicketSto
         else None,
         checklists=await checklists_of(db, organisation_id, ticket_id),
         photos=await photos_of(db, organisation_id, ticket_id),
+        parts=await parts_of(db, organisation_id, ticket_id),
         entries=[
             TicketEntryOut.model_validate(
                 {

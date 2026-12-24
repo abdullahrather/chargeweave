@@ -185,6 +185,9 @@ MEMBERS_MAY = {
     "listTickets",
     "getTicket",
     "listChecklists",
+    "listParts",
+    "listPartPlaces",
+    "listPartMovements",
     "getPhoto",
     "countAlarms",
     "getAlarmSettings",
@@ -219,6 +222,9 @@ TECHNICIANS_SEE = {
     "listTickets",
     "getTicket",
     "listChecklists",
+    "listParts",
+    "listPartPlaces",
+    "listPartMovements",
     "getPhoto",
     "search",
     "followChanges",
@@ -233,10 +239,19 @@ WORKERS_MAY = {
     "answerStep",
     "addPhoto",
     "deletePhoto",
+    "movePart",
+    "usePart",
+    "giveBackPart",
     "commandStation",
     "listMessages",
 }
 OPERATORS_MAY = {
+    "addPart",
+    "changePart",
+    "deletePart",
+    "addPartPlace",
+    "changePartPlace",
+    "deletePartPlace",
     "createSite",
     "changeSite",
     "deleteSite",
@@ -346,6 +361,10 @@ BODIES: dict[str, Any] = {
     "addChecklist": {"name": "Another one", "steps": [{"text": "Look"}]},
     "changeChecklist": {"name": "Taken over", "steps": [{"text": "Look"}]},
     "answerStep": {"value": True},
+    "addPart": {"name": "Another one"},
+    "changePart": {"name": "Taken over"},
+    "addPartPlace": {"name": "Another one"},
+    "changePartPlace": {"name": "Taken over"},
     "setAlarmRules": {
         "offline_minutes": 1,
         "fault_minutes": 1,
@@ -367,6 +386,9 @@ QUERIES = {
 def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "commandStations":
         return {"command": {"kind": "restart"}, "station_ids": [ids["station_id"]]}
+    if name in ("movePart", "usePart"):
+        body = {"part_id": ids["part_id"], "place_id": ids["place_id"], "count": 1}
+        return body | ({"kind": "arrived"} if name == "movePart" else {})
     if name == "reserve":
         until = datetime.now(UTC) + timedelta(hours=1)
         return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
@@ -478,6 +500,11 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     photo = str(uuid4())
     path = f"{base}/tickets/{ticket['id']}/photos/{photo}"
     assert api.call("PUT", path, picture(), owner)[0] == 200
+    part = api.post(f"{base}/parts", 201, owner, name="Cable")["id"]
+    place = api.post(f"{base}/part-places", 201, owner, name="Van")["id"]
+    use = str(uuid4())
+    path = f"{base}/tickets/{ticket['id']}/parts/{use}"
+    assert api.call("PUT", path, {"part_id": part, "place_id": place}, owner)[0] == 200
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -510,6 +537,10 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "copy_id": ticket["checklists"][0]["id"],
         "step_id": ticket["checklists"][0]["steps"][0]["id"],
         "photo_id": photo,
+        "part_id": part,
+        "place_id": place,
+        "movement_id": str(uuid4()),
+        "use_id": use,
     }
 
 
