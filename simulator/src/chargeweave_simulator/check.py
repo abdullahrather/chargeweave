@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 
 from chargeweave_simulator.api import Api
+from chargeweave_simulator.bill import Compared, compare_cost
 from chargeweave_simulator.grid import Grid, Overload
 from chargeweave_simulator.station import Session, Settings, Station, Talk
 
@@ -31,6 +32,11 @@ class Result:
     troubles: Counter[str]
     differences: list[str]
     grid: Grid = field(default_factory=Grid)
+    # What the sessions with a price cost by the simulator's own bill, in hundredths by currency.
+    owed: Counter[str] = field(default_factory=Counter)
+    priced: int = 0
+    # Those whose time without charging was not compared.
+    held: int = 0
 
     def __add__(self, other: Result) -> Result:
         return Result(
@@ -42,6 +48,9 @@ class Result:
             self.troubles + other.troubles,
             self.differences + other.differences,
             self.grid + other.grid,
+            self.owed + other.owed,
+            self.priced + other.priced,
+            self.held + other.held,
         )
 
     @property
@@ -53,6 +62,7 @@ class Result:
             *(f"- {name}: {count}" for name, count in sorted(self.troubles.items())),
             "",
             *self._on_the_grid(),
+            *self._on_the_bill(),
             f"{len(self.differences)} differences between the stations' records and the server's."
             if self.differences
             else "The server knows every session and every reading as the stations do.",
@@ -79,6 +89,20 @@ class Result:
             found += (
                 " While a station or the building's meter had no connection,"
                 f" {_times(cut_off)}: up to {most:.1%}, and for {longest} seconds at most."
+            )
+        return [found]
+
+    def _on_the_bill(self) -> list[str]:
+        if not self.priced:
+            return []
+        sums = " and ".join(
+            f"{amount / 100:,.2f} {currency}" for currency, amount in sorted(self.owed.items())
+        )
+        found = f"{self.priced} sessions have a price: {sums} by the simulator's own bill."
+        if self.held:
+            found += (
+                f" In {self.held} of them load management let the car have nothing for a time, so "
+                "what they pay for standing there was not compared and is not in the sum."
             )
         return [found]
 
@@ -158,6 +182,7 @@ def compare_all(api: Api, stations: list[Station], known: list[Known]) -> Result
             (session, api.readings(session["id"]))
             for session in reversed(api.sessions(theirs.id, after=theirs.last_session))
         ]
+        bills = _bills(api, station.sessions, [session for session, _ in found])
         result += Result(
             stations=1,
             sessions=len(station.sessions),
@@ -170,10 +195,35 @@ def compare_all(api: Api, stations: list[Station], known: list[Known]) -> Result
             troubles=station.troubles + Counter({"clock corrections": station.clock.corrections}),
             differences=[
                 f"{station.identity}: {difference}"
-                for difference in compare(station.sessions, found, station.is_16)
+                for difference in [
+                    *compare(station.sessions, found, station.is_16),
+                    *(
+                        f"session {number}: {difference}"
+                        for number, one in bills
+                        for difference in one.differences
+                    ),
+                ]
             ],
+            owed=sum((Counter({one.currency: one.mine}) for _, one in bills), Counter()),
+            priced=len(bills),
+            held=sum(one.was_held for _, one in bills),
         )
     return result
+
+
+def _bills(
+    api: Api, mine: list[Session], known: list[dict[str, Any]]
+) -> list[tuple[int, Compared]]:
+    """For each session with a price, and which one it is."""
+    if len(mine) != len(known):
+        return []
+    bills = []
+    for number, (session, theirs) in enumerate(zip(mine, known, strict=True), 1):
+        if costs := api.costs(theirs["id"]):
+            readings = sorted((one.at, one.energy_wh) for one in session.readings)
+            booked, was_held = api.booked(theirs["id"]), api.was_held(theirs["id"])
+            bills.append((number, compare_cost(readings, costs, booked, was_held)))
+    return bills
 
 
 def compare(

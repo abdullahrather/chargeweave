@@ -29,6 +29,30 @@ lost_answers = 0.01
 # Clocks are up to two minutes wrong until the server tells the time, and run wrong after that.
 wrong_clocks = false
 
+# What drivers pay, with the tax. The first list counts everywhere, except at places that name
+# another one. Of several prices of a kind, the first that fits is taken. Without these lists
+# charging costs nothing.
+[[price_list]]
+name = "Everyone"
+currency = "EUR"
+tax_percent = 19
+parts = [
+    { kind = "energy", price = 0.39, times = { from_time = "22:00", until_time = "06:00" } },
+    { kind = "energy", price = 0.49 },
+]
+
+[[price_list]]
+name = "Fast charging"
+currency = "EUR"
+tax_percent = 19
+# So long nobody pays for standing there. After that it costs 6 euros an hour.
+idle_free_minutes = 10
+parts = [
+    { kind = "start", price = 0.35 },
+    { kind = "energy", price = 0.64 },
+    { kind = "idle", price = 6 },
+]
+
 [[place]]
 name = "Lindenhof"
 # One of home, work, shop, motorway and depot. It says who comes, when, for how long, and how
@@ -77,6 +101,7 @@ stay_kwh = 40
 [[place]]
 name = "Market"
 kind = "shop"
+price_list = "Fast charging"
 address = "Hannover"
 latitude = 52.375
 longitude = 9.735
@@ -89,6 +114,7 @@ building = 0.5
 [[place]]
 name = "Rest area"
 kind = "motorway"
+price_list = "Fast charging"
 address = "On the A2"
 latitude = 52.425
 longitude = 9.72
