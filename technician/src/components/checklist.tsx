@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card, Section } from '@/components/screen';
@@ -11,7 +11,7 @@ import { progressOf, readAnswer } from '@/lib/tickets';
 
 type Answer = (step: string, value: Step['value']) => void;
 
-export function ChecklistCard({ checklist, closed, answer }: { checklist: Checklist; closed: boolean; answer: Answer }) {
+export function ChecklistCard({ checklist, closed, answer, photosOf }: { checklist: Checklist; closed: boolean; answer: Answer; photosOf(step: Step): ReactNode }) {
   const { t } = useText();
   const { all, answered, wrong } = progressOf(checklist.steps);
   return (
@@ -21,13 +21,13 @@ export function ChecklistCard({ checklist, closed, answer }: { checklist: Checkl
         {wrong > 0 && ` · ${fill(t.steps.wrong, { count: wrong })}`}
       </Text>
       {checklist.steps.map((step) => (
-        <StepCard key={step.id} step={step} closed={closed} answer={answer} />
+        <StepCard key={step.id} step={step} closed={closed} answer={answer} photos={photosOf(step)} />
       ))}
     </Section>
   );
 }
 
-function StepCard({ step, closed, answer }: { step: Step; closed: boolean; answer: Answer }) {
+function StepCard({ step, closed, answer, photos }: { step: Step; closed: boolean; answer: Answer; photos: ReactNode }) {
   const { t, lang } = useText();
   return (
     <Card>
@@ -54,7 +54,7 @@ function StepCard({ step, closed, answer }: { step: Step; closed: boolean; answe
         </View>
       )}
       {(step.answer === 'number' || step.answer === 'text') && <Written step={step} kind={step.answer} closed={closed} answer={answer} />}
-      {step.answer === 'photo' && <Text tone="muted">{step.value ? t.steps.photoThere : t.steps.photo}</Text>}
+      {step.answer === 'photo' && photos}
       {step.answered_at && (
         <Text size="small" tone="muted">
           {fill(t.steps.by, { name: step.answered_by ?? t.tickets.somebody, time: dayAndTime(lang, step.answered_at) })}
