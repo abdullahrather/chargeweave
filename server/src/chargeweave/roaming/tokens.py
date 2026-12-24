@@ -1,57 +1,39 @@
 """The cards and apps that partners' drivers charge with. Partners send them, or are asked."""
 
-import asyncio
-import logging
 from collections.abc import Iterable
-from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
-from pydantic import AfterValidator, BaseModel, StringConstraints, ValidationError
-from sqlalchemy import case, delete, func, select, text, update
+from pydantic import BaseModel, StringConstraints
+from sqlalchemy import case, func
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.database import UNREACHABLE, Sessions
+from chargeweave.database import Sessions
 from chargeweave.models import Partner, PartnerToken
-from chargeweave.roaming.handshake import VERSION, Country, Party, Roaming, endpoint_of
+from chargeweave.roaming.handshake import VERSION, Country, Party
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, check, read_json
-from chargeweave.roaming.outside import PartnerError
 from chargeweave.roaming.pull import Partner as Connected
+from chargeweave.roaming.theirs import Id, Moment, words
 from chargeweave.tenancy import enter
 
-log = logging.getLogger(__name__)
-
-EVERY = 60
-# All tokens of a partner are fetched so often, or after a failure.
-AGAIN = timedelta(days=1)
-SOON = timedelta(minutes=15)
-PAGE = 100
-# Somebody whose list never ends has something wrong.
-MOST = 1_000_000
-
 type TokenType = Literal["AD_HOC_USER", "APP_USER", "OTHER", "RFID"]
-type Id = Annotated[str, StringConstraints(min_length=1, max_length=36)]
-
-
-def _utc(at: datetime) -> datetime:
-    return at if at.tzinfo else at.replace(tzinfo=UTC)
 
 
 class Token(BaseModel):
     country_code: Country
     party_id: Party
-    uid: Annotated[str, StringConstraints(min_length=1, max_length=36, to_upper=True)]
+    uid: Annotated[str, words(36, least=1), StringConstraints(to_upper=True)]
     type: TokenType
     contract_id: Id
-    visual_number: Annotated[str, StringConstraints(max_length=64)] | None = None
-    issuer: Annotated[str, StringConstraints(max_length=64)]
+    visual_number: Annotated[str, words(64)] | None = None
+    issuer: Annotated[str, words(64)]
     group_id: Id | None = None
     valid: bool
     whitelist: Literal["ALWAYS", "ALLOWED", "ALLOWED_OFFLINE", "NEVER"]
     language: Annotated[str, StringConstraints(max_length=2)] | None = None
-    last_updated: Annotated[datetime, AfterValidator(_utc)]
+    last_updated: Moment
 
 
 router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
@@ -86,7 +68,7 @@ async def put_token(
         await enter(db, asking.organisation_id)
         if (token.country_code, token.party_id) not in await parties_of(db, asking.partner_id):
             raise OcpiError(404, 2001, "You didn't say that you speak for this party.")
-        await _save(db, asking.organisation_id, asking.partner_id, [token])
+        await save(db, asking.organisation_id, asking.partner_id, [token])
     return answer()
 
 
@@ -107,7 +89,7 @@ async def patch_token(
         token = check(Token, {**found.body, **changes})
         if key != _key_of(asking.organisation_id, asking.partner_id, token):
             raise OcpiError(400, 2001, "A token can't become another one.")
-        await _save(db, asking.organisation_id, asking.partner_id, [token])
+        await save(db, asking.organisation_id, asking.partner_id, [token])
     return answer()
 
 
@@ -130,7 +112,7 @@ async def parties_of(db: AsyncSession, partner_id: UUID) -> set[tuple[str, str]]
     return {(role["country_code"], role["party_id"]) for role in partner.roles}
 
 
-async def _save(
+async def save(
     db: AsyncSession, organisation_id: UUID, partner_id: UUID, tokens: Iterable[Token]
 ) -> None:
     # The last one counts if a page has it twice, which one statement couldn't save.
@@ -158,100 +140,3 @@ async def _save(
     await db.execute(
         new.on_conflict_do_update(index_elements=key, set_={**changed, "received_at": func.now()})
     )
-
-
-class Reader:
-    """Asks partners for all of their tokens."""
-
-    def __init__(self, sessions: Sessions, roaming: Roaming) -> None:
-        self._sessions = sessions
-        self._roaming = roaming
-
-    async def run(self) -> None:
-        while True:
-            try:
-                await self.go_on()
-            except UNREACHABLE as error:
-                log.error("partners aren't asked for tokens without the database: %r", error)
-            await asyncio.sleep(EVERY)
-
-    async def go_on(self) -> None:
-        async with self._sessions.begin() as db:
-            found = await db.execute(
-                text("SELECT organisation_id, partner_id FROM partners_to_ask_for_tokens()")
-            )
-            waiting = [(organisation_id, partner_id) for organisation_id, partner_id in found]
-        for organisation_id, partner_id in waiting:
-            try:
-                await self._read(organisation_id, partner_id)
-            except Exception:  # one of them must not hold up the others
-                log.exception("the tokens of partner %s weren't fetched", partner_id)
-
-    async def _read(self, organisation_id: UUID, partner_id: UUID) -> None:
-        async with self._sessions.begin() as db:
-            await enter(db, organisation_id)
-            partner = await db.scalar(
-                update(Partner)
-                .where(
-                    Partner.id == partner_id,
-                    Partner.state == "connected",
-                    Partner.tokens_at <= func.now(),
-                )
-                # Also when this server is gone before it is done.
-                .values(tokens_at=func.now() + SOON)
-                .returning(Partner)
-            )
-            if partner is None:  # another server was quicker
-                return
-            began = await db.scalar(select(func.now()))
-            parties = await parties_of(db, partner_id)
-        try:
-            await self._fetch(partner, parties)
-        except PartnerError as error:
-            log.warning("partner %s didn't give its tokens: %s", partner_id, error)
-            return
-        async with self._sessions.begin() as db:
-            await enter(db, organisation_id)
-            # The list was complete, so the others aren't good any more.
-            await db.execute(
-                delete(PartnerToken).where(
-                    PartnerToken.partner_id == partner_id, PartnerToken.received_at < began
-                )
-            )
-            await db.execute(
-                update(Partner)
-                .where(Partner.id == partner_id, Partner.token_hash == partner.token_hash)
-                .values(tokens_at=func.now() + AGAIN)
-            )
-
-    async def _fetch(self, partner: Partner, parties: set[tuple[str, str]]) -> None:
-        base = endpoint_of(partner, "tokens", "SENDER") or ""
-        their_token = self._roaming.open(partner.their_token or b"")
-        offset, before = 0, None
-        while offset < MOST:
-            url = f"{base}{'&' if '?' in base else '?'}offset={offset}&limit={PAGE}"
-            page = await self._roaming.ask("GET", url, their_token, None)
-            if not isinstance(page, list):
-                raise PartnerError("its tokens aren't a list")
-            if not page:
-                return
-            if page == before:
-                raise PartnerError("it gives the same page again and again")
-            tokens = [token for one in page if (token := _read(one, parties))]
-            if len(tokens) < len(page):
-                log.warning(
-                    "partner %s: %d tokens can't be used", partner.id, len(page) - len(tokens)
-                )
-            async with self._sessions.begin() as db:
-                await enter(db, partner.organisation_id)
-                await _save(db, partner.organisation_id, partner.id, tokens)
-            offset, before = offset + len(page), page
-        raise PartnerError("it has too many tokens")
-
-
-def _read(one: Any, parties: set[tuple[str, str]]) -> Token | None:
-    try:
-        token = Token.model_validate(one)
-    except ValidationError:
-        return None
-    return token if (token.country_code, token.party_id) in parties else None

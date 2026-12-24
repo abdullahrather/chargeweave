@@ -151,6 +151,11 @@ async def details(request: Request) -> Response:
             ("tokens", "SENDER"),
         )
     ]
+    # Theirs, which are found by more than their id, so that they need other addresses than ours.
+    endpoints += [
+        {"identifier": module, "role": "RECEIVER", "url": f"{url}/yours/{module}"}
+        for module in ("locations", "tariffs")
+    ]
     return answer({"version": VERSION, "endpoints": endpoints})
 
 

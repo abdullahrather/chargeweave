@@ -40,7 +40,8 @@ from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, check, re
 from chargeweave.roaming.outside import PartnerError
 from chargeweave.roaming.places import find_evse, place_of
 from chargeweave.roaming.pull import Partner as Connected
-from chargeweave.roaming.tokens import Id, Token, parties_of
+from chargeweave.roaming.theirs import Id
+from chargeweave.roaming.tokens import Token, parties_of
 from chargeweave.tenancy import enter, record
 
 log = logging.getLogger(__name__)

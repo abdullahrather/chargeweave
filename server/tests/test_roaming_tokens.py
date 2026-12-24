@@ -7,8 +7,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from sqlalchemy import Engine, text
 
+from chargeweave.roaming.fetching import Reader
 from chargeweave.roaming.outside import PartnerError
-from chargeweave.roaming.tokens import Reader
 
 from .conftest import Api
 from .test_partners import Network, join
