@@ -1,6 +1,6 @@
 """The server's settings, read from the environment."""
 
-from pydantic import PostgresDsn, SecretStr
+from pydantic import AliasChoices, Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,7 +27,10 @@ class Settings(BaseSettings):
     # Encrypts what the server has to keep but nobody may read: the tokens that roaming partners
     # gave us, and what webhooks are signed with. Without it, there is neither.
     # Make one with Fernet.generate_key() of cryptography.fernet.
-    secrets_key: SecretStr = SecretStr("")
+    # It was called ROAMING_KEY until v0.13, and servers that still say so must not lose roaming.
+    secrets_key: SecretStr = Field(
+        default=SecretStr(""), validation_alias=AliasChoices("secrets_key", "roaming_key")
+    )
     # Where partners reach this server.
     roaming_url: str = "http://localhost:8400/ocpi"
     # Only for trying it out: partners may then be on this machine or network, without TLS.
