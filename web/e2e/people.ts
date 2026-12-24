@@ -2,7 +2,9 @@ import { randomInt } from "node:crypto";
 
 const api = process.env.API_URL ?? "http://localhost:8400";
 const mailpit = process.env.MAILPIT_URL ?? "http://localhost:8027";
-const visitor = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+
+/** Another one for each call, because the server allows only so many tries from one address. */
+const visitor = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
 
 export const password = "a long pass phrase";
 
@@ -16,7 +18,7 @@ export async function call<T>(method: string, path: string, body?: unknown, toke
     method,
     headers: {
       "Content-Type": "application/json",
-      "X-Forwarded-For": visitor,
+      "X-Forwarded-For": visitor(),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
