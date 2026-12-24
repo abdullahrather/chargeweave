@@ -191,3 +191,26 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+
+  technician:
+    name: Technician app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: technician
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: technician/package-lock.json
+      - run: npm ci
+      - name: The API types are up to date
+        run: |
+          npm run generate:api
+          git diff --exit-code
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
