@@ -70,6 +70,8 @@ class Session(Base):
     device_name: Mapped[str]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
+    # When the person last said who they are, by signing in or again since then.
+    confirmed_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class EmailToken(Base):
@@ -86,6 +88,45 @@ class EmailToken(Base):
     token_hash: Mapped[bytes] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     purpose: Mapped[str]
+    expires_at: Mapped[datetime]
+
+
+class Passkey(Base):
+    """A key that the person's phone or computer keeps. We only have the public half."""
+
+    __tablename__ = "passkeys"
+    __table_args__ = (Index("passkeys_user_id_idx", "user_id"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    # What the authenticator calls it.
+    credential_id: Mapped[bytes] = mapped_column(unique=True)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    public_key: Mapped[bytes]
+    # Some count how often they have signed. One that goes back was copied.
+    sign_count: Mapped[int] = mapped_column(BigInteger)
+    name: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[datetime | None]
+
+
+class PasskeyChallenge(Base):
+    """What a browser was asked to sign. It works once: using it deletes it."""
+
+    __tablename__ = "passkey_challenges"
+    __table_args__ = (
+        Index("passkey_challenges_user_id_idx", "user_id"),
+        CheckConstraint(
+            "purpose IN ('add', 'sign_in', 'confirm')", name="passkey_challenges_purpose_check"
+        ),
+        CheckConstraint(
+            "(purpose = 'sign_in') = (user_id IS NULL)", name="passkey_challenges_check"
+        ),
+    )
+
+    challenge_hash: Mapped[bytes] = mapped_column(primary_key=True)
+    purpose: Mapped[str]
+    # Nobody knows yet who it is when they sign in.
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     expires_at: Mapped[datetime]
 
 

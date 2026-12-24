@@ -9,7 +9,7 @@ function field(page: Page, label: string) {
 async function signIn(page: Page, email: string) {
   await field(page, "Email address").fill(email);
   await field(page, "Password").fill(password);
-  await page.getByRole("main").getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("main").getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 test("from signing up to working together in an organisation", async ({ page, browser }) => {

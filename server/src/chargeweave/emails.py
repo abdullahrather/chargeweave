@@ -91,6 +91,38 @@ def reset_password(user: User, web_url: str, token: str) -> Mail:
     )
 
 
+def passkey_changed(
+    to: str, locale: str, person: str, name: str, web_url: str, *, added: bool
+) -> Mail:
+    account = f"{web_url}/{locale}/account"
+    forgot = f"{web_url}/{locale}/forgot-password"
+    if locale == "de":
+        what = "hinzugefügt" if added else "gelöscht"
+        return _compose(
+            to,
+            "de",
+            f"Passkey {what}",
+            f"Hallo {person},",
+            f"der Passkey „{name}“ wurde bei Ihrem Chargeweave-Konto {what}.",
+            "Wenn Sie das waren, müssen Sie nichts tun. Sonst löschen Sie Passkeys, die Sie nicht "
+            "kennen, und wählen Sie ein neues Passwort.",
+            Button("Passkeys ansehen", account),
+            Button("Neues Passwort", forgot),
+        )
+    what = "added" if added else "deleted"
+    return _compose(
+        to,
+        "en",
+        f"Passkey {what}",
+        f"Hi {person},",
+        f"The passkey “{name}” was {what} on your Chargeweave account.",
+        "If this was you, there is nothing to do. If not, delete the passkeys you don't know and "
+        "choose a new password.",
+        Button("View your passkeys", account),
+        Button("New password", forgot),
+    )
+
+
 def invitation(
     to: str, locale: str, inviter: str, organisation: str, web_url: str, token: str
 ) -> Mail:

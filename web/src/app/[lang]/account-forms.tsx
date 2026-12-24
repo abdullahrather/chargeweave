@@ -7,6 +7,7 @@ import { fill, type Dictionary } from "@/i18n/dictionaries";
 import { forgotPassword, resendVerification, resetPassword, signIn, signUp, verifyEmail } from "@/lib/accounts";
 import { acceptInvitation } from "@/lib/organisation-actions";
 import { Done, ErrorMessage, Field, Submit } from "./form-parts";
+import { PasskeySignIn } from "./passkey-forms";
 import { linkClass } from "./styles";
 
 type Props = { t: Dictionary; lang: Locale };
@@ -69,6 +70,7 @@ export function SignInForm({ t, lang, next }: Props & { next: string }) {
         <ErrorMessage state={state} />
         <Submit pending={pending}>{t.nav.signIn}</Submit>
       </form>
+      <PasskeySignIn t={t} lang={lang} next={next} />
       {state.unverified && <ResendLink t={t} lang={lang} email={state.values?.email ?? ""} />}
       <p className="text-sm">
         <Link href={`/${lang}/forgot-password`} className={linkClass}>

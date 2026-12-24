@@ -223,6 +223,8 @@ PUBLIC = {
     "verifyEmail",
     "resendVerification",
     "signIn",
+    "askForPasskey",
+    "signInWithPasskey",
     "forgotPassword",
     "resetPassword",
     # Anyone may look for a place to charge.

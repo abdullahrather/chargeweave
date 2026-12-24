@@ -12,6 +12,16 @@ export async function sessionToken(): Promise<string | undefined> {
   return (await cookies()).get(SESSION_COOKIE)?.value;
 }
 
+export async function keepSession({ token, expires_at }: { token: string; expires_at: string }): Promise<void> {
+  (await cookies()).set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(expires_at),
+  });
+}
+
 /** Sends the visitor to sign in, and back to the page afterwards. */
 export function signInFirst(lang: Locale, back: string): never {
   redirect(`/${lang}/sign-in?next=${encodeURIComponent(back)}`);

@@ -30,6 +30,8 @@ SHARED = {
     "users",
     "sessions",
     "email_tokens",
+    "passkeys",
+    "passkey_challenges",
     "rate_limits",
     "gateways",
     "exchange_prices",

@@ -34,6 +34,7 @@ from chargeweave import (
     messages,
     organisations,
     parts,
+    passkeys,
     payments,
     power,
     price_lists,
@@ -155,6 +156,7 @@ def create_app(
     app.add_exception_handler(RequestValidationError, answer_invalid)
     app.include_router(health.router)
     app.include_router(accounts.router)
+    app.include_router(passkeys.router)
     app.include_router(organisations.router)
     app.include_router(roles.router)
     app.include_router(api_keys.router)
