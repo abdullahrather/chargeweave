@@ -58,6 +58,21 @@ test("the circuits of a site and what hangs on them", async ({ page, baseURL }) 
   await expect(main.getByText("Not connected")).toBeVisible();
   await page.getByLabel("Change: Main").click();
 
+  await field("Battery, in kWh").fill("100");
+  await button("Save the battery").click();
+  await expect(page.getByText("This doesn't look right.")).toBeVisible();
+  await field("Battery's power, in kW").fill("50");
+  await button("Save the battery").click();
+  await expect(page.getByText("Battery: 100 kWh")).toBeVisible();
+  await expect(page.getByText("hasn't reported yet")).toBeVisible();
+  const reports = await toCopy("Address for the controller").innerText();
+  await button("New key for the battery").click();
+  const batteryKey = await toCopy("Key of the battery").innerText();
+  expect(await call("POST", reports, { percent: 54, watts: 12_340 }, batteryKey)).toEqual({ watts: 0, seconds: 60 });
+  await page.reload();
+  await expect(page.getByText(/^54% full, charging with 12\.3\skW/)).toBeVisible();
+  await page.getByLabel("Change: Main").click();
+
   await button("Delete the circuit").click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete the circuit" }).click();
   await expect(page.getByText("Take the stations and circuits off it first.")).toBeVisible();

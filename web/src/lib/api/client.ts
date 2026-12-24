@@ -35,6 +35,7 @@ export type Problem = Schemas["ProblemBody"];
 export type Role = Schemas["Role"];
 export type Organisation = Schemas["OrganisationOut"];
 export type Site = Schemas["SiteOut"];
+export type Battery = Schemas["BatteryOut"];
 export type Circuit = Schemas["CircuitOut"];
 export type CircuitPower = Schemas["CircuitPower"];
 export type PointPower = Schemas["PointPower"];

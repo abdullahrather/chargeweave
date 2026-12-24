@@ -18,7 +18,8 @@ from chargeweave.balancing import (
     known_limits,
     running_sessions,
 )
-from chargeweave.building import PHASES, buildings, last_measured, own_phases
+from chargeweave.batteries import WATTS, batteries_at, may_take
+from chargeweave.building import PHASES, RECENT, buildings, last_measured, own_phases
 from chargeweave.inventory import find_site, is_online
 from chargeweave.models import ChargingSession, Circuit, Connector, Station
 from chargeweave.problems import problems
@@ -31,8 +32,8 @@ type State = Literal["follows", "asked", "waits", "saves", "offline", "refuses",
 class CircuitPower(BaseModel):
     circuit_id: UUID
     used: list[float] = Field(
-        description="What L1, L2 and L3 carry, by the last readings: cars, buildings and all"
-        " circuits further down."
+        description="What L1, L2 and L3 carry, by the last readings: cars, buildings, batteries"
+        " and all circuits further down."
     )
     given: list[float] = Field(
         description="What they could carry if everyone took all they may. Below `used` only when"
@@ -129,6 +130,10 @@ async def get_site_power(tenant: InOrganisation, site_id: UUID) -> SitePower:
         for circuit in circuits:
             if circuit.building_amps and circuit.id in measured:
                 _add(used, fed_by, circuit.id, measured[circuit.id].amps)
+        for battery in await batteries_at(db, tenant.id, site_id):
+            _add(given, fed_by, battery.circuit_id, [may_take(battery, now).amps] * 3)
+            if battery.reported_at and now - battery.reported_at < RECENT:
+                _add(used, fed_by, battery.circuit_id, [(battery.watts or 0) / WATTS] * 3)
         return SitePower(
             circuits=[
                 CircuitPower(circuit_id=id, used=[round(a, 1) for a in used[id]], given=given[id])

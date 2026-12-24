@@ -16,13 +16,14 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.balancing import balance_soon
 from chargeweave.building import KEPT, RECENT, Measured, last_measured
+from chargeweave.changes import balance_soon
 from chargeweave.database import Database
 from chargeweave.inventory import (
     StationOut,
     Wiring,
     describe_stations,
+    find_circuit,
     find_site,
     find_station,
 )
@@ -135,7 +136,7 @@ async def change_circuit(
     tenant: InOrganisation, circuit_id: UUID, body: CircuitChange
 ) -> CircuitOut:
     async with tenant.as_operator() as db:
-        circuit = await _circuit(db, tenant.id, circuit_id)
+        circuit = await find_circuit(db, tenant.id, circuit_id)
         circuit.name, circuit.amps = body.name, body.amps
         if db.is_modified(circuit):
             tenant.record(db, "circuit.changed", name=body.name, amps=str(body.amps))
@@ -153,7 +154,7 @@ async def change_circuit(
 )
 async def delete_circuit(tenant: InOrganisation, circuit_id: UUID) -> None:
     async with tenant.as_operator() as db:
-        circuit = await _circuit(db, tenant.id, circuit_id)
+        circuit = await find_circuit(db, tenant.id, circuit_id)
         tenant.record(db, "circuit.deleted", name=circuit.name)
         await db.delete(circuit)
         try:
@@ -172,7 +173,7 @@ async def delete_circuit(tenant: InOrganisation, circuit_id: UUID) -> None:
 )
 async def set_building(tenant: InOrganisation, circuit_id: UUID, body: BuildingIn) -> CircuitOut:
     async with tenant.as_operator() as db:
-        circuit = await _circuit(db, tenant.id, circuit_id)
+        circuit = await find_circuit(db, tenant.id, circuit_id)
         circuit.building_amps = body.amps
         if db.is_modified(circuit):
             if body.amps is None:
@@ -196,7 +197,7 @@ async def set_building(tenant: InOrganisation, circuit_id: UUID, body: BuildingI
 )
 async def replace_meter_key(tenant: InOrganisation, circuit_id: UUID) -> MeterKey:
     async with tenant.as_operator() as db:
-        circuit = await _circuit(db, tenant.id, circuit_id)
+        circuit = await find_circuit(db, tenant.id, circuit_id)
         if circuit.building_amps is None:
             raise Problem(409, "no_building", "Say first what the building takes at most.")
         key, circuit.meter_key_hash = new_token()
@@ -287,15 +288,6 @@ async def wire_station(tenant: InOrganisation, station_id: UUID, body: WiringIn)
         await balance_soon(db, tenant.id, station.site_id, rewired=True)
         [described] = await describe_stations(db, tenant.id, [station])
         return described
-
-
-async def _circuit(db: AsyncSession, organisation_id: UUID, circuit_id: UUID) -> Circuit:
-    circuit = await db.scalar(
-        select(Circuit).where(Circuit.organisation_id == organisation_id, Circuit.id == circuit_id)
-    )
-    if circuit is None:
-        raise not_found()
-    return circuit
 
 
 async def _describe(db: AsyncSession, circuits: Sequence[Circuit]) -> list[CircuitOut]:

@@ -1,8 +1,9 @@
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { Circuit, CircuitPower, PointPower } from "@/lib/api/client";
+import type { Battery, Circuit, CircuitPower, PointPower } from "@/lib/api/client";
 import type { Tone } from "@/lib/station-state";
-import { amps } from "@/lib/units";
+import { amps, percent, power } from "@/lib/units";
+import { LocalTime } from "../local-time";
 import { State } from "./state";
 
 const PHASES = ["L1", "L2", "L3"];
@@ -52,6 +53,34 @@ export function Legend({ t }: { t: Dictionary }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** How full a battery is and what it does. */
+export function BatteryLine({ t, lang, battery }: { t: Dictionary; lang: Locale; battery: Battery }) {
+  const b = t.battery;
+  const watts = battery.watts ?? 0;
+  const does = watts === 0 ? b.rests : fill(watts > 0 ? b.takes : b.gives, { power: power(lang, Math.abs(watts)) });
+  return (
+    <div className="flex flex-col gap-1.5 text-sm">
+      <p className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <span>{fill(b.size, { kwh: String(battery.kwh) })}</span>
+        <span className="text-muted tabular-nums">
+          {battery.reported_at && battery.percent !== null ? (
+            <>
+              {fill(b.full, { percent: percent(lang, battery.percent) })}, {does}, <LocalTime lang={lang} at={battery.reported_at} />
+            </>
+          ) : (
+            b.silent
+          )}
+        </span>
+      </p>
+      {battery.percent !== null && (
+        <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-hover">
+          <span className="block h-full rounded-full bg-primary transition-[width] duration-700 motion-reduce:transition-none" style={{ width: `${battery.percent}%` }} />
+        </span>
+      )}
+    </div>
   );
 }
 

@@ -293,6 +293,39 @@ class BuildingQuarter(Base):
     readings: Mapped[int]
 
 
+class Battery(Base):
+    """One that stays at a site. Watts are below zero when it gives power."""
+
+    __tablename__ = "batteries"
+    __table_args__ = (Index("batteries_organisation_id_idx", "organisation_id"),)
+
+    circuit_id: Mapped[UUID] = mapped_column(
+        ForeignKey("circuits.id", ondelete="CASCADE"), primary_key=True
+    )
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    kwh: Mapped[int]
+    kw: Mapped[int]
+    key_hash: Mapped[bytes | None]
+    # What it last said about itself.
+    percent: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
+    watts: Mapped[int | None]
+    reported_at: Mapped[datetime | None]
+    # What the planner wants it to do.
+    planned_watts: Mapped[int] = mapped_column(server_default="0")
+    planned_until: Mapped[datetime | None]
+    # What load management lets it do, for the next time it asks.
+    next_watts: Mapped[int] = mapped_column(server_default="0")
+    next_until: Mapped[datetime | None]
+    # What it was told the last time.
+    told_watts: Mapped[int] = mapped_column(server_default="0")
+    told_until: Mapped[datetime | None]
+    # More than that, from before. If it didn't hear the last answer, it still counts.
+    before_watts: Mapped[int] = mapped_column(server_default="0")
+    before_until: Mapped[datetime | None]
+
+
 class Gateway(Base):
     """A running gateway. It belongs to no organisation."""
 

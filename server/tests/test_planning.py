@@ -204,6 +204,13 @@ class World:
     def loads(self) -> list[Load]:
         return [Load(one.circuit, one.phases, one.takes(self.at)) for one in self.stations.values()]
 
+    def others(self) -> list[Load]:
+        """What the server counts besides the stations. There are batteries in test_batteries.py."""
+        return []
+
+    def planned(self, points: dict[str, Point], *, settled: bool) -> None:
+        """After the stations were asked, by what was known before."""
+
     def commission(self) -> None:
         """At the beginning all goes well."""
         for _ in range(10):
@@ -267,7 +274,10 @@ class World:
             self.circuits[place] = replace(old, amps=old.amps + chance.randint(0, 40))
         if not self.server_works:
             return
-        for ask in plan(self.circuits, [], self.points, self.at):
+        before = dict(self.points)
+        asks = plan(self.circuits, self.others(), self.points, self.at)
+        self.planned(before, settled=not asks)
+        for ask in asks:
             heard = self.stations[ask.point].connected and chance.random() < 0.85
             answered = chance.random() < 0.85
             self.seen["asked"] += 1

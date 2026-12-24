@@ -8,6 +8,7 @@ plan is ever used. The rest shows that everything still fits.
 from collections import defaultdict
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any
 
 import highspy
@@ -15,6 +16,7 @@ import highspy
 from chargeweave.sharing import LEAST, Circuit, Load, Phase
 
 VOLTS = 230
+ALL_PHASES: frozenset[Phase] = frozenset({"L1", "L2", "L3"})
 # What a missing kWh counts, in the currency of the prices. Far more than one can ever cost.
 MISSING = 100.0
 # What waiting an hour with a kWh has to save. Drivers also leave earlier than they said.
@@ -22,6 +24,10 @@ SOONER = 0.0001
 # What stopping a car has to save, in the same currency. Else cars that cost the same would take
 # turns all the time, and no car likes to be switched on and off.
 STOPPING = 0.01
+# The share that gets through when a battery is charged, and again when it gives power.
+THROUGH = 0.95
+# What a kWh from a battery costs it in years of life.
+WEAR = 0.04
 # Seconds. A site is planned again every few minutes, so a good plan now beats the best one later.
 TIME_LIMIT = 5.0
 
@@ -41,6 +47,18 @@ class Stay:
     charging: bool = False
 
 
+@dataclass(frozen=True)
+class Battery:
+    """One that stays at the site, on all three phases."""
+
+    circuit: Hashable
+    # The most amps that it takes from each phase, or gives.
+    most: float
+    kwh: float
+    # How much of that is in it.
+    charged: float
+
+
 def optimise[Id: Hashable](
     circuits: Mapping[Any, Circuit],
     others: Sequence[Iterable[Load]],
@@ -49,14 +67,16 @@ def optimise[Id: Hashable](
     slot: float = 0.25,
     own: Sequence[float] = (),
     sold: float = 0,
+    batteries: Mapping[Id, Battery] = MappingProxyType({}),
 ) -> dict[Id, list[float]]:
-    """The amps per phase for each car in each slot of so many hours, from now on.
+    """The amps per phase for each car and battery in each slot of so many hours, from now on.
 
     `prices` are for a kWh in each slot, and `others` what else hangs on the circuits then. Later
     than the last price nothing is planned. `own` are the kWh of solar power that are left over in
-    each slot. Cars that take them cost what they would have been `sold` for.
+    each slot, or below zero what everything else has to buy. Solar power costs what it would have
+    been `sold` for. A battery that gives power has amps below zero. It never feeds the grid.
     """
-    if not stays:
+    if not stays and not batteries:
         return {}
     solver = highspy.Highs()  # type: ignore[no-untyped-call]
     solver.setOptionValue("output_flag", False)
@@ -97,17 +117,40 @@ def optimise[Id: Hashable](
             _nothing_or_enough(solver, stay, columns[id][0], spare, most_spare)
         solver.addRow(stay.kwh, stay.kwh, len(row), list(row), list(row.values()))
 
-    for price, left, taking in zip(prices, own, takes, strict=False):
+    amp = 3 * VOLTS / 1000 * slot
+    gives: dict[Id, list[int]] = {}
+    for id, battery in batteries.items():
+        columns[id], gives[id] = [], []
+        # What is still in it at the end is worth what electricity usually costs.
+        worth = max(sum(prices) / len(prices) * THROUGH - WEAR, 0) if prices else 0
+        before: int | None = None
+        for number, price in enumerate(prices):
+            charge = variable((price + SOONER * number * slot) * amp, battery.most)
+            give = variable((WEAR - price) * amp, battery.most)
+            inside = variable(-worth if number == len(prices) - 1 else 0, battery.kwh)
+            columns[id].append(charge)
+            gives[id].append(give)
+            for place in _places(circuits, Load(battery.circuit, ALL_PHASES, 0)):
+                carries[*place, number].append(charge)
+            takes[number] |= {charge: amp, give: -amp}
+            row = {inside: 1.0, charge: -amp * THROUGH, give: amp / THROUGH}
+            if before is not None:
+                row[before] = -1.0
+            start = min(battery.charged, battery.kwh) if before is None else 0.0
+            solver.addRow(start, start, len(row), list(row), list(row.values()))
+            # Not both at once.
+            solver.addRow(-endless, battery.most, 2, [charge, give], [1.0, 1.0])
+            before = inside
+
+    for number, (price, taking) in enumerate(zip(prices, takes, strict=True)):
+        left = own[number] if number < len(own) else 0.0
+        row = {column: -kwh for column, kwh in taking.items()}
         if left > 0 and price > sold and taking:
-            from_the_roof = variable(sold - price, left)
-            columns_here = [from_the_roof, *taking]
-            solver.addRow(
-                -endless,
-                0,
-                len(columns_here),
-                columns_here,
-                [1.0, *(-kwh for kwh in taking.values())],
-            )
+            row[variable(sold - price, left)] = 1.0
+        elif not batteries:
+            continue
+        # The roof and the batteries give no more than is taken.
+        solver.addRow(-endless, max(-left, 0), len(row), list(row), list(row.values()))
 
     taken: defaultdict[tuple[Hashable, Phase, int], int] = defaultdict(int)
     for number, loads in enumerate(others):
@@ -122,10 +165,15 @@ def optimise[Id: Hashable](
     values = solver.getSolution().col_value
     if not values:
         raise ArithmeticError(f"no plan: {solver.getModelStatus()}")
-    return {
+    plans = {
         id: [max(values[column], 0.0) for column in found] + [0.0] * (len(prices) - len(found))
         for id, found in columns.items()
     }
+    for id, found in gives.items():
+        plans[id] = [
+            amps - max(values[column], 0.0) for amps, column in zip(plans[id], found, strict=True)
+        ]
+    return plans
 
 
 def _nothing_or_enough(

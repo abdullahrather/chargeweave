@@ -4,6 +4,7 @@ import json
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
@@ -12,6 +13,14 @@ from chargeweave_simulator.city import Added, City, Site
 from chargeweave_simulator.grid import ROTATIONS
 
 AT_SITE = 10
+
+
+@dataclass(frozen=True)
+class Keys:
+    """What meters of buildings and controllers of batteries report with, by the site's name."""
+
+    meters: dict[str, Meter]
+    batteries: dict[str, Meter]
 
 
 class Api:
@@ -64,10 +73,10 @@ class Api:
         for card in self._card_ids:
             self._call("DELETE", f"{self._base}/cards/{card}")
 
-    def settle(self, city: City, sites: list[Site]) -> tuple[dict[str, Added], dict[str, Meter]]:
+    def settle(self, city: City, sites: list[Site]) -> tuple[dict[str, Added], Keys]:
         """Adds what the organisation doesn't have yet. Stations that are there get a new password
-        and meters a new key, since nobody can look up the old one."""
-        meters: dict[str, Meter] = {}
+        meters and batteries a new key, since nobody can look up the old one."""
+        keys = Keys({}, {})
         there = {site["name"]: site["id"] for site in self._call("GET", f"{self._base}/sites")}
         stations = self._stations()
         cards = {card["number"] for card in self._pages("/cards?limit=100")}
@@ -99,7 +108,12 @@ class Api:
             self._call("PUT", f"{main}/building", {"amps": site.building_amps or None})
             if site.building_amps:
                 key = self._call("POST", f"{main}/meter-key")["key"]
-                meters[site.name] = Meter(f"{self._url}{main}/measurements", key)
+                keys.meters[site.name] = Meter(f"{self._url}{main}/measurements", key)
+            size = dict(zip(("kwh", "kw"), site.battery, strict=True)) if site.battery else None
+            self._call("PUT", f"{main}/battery", {"battery": size})
+            if size:
+                key = self._call("POST", f"{main}/battery/key")["key"]
+                keys.batteries[site.name] = Meter(f"{self._url}{main}/battery/reports", key)
             stay = dict(zip(("hours", "kwh"), site.stay, strict=True)) if site.stay else None
             self._call("PUT", f"{self._base}/sites/{there[site.name]}/stay", {"stay": stay})
             tariff = {"on_top": city.on_top, "fed_in": city.fed_in}
@@ -122,7 +136,7 @@ class Api:
             ]
             added = dict(pool.map(add_station, wanted))
             list(pool.map(connect_to_grid, [site for site in sites if site.grid_amps]))
-            return added, meters
+            return added, keys
 
     def clear(self, city: City, sites: list[Site]) -> None:
         """Takes the city away again, with every session at its stations."""

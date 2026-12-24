@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave.accounts import Line
 from chargeweave.changes import plan_soon
 from chargeweave.gateway.events import HEARTBEAT_SECONDS, Status
-from chargeweave.models import Connector, Organisation, Site, Station, sorted_as_read
+from chargeweave.models import Circuit, Connector, Organisation, Site, Station, sorted_as_read
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.security import hash_token
@@ -526,3 +526,12 @@ async def find_station(db: AsyncSession, organisation_id: UUID, station_id: UUID
     if station is None:
         raise not_found()
     return station
+
+
+async def find_circuit(db: AsyncSession, organisation_id: UUID, circuit_id: UUID) -> Circuit:
+    circuit = await db.scalar(
+        select(Circuit).where(Circuit.organisation_id == organisation_id, Circuit.id == circuit_id)
+    )
+    if circuit is None:
+        raise not_found()
+    return circuit

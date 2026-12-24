@@ -19,6 +19,7 @@ from uuid import UUID
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave.batteries import allow, batteries_at, may_take
 from chargeweave.building import buildings
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
@@ -38,8 +39,6 @@ from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
 
-# Says which site has to be looked at at once.
-CHANNEL = "sites"
 # All sites are looked at this often, in seconds, also if nobody has heard of anything.
 EVERY = 30.0
 # Those without cars, where every station has agreed to what it was asked for, only this often.
@@ -60,14 +59,6 @@ IGNORES = 3
 
 type Place = tuple[UUID, UUID]
 type Limits = dict[Kind, ChargingLimit]
-
-
-async def balance_soon(
-    db: AsyncSession, organisation_id: UUID, site_id: UUID, *, rewired: bool = False
-) -> None:
-    """Has the power of the site shared again. `rewired` if other stations hang on it now."""
-    names = f"{organisation_id} {site_id}{' rewired' if rewired else ''}"
-    await db.execute(select(func.pg_notify(CHANNEL, names)))
 
 
 class Balancer:
@@ -190,15 +181,25 @@ class Balancer:
                 )
             ).all()
             points = await _points(db, stations, now)
-            asks = plan(fuses, building.now, points, now.timestamp(), building.at_most)
+            # No battery is told anything meanwhile.
+            batteries = await batteries_at(db, organisation_id, site_id, lock=True)
+            others = [*building.now, *(may_take(battery, now) for battery in batteries)]
+            asks = plan(fuses, others, points, now.timestamp(), building.at_most)
             for wanted in asks:
                 station_id, evse = wanted.point
                 until = None if wanted.until is None else datetime.fromtimestamp(wanted.until, UTC)
                 kind: Kind = "fallback" if until is None else "now"
                 await ask(db, organisation_id, station_id, Limit(evse, kind, wanted.amps, until))
-            return not asks and all(
-                point.listens and point.want is None and not point.maybe_fallback + point.maybe_now
-                for point in points.values()
+            allow(batteries, fuses, building.now, points, now, settled=not asks)
+            return (
+                not asks
+                and not batteries
+                and all(
+                    point.listens
+                    and point.want is None
+                    and not point.maybe_fallback + point.maybe_now
+                    for point in points.values()
+                )
             )
 
 

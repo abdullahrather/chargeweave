@@ -106,6 +106,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO building_readings (organisation_id, circuit_id, amps)"
                 " SELECT organisation_id, id, '{1,2,3}' FROM circuits"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO batteries (organisation_id, circuit_id, kwh, kw)"
+                " SELECT organisation_id, id, 10, 5 FROM circuits"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO charging_limits (organisation_id, station_id, evse, kind)"
                 " VALUES (:organisation, :station, 1, 'fallback')",
                 "INSERT INTO alarms (organisation_id, kind, site_id, since)"
@@ -165,6 +168,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), 'x', 1)",
         "INSERT INTO building_readings (organisation_id, circuit_id, amps)"
         " VALUES (:theirs, uuidv7(), '{1,2,3}')",
+        "INSERT INTO batteries (organisation_id, circuit_id, kwh, kw)"
+        " VALUES (:theirs, uuidv7(), 1, 1)",
         "INSERT INTO charging_limits (organisation_id, station_id, evse, kind)"
         " VALUES (:theirs, uuidv7(), 1, 'fallback')",
         "INSERT INTO alarms (organisation_id, kind, site_id, since)"

@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from chargeweave.optimising import VOLTS, Stay, optimise
+from chargeweave.optimising import THROUGH, VOLTS, Battery, Stay, optimise
 from chargeweave.sharing import LEAST, Circuit, Load, Phase, carried
 
 ALL: frozenset[Phase] = frozenset({"L1", "L2", "L3"})
@@ -133,6 +133,53 @@ def test_solar_power_is_there_only_once() -> None:
     stays = {name: Stay("main", ALL, 16, kwh=8 * KWH, hours=2) for name in "ab"}
     plan = optimise(SITE, [], stays, [0.30, 0.10], slot=1, own=[8 * KWH, 0], sold=0.08)
     assert sorted(amps[0] for amps in plan.values()) == [near(0), near(8)]
+
+
+def test_a_battery_buys_when_it_is_cheap_for_when_it_is_not() -> None:
+    battery = Battery("main", most=10, kwh=10 * KWH, charged=0)
+    building = [-20 * KWH] * 3
+
+    def planned(prices: list[float], battery: Battery = battery) -> list[float]:
+        own = building
+        return optimise(SITE, [], {}, prices, slot=1, own=own, batteries={"b": battery})["b"]
+
+    assert planned([0.10, 0.40, 0.10])[:2] == [near(10), near(-10 * THROUGH**2)]
+    # What is lost on the way, and its wear, would cost more than that saves.
+    assert planned([0.30, 0.32, 0.30]) == [near(0), near(0), near(0)]
+    # It keeps what is in it for when it is worth most.
+    full = Battery("main", most=10, kwh=10 * KWH, charged=10 * KWH)
+    assert planned([0.30, 0.60, 0.30], full)[:2] == [near(0), near(-10 * THROUGH)]
+
+
+def test_a_battery_never_feeds_the_grid() -> None:
+    full = Battery("main", most=10, kwh=10 * KWH, charged=10 * KWH)
+    plan = optimise(SITE, [], {}, [9.0], slot=1, own=[-3 * KWH], batteries={"b": full})
+    assert plan["b"] == [near(-3)]
+    assert optimise(SITE, [], {}, [9.0], slot=1, batteries={"b": full})["b"] == [near(0)]
+
+
+def test_a_battery_keeps_solar_power_for_the_car_that_comes_later() -> None:
+    battery = Battery("main", most=10, kwh=10 * KWH, charged=0)
+    car = Stay("main", ALL, 16, kwh=16 * KWH, hours=2)
+    plan = optimise(
+        SITE,
+        [[], [Load("main", ALL, 16)]],
+        {"car": car},
+        [0.30, 0.30],
+        slot=1,
+        own=[26 * KWH, 0],
+        sold=0.08,
+        batteries={"battery": battery},
+    )
+    assert plan["car"][0] == near(16)
+    assert plan["battery"][0] == near(10)
+
+
+def test_a_battery_leaves_the_circuit_what_it_can_carry() -> None:
+    battery = Battery("main", most=30, kwh=100, charged=0)
+    building = [[Load("main", ALL, 12)], []]
+    plan = optimise(SITE, building, {}, [0.1, 9.0], slot=1, own=[0, -90], batteries={"b": battery})
+    assert plan["b"][0] == near(20)
 
 
 stays_of = st.builds(

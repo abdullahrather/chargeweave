@@ -7,20 +7,21 @@ import multiprocessing
 import os
 import signal
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
-from functools import partial, reduce
+from functools import reduce
 from multiprocessing.synchronize import Event
 from operator import add
 
-from chargeweave_simulator.api import Api
-from chargeweave_simulator.building import Meter, measured, report_all
+from chargeweave_simulator.api import Api, Keys
+from chargeweave_simulator.battery import VOLTS, add_batteries, run_all
+from chargeweave_simulator.building import measured, report_all
 from chargeweave_simulator.check import PATIENCE, Known, Result, compare_all
 from chargeweave_simulator.city import Added, City, Site, live
-from chargeweave_simulator.grid import Grid
+from chargeweave_simulator.grid import Grid, carried
 from chargeweave_simulator.station import Span, Station, Talk
 
 STATIONS_PER_PROCESS = 700
@@ -31,8 +32,7 @@ class Town:
     address: str
     city: City
     added: dict[str, Added]
-    # Of the buildings, by the name of the site.
-    meters: dict[str, Meter]
+    keys: Keys
     versions: list[type[Talk]]
     shift: timedelta
     per_second: float
@@ -121,11 +121,33 @@ async def _live(town: Town, sites: list[Site], parts: int, grid: Grid) -> list[S
     until = asyncio.Event()
     watching = asyncio.create_task(_watch(until))
     metering = asyncio.create_task(
-        report_all(town.city, sites, town.meters, town.shift, grid.unheard)
+        report_all(town.city, sites, town.keys.meters, town.shift, grid.unheard)
     )
 
+    batteries = add_batteries(sites, town.city.seed)
+
     def building(site: Site) -> list[float]:
-        return measured(town.city, site, datetime.now(UTC) + town.shift)
+        """With its battery."""
+        amps = measured(town.city, site, datetime.now(UTC) + town.shift)
+        more = batteries[site.name].amps if site.name in batteries else 0
+        return [one + more for one in amps]
+
+    async def attend(stations: Sequence[Station]) -> None:
+        by_identity = {station.identity: station for station in stations}
+        with_battery = {site.name: site for site in sites if site.battery}
+
+        def used(name: str) -> float:
+            """The watts that the building and the cars take."""
+            site = with_battery[name]
+            cars = carried([by_identity[identity] for identity in site.stations])
+            building = measured(town.city, site, datetime.now(UTC) + town.shift)
+            return VOLTS * (sum(cars.values()) + sum(building))
+
+        async with asyncio.TaskGroup() as group:
+            lost = town.city.trouble.lost_answers
+            group.create_task(run_all(batteries, town.keys.batteries, used, lost))
+            if town.api:
+                group.create_task(grid.watch(sites, building, stations))
 
     try:
         return await live(
@@ -141,7 +163,7 @@ async def _live(town: Town, sites: list[Site], parts: int, grid: Grid) -> list[S
             patience=PATIENCE if town.api else 30,
             record=town.api is not None,
             cut=town.cut,
-            watch=partial(grid.watch, sites, building) if town.api else None,
+            watch=attend,
         )
     finally:
         watching.cancel()

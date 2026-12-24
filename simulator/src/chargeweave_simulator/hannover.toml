@@ -67,6 +67,10 @@ stations = 4
 grid = 0.4
 building = 0.4
 solar_kw = 60
+# A battery that stays there: what it holds in kWh, and its most power in kW, both ways. Without
+# these two lines there is none.
+battery_kwh = 60
+battery_kw = 30
 stay_hours = 5
 stay_kwh = 40
 
@@ -104,5 +108,7 @@ sites = 2
 stations = 10
 grid = 0.35
 points = 1
+battery_kwh = 100
+battery_kw = 50
 stay_hours = 10
 stay_kwh = 60

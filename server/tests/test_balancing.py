@@ -12,7 +12,7 @@ import pytest
 from pydantic import PostgresDsn
 from sqlalchemy import Engine, text
 
-from chargeweave import balancing
+from chargeweave import balancing, changes
 from chargeweave.balance import balance
 from chargeweave.balancing import Balancer, needs
 from chargeweave.config import Settings
@@ -392,7 +392,7 @@ def test_a_building_that_takes_more_is_heard_at_once(site: Site, database_url: s
     site.api.call("PUT", f"{circuit}/building", {"amps": 30}, site.token)
     key = site.api.post(f"{circuit}/meter-key", 200, site.token)["key"]
     with psycopg.connect(database_url, autocommit=True) as listener:
-        listener.execute(f"LISTEN {balancing.CHANNEL}")
+        listener.execute(f"LISTEN {changes.SITES}")
         for amps, is_news in ((5, True), (5, False), (3, False), (9, True)):
             site.api.post(f"{circuit}/measurements", 204, key, amps=[0, amps, 0])
             heard = [one.payload for one in listener.notifies(timeout=0.3)]

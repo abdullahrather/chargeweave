@@ -22,8 +22,9 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.balancing import current_plans, running_sessions
+from chargeweave.batteries import SILENT, WATTS, batteries_at
 from chargeweave.building import PHASES, buildings, own_phases
-from chargeweave.changes import POWER, announce
+from chargeweave.changes import POWER, announce, balance_soon
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.models import (
     ChargingPlan,
@@ -34,7 +35,7 @@ from chargeweave.models import (
     Site,
     Station,
 )
-from chargeweave.optimising import VOLTS, Stay, optimise
+from chargeweave.optimising import VOLTS, Battery, Stay, optimise
 from chargeweave.prices import expected, quarter
 from chargeweave.sharing import LEAST, Load, Phase
 from chargeweave.sharing import Circuit as Fuse
@@ -59,6 +60,8 @@ RESERVE = timedelta(minutes=45)
 BUILDING = 0.5
 # Nobody plans further ahead.
 MOST_QUARTERS = 2 * 96
+# A battery fills up for the hours that cost most, and those come once a day.
+BATTERY_QUARTERS = 96
 # Prices of so many days are enough to guess those that aren't published yet.
 KNOWN = timedelta(days=10)
 
@@ -111,7 +114,9 @@ class Planner:
     async def _look(self) -> None:
         now = datetime.now(UTC)
         async with self._sessions.begin() as db:
-            rows = await db.execute(text("SELECT organisation_id, site_id FROM sites_to_plan()"))
+            rows = await db.execute(
+                text("SELECT * FROM sites_to_plan() UNION SELECT * FROM sites_with_batteries()")
+            )
             sites: set[Place] = {(row.organisation_id, row.site_id) for row in rows}
             prices = await known_prices(db, now)
         self._planned = {site: at for site, at in self._planned.items() if site in sites}
@@ -151,9 +156,22 @@ class Planner:
             stays = {id: one.stay for id, one in going.items()}
             hours = max((stay.hours for stay in stays.values()), default=0)
             slots = min(math.ceil(hours * 4) + 1, MOST_QUARTERS)
-            own = await left_over(db, circuits, others, now, slots, BUILDING) if stays else []
+            batteries = {
+                one.circuit_id: Battery(
+                    one.circuit_id,
+                    one.kw * 1000 / WATTS,
+                    one.kwh,
+                    float(one.percent) / 100 * one.kwh,
+                )
+                for one in await batteries_at(db, organisation_id, site_id)
+                if one.percent is not None and one.reported_at and now - one.reported_at < SILENT
+            }
+            if batteries:
+                slots = max(slots, BATTERY_QUARTERS)
+            nobody = not stays and not batteries
+            own = [] if nobody else await left_over(db, circuits, others, now, slots, BUILDING)
         plans: dict[UUID, list[float]] = {}
-        if stays and prices:
+        if prices and not nobody:
             later = [
                 Load(load.circuit, load.phases, round(load.amps * BUILDING))
                 for load in _at_most(circuits)
@@ -163,11 +181,24 @@ class Planner:
             costs = [price + float(site.on_top) / 100 for price in expected(prices, now, slots)]
             # Seconds, at worst, in which this process should still hear the others.
             plans = await asyncio.to_thread(
-                optimise, fuses, loads, stays, costs, own=own, sold=float(site.fed_in) / 100
+                optimise,
+                fuses,
+                loads,
+                stays,
+                costs,
+                own=own,
+                sold=float(site.fed_in) / 100,
+                batteries=batteries,
             )
         async with self._sessions.begin() as db:
             await enter(db, organisation_id)
-            await _save(db, organisation_id, site_id, now, going, plans)
+            cars = {id: plan for id, plan in plans.items() if id in going}
+            await _save(db, organisation_id, site_id, now, going, cars)
+            for one in await batteries_at(db, organisation_id, site_id, lock=True):
+                if one.circuit_id in plans:
+                    one.planned_watts = round(plans[one.circuit_id][0] * WATTS)
+                    one.planned_until = now + GOOD_FOR
+                    await balance_soon(db, organisation_id, site_id)
 
 
 async def known_prices(db: AsyncSession, now: datetime) -> dict[datetime, float]:
