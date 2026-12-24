@@ -132,7 +132,8 @@ def test_only_what_changed_has_a_new_time(one: Network, owner: Engine, reader: R
     assert location["last_updated"] == location["evses"][1]["last_updated"] > latest
     assert location["evses"][0] == before[0]["evses"][0]
     # Its end isn't included.
-    assert reader.get(f"/locations?date_to={before[0]['last_updated']}") == []
+    earliest = min(location["last_updated"] for location in before)
+    assert reader.get(f"/locations?date_to={earliest}") == []
 
 
 def test_what_is_gone_is_said_to_those_who_ask_for_changes(
