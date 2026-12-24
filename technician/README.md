@@ -2,21 +2,21 @@
 
 A technician's tickets on the phone, also where there is no signal, such as in an underground car park. Android and iOS, in English and German, light and dark, with [Expo](https://expo.dev).
 
-The technician signs in with the account of the website and sees the tickets given to them, the most urgent first. A ticket shows where it is, what is wrong, its checklists and what has happened so far. They answer the steps, add notes and change the state.
+The technician signs in with the account of the website and sees the tickets given to them, the most urgent first. A ticket shows where it is, what is wrong, its checklists and what has happened so far. They answer the steps, take photos, add notes and change the state.
 
 ## Without a signal
 
-The phone keeps a copy of the technician's open tickets, and of those that they finished in the last week. Whatever they do is saved on the phone first, and sent as soon as the server can be reached, in the order it was done. Text that was typed but not saved yet also outlives closing the app. It works like this:
+The phone keeps a copy of the technician's open tickets, and of those that they finished in the last week. Whatever they do is saved on the phone first, and sent as soon as the server can be reached, in the order it was done. Photos are made smaller first, to 2000 pixels. Text that was typed but not saved yet also outlives closing the app. It works like this:
 
-- **Nothing happens twice.** Each note or change of state carries an id made on the phone. If the answer got lost on the way, it is sent again, and the server recognises it.
+- **Nothing happens twice.** Each note, photo or change of state carries an id made on the phone. If the answer got lost on the way, it is sent again, and the server recognises it.
 - **Nothing disappears silently.** If the server refuses something, for example because somebody has closed the ticket meanwhile, the ticket shows what it was and why. The technician sends it again, opens the ticket again, or discards it. What they did to this ticket afterwards waits for that decision; other tickets go on.
 - **The sign-in can run out.** The work stays on the phone and is sent after the same person has signed in again. Nobody else can sign in on that phone until then, unless it is signed out completely, which warns if work would be lost.
 
 The app sends and asks when it is opened, when there is a connection again, and every minute while it is open. It does nothing in the background.
 
-The token is in the phone's secure storage. The tickets are in a database that only the app can read, and that Android leaves out of its backups. Signing out deletes both.
+The token is in the phone's secure storage. The tickets and the photos that wait are in files that only the app can read, and that Android leaves out of its backups. Signing out deletes all of it. Photos that the server has are loaded from there when somebody looks at them, so they need a signal.
 
-Not in the app yet: taking photos, finding a station by its code, and messages about new tickets. Tickets are made on the website.
+Not in the app yet: finding a station by its code, and messages about new tickets. Tickets are made on the website.
 
 ## Run it
 
@@ -34,7 +34,7 @@ To have something to do, invite somebody as a technician on the website, and giv
 
 ## What it was tried on
 
-GitHub Actions does a technician's work on an Android emulator when the app changes: sign in, lose the connection to the server, answer a checklist, write a note, finish the ticket, close the app and open it again, then get the connection back. At the end it checks that the server has everything once and in order ([the steps](../interop/technician)). Nobody has tried it on a real phone yet, and the iOS app, made from the same code, hasn't been built yet.
+GitHub Actions does a technician's work on an Android emulator when the app changes: sign in, lose the connection to the server, answer a checklist, add a photo from the library, write a note, finish the ticket, close the app and open it again, then get the connection back. At the end it checks that the server has everything once and in order ([the steps](../interop/technician)). The camera itself hasn't been tried, nobody has used the app on a real phone yet, and the iOS app, made from the same code, hasn't been built yet.
 
 ## Checks
 

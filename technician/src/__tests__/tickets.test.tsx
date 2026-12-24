@@ -1,67 +1,22 @@
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 
 import type { Ticket } from '@/lib/api/client';
-import { clearPhone, closeApp, phone, saveAccount, saveTickets } from '@/lib/phone';
-import { loadSession } from '@/lib/session';
-import { sync } from '@/lib/sync';
+import { closeApp, phone, saveAccount, saveTickets } from '@/lib/phone';
+import { sync, work } from '@/lib/sync';
 
+import { later, offline, online, open, sent, signedIn, TICKETS } from '../test/app';
 import { firm, ticket, user } from '../test/data';
 import { secrets } from '../test/fake-secrets';
-import { server, startServer } from '../test/server';
+import { language } from '../test/language';
+import { server } from '../test/server';
 
-let mockLanguage = 'en';
-jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: mockLanguage }] }));
-jest.mock('expo-secure-store', () => jest.requireActual('../test/fake-secrets'));
-jest.mock('expo-sqlite', () => jest.requireActual('../test/fake-sqlite'));
-jest.mock('expo-crypto', () => ({ randomUUID: () => jest.requireActual('node:crypto').randomUUID() }));
-jest.mock('expo-network', () => ({ addNetworkStateListener: () => ({ remove: () => undefined }) }));
-
-const TICKETS = '/organisations/o1/tickets';
 const PATCH = `PATCH ${TICKETS}/t1`;
 const CHECK = `PUT ${TICKETS}/t1/steps/p1`;
 const NUMBER = `PUT ${TICKETS}/t1/steps/p2`;
 
-const sent = () => server.asked.filter(({ method }) => method !== 'GET').map(({ method, url, body }) => [`${method} ${url.pathname}`, body]);
 const has = (path: string, some: Ticket) => {
   server.answers[path] = [200, some];
 };
-const later = (changes: Partial<Ticket>, minutes = 5): Ticket => ({ ...ticket, changed_at: `2026-12-20T08:${String(minutes).padStart(2, '0')}:00Z`, ...changes });
-
-function online(tickets: Ticket[] = [ticket]) {
-  server.answers['/organisations'] = [200, [firm]];
-  server.answers[TICKETS] = [200, tickets];
-  for (const some of tickets) has(`${TICKETS}/${some.id}`, some);
-}
-
-function offline() {
-  for (const path of ['/organisations', TICKETS, PATCH, CHECK, NUMBER]) server.answers[path] = 'no connection';
-}
-
-/** As if the app had been closed and opened again. */
-async function open(at = '/') {
-  closeApp();
-  await loadSession();
-  await renderRouter('./src/app', { initialUrl: at });
-}
-
-async function signedIn() {
-  secrets.set('token', 'key');
-  saveAccount({ user, organisations: [firm], organisation: 'o1' });
-  await loadSession();
-}
-
-beforeEach(() => {
-  mockLanguage = 'en';
-  clearPhone();
-  secrets.clear();
-  startServer({});
-  online();
-});
-
-// What was still asked for must not reach the next test.
-afterEach(async () => {
-  await act(async () => sync());
-});
 
 test('signs in and shows the tickets', async () => {
   server.answers['POST /auth/sign-in'] = [401, { code: 'invalid_credentials', detail: '' }];
@@ -94,7 +49,7 @@ test('somebody with several organisations chooses one, and viewers have none', a
 test('works without a connection, also after the app was closed, and sends everything in order', async () => {
   await signedIn();
   saveTickets('o1', [ticket]);
-  offline();
+  offline(CHECK, NUMBER, PATCH);
   await open('/tickets/t1');
   await fireEvent.press(await screen.findByRole('button', { name: 'Housing undamaged: Fine' }));
   await fireEvent.changeText(screen.getByLabelText('Insulation resistance'), '2,5');
@@ -112,6 +67,7 @@ test('works without a connection, also after the app was closed, and sends every
   const ids = phone().changes.map(({ id }) => id);
 
   server.asked = [];
+  server.answers = {};
   const answered = later({ state: 'done', done_at: new Date().toISOString() });
   online([]);
   for (const path of [CHECK, NUMBER, PATCH]) has(path, answered);
@@ -166,7 +122,6 @@ test('what the server refuses stays until the person decides, and holds back onl
 
   await fireEvent.changeText(screen.getByLabelText('Note'), 'Crack in the lid');
   await fireEvent.press(screen.getByRole('button', { name: 'Add the note' }));
-  const { work } = jest.requireActual<typeof import('@/lib/sync')>('@/lib/sync');
   await act(async () => {
     work('o1', 't2', { kind: 'change', state: 'waiting' });
     await sync();
@@ -223,7 +178,7 @@ test('the work outlives a sign-in that has run out, and nobody else gets it', as
 test('signing out warns about unsent work and leaves nothing behind', async () => {
   await signedIn();
   saveTickets('o1', [ticket]);
-  offline();
+  offline(CHECK, NUMBER, PATCH);
   await open('/tickets/t1');
   await fireEvent.press(await screen.findByRole('button', { name: 'Waiting' }));
   screen.unmount();
@@ -233,7 +188,7 @@ test('signing out warns about unsent work and leaves nothing behind', async () =
   await fireEvent.press(screen.getByRole('button', { name: 'Sign out and lose it' }));
   expect(await screen.findByLabelText('Password')).toBeOnTheScreen();
   closeApp();
-  expect(phone()).toEqual({ account: null, copies: [], changes: [], drafts: {}, checkedAt: null });
+  expect(phone()).toEqual({ account: null, copies: [], changes: [], drafts: {}, taking: null, checkedAt: null });
   expect(secrets.size).toBe(0);
 });
 
@@ -267,7 +222,7 @@ test('asks only for tickets that have changed', async () => {
 });
 
 test('speaks German', async () => {
-  mockLanguage = 'de';
+  language.code = 'de';
   await signedIn();
   saveTickets('o1', [{ ...ticket, due_on: '2026-01-05' }]);
   offline();

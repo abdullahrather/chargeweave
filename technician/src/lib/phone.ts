@@ -10,7 +10,12 @@ export type Account = { user: User; organisations: Organisation[]; organisation:
 /** What somebody did to a ticket. */
 export type Work =
   | { kind: 'change'; state?: TicketState; note?: string }
-  | { kind: 'answer'; step: string; value: Step['value'] };
+  | { kind: 'answer'; step: string; value: Step['value'] }
+  | { kind: 'photo'; photo: string; step: string | null; width: number; height: number }
+  | { kind: 'unphoto'; photo: string };
+
+/** What a photo is being taken for. */
+export type Taking = { organisation: string; ticket: string; step: string | null };
 
 /** Work that the server doesn't have yet. */
 export type Change = {
@@ -34,11 +39,13 @@ type Kept = {
   changes: Change[];
   /** What was typed and not saved yet, by the ticket or step it is for. */
   drafts: Record<string, string>;
+  /** Kept because Android may close the app while its camera is open. */
+  taking: Taking | null;
   /** When the server was last asked with success. */
   checkedAt: string | null;
 };
 
-const nothing: Kept = { account: null, copies: [], changes: [], drafts: {}, checkedAt: null };
+const nothing: Kept = { account: null, copies: [], changes: [], drafts: {}, taking: null, checkedAt: null };
 
 let opened: SQLiteDatabase | undefined;
 let kept: Kept | undefined;
@@ -70,6 +77,7 @@ function read(): Kept {
   };
   return {
     account: fact('account'),
+    taking: fact('taking'),
     checkedAt: fact('checkedAt'),
     copies: db
       .getAllSync<{ organisation: string; story: string }>('SELECT organisation, story FROM tickets ORDER BY place')
@@ -105,6 +113,8 @@ const writeFact = (db: SQLiteDatabase, name: string, value: unknown) =>
   db.runSync('INSERT OR REPLACE INTO facts (name, value) VALUES (?, ?)', name, JSON.stringify(value));
 
 export const saveAccount = (account: Account) => save((db) => writeFact(db, 'account', account), { account });
+
+export const setTaking = (taking: Taking | null) => save((db) => writeFact(db, 'taking', taking), { taking });
 
 const newChange = (organisation: string, ticket: string, work: Work): Change => ({
   id: randomUUID(),

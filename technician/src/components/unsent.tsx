@@ -15,6 +15,8 @@ function describe(t: Dictionary, lang: Locale, work: Work, ticket: Ticket): stri
       .filter(Boolean)
       .join(' · ');
   }
+  if (work.kind === 'photo') return t.unsent.photo;
+  if (work.kind === 'unphoto') return t.unsent.unphoto;
   const step = ticket.checklists.flatMap(({ steps }) => steps).find(({ id }) => id === work.step);
   const { value } = work;
   const said =

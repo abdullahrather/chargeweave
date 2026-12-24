@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { ChecklistCard } from '@/components/checklist';
+import { Photos } from '@/components/photos';
 import { Card, Screen, Section } from '@/components/screen';
 import { Story } from '@/components/story';
 import { SyncLine } from '@/components/sync-line';
@@ -32,6 +33,7 @@ export default function TicketScreen() {
   const ticket = withChanges(copy.ticket, changes, account.user.name);
   const mine = changes.filter((change) => change.ticket === id);
   const { missing } = progressOf(ticket.checklists.flatMap(({ steps }) => steps));
+  const pictures = { organisation, ticket: id, photos: ticket.photos, closed: ticket.state === 'done' };
   const late = isLate(ticket);
   const note = drafts[id] ?? '';
   return (
@@ -85,6 +87,7 @@ export default function TicketScreen() {
           key={checklist.id}
           checklist={checklist}
           closed={ticket.state === 'done'}
+          photosOf={(step) => <Photos {...pictures} step={step} />}
           answer={(step, value) => work(organisation, id, { kind: 'answer', step, value }, step)}
         />
       ))}
@@ -92,6 +95,9 @@ export default function TicketScreen() {
         <Field label={t.tickets.note} hint={t.tickets.noteHint} value={note} onChangeText={(text) => saveDraft(id, text)} maxLength={4000} multiline />
         <Button label={t.tickets.addNote} disabled={!note.trim()} onPress={() => work(organisation, id, { kind: 'change', note: note.trim() }, id)} />
       </View>
+      <Section title={t.photos.title}>
+        <Photos {...pictures} />
+      </Section>
       <Story entries={ticket.entries} />
     </Screen>
   );
