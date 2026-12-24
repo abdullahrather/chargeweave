@@ -26,6 +26,7 @@ from chargeweave import (
     power,
     prices,
     search,
+    what_if,
 )
 from chargeweave.background import Background, clean_up_hourly
 from chargeweave.config import Settings
@@ -88,6 +89,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(circuits.router)
     app.include_router(batteries.router)
     app.include_router(power.router)
+    app.include_router(what_if.router)
     app.include_router(prices.router)
     app.include_router(cards.router)
     app.include_router(charging.router)

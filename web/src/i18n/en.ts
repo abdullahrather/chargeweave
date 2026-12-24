@@ -417,6 +417,29 @@ export type Dictionary = {
     others: string;
     onePhase: string;
   };
+  whatIf: {
+    title: string;
+    open: string;
+    intro: string;
+    day: string;
+    amps: string;
+    kwh: string;
+    kw: string;
+    asNow: string;
+    work: string;
+    cars: string;
+    oneCar: string;
+    ways: Record<"was" | "at_once" | "planned", string>;
+    about: Record<"was" | "at_once" | "planned", string>;
+    got: string;
+    short: string;
+    battery: string;
+    unused: string;
+    how: string;
+    leftOut: string;
+    nobody: string;
+    noPrices: string;
+  };
   prices: {
     title: string;
     text: string;
@@ -1015,6 +1038,33 @@ export const en: Dictionary = {
     cars: "{cars} cars share it.",
     others: "{amps} A per phase there are kept for everything else, such as the building.",
     onePhase: "The car uses only one phase.",
+  },
+  whatIf: {
+    title: "What if?",
+    open: "What would a past day have cost?",
+    intro: "Goes through a past day again with the cars that came then. Try another grid connection or battery and see what the day would have cost.",
+    day: "Day",
+    amps: "Limit at the grid, in amps",
+    kwh: "Battery, in kWh",
+    kw: "Its power, in kW",
+    asNow: "as now",
+    work: "Work it out",
+    cars: "{day}, {cars} cars",
+    oneCar: "{day}, one car",
+    ways: { was: "As it was", at_once: "All at once", planned: "Planned" },
+    about: {
+      was: "As the cars really charged, without a battery.",
+      at_once: "Everyone charges on arrival, with equal shares.",
+      planned: "Cars wait for cheap hours, as if it had been known when each one leaves.",
+    },
+    got: "They got {energy}.",
+    short: "{cars} would have been short of {energy} in all.",
+    battery: "The battery gave {energy}.",
+    unused: "Prices differed too little that day for the battery to pay off.",
+    how: "Exchange prices and what the site pays on top, with today's circuits. Cars leave when they left and want what they got. What the battery gave costs 4 ct per kWh for its wear.",
+    leftOut: "Cars left out because too little is known about them: {count}.",
+    nobody: "No car that has left again came on this day.",
+    noPrices: "The prices of this day aren't known.",
   },
   prices: {
     title: "Prices",

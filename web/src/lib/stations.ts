@@ -48,6 +48,16 @@ export async function getSitePower(lang: Locale, id: string, site: string) {
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}/power", options));
 }
 
+type WhatIfQuery = { day: string; amps?: number; battery_kwh?: number; battery_kw?: number };
+
+/** A past day once more, or nothing if its prices aren't known. */
+export async function getWhatIf(lang: Locale, id: string, site: string, query: WhatIfQuery) {
+  const back = organisationPath(lang, id, `sites/${encodeURIComponent(site)}/what-if`);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, site_id: site }, query } };
+  const answer = await api.GET("/organisations/{organisation_id}/sites/{site_id}/what-if", options);
+  return answer.response.status === 409 ? undefined : dataOf(lang, back, answer);
+}
+
 /** All stations, or those at some sites. */
 export async function listStations(lang: Locale, id: string, sites?: string[]) {
   const back = organisationPath(lang, id, "stations");

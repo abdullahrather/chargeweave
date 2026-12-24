@@ -1,5 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -163,6 +164,7 @@ MEMBERS_MAY = {
     "getChargingSession",
     "listReadings",
     "listPowerReasons",
+    "whatIf",
     "followChanges",
     "getStationCommand",
     "listAlarms",
@@ -246,6 +248,9 @@ BODIES: dict[str, Any] = {
 }
 
 
+QUERIES = {"search": "?q=one", "whatIf": f"?day={date.today() - timedelta(days=2)}"}
+
+
 def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "commandStations":
         return {"command": {"kind": "restart"}, "station_ids": [ids["station_id"]]}
@@ -319,7 +324,7 @@ def routes(api: Api, organisation: str, ids: dict[str, str]) -> list[tuple[str, 
             operation["operationId"],
             method.upper(),
             path.format(organisation_id=organisation, **ids)
-            + ("?q=one" if operation["operationId"] == "search" else ""),
+            + QUERIES.get(operation["operationId"], ""),
         )
         for path, methods in api.contract()["paths"].items()
         if "{organisation_id}" in path

@@ -3724,6 +3724,159 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/what-if": {
+      "get": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "What a past day would have cost if the cars had charged differently",
+        "description": "With exchange prices and what the site pays on top. Cars that come within a quarter of an hour begin with the next one, and take as much as they took at most. What a battery gave costs 4 ct for each kWh, for its wear. `was` doesn't count the battery. Circuits and prices on top count as they are today.",
+        "operationId": "whatIf",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "day",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "One of the last eight, by the German calendar.",
+              "title": "Day"
+            },
+            "description": "One of the last eight, by the German calendar."
+          },
+          {
+            "name": "amps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 10000,
+                  "minimum": 6
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Another size for the circuits nothing else feeds.",
+              "title": "Amps"
+            },
+            "description": "Another size for the circuits nothing else feeds."
+          },
+          {
+            "name": "battery_kwh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 100000,
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Another battery, or none with 0.",
+              "title": "Battery Kwh"
+            },
+            "description": "Another battery, or none with 0."
+          },
+          {
+            "name": "battery_kw",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 4000,
+              "minimum": 1,
+              "default": 50,
+              "title": "Battery Kw"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatIf"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/prices": {
       "get": {
         "tags": [
@@ -9248,6 +9401,92 @@
         ],
         "title": "Unlock",
         "description": "Lets go of a stuck cable."
+      },
+      "Way": {
+        "type": "string",
+        "enum": [
+          "was",
+          "at_once",
+          "planned"
+        ]
+      },
+      "WhatIf": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "cars": {
+            "type": "integer",
+            "title": "Cars",
+            "description": "How many came that day and have left since."
+          },
+          "left_out": {
+            "type": "integer",
+            "title": "Left Out",
+            "description": "Those that nobody can say enough about: still there, without an end or without readings, or at a station that isn't on a circuit."
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfResult"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "Empty without cars."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "cars",
+          "left_out",
+          "results"
+        ],
+        "title": "WhatIf"
+      },
+      "WhatIfResult": {
+        "properties": {
+          "way": {
+            "$ref": "#/components/schemas/Way",
+            "description": "`was`: as they really charged. `at_once`: everyone from the moment they came, with equal shares. `planned`: by the optimiser, as if it had known when each car leaves."
+          },
+          "euros": {
+            "type": "number",
+            "title": "Euros",
+            "description": "What the cars, and the battery, added to what is paid."
+          },
+          "kwh": {
+            "type": "number",
+            "title": "Kwh",
+            "description": "What the cars got."
+          },
+          "short": {
+            "type": "integer",
+            "title": "Short",
+            "description": "Cars that would have got less than they really did."
+          },
+          "lacked_kwh": {
+            "type": "number",
+            "title": "Lacked Kwh",
+            "description": "And what they would lack together."
+          },
+          "battery_kwh": {
+            "type": "number",
+            "title": "Battery Kwh",
+            "description": "What the battery gave."
+          }
+        },
+        "type": "object",
+        "required": [
+          "way",
+          "euros",
+          "kwh",
+          "short",
+          "lacked_kwh",
+          "battery_kwh"
+        ],
+        "title": "WhatIfResult"
       },
       "Wiring": {
         "properties": {

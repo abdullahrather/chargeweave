@@ -627,6 +627,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/what-if": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a past day would have cost if the cars had charged differently
+         * @description With exchange prices and what the site pays on top. Cars that come within a quarter of an hour begin with the next one, and take as much as they took at most. What a battery gave costs 4 ct for each kWh, for its wear. `was` doesn't count the battery. Circuits and prices on top count as they are today.
+         */
+        get: operations["whatIf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/prices": {
         parameters: {
             query?: never;
@@ -2283,6 +2303,61 @@ export interface components {
              * @default 1
              */
             connector: number;
+        };
+        /** @enum {string} */
+        Way: "was" | "at_once" | "planned";
+        /** WhatIf */
+        WhatIf: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Cars
+             * @description How many came that day and have left since.
+             */
+            cars: number;
+            /**
+             * Left Out
+             * @description Those that nobody can say enough about: still there, without an end or without readings, or at a station that isn't on a circuit.
+             */
+            left_out: number;
+            /**
+             * Results
+             * @description Empty without cars.
+             */
+            results: components["schemas"]["WhatIfResult"][];
+        };
+        /** WhatIfResult */
+        WhatIfResult: {
+            /** @description `was`: as they really charged. `at_once`: everyone from the moment they came, with equal shares. `planned`: by the optimiser, as if it had known when each car leaves. */
+            way: components["schemas"]["Way"];
+            /**
+             * Euros
+             * @description What the cars, and the battery, added to what is paid.
+             */
+            euros: number;
+            /**
+             * Kwh
+             * @description What the cars got.
+             */
+            kwh: number;
+            /**
+             * Short
+             * @description Cars that would have got less than they really did.
+             */
+            short: number;
+            /**
+             * Lacked Kwh
+             * @description And what they would lack together.
+             */
+            lacked_kwh: number;
+            /**
+             * Battery Kwh
+             * @description What the battery gave.
+             */
+            battery_kwh: number;
         };
         /**
          * Wiring
@@ -4918,6 +4993,73 @@ export interface operations {
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    whatIf: {
+        parameters: {
+            query: {
+                /** @description One of the last eight, by the German calendar. */
+                day: string;
+                /** @description Another size for the circuits nothing else feeds. */
+                amps?: number | null;
+                /** @description Another battery, or none with 0. */
+                battery_kwh?: number | null;
+                battery_kw?: number;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatIf"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
