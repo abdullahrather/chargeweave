@@ -6640,6 +6640,410 @@
         }
       }
     },
+    "/organisations/{organisation_id}/ledger": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "What was booked, newest first",
+        "operationId": "listLedger",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Month"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          },
+          {
+            "name": "site_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Part of a site's or station's name.",
+              "title": "Q"
+            },
+            "description": "Part of a site's or station's name."
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last one of the page before, for the next one.",
+              "title": "Before"
+            },
+            "description": "The last one of the page before, for the next one."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LedgerTransactionOut"
+                  },
+                  "title": "Response Listledger"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/ledger/balances": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "What is on each account by now",
+        "operationId": "listBalances",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Balance"
+                  },
+                  "title": "Response Listbalances"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/ledger/export": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "What was booked in a month, as a table for other programs",
+        "description": "CSV in UTF-8, the oldest first. Amounts have a point and two decimals.",
+        "operationId": "exportLedger",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "description": "In which it was booked, such as 2027-01, by the clock in Germany.",
+              "title": "Month"
+            },
+            "description": "In which it was booked, such as 2027-01, by the clock in Germany."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/revenue": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "What each site earned in each month of a year",
+        "operationId": "listRevenue",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2099,
+              "minimum": 2000,
+              "title": "Year"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Revenue"
+                  },
+                  "title": "Response Listrevenue"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
       "post": {
         "tags": [
@@ -8527,6 +8931,14 @@
         ],
         "title": "AcceptInvitation"
       },
+      "Account": {
+        "type": "string",
+        "enum": [
+          "drivers",
+          "revenue",
+          "tax"
+        ]
+      },
       "Action": {
         "type": "string",
         "enum": [
@@ -9009,6 +9421,30 @@
           "details"
         ],
         "title": "AuditEntryOut"
+      },
+      "Balance": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "account": {
+            "$ref": "#/components/schemas/Account",
+            "description": "`drivers`: what they owe."
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "In hundredths. Above zero is debit, below is credit."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "account",
+          "amount"
+        ],
+        "title": "Balance",
+        "description": "Everything on an account so far. Those of a currency add up to zero."
       },
       "BatteryIn": {
         "properties": {
@@ -10412,6 +10848,99 @@
           "at_risk"
         ]
       },
+      "LedgerTransactionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "booked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Booked At"
+          },
+          "charged_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Charged At",
+            "description": "When the session began."
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id",
+            "description": "Null if the session was deleted."
+          },
+          "site": {
+            "type": "string",
+            "title": "Site",
+            "description": "As it was called then, like the station."
+          },
+          "station": {
+            "type": "string",
+            "title": "Station"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "What the driver owes, in hundredths. Below zero if it takes a booking back."
+          },
+          "revenue": {
+            "type": "integer",
+            "title": "Revenue",
+            "description": "What of that is left without the tax."
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax"
+          },
+          "takes_back": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Takes Back",
+            "description": "The booking that this one is the opposite of."
+          },
+          "taken_back": {
+            "type": "boolean",
+            "title": "Taken Back",
+            "description": "Whether there is an opposite of this one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "booked_at",
+          "charged_at",
+          "session_id",
+          "site",
+          "station",
+          "currency",
+          "total",
+          "revenue",
+          "tax",
+          "takes_back",
+          "taken_back"
+        ],
+        "title": "LedgerTransactionOut"
+      },
       "Locale": {
         "type": "string",
         "enum": [
@@ -10605,6 +11134,11 @@
           "amount"
         ],
         "title": "Money"
+      },
+      "Month": {
+        "type": "string",
+        "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+        "description": "In which it was booked, such as 2027-01, by the clock in Germany."
       },
       "NewStation": {
         "properties": {
@@ -11902,6 +12436,53 @@
           "prices"
         ],
         "title": "ResultOut"
+      },
+      "Revenue": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "Such as 2027-01, by the clock in Germany."
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Site Id"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site",
+            "description": "Its name now, or one it had before it was deleted."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Those booked in that month, less those taken back."
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "In hundredths, with the tax."
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "site_id",
+          "site",
+          "currency",
+          "sessions",
+          "total",
+          "tax"
+        ],
+        "title": "Revenue"
       },
       "Role": {
         "type": "string",

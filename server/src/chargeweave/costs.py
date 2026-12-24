@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave.changes import announce
 from chargeweave.charging import ENDED_AT
 from chargeweave.database import UNREACHABLE, Sessions
+from chargeweave.ledger import book
 from chargeweave.models import (
     ChargingSession,
     MeterReading,
@@ -227,10 +228,8 @@ class Biller:
                 .order_by(SessionCost.id.desc())
                 .limit(1)
             )
-            if last and (last.price_version_id, last.lines) == (version.id, lines):
-                return
-            db.add(
-                SessionCost(
+            if last is None or (last.price_version_id, last.lines) != (version.id, lines):
+                last = SessionCost(
                     organisation_id=organisation_id,
                     session_id=session_id,
                     price_version_id=version.id,
@@ -239,7 +238,9 @@ class Biller:
                     tax=found.tax,
                     lines=lines,
                 )
-            )
+                db.add(last)
+                await db.flush()
+            await book(db, session, last)
             await announce(db, [(organisation_id, session.station_id)])
 
 

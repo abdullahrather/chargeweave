@@ -753,6 +753,86 @@ class SessionCost(Base):
     lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
+class LedgerTransaction(Base):
+    """A booking of what a session costs, or the opposite of one that turned out wrong.
+
+    It names the session and the places without pointing at them, because it stays when they are
+    deleted. The database refuses changes, and bookings that don't add up to zero.
+    """
+
+    __tablename__ = "ledger_transactions"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        ForeignKeyConstraint(
+            ["organisation_id", "takes_back"],
+            ["ledger_transactions.organisation_id", "ledger_transactions.id"],
+        ),
+        Index(
+            "ledger_transactions_cost_id_idx",
+            "organisation_id",
+            "cost_id",
+            unique=True,
+            postgresql_where=text("takes_back IS NULL"),
+        ),
+        Index(
+            "ledger_transactions_takes_back_idx",
+            "organisation_id",
+            "takes_back",
+            unique=True,
+            postgresql_where=text("takes_back IS NOT NULL"),
+        ),
+        Index(
+            "ledger_transactions_organisation_id_session_id_id_idx",
+            "organisation_id",
+            "session_id",
+            "id",
+        ),
+        Index("ledger_transactions_organisation_id_booked_at_idx", "organisation_id", "booked_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    booked_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    session_id: Mapped[UUID]
+    cost_id: Mapped[UUID]
+    # When the session began.
+    charged_at: Mapped[datetime]
+    # As they were called then.
+    site_id: Mapped[UUID]
+    site: Mapped[str]
+    station: Mapped[str]
+    currency: Mapped[str]
+    takes_back: Mapped[UUID | None]
+
+
+class LedgerEntry(Base):
+    __tablename__ = "ledger_entries"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "transaction_id"],
+            ["ledger_transactions.organisation_id", "ledger_transactions.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "account IN ('drivers', 'revenue', 'tax')", name="ledger_entries_account_check"
+        ),
+        CheckConstraint("amount <> 0", name="ledger_entries_amount_check"),
+        Index(
+            "ledger_entries_organisation_id_transaction_id_idx",
+            "organisation_id",
+            "transaction_id",
+        ),
+    )
+
+    organisation_id: Mapped[UUID]
+    transaction_id: Mapped[UUID] = mapped_column(primary_key=True)
+    account: Mapped[str] = mapped_column(primary_key=True)
+    # In hundredths. Above zero is debit, below is credit.
+    amount: Mapped[int] = mapped_column(BigInteger)
+
+
 class ChargingPlan(Base):
     """When the car of a session should charge. waiting.py works it out every few minutes."""
 

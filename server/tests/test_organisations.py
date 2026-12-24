@@ -165,6 +165,10 @@ MEMBERS_MAY = {
     "getChargingSession",
     "listReadings",
     "getSessionCosts",
+    "listLedger",
+    "listBalances",
+    "exportLedger",
+    "listRevenue",
     "listPowerReasons",
     "whatIf",
     "followChanges",
@@ -288,7 +292,12 @@ BODIES: dict[str, Any] = {
 }
 
 
-QUERIES = {"search": "?q=one", "whatIf": f"?day={date.today() - timedelta(days=2)}"}
+QUERIES = {
+    "search": "?q=one",
+    "whatIf": f"?day={date.today() - timedelta(days=2)}",
+    "exportLedger": "?month=2027-01",
+    "listRevenue": "?year=2027",
+}
 
 
 def body_for(name: str, ids: dict[str, str]) -> Any:

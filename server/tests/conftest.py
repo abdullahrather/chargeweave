@@ -90,8 +90,8 @@ class Api:
         response = self._client.request(method, path, json=body, headers=headers)
         assert self._client.portal
         self._client.portal.call(self._app.state.background.finish)
-        is_json = response.content and "event-stream" not in response.headers["content-type"]
-        return response.status_code, response.json() if is_json else None
+        is_json = response.content and "json" in response.headers.get("content-type", "")
+        return response.status_code, response.json() if is_json else response.text or None
 
     def come_from(self, address: str) -> None:
         """The next requests come from this network address."""
