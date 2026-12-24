@@ -16,7 +16,7 @@ from PIL import Image
 from pydantic import PostgresDsn, SecretStr
 from sqlalchemy import Engine, create_engine, text
 
-from chargeweave import changes, prices
+from chargeweave import changes, deliveries, prices
 from chargeweave.app import create_app
 from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
@@ -159,12 +159,13 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
     monkeypatch.setattr(pushing.Pusher, "run", AsyncMock())
     monkeypatch.setattr(fetching.Reader, "run", AsyncMock())
     monkeypatch.setattr(remote.Answerer, "run", AsyncMock())
+    monkeypatch.setattr(deliveries.Sender, "run", AsyncMock())
 
     outbox = Outbox()
     settings = Settings(
         database_url=PostgresDsn(database_url),
         web_url="http://web.test/",
-        roaming_key=SecretStr(Fernet.generate_key().decode()),
+        secrets_key=SecretStr(Fernet.generate_key().decode()),
         roaming_url="http://partners.test/ocpi",
     )
 

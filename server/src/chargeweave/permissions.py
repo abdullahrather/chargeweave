@@ -19,7 +19,7 @@ type Permission = Literal[
     "billing.manage",  # details on invoices, shares of site owners
     "partners.manage",
     "organisation.manage",
-    "integrations.manage",  # API keys
+    "integrations.manage",  # API keys and webhooks
     "members.manage",
     "audit.see",
 ]

@@ -56,7 +56,7 @@ class Friend:
                 {"theirs": Fernet(key).encrypt(b"theirs")},
             )
         settings = Settings(
-            database_url=PostgresDsn(database_url), roaming_key=SecretStr(key.decode())
+            database_url=PostgresDsn(database_url), secrets_key=SecretStr(key.decode())
         )
         self.setup = Setup(api, owner, token, self.base, station, settings)
         self.says: Any = {"allowed": "ALLOWED", "authorization_reference": "yes-1"}

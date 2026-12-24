@@ -40,6 +40,12 @@ type Action = Literal[
     "role.deleted",
     "key.added",
     "key.deleted",
+    "webhook.added",
+    "webhook.changed",
+    "webhook.paused",
+    "webhook.went_on",
+    "webhook.given_up",
+    "webhook.deleted",
     "site.created",
     "site.changed",
     "site.deleted",
@@ -230,7 +236,7 @@ def record(
 ) -> None:
     """Adds to the audit log, in the same transaction as the change itself.
 
-    Without a person if it was a roaming partner.
+    Without a person if it was a roaming partner or the server itself.
     """
     db.add(
         AuditEntry(

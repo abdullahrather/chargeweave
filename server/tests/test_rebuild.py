@@ -124,6 +124,12 @@ def test_wrong_and_missing_sessions_are_put_right(charged: Setup) -> None:
         db.execute(text(f"UPDATE charging_sessions SET {wish} WHERE number = 1"))
     before = stored(charged.owner)
     with charged.owner.begin() as db:
+        db.execute(
+            text(
+                "INSERT INTO webhooks (organisation_id, url, secret, events) SELECT id, 'x', '',"
+                " '{session.started,session.ended}' FROM organisations"
+            )
+        )
         db.execute(text("UPDATE charging_sessions SET end_wh = 1, meter_wh = 1 WHERE number = 1"))
         db.execute(text("DELETE FROM meter_readings WHERE energy_wh = 1000"))
         db.execute(text("UPDATE meter_readings SET energy_wh = 7 WHERE energy_wh = 500"))
@@ -140,6 +146,9 @@ def test_wrong_and_missing_sessions_are_put_right(charged: Setup) -> None:
 
     run(charged, apply=True)
     assert run(charged) == []
+    with charged.owner.connect() as db:
+        told = db.scalar(text("SELECT count(*) FROM webhook_deliveries"))
+    assert told == 0, "nobody is told about sessions of long ago"
 
     def without_ids(state: list[Any]) -> list[Any]:
         sessions, readings, stations = state

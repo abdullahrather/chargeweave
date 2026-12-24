@@ -34,3 +34,8 @@ it("leaves names alone, even when they look like a role or a placeholder", () =>
   const renamed = entry("organisation.renamed", { before: "owner", after: "{actor}" }, null);
   expect(describeEntry(getDictionary("en"), renamed)).toBe("A deleted account renamed the organisation from owner to {actor}");
 });
+
+it("says why the server gave a webhook up", () => {
+  const given = entry("webhook.given_up", { host: "erp.example", why: "gone" }, null);
+  expect(describeEntry(getDictionary("en"), given)).toBe("Webhook to erp.example: The address said that it is gone (410), so nothing is sent there any more.");
+});

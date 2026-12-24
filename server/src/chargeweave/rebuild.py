@@ -87,6 +87,8 @@ async def rebuild(
         )
         if original is None:
             raise SystemExit("There is no such station.")
+        # Nobody waits to hear about sessions of long ago.
+        await db.execute(text("SET LOCAL chargeweave.no_webhooks = 'yes'"))
         # Before reading the messages: what the gateway learns from now on comes on top.
         await db.execute(
             select(ChargingSession.id)

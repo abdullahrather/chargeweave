@@ -14,7 +14,7 @@ services:
       STRIPE_KEY: sk_test_pretend
       STRIPE_WEBHOOK_SECRET: whsec_pretend
       # Says in Base64 that it is only for local use. Make your own for anything else.
-      ROAMING_KEY: &roaming-key Y2hhcmdld2VhdmUtb25seS1mb3ItbG9jYWwtdXNlISE=
+      SECRETS_KEY: &secrets-key Y2hhcmdld2VhdmUtb25seS1mb3ItbG9jYWwtdXNlISE=
       ROAMING_PRIVATE_PARTNERS: 'true'
       # Partners are other programs in Docker's network.
       ROAMING_URL: http://server:8400/ocpi
@@ -44,7 +44,7 @@ services:
     environment:
       DATABASE_URL: *app-database
       # Partners are asked whether their drivers may charge.
-      ROAMING_KEY: *roaming-key
+      SECRETS_KEY: *secrets-key
       ROAMING_PRIVATE_PARTNERS: 'true'
     depends_on:
       migrate:

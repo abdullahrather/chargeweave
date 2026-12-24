@@ -66,6 +66,15 @@ export default async function SettingsPage({ params }: Props) {
           </Link>
         </section>
       )}
+      {integrations && (
+        <section className="flex flex-col items-start gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.webhooks.title}</h2>
+          <p className="text-sm text-muted">{t.webhooks.intro}</p>
+          <Link href={organisationPath(lang, organisation.id, "settings/webhooks")} className={buttonClass("secondary")}>
+            {t.webhooks.open}
+          </Link>
+        </section>
+      )}
     </div>
   );
 }

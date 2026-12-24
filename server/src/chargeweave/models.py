@@ -210,6 +210,78 @@ class ApiKey(Base):
     last_used_at: Mapped[datetime | None]
 
 
+class Webhook(Base):
+    """An address of the organisation's own programs, which is told what happens."""
+
+    __tablename__ = "webhooks"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        CheckConstraint("paused IN ('person', 'gone', 'failing')", name="webhooks_paused_check"),
+        Index("webhooks_created_by_idx", "created_by"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    url: Mapped[str]
+    # What its messages are signed with, encrypted.
+    secret: Mapped[bytes]
+    # The types it wants to hear of.
+    events: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    # Why it isn't told anything, if so: a person paused it, or the server gave it up.
+    paused: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # Since it last took something. It is left alone for a moment after each failure.
+    failures: Mapped[int] = mapped_column(server_default=text("0"))
+    failing_since: Mapped[datetime | None]
+    rests_until: Mapped[datetime | None]
+
+
+class WebhookDelivery(Base):
+    """One event for one webhook. Triggers write it together with what happened."""
+
+    __tablename__ = "webhook_deliveries"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "webhook_id"],
+            ["webhooks.organisation_id", "webhooks.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "state IN ('waiting', 'delivered', 'failed')", name="webhook_deliveries_state_check"
+        ),
+        Index(
+            "webhook_deliveries_organisation_id_webhook_id_id_idx",
+            "organisation_id",
+            "webhook_id",
+            "id",
+        ),
+        Index(
+            "webhook_deliveries_waiting_idx",
+            "webhook_id",
+            "next_at",
+            postgresql_where=text("state = 'waiting'"),
+        ),
+        Index("webhook_deliveries_created_at_idx", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    webhook_id: Mapped[UUID]
+    type: Mapped[str]
+    data: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    state: Mapped[str] = mapped_column(server_default=text("'waiting'"))
+    tries: Mapped[int] = mapped_column(server_default=text("0"))
+    next_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Of the last try: when it was, and what the other server answered, or why there is no answer.
+    tried_at: Mapped[datetime | None]
+    status: Mapped[int | None]
+    problem: Mapped[str | None]
+
+
 class Invitation(Base):
     """An emailed link to join an organisation. Only a hash of its token is stored."""
 

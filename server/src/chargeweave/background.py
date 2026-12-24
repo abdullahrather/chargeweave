@@ -38,13 +38,14 @@ class Background:
 
 
 async def clean_up(sessions: Sessions) -> None:
-    """Deletes what has expired, and old station messages."""
+    """Deletes what has expired, old station messages, and what webhooks were told long ago."""
     async with sessions.begin() as db:
         await db.execute(delete(Session).where(Session.expires_at <= func.now()))
         await db.execute(delete(EmailToken).where(EmailToken.expires_at <= func.now()))
         await db.execute(delete(RateLimit).where(RateLimit.window_ends_at <= func.now()))
         await db.execute(select(func.delete_expired_invitations()))
         await db.execute(select(func.delete_old_station_messages()))
+        await db.execute(select(func.delete_old_webhook_deliveries()))
 
 
 async def clean_up_hourly(sessions: Sessions) -> None:

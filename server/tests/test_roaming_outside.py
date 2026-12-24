@@ -2,15 +2,18 @@
 
 import asyncio
 import base64
+import itertools
 import json
 import socket
 import threading
+import time
 from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 import pytest
 
+from chargeweave import internet
 from chargeweave.roaming.outside import PartnerError, Refused, partners_over_http
 
 
@@ -180,3 +183,27 @@ def test_every_request_has_its_numbers(partner: Partner) -> None:
         ask(url_of(partner))
     one, two = partner.numbers
     assert len({*one, *two}) == 4
+
+
+def test_a_slow_answer_is_cut_off(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(internet, "PATIENCE", 0.5)
+    ended = threading.Event()
+
+    def drip(server: socket.socket) -> None:
+        line, _ = server.accept()
+        try:
+            with line:
+                for byte in itertools.cycle(b"HTTP/1.1 200 OK\r\nX: "):
+                    line.sendall(bytes([byte]))
+                    time.sleep(0.02)
+        except OSError:  # nobody listens any more
+            ended.set()
+
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        threading.Thread(target=drip, args=[server], daemon=True).start()
+        began = time.monotonic()
+        with pytest.raises(PartnerError, match="can't be reached"):
+            ask(f"http://127.0.0.1:{server.getsockname()[1]}/versions")
+        assert ended.wait(3)
+        # The thread that listened is free again too, or the loop would still wait for it.
+        assert time.monotonic() - began < 5

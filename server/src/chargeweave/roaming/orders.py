@@ -15,11 +15,12 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import Sessions
+from chargeweave.internet import PATIENCE
 from chargeweave.models import Card, Organisation, Partner, PartnerObject, PartnerOrder
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.roaming.handshake import Country, Party, endpoint_of, route
 from chargeweave.roaming.ocpi import OcpiError, Route, answer, check, read_json
-from chargeweave.roaming.outside import PATIENCE, PartnerError, Refused
+from chargeweave.roaming.outside import PartnerError, Refused
 from chargeweave.roaming.own_cards import token_of
 from chargeweave.roaming.partners import IsRoaming
 from chargeweave.roaming.pull import Partner as Connected

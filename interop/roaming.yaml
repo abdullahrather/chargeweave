@@ -9,7 +9,7 @@ services:
       DATABASE_URL: &other-database postgresql://chargeweave_app:chargeweave@other-postgres:5432/chargeweave
       SMTP_HOST: mailpit
       FORWARDED_ALLOW_IPS: 172.16.0.0/12
-      ROAMING_KEY: YW5vdGhlci1vbmUtb25seS1mb3ItbG9jYWwtdXNlISE=
+      SECRETS_KEY: YW5vdGhlci1vbmUtb25seS1mb3ItbG9jYWwtdXNlISE=
       ROAMING_PRIVATE_PARTNERS: 'true'
       ROAMING_URL: http://other-server:8400/ocpi
     ports:

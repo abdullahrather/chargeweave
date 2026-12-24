@@ -21,6 +21,7 @@ export function describeEntry(t: Dictionary, entry: AuditEntry): string {
   if (entry.action === "station.commanded" || entry.action === "stations.commanded") {
     details.command = t.history.commands[details.command as keyof typeof t.history.commands] ?? details.command;
   }
+  if (entry.action === "webhook.given_up") details.why = t.webhooks.why[details.why as keyof typeof t.webhooks.why] ?? details.why;
   return fill(t.history.actions[entry.action], { ...details, actor: entry.by_key ? fill(t.history.key, { name: entry.actor ?? "" }) : (entry.actor ?? t.history.someone) });
 }
 

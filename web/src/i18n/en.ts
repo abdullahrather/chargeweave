@@ -1,4 +1,5 @@
 import type { SettingState } from "@/lib/setting-state";
+import type { Delivery, EventType, Webhook } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 type Schemas = components["schemas"];
@@ -15,6 +16,9 @@ export type Dictionary = {
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
     no_roaming: string;
+    no_webhooks: string;
+    too_many_webhooks: string;
+    webhook_paused: string;
     no_commands: string;
     card_not_allowed: string;
     no_party: string;
@@ -104,6 +108,54 @@ export type Dictionary = {
     useText: string;
     header: string;
     organisation: string;
+  };
+  webhooks: {
+    title: string;
+    one: string;
+    intro: string;
+    open: string;
+    none: string;
+    new: string;
+    url: string;
+    urlHint: string;
+    events: string;
+    noEvents: string;
+    eventNames: Record<EventType, string>;
+    add: string;
+    secret: string;
+    once: string;
+    states: { on: string; failing: string; paused: string; givenUp: string };
+    use: string;
+    useText: string;
+    example: string;
+    check: string;
+    twice: string;
+    by: string;
+    why: Record<NonNullable<Webhook["paused"]>, string>;
+    failing: string;
+    since: string;
+    test: string;
+    testName: string;
+    pause: string;
+    goOn: string;
+    change: string;
+    save: string;
+    saved: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    deliveries: string;
+    deliveriesText: string;
+    all: string;
+    noDeliveries: string;
+    deliveryStates: Record<Delivery["state"], string>;
+    answered: string;
+    problems: Record<NonNullable<Delivery["problem"]>, string>;
+    underWay: string;
+    oneTry: string;
+    tries: string;
+    next: string;
+    again: string;
   };
   ownRoles: {
     title: string;
@@ -1405,6 +1457,9 @@ export const en: Dictionary = {
     no_commands: "This partner takes no commands.",
     card_not_allowed: "This card may not charge at partners' stations any more.",
     no_roaming: "This server isn't set up for roaming.",
+    no_webhooks: "This server isn't set up for webhooks. Whoever runs it has to set SECRETS_KEY.",
+    too_many_webhooks: "There can be at most 10 webhooks. Delete one first.",
+    webhook_paused: "The webhook is paused. Let it go on first.",
     no_party: "Say first who you are to partners.",
     has_partners: "Your partners know you by the old party ID. End the partnerships first.",
     party_taken: "Another organisation has this party ID.",
@@ -1516,7 +1571,7 @@ export const en: Dictionary = {
     "billing.manage": { name: "Invoices and shares", text: "Changes what is on invoices and the shares of site owners" },
     "partners.manage": { name: "Roaming partners", text: "Connects to other networks and ends that" },
     "organisation.manage": { name: "Settings", text: "Changes the name, unknown cards and when something is an alarm" },
-    "integrations.manage": { name: "API keys", text: "Makes and deletes keys for programs" },
+    "integrations.manage": { name: "Programs", text: "Manages API keys and webhooks" },
     "members.manage": { name: "Members and roles", text: "Invites and removes members and gives them roles, up to what they may do themselves" },
     "audit.see": { name: "History", text: "Sees who did what" },
   },
@@ -1545,6 +1600,73 @@ export const en: Dictionary = {
     useText: "A key may do what its role allows. It never manages members, roles or other keys. Send it with every request.",
     header: "Header",
     organisation: "ID of this organisation",
+  },
+  webhooks: {
+    title: "Webhooks",
+    one: "Webhook",
+    intro: "Chargeweave tells your own programs at once when something happens, so they don't have to keep asking.",
+    open: "Manage webhooks",
+    none: "There are no webhooks yet.",
+    new: "New webhook",
+    url: "Address",
+    urlHint: "Begins with https:// and can be reached from the internet.",
+    events: "Tell it when",
+    noEvents: "Choose at least one.",
+    eventNames: {
+      "session.started": "a charging session starts",
+      "session.ended": "a charging session ends",
+      "session.billed": "the cost of a session is known",
+      "alarm.raised": "an alarm is raised",
+      "alarm.closed": "an alarm is over",
+      "ticket.added": "a ticket is added",
+      "ticket.changed": "a ticket changes",
+      "invoice.issued": "an invoice is issued",
+    },
+    add: "Add webhook",
+    secret: "Secret for {url}",
+    once: "Copy it now. It is shown only this once. Your program checks with it that a message is from Chargeweave.",
+    states: { on: "On", failing: "Not answering", paused: "Paused", givenUp: "Given up" },
+    use: "What your program gets",
+    useText: "A POST request that says what happened and to what. Fetch the details from the API with an API key, for example at /charging-sessions/{id}.",
+    example: "Example of a message",
+    check: "Every message is signed. Libraries for many languages check it for you:",
+    twice: "Any answer from 200 to 299 within 30 seconds counts as taken. If there is none, the message is sent again for three days. It can arrive twice, and then has the same webhook-id.",
+    by: "Added by {name} on {day}",
+    why: {
+      person: "It is paused. What happens meanwhile isn't told later.",
+      gone: "The address said that it is gone (410), so nothing is sent there any more.",
+      failing: "The address took nothing for three days, so nothing is sent there any more.",
+    },
+    failing: "The address doesn't take messages. They are sent again later.",
+    since: "It has been like this since",
+    test: "Send a test",
+    testName: "Test",
+    pause: "Pause",
+    goOn: "Go on",
+    change: "Change",
+    save: "Save",
+    saved: "Saved.",
+    remove: "Delete",
+    removeTitle: "Delete this webhook?",
+    removeText: "Your program isn't told anything any more, and the list of messages is gone.",
+    deliveries: "Messages",
+    deliveriesText: "From the last 30 days, newest first.",
+    all: "All",
+    noDeliveries: "Nothing was sent yet.",
+    deliveryStates: { waiting: "Waiting", delivered: "Delivered", failed: "Failed" },
+    answered: "answered with {status}",
+    problems: {
+      not_public: "the address can't be reached from the internet",
+      timeout: "no answer in time",
+      tls: "the certificate isn't valid",
+      unreachable: "can't be reached",
+      no_secret: "this server can't read the secret any more; add the webhook anew",
+    },
+    underWay: "under way",
+    oneTry: "1 try",
+    tries: "{count} tries",
+    next: "Next try",
+    again: "Send again",
   },
   ownRoles: {
     title: "Roles",
@@ -2404,7 +2526,7 @@ export const en: Dictionary = {
     title: "Roaming",
     intro: "Connect with other networks over OCPI, so that drivers can charge beyond one network. Partners see the sites that you share, with their prices. Their drivers charge there with the card of their network, and the partner gets the bill.",
     open: "Partners",
-    unavailable: "This server isn't set up for roaming. Whoever runs it has to set ROAMING_KEY.",
+    unavailable: "This server isn't set up for roaming. Whoever runs it has to set SECRETS_KEY.",
     partners: "Partners",
     save: "Save",
     who: "Who you are to partners",
@@ -2973,6 +3095,12 @@ export const en: Dictionary = {
       "role.deleted": "{actor} deleted the role {name}",
       "key.added": "{actor} made the API key {name} ({begins}…)",
       "key.deleted": "{actor} deleted the API key {name} ({begins}…)",
+      "webhook.added": "{actor} added a webhook to {host} ({events})",
+      "webhook.changed": "{actor} changed the webhook to {before} ({events_before}). Now: {after} ({events_after})",
+      "webhook.paused": "{actor} paused the webhook to {host}",
+      "webhook.went_on": "{actor} let the webhook to {host} go on",
+      "webhook.given_up": "Webhook to {host}: {why}",
+      "webhook.deleted": "{actor} deleted the webhook to {host}",
       "site.created": "{actor} added the site {name}",
       "site.changed": "{actor} changed the site {name}",
       "stay.changed": "{actor} set that cars at {name} stay {hours} hours and need {kwh} kWh",

@@ -353,6 +353,13 @@ OWNERS_MAY = {
     "listApiKeys",
     "addApiKey",
     "deleteApiKey",
+    "listWebhooks",
+    "addWebhook",
+    "changeWebhook",
+    "deleteWebhook",
+    "listDeliveries",
+    "testWebhook",
+    "sendDeliveryAgain",
     "listRoles",
     "addRole",
     "changeRole",
@@ -397,6 +404,8 @@ BODIES: dict[str, Any] = {
     "setMemberRole": {"role": "owner"},
     "addRole": {"name": "Another one", "permissions": []},
     "addApiKey": {"name": "Another one", "role": "viewer", "days": 1},
+    "addWebhook": {"url": "https://two.example/hook", "events": ["alarm.raised"]},
+    "changeWebhook": {"events": ["alarm.closed"]},
     "changeRole": {"name": "Taken over", "permissions": []},
     "invite": {"email": "someone@example.com", "role": "owner"},
     "createSite": {"name": "Taken over", "address": "Kiel"},
@@ -639,6 +648,11 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
     version = api.post(path, 201, owner, prices=PRICES, valid_from=later)["versions"][0]
+    hook = api.post(
+        f"{base}/webhooks", 201, owner, url="https://one.example/hook", events=["alarm.raised"]
+    )["id"]
+    api.post(f"{base}/webhooks/{hook}/test", 202, owner)
+    [delivery] = api.call("GET", f"{base}/webhooks/{hook}/deliveries", token=owner)[1]
     assert command
     assert session
     assert bulk
@@ -665,6 +679,8 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "key_id": api.post(f"{base}/api-keys", 201, owner, name="Import", role="viewer", days=1)[
             "id"
         ],
+        "webhook_id": hook,
+        "delivery_id": delivery["id"],
         "role_id": api.post(f"{base}/roles", 201, owner, name="Night shift", permissions=[])[
             "own_role"
         ]["id"],
