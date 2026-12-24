@@ -2212,6 +2212,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of a month the charging points could be used, for each site */
+        get: operations["getUptime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/sites/{site_id}/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of a month each charging point of a site could be used */
+        get: operations["getSiteUptime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/stations/{station_id}/uptime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much of a month each charging point of a station could be used */
+        get: operations["getStationUptime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/stations/{station_id}/downtimes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * When a station or its connectors were out of use in a month, as they reported it
+         * @description The latest first, 500 at most. The export has all of them.
+         */
+        get: operations["listDowntimes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/uptime/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The uptime of a month, as a table for other programs
+         * @description CSV in UTF-8.
+         */
+        get: operations["exportUptime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Maintenance that is planned, or was in a month
+         * @description Without a month: what isn't over yet, the next first.
+         */
+        get: operations["listMaintenance"];
+        put?: never;
+        /**
+         * Plan maintenance of a site or a station (owners and operators)
+         * @description What is down during it doesn't count as down. That's why it can't begin in the past (409 `in_the_past`).
+         */
+        post: operations["planMaintenance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/maintenance/{maintenance_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Call off planned maintenance, or end it now (owners and operators)
+         * @description What is over stays as it was (409 `over`).
+         */
+        delete: operations["endMaintenance"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/search": {
         parameters: {
             query?: never;
@@ -2244,7 +2379,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off";
         /** AgreementIn */
         AgreementIn: {
             /**
@@ -3175,6 +3310,29 @@ export interface components {
             /** Different */
             different: components["schemas"]["StationSettingOut"][];
         };
+        /** Downtime */
+        Downtime: {
+            state: components["schemas"]["chargeweave__uptime__State"];
+            /**
+             * Evse
+             * @description Null if it was the whole station.
+             */
+            evse: number | null;
+            /** Connector */
+            connector: number | null;
+            /**
+             * Error
+             * @description What the station said about it at first.
+             */
+            error: string | null;
+            /**
+             * Began At
+             * Format: date-time
+             */
+            began_at: string;
+            /** Ended At */
+            ended_at: string | null;
+        };
         /** EmailMe */
         EmailMe: {
             /** Email Me */
@@ -3597,6 +3755,37 @@ export interface components {
         };
         /** @enum {string} */
         Locale: "en" | "de";
+        /** MaintenanceOut */
+        MaintenanceOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Site */
+            site: string;
+            /** Station Id */
+            station_id: string | null;
+            /** Station */
+            station: string | null;
+            /**
+             * Begins At
+             * Format: date-time
+             */
+            begins_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Reason */
+            reason: string;
+        };
         /** Me */
         Me: {
             /**
@@ -3755,8 +3944,6 @@ export interface components {
              */
             amount: number;
         };
-        /** @description In which it was booked, such as 2027-01, by the clock in Germany. */
-        Month: string;
         /** MovementOut */
         MovementOut: {
             /**
@@ -3797,6 +3984,28 @@ export interface components {
             ticket_number: number | null;
             /** Note */
             note: string | null;
+        };
+        /** NewMaintenance */
+        NewMaintenance: {
+            /**
+             * Site Id
+             * @description If it is for the site as a whole.
+             */
+            site_id?: string | null;
+            /** Station Id */
+            station_id?: string | null;
+            /**
+             * Begins At
+             * @description Not in the past. Null: now.
+             */
+            begins_at?: string | null;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Reason */
+            reason: string;
         };
         /** NewMovement */
         NewMovement: {
@@ -4262,6 +4471,38 @@ export interface components {
         };
         /** @enum {string} */
         PointState: "free" | "in_use" | "out_of_order" | "offline";
+        /** PointUptime */
+        PointUptime: {
+            /** Up Seconds */
+            up_seconds: number;
+            /** Down Seconds */
+            down_seconds: number;
+            /**
+             * Maintenance Seconds
+             * @description Down while maintenance was planned. Counts neither as up nor as down.
+             */
+            maintenance_seconds: number;
+            /**
+             * Percent
+             * @description Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured.
+             */
+            percent: string | null;
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /** Station */
+            station: string;
+            /** Evse */
+            evse: number;
+            /**
+             * Since
+             * Format: date-time
+             * @description It is measured from here on, in this month.
+             */
+            since: string;
+        };
         /**
          * Points
          * @description Charging points of connected stations by what they do, and stations that aren't connected.
@@ -4935,6 +5176,32 @@ export interface components {
             circuits: components["schemas"]["CircuitPower"][];
             /** Points */
             points: components["schemas"]["PointPower"][];
+        };
+        /** SiteUptime */
+        SiteUptime: {
+            /** Up Seconds */
+            up_seconds: number;
+            /** Down Seconds */
+            down_seconds: number;
+            /**
+             * Maintenance Seconds
+             * @description Down while maintenance was planned. Counts neither as up nor as down.
+             */
+            maintenance_seconds: number;
+            /**
+             * Percent
+             * @description Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured.
+             */
+            percent: string | null;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Site */
+            site: string;
+            /** Points */
+            points: number;
         };
         /** SiteWithCounts */
         SiteWithCounts: {
@@ -5642,6 +5909,32 @@ export interface components {
         };
         /** @enum {string} */
         UpdateStatus: "waiting" | "asked" | "downloading" | "installing" | "done" | "failed" | "cancelled";
+        /** UptimeOut */
+        UptimeOut: {
+            /** Up Seconds */
+            up_seconds: number;
+            /** Down Seconds */
+            down_seconds: number;
+            /**
+             * Maintenance Seconds
+             * @description Down while maintenance was planned. Counts neither as up nor as down.
+             */
+            maintenance_seconds: number;
+            /**
+             * Percent
+             * @description Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured.
+             */
+            percent: string | null;
+            /** Month */
+            month: string;
+            /**
+             * Points
+             * @description Charging points that were measured.
+             */
+            points: number;
+            /** Sites */
+            sites: components["schemas"]["SiteUptime"][];
+        };
         /** UsedAt */
         UsedAt: {
             /**
@@ -5886,6 +6179,8 @@ export interface components {
         chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
         /** @enum {string} */
         chargeweave__ledger__Kind: "session" | "payment" | "refund" | "settlement";
+        /** @description In which it was booked, such as 2027-01, by the clock in Germany. */
+        chargeweave__ledger__Month: string;
         /** @enum {string} */
         chargeweave__parts__Kind: "arrived" | "moved" | "removed" | "counted" | "used" | "returned";
         /** @enum {string} */
@@ -5896,6 +6191,10 @@ export interface components {
         chargeweave__tickets__Kind: "repair" | "maintenance" | "installation";
         /** @enum {string} */
         chargeweave__tickets__State: "open" | "in_progress" | "waiting" | "done";
+        /** @description Such as 2027-01, by the clock in Germany. */
+        chargeweave__uptime__Month: string;
+        /** @enum {string} */
+        chargeweave__uptime__State: "offline" | "faulted" | "unavailable";
     };
     responses: never;
     parameters: never;
@@ -10473,7 +10772,7 @@ export interface operations {
     listLedger: {
         parameters: {
             query?: {
-                month?: components["schemas"]["Month"] | null;
+                month?: components["schemas"]["chargeweave__ledger__Month"] | null;
                 site_id?: string | null;
                 session_id?: string | null;
                 /** @description Part of a site's or station's name. */
@@ -15078,6 +15377,459 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SetBackOut"];
                 };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getUptime: {
+        parameters: {
+            query: {
+                /** @description Such as 2027-01, by the clock in Germany. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UptimeOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getSiteUptime: {
+        parameters: {
+            query: {
+                /** @description Such as 2027-01, by the clock in Germany. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointUptime"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getStationUptime: {
+        parameters: {
+            query: {
+                /** @description Such as 2027-01, by the clock in Germany. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                station_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PointUptime"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listDowntimes: {
+        parameters: {
+            query: {
+                /** @description Such as 2027-01, by the clock in Germany. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                station_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Downtime"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    exportUptime: {
+        parameters: {
+            query: {
+                /** @description Such as 2027-01, by the clock in Germany. */
+                month: string;
+                /** @description One line for each charging point, or one for each time that a station or connector was out of use, which is what the figures are made of. */
+                lines?: "points" | "downtimes";
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listMaintenance: {
+        parameters: {
+            query?: {
+                month?: components["schemas"]["chargeweave__uptime__Month"] | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    planMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewMaintenance"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    endMaintenance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                maintenance_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {

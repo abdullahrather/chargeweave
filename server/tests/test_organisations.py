@@ -152,6 +152,12 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "getUptime",
+    "getSiteUptime",
+    "getStationUptime",
+    "listDowntimes",
+    "exportUptime",
+    "listMaintenance",
     "listStationSettings",
     "reconcilePayments",
     "getAgreement",
@@ -230,6 +236,12 @@ TECHNICIANS_SEE = {
     "getPhoto",
     "search",
     "followChanges",
+    "getUptime",
+    "getSiteUptime",
+    "getStationUptime",
+    "listDowntimes",
+    "exportUptime",
+    "listMaintenance",
 }
 WORKERS_MAY = {
     "takeAlarm",
@@ -248,6 +260,8 @@ WORKERS_MAY = {
     "listMessages",
 }
 OPERATORS_MAY = {
+    "planMaintenance",
+    "endMaintenance",
     "listModelSettings",
     "setModelSettings",
     "listDifferentStations",
@@ -402,6 +416,11 @@ QUERIES = {
     "whatIf": f"?day={date.today() - timedelta(days=2)}",
     "exportLedger": "?month=2027-01",
     "listRevenue": "?year=2027",
+    "getUptime": "?month=2027-01",
+    "getSiteUptime": "?month=2027-01",
+    "getStationUptime": "?month=2027-01",
+    "listDowntimes": "?month=2027-01",
+    "exportUptime": "?month=2027-01",
 }
 
 
@@ -414,6 +433,9 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "reserve":
         until = datetime.now(UTC) + timedelta(hours=1)
         return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
+    if name == "planMaintenance":
+        ends_at = datetime.now(UTC) + timedelta(hours=1)
+        return {"site_id": ids["site_id"], "ends_at": ends_at.isoformat(), "reason": "x"}
     if name == "addTicket":
         return {"title": "Another one", "site_id": ids["site_id"]}
     if name == "addPhoto":
@@ -535,6 +557,9 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     use = str(uuid4())
     path = f"{base}/tickets/{ticket['id']}/parts/{use}"
     assert api.call("PUT", path, {"part_id": part, "place_id": place}, owner)[0] == 200
+    work_ends = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    planned = {"site_id": site, "ends_at": work_ends, "reason": "New cable"}
+    maintenance = api.post(f"{base}/maintenance", 201, owner, **planned)["id"]
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -553,6 +578,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "alarm_id": alarm,
         "bulk_id": bulk,
         "campaign_id": campaign,
+        "maintenance_id": maintenance,
         "command_id": command,
         "reservation_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],

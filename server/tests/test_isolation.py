@@ -119,6 +119,12 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO station_settings"
                 " (organisation_id, station_id, name, known, read_at)"
                 " VALUES (:organisation, :station, 'x', false, now())",
+                "INSERT INTO downtimes"
+                " (organisation_id, station_id, evse, connector, state, began_at, ended_at)"
+                " VALUES (:organisation, :station, 0, 0, 'offline', now(), now())",
+                "INSERT INTO maintenance (organisation_id, site_id, begins_at, ends_at, reason)"
+                " SELECT organisation_id, site_id, now(), now() + interval '1 hour', 'x'"
+                " FROM stations WHERE id = :station",
                 "INSERT INTO price_lists (organisation_id, name) VALUES (:organisation, 'Usual')",
                 "INSERT INTO price_list_versions"
                 " (organisation_id, price_list_id, valid_from, prices)"
@@ -252,6 +258,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, 'x', 'x', 'x', 'x')",
         "INSERT INTO station_settings (organisation_id, station_id, name, known, read_at)"
         " VALUES (:theirs, uuidv7(), 'x', false, now())",
+        "INSERT INTO maintenance (organisation_id, site_id, begins_at, ends_at, reason)"
+        " VALUES (:theirs, uuidv7(), now(), now() + interval '1 hour', 'x')",
         "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
         "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
         " VALUES (:theirs, uuidv7(), now(), '{}')",
@@ -386,6 +394,20 @@ def test_the_audit_log_can_not_be_changed(api: Api, app_db: Connection) -> None:
             enter(app_db, ours)
             with pytest.raises(ProgrammingError, match="permission denied"):
                 app_db.execute(text(statement))
+
+
+def test_what_stations_reported_can_only_be_read(api: Api, app_db: Connection) -> None:
+    ours = api.organisation(api.account("mira@example.com"))
+    for statement in (
+        "UPDATE downtimes SET ended_at = began_at",
+        "DELETE FROM downtimes",
+        "INSERT INTO downtimes (organisation_id, station_id, evse, connector, state, began_at)"
+        " VALUES (uuidv7(), uuidv7(), 0, 0, 'offline', now())",
+        "SELECT note_state(uuidv7(), uuidv7(), 1, 1, 'available', NULL)",
+    ):
+        with pytest.raises(ProgrammingError, match="permission denied"), app_db.begin():
+            enter(app_db, ours)
+            app_db.execute(text(statement))
 
 
 @pytest.mark.parametrize(

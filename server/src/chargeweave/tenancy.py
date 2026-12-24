@@ -100,6 +100,9 @@ type Action = Literal[
     "alarms.changed",
     "settings.changed",
     "settings.set_back",
+    "maintenance.planned",
+    "maintenance.ended",
+    "maintenance.called_off",
 ]
 
 
