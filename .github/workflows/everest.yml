@@ -11,6 +11,7 @@ on:
       - interop/**
       - '!interop/app/**'
       - '!interop/technician/**'
+      - '!interop/roaming*'
       - .github/workflows/everest.yml
 
 permissions:

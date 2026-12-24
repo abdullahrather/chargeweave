@@ -1,0 +1,44 @@
+# A second Chargeweave with a database and a key of its own, as a roaming partner of the first:
+# docker compose -f compose.yaml -f interop/roaming.yaml up -d --build
+
+services:
+  other-server:
+    image: chargeweave-server
+    build: server
+    environment:
+      DATABASE_URL: &other-database postgresql://chargeweave_app:chargeweave@other-postgres:5432/chargeweave
+      SMTP_HOST: mailpit
+      FORWARDED_ALLOW_IPS: 172.16.0.0/12
+      ROAMING_KEY: YW5vdGhlci1vbmUtb25seS1mb3ItbG9jYWwtdXNlISE=
+      ROAMING_PRIVATE_PARTNERS: 'true'
+      ROAMING_URL: http://other-server:8400/ocpi
+    ports:
+      - '127.0.0.1:8410:8400'
+    depends_on:
+      other-migrate:
+        condition: service_completed_successfully
+
+  other-migrate:
+    image: chargeweave-server
+    build: server
+    command: python -m chargeweave.migrate
+    environment:
+      MIGRATION_DATABASE_URL: postgresql://chargeweave:chargeweave@other-postgres:5432/chargeweave
+      DATABASE_URL: *other-database
+    depends_on:
+      other-postgres:
+        condition: service_healthy
+
+  other-postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: chargeweave
+      POSTGRES_USER: chargeweave
+      POSTGRES_PASSWORD: chargeweave
+    # Nothing in it is worth keeping.
+    tmpfs: /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chargeweave']
+      interval: 5s
+      timeout: 5s
+      retries: 10

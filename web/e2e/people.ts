@@ -13,8 +13,9 @@ export function newAddress(name: string): string {
   return `${name}-${Date.now().toString(36)}${randomInt(1e6)}@example.com`;
 }
 
+/** With a whole address instead of a path, it asks another server. */
 export async function call<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
-  const response = await fetch(api + path, {
+  const response = await fetch(new URL(path, api), {
     method,
     headers: {
       "Content-Type": body instanceof Buffer ? "image/png" : "application/json",
@@ -54,9 +55,9 @@ export async function payAsGuest(code: string, evse: number, language: "en" | "d
 }
 
 /** Makes a confirmed account through the API and gives its session token. */
-export async function newPerson(name: string, email: string): Promise<string> {
-  await call("POST", "/auth/sign-up", { name, email, password, locale: "en" });
+export async function newPerson(name: string, email: string, server = api): Promise<string> {
+  await call("POST", `${server}/auth/sign-up`, { name, email, password, locale: "en" });
   const link = await linkFromMail(email, "verify-email");
-  await call("POST", "/auth/verify-email", { token: new URL(link, "http://web").searchParams.get("token") });
-  return (await call<{ token: string }>("POST", "/auth/sign-in", { email, password })).token;
+  await call("POST", `${server}/auth/verify-email`, { token: new URL(link, "http://web").searchParams.get("token") });
+  return (await call<{ token: string }>("POST", `${server}/auth/sign-in`, { email, password })).token;
 }
