@@ -339,6 +339,7 @@ class Station:
         self._line = asyncio.Event()
         self._line.set()
         self._life: list[asyncio.Task[None]] = []
+        self._is_closing = False
         self._tasks: set[asyncio.Task[None]] = set()
 
     # The connection
@@ -418,6 +419,7 @@ class Station:
 
     async def come_to_rest(self) -> None:
         """No more cars and no more trouble. Returns when the server has answered everything."""
+        self._is_closing = True
         for task in self._life:
             task.cancel()
         self._line.set()
@@ -768,6 +770,9 @@ class Station:
 
     def remote_start(self, evse: int | None, card: str, remote_start_id: int | None = None) -> str:
         """Starts charging, and lets a car come if there is none."""
+        if self._is_closing:
+            # A car that came now would never leave.
+            return "Rejected"
         free = [
             point
             for point in self.points

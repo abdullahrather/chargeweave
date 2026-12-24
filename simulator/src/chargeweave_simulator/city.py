@@ -4,7 +4,7 @@ Everything follows from the scenario and its seed, so the same scenario is alway
 """
 
 import asyncio
-import contextlib
+import logging
 import math
 import random
 import time
@@ -23,6 +23,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from chargeweave_simulator.car import MODELS, VAN, Car, Line, Model, height
 from chargeweave_simulator.station import Settings, Span, Station, Talk, Visit
+
+log = logging.getLogger(__name__)
 
 SCENARIO = Path(__file__).with_name("hannover.toml")
 # Nobody stays longer than this.
@@ -554,11 +556,13 @@ async def live(
         for task in running:
             if task.done():
                 task.result()
-        with contextlib.suppress(TimeoutError):
+        try:
             async with asyncio.timeout(patience):
                 await asyncio.gather(
                     *(station.come_to_rest() for station in stations[: len(running)])
                 )
+        except TimeoutError:
+            log.error("The server did not take every last report within %.0f s.", patience)
     finally:
         extra = [ending, *([watching] if watching else [])]
         for task in (*extra, *running):

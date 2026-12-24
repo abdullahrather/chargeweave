@@ -323,7 +323,8 @@ class Api:
             if costs["results"]:
                 return dict(costs)
             time.sleep(1)
-        raise TimeoutError(f"the cost of session {session} was not written down")
+        known = self._call("GET", f"{self._base}/charging-sessions/{session}")
+        raise TimeoutError(f"the cost of session {session} was not written down: {known}")
 
     def payment(self, session: str) -> dict[str, Any] | None:
         """The guest's, if one has paid for it, once everything is done with it."""

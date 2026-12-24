@@ -268,3 +268,16 @@ def test_a_fast_charger_gives_more_than_the_cars_own_charger_takes() -> None:
         assert (await server.heard("StopTransaction"))["meterStop"] == round(15_000 / 0.96)
 
     play(Talk16, scenario, Settings(meter_seconds=0.02, speed=10_000, power_w=150_000))
+
+
+@pytest.mark.parametrize("version", [Talk16, Talk201])
+def test_no_car_comes_once_the_station_comes_to_rest(version: type[Talk]) -> None:
+    async def scenario(_: Server, station: Station) -> None:
+        station.plug_in(1, car())
+        station.start(1, "04A1")
+        await station.come_to_rest()
+        # Paid just before the end, for instance.
+        assert station.remote_start(1, "04A1") == "Rejected"
+        assert not any(point.car or point.session for point in station.points)
+
+    play(version, scenario)
