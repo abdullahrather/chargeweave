@@ -152,6 +152,7 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "getPartnerCommand",
     "getUptime",
     "getSiteUptime",
     "getStationUptime",
@@ -260,6 +261,7 @@ WORKERS_MAY = {
     "listMessages",
 }
 OPERATORS_MAY = {
+    "commandPartner",
     "planMaintenance",
     "endMaintenance",
     "listModelSettings",
@@ -444,6 +446,9 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "reserve":
         until = datetime.now(UTC) + timedelta(hours=1)
         return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
+    if name == "commandPartner":
+        session = {"country_code": "DE", "party_id": "ABC", "session_id": "x"}
+        return {"kind": "stop", "partner_id": ids["partner_id"], **session}
     if name == "planMaintenance":
         ends_at = datetime.now(UTC) + timedelta(hours=1)
         return {"site_id": ids["site_id"], "ends_at": ends_at.isoformat(), "reason": "x"}
@@ -574,6 +579,19 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     party = {"country": "DE", "party": "NLD"}
     assert api.call("PUT", f"{base}/roaming", party, owner)[0] == 200
     partner = api.post(f"{base}/partners", 201, owner, name="Friend")["partner"]["id"]
+    with database.begin() as db:
+        order = db.scalar(
+            text(
+                "INSERT INTO partner_orders (organisation_id, partner_id, command, answer_by)"
+                " SELECT organisation_id, id, CAST(:command AS jsonb), now() FROM partners"
+                " WHERE id = :partner RETURNING id::text"
+            ),
+            {
+                "partner": partner,
+                "command": json.dumps(body_for("commandPartner", {"partner_id": partner})),
+            },
+        )
+    assert order
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -594,6 +612,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "campaign_id": campaign,
         "maintenance_id": maintenance,
         "partner_id": partner,
+        "order_id": order,
         "command_id": command,
         "reservation_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],

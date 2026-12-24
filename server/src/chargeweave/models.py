@@ -2185,6 +2185,33 @@ class PartnerCommand(Base):
     answered: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
+class PartnerOrder(Base):
+    """A command that we gave a partner, for one of our cards at its stations."""
+
+    __tablename__ = "partner_orders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "partner_id"],
+            ["partners.organisation_id", "partners.id"],
+            ondelete="CASCADE",
+        ),
+        Index("partner_orders_partner_idx", "organisation_id", "partner_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    partner_id: Mapped[UUID]
+    # As in roaming.orders.PartnerCommandIn.
+    command: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # What the partner said at once, and what its station said later. In OCPI's words.
+    response: Mapped[str | None]
+    result: Mapped[str | None]
+    message: Mapped[str | None]
+    # After this nothing more is to be expected.
+    answer_by: Mapped[datetime]
+
+
 class RoamingObject(Base):
     """Something as partners are shown it, to notice when it changes.
 

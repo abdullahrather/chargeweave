@@ -64,7 +64,7 @@ async def may_charge(request: Request, asking: Partner, uid: str) -> Response:
         if found is None:
             raise UNKNOWN_TOKEN
         card, valid = found
-        token = await _token(db, asking.organisation_id, card, valid=valid)
+        token = await token_of(db, asking.organisation_id, card, valid=valid)
     if not valid:
         return answer({"allowed": "BLOCKED" if card.blocked else "EXPIRED", "token": token})
     allowed: dict[str, Any] = {"allowed": "ALLOWED", "token": token}
@@ -73,7 +73,7 @@ async def may_charge(request: Request, asking: Partner, uid: str) -> Response:
     return answer(allowed)
 
 
-async def _token(
+async def token_of(
     db: AsyncSession, organisation_id: UUID, card: Card, *, valid: bool
 ) -> dict[str, Any]:
     """As it is now. Partners may be told of a change only in a moment."""

@@ -112,6 +112,8 @@ type Action = Literal[
     "partner.accepted",
     "partner.left",
     "partner.deleted",
+    "partner.start_asked",
+    "partner.stop_asked",
 ]
 
 
