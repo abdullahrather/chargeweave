@@ -43,3 +43,6 @@ example
 # generated native folders
 /ios
 /android
+
+# From your own Firebase project
+google-services.json

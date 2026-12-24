@@ -46,6 +46,7 @@ from chargeweave.database import connect
 from chargeweave.mail import Mailer, SmtpMailer
 from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
+from chargeweave.push import Phones
 from chargeweave.stripe import Stripe, over_http
 from chargeweave.tenancy import check_isolation
 
@@ -59,6 +60,9 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     mailer = mailer or SmtpMailer(settings)
     stripe_key = settings.stripe_key.get_secret_value()
     stripe = Stripe(over_http(settings.stripe_url, stripe_key)) if stripe_key else None
+    phones = (
+        Phones.from_file(settings.firebase_credentials) if settings.firebase_credentials else None
+    )
     watch = alarms.Watch(sessions, mailer, str(settings.web_url))
 
     @contextlib.asynccontextmanager
@@ -78,7 +82,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
             if stripe:
-                working.append(asyncio.create_task(cashier.Cashier(sessions, stripe).run()))
+                working.append(asyncio.create_task(cashier.Cashier(sessions, stripe, phones).run()))
                 working.append(asyncio.create_task(reconciliation.Reader(sessions, stripe).run()))
             yield
             for task in working:
@@ -100,6 +104,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.state.background = background
     app.state.changes = followed
     app.state.stripe = stripe
+    app.state.phones = phones
     app.state.web_url = str(settings.web_url)
     app.state.mailer = mailer
     app.state.stripe_webhook_secret = settings.stripe_webhook_secret.get_secret_value()

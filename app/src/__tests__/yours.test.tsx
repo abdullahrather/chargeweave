@@ -49,6 +49,7 @@ const receipt = (over: Partial<Payment>): Payment => ({
   captured: 235,
   refunded: 0,
   plug_in_until: null,
+  can_tell_phone: false,
   session: { started_at: '2027-01-08T17:05:00Z', ended_at: '2027-01-08T18:10:00Z', kwh: 4.7, power_w: null, soc: null, cost: null },
   invoices: [
     { id: 'i1', number: 'NL/00001', cancels: null },

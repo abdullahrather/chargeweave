@@ -8563,6 +8563,73 @@
         }
       }
     },
+    "/guests/payments/{token}/phone": {
+      "put": {
+        "tags": [
+          "Guests"
+        ],
+        "summary": "Tell a phone what becomes of the car",
+        "description": "When to hurry, when the car takes nothing any more, and when it is over. The phone is forgotten after the last message.",
+        "operationId": "tellGuestPhone",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/guests/payments/{token}/invoices/{invoice_id}": {
       "get": {
         "tags": [
@@ -12691,6 +12758,11 @@
               }
             ]
           },
+          "can_tell_phone": {
+            "type": "boolean",
+            "title": "Can Tell Phone",
+            "description": "Whether this server can send messages to the app about this payment."
+          },
           "invoices": {
             "items": {
               "$ref": "#/components/schemas/InvoiceOut"
@@ -12715,6 +12787,7 @@
           "refunded",
           "plug_in_until",
           "session",
+          "can_tell_phone",
           "invoices"
         ],
         "title": "GuestPayment"
@@ -14167,6 +14240,30 @@
           "L2",
           "L3"
         ]
+      },
+      "PhoneIn": {
+        "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4096,
+                "minLength": 1,
+                "pattern": "^[\\x21-\\x7e]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone",
+            "description": "Firebase's name for the app on that phone. Null: tell it nothing."
+          }
+        },
+        "type": "object",
+        "required": [
+          "phone"
+        ],
+        "title": "PhoneIn"
       },
       "Placed": {
         "properties": {

@@ -143,6 +143,15 @@ class SendTo(BaseModel):
     email: Email
 
 
+class PhoneIn(BaseModel):
+    phone: str | None = Field(
+        min_length=1,
+        max_length=4096,
+        pattern=r"^[\x21-\x7e]*$",
+        description="Firebase's name for the app on that phone. Null: tell it nothing.",
+    )
+
+
 class PayOut(BaseModel):
     url: str = Field(description="Where the guest pays.")
     token: str = Field(
@@ -173,6 +182,9 @@ class GuestPayment(BaseModel):
     refunded: int = Field(description="What was given back of that.")
     plug_in_until: datetime | None = Field(description="While it is `starting`.")
     session: GuestSession | None
+    can_tell_phone: bool = Field(
+        description="Whether this server can send messages to the app about this payment."
+    )
     invoices: list[InvoiceOut] = Field(description="The oldest first.")
 
 
@@ -336,9 +348,10 @@ async def pay_as_guest(
     summary="What became of a payment, and of the car",
     responses=problems(404, 422),
 )
-async def get_guest_payment(sessions: Database, token: Token) -> GuestPayment:
+async def get_guest_payment(request: Request, sessions: Database, token: Token) -> GuestPayment:
     async with sessions.begin() as db:
-        return await _describe_payment(db, await _enter_payment(db, token))
+        payment = await _enter_payment(db, token)
+        return await _describe_payment(db, payment, _can_tell(request, payment))
 
 
 @router.post(
@@ -348,7 +361,7 @@ async def get_guest_payment(sessions: Database, token: Token) -> GuestPayment:
     summary="Stop charging, or don't begin at all",
     responses=problems(404, 409, 422),
 )
-async def stop_as_guest(sessions: Database, token: Token) -> GuestPayment:
+async def stop_as_guest(request: Request, sessions: Database, token: Token) -> GuestPayment:
     async with sessions.begin() as db:
         payment = await _enter_payment(db, token, lock=True)
         if payment.state != "reserved":
@@ -358,7 +371,26 @@ async def stop_as_guest(sessions: Database, token: Token) -> GuestPayment:
             # The cashier tells the station, also if it isn't connected right now.
             payment.look_at = func.now()
             await db.flush()
-        return await _describe_payment(db, payment)
+        return await _describe_payment(db, payment, _can_tell(request, payment))
+
+
+@router.put(
+    "/payments/{token}/phone",
+    status_code=204,
+    operation_id="tellGuestPhone",
+    summary="Tell a phone what becomes of the car",
+    description="When to hurry, when the car takes nothing any more, and when it is over. The "
+    "phone is forgotten after the last message.",
+    responses=problems(404, 409, 422),
+)
+async def tell_guest_phone(
+    request: Request, sessions: Database, token: Token, body: PhoneIn
+) -> None:
+    async with sessions.begin() as db:
+        payment = await _enter_payment(db, token, lock=True)
+        if body.phone and not _can_tell(request, payment):
+            raise Problem(409, "no_messages", "There is nothing to tell a phone here.")
+        payment.phone = body.phone
 
 
 @router.get(
@@ -407,6 +439,10 @@ async def email_guest_invoices(
     except OSError as error:  # smtplib's own errors, too
         log.error("invoices of payment %s were not sent: %r", payment.id, error)
         raise Problem(503, "mail_unreachable", "Sending doesn't work right now.") from error
+
+
+def _can_tell(request: Request, payment: Payment) -> bool:
+    return request.app.state.phones is not None and payment.state in ("open", "reserved")
 
 
 def _stripe(request: Request) -> Stripe | None:
@@ -503,7 +539,9 @@ async def _describe_point(
     )
 
 
-async def _describe_payment(db: AsyncSession, payment: Payment) -> GuestPayment:
+async def _describe_payment(
+    db: AsyncSession, payment: Payment, can_tell_phone: bool
+) -> GuestPayment:
     session = await find_session(db, payment)
     goes_on = session is not None and session.ended_at is None and not session.abandoned
     step: GuestStep
@@ -542,6 +580,7 @@ async def _describe_payment(db: AsyncSession, payment: Payment) -> GuestPayment:
             "refunded": payment.refunded,
             "plug_in_until": until if step == "starting" else None,
             "session": session and await _describe_session(db, session, goes_on),
+            "can_tell_phone": can_tell_phone,
             "invoices": (await invoices_of(db, payment.organisation_id, [payment.id]))[payment.id],
         }
     )

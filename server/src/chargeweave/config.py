@@ -22,3 +22,5 @@ class Settings(BaseSettings):
     stripe_key: SecretStr = SecretStr("")
     stripe_webhook_secret: SecretStr = SecretStr("")
     stripe_url: str = "https://api.stripe.com"
+    # The file with a Firebase service account's key. Without it, phones aren't told anything.
+    firebase_credentials: str = ""
