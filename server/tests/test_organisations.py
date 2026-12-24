@@ -327,6 +327,12 @@ OPERATORS_MAY = {
     "stopBulkCommand",
 }
 OWNERS_MAY = {
+    "getRoaming",
+    "setRoaming",
+    "listPartners",
+    "invitePartner",
+    "joinPartner",
+    "endPartner",
     "setAgreement",
     "deleteAgreement",
     "setInvoiceDetails",
@@ -352,6 +358,9 @@ BODIES: dict[str, Any] = {
         "address": "https://files.example.com/x.bin",
     },
     "changeFirmwareCampaign": {"do": "pause"},
+    "setRoaming": {"country": "DE", "party": "NLD"},
+    "invitePartner": {"name": "Friend"},
+    "joinPartner": {"name": "Friend", "url": "https://partner.example", "token": "x"},
     "setAgreement": {"name": "x", "address": "x", "percent": 10, "per_kwh": 0},
     "setInvoiceDetails": {"name": "x", "address": "x", "tax_number": "x", "prefix": ""},
     "addPriceList": {"name": "Another one", "prices": PRICES},
@@ -560,6 +569,9 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     work_ends = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
     planned = {"site_id": site, "ends_at": work_ends, "reason": "New cable"}
     maintenance = api.post(f"{base}/maintenance", 201, owner, **planned)["id"]
+    party = {"country": "DE", "party": "NLD"}
+    assert api.call("PUT", f"{base}/roaming", party, owner)[0] == 200
+    partner = api.post(f"{base}/partners", 201, owner, name="Friend")["partner"]["id"]
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -579,6 +591,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "bulk_id": bulk,
         "campaign_id": campaign,
         "maintenance_id": maintenance,
+        "partner_id": partner,
         "command_id": command,
         "reservation_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],

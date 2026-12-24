@@ -24,3 +24,10 @@ class Settings(BaseSettings):
     stripe_url: str = "https://api.stripe.com"
     # The file with a Firebase service account's key. Without it, phones aren't told anything.
     firebase_credentials: str = ""
+    # Encrypts the tokens that roaming partners gave us. Without it, there is no roaming.
+    # Make one with Fernet.generate_key() of cryptography.fernet.
+    roaming_key: SecretStr = SecretStr("")
+    # Where partners reach this server.
+    roaming_url: str = "http://localhost:8400/ocpi"
+    # Only for trying it out: partners may then be on this machine or network, without TLS.
+    roaming_private_partners: bool = False

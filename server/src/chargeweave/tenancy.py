@@ -103,6 +103,13 @@ type Action = Literal[
     "maintenance.planned",
     "maintenance.ended",
     "maintenance.called_off",
+    "roaming.changed",
+    "partner.invited",
+    "partner.connected",
+    "partner.ended",
+    "partner.accepted",
+    "partner.left",
+    "partner.deleted",
 ]
 
 
@@ -206,9 +213,12 @@ InOrganisation = Annotated[Tenant, Depends(_tenant)]
 
 
 def record(
-    db: AsyncSession, organisation_id: UUID, actor_id: UUID, action: Action, **details: str
+    db: AsyncSession, organisation_id: UUID, actor_id: UUID | None, action: Action, **details: str
 ) -> None:
-    """Adds to the audit log, in the same transaction as the change itself."""
+    """Adds to the audit log, in the same transaction as the change itself.
+
+    Without a person if it was a roaming partner.
+    """
     db.add(
         AuditEntry(
             organisation_id=organisation_id, actor_id=actor_id, action=action, details=details
