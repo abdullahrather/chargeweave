@@ -83,6 +83,8 @@ A simulated city of 5,000 stations, while it runs.
 | ![Three phones: the prices at a charging point, the running session with its amount in dark colours, and the receipt](docs/screenshots/20-guest.webp) | ![Card payments: Stripe's own list and the ledger agree, and below it each payment with its invoice](docs/screenshots/21-payments.webp) |
 | **The app for drivers** | **The public map** |
 | ![Three phones: the map with free charging points, the car while it charges with energy and amount, and the receipt in German and in dark colours](docs/screenshots/22-app.webp) | ![Sites around Hanover where drivers can pay by card: rings show what is free, beside a list with plugs and power](docs/screenshots/23-public-map.webp) |
+| **Uptime of a station** | **The app for technicians** |
+| ![A month of a station: two strips show when each charging point was offline, faulty or out of service, with 98.94 and 89.27 percent, above the list of what was reported](docs/screenshots/24-uptime.webp) | ![Three phones: a checklist, six changes that wait for a connection, and the finished ticket in German and in dark colours](docs/screenshots/25-technician.webp) |
 | **The start page** | **On a phone, in German** |
 | ![The start page: what Chargeweave is for, beside a weave of cables with one lit up](docs/screenshots/1-start.webp) | ![The same station in German on a phone](docs/screenshots/4-phone.webp) |
 
