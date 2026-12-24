@@ -56,12 +56,12 @@ export async function getInvoiceDetails(lang: Locale, id: string) {
 }
 
 /** A month as a file. */
-export async function exportLedger(organisation: string, month: string): Promise<Response> {
+export async function exportLedger(organisation: string, month: string, lines: "bookings" | "accounts"): Promise<Response> {
   const token = await sessionToken();
   if (!token) return new Response(null, { status: 401 });
   const { response } = await api.GET("/organisations/{organisation_id}/ledger/export", {
     headers: { Authorization: `Bearer ${token}` },
-    params: { path: { organisation_id: organisation }, query: { month } },
+    params: { path: { organisation_id: organisation }, query: { month, lines } },
     parseAs: "stream",
   });
   return passOn(response);

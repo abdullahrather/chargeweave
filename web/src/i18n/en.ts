@@ -295,6 +295,7 @@ export type Dictionary = {
     anyMonth: string;
     show: string;
     export: string;
+    journal: string;
     what: string;
     booked: string;
     amount: string;
@@ -1248,6 +1249,7 @@ export const en: Dictionary = {
     anyMonth: "All months",
     show: "Show",
     export: "Download {month} as CSV",
+    journal: "For accounting, with debit and credit",
     what: "For",
     booked: "Booked",
     amount: "Amount",

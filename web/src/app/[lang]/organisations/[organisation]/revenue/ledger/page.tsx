@@ -62,9 +62,14 @@ export default async function LedgerPage({ params, searchParams }: Props) {
         <button className={buttonClass("secondary")}>{r.show}</button>
       </form>
       {month && (
-        <a href={`${path}/export?month=${month}`} download className={`${linkClass} self-start`}>
-          {fill(r.export, { month: nameOf(month) })}
-        </a>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <a href={`${path}/export?month=${month}`} download className={linkClass}>
+            {fill(r.export, { month: nameOf(month) })}
+          </a>
+          <a href={`${path}/export?month=${month}&lines=accounts`} download className={linkClass}>
+            {r.journal}
+          </a>
+        </div>
       )}
       {booked.length > 0 ? (
         <div className={`${cardClass} overflow-hidden`}>
