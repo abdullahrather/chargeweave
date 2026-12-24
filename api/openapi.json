@@ -18250,6 +18250,19 @@
               }
             ],
             "description": "Said about it, as part of the same entry."
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "A new UUID, made by whoever sends the change. The same one once more changes nothing, so it can be sent again if no answer came."
           }
         },
         "type": "object",

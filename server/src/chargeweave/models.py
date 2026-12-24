@@ -1444,6 +1444,7 @@ class TicketEntry(Base):
         Index(
             "ticket_entries_organisation_id_ticket_id_id_idx", "organisation_id", "ticket_id", "id"
         ),
+        UniqueConstraint("organisation_id", "ticket_id", "sent_as"),
         Index("ticket_entries_by_id_idx", "by_id"),
     )
 
@@ -1453,6 +1454,8 @@ class TicketEntry(Base):
     at: Mapped[datetime] = mapped_column(server_default=func.now())
     by_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     note: Mapped[str | None]
+    # The id that whoever sent it gave it, so that it can be sent again.
+    sent_as: Mapped[UUID | None]
     # What was changed: its name, with the value before and after.
     changes: Mapped[dict[str, list[str | None]]] = mapped_column(JSONB, server_default=text("'{}'"))
 

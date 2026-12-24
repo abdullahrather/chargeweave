@@ -91,6 +91,11 @@ class TicketChange(BaseModel):
     due_on: date | None = None
     assigned_to: UUID | None = Field(None, description="A member who isn't a viewer.")
     note: Text | None = Field(None, description="Said about it, as part of the same entry.")
+    id: UUID | None = Field(
+        None,
+        description="A new UUID, made by whoever sends the change. The same one once more changes "
+        "nothing, so it can be sent again if no answer came.",
+    )
 
 
 class ChecklistChoice(BaseModel):
@@ -259,7 +264,15 @@ async def change_ticket(
 ) -> TicketStory:
     async with tenant.as_worker() as db:
         ticket = await _locked(db, tenant.id, ticket_id)
-        wanted = body.model_dump(exclude_unset=True, exclude={"note"})
+        if body.id:
+            known = select(TicketEntry.id).where(
+                TicketEntry.organisation_id == tenant.id,
+                TicketEntry.ticket_id == ticket.id,
+                TicketEntry.sent_as == body.id,
+            )
+            if await db.scalar(known):
+                return await _story(db, tenant, ticket.id)
+        wanted = body.model_dump(exclude_unset=True, exclude={"note", "id"})
         for name in ("title", "kind", "priority", "state"):
             if wanted.get(name, "") is None:
                 del wanted[name]
@@ -286,7 +299,7 @@ async def change_ticket(
         if "state" in changed:
             ticket.done_at = func.now() if ticket.state == "done" else None
         ticket.changed_at = func.now()
-        _write(db, tenant, ticket, body.note, said)
+        _write(db, tenant, ticket, body.note, said, body.id)
         await db.flush()
         await announce_at(db, tenant.id, ticket.site_id, ticket.station_id)
         organisation = await db.get_one(Organisation, tenant.id)
@@ -474,6 +487,7 @@ def _write(
     ticket: Ticket,
     note: str | None = None,
     changes: dict[str, list[str | None]] | None = None,
+    sent_as: UUID | None = None,
 ) -> None:
     db.add(
         TicketEntry(
@@ -482,6 +496,7 @@ def _write(
             by_id=tenant.user.id,
             note=note,
             changes=changes or {},
+            sent_as=sent_as,
         )
     )
 
