@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 
-import type { Organisation, Step, Ticket, TicketState, User } from './api/client';
+import type { Organisation, Station, Step, Ticket, TicketState, User } from './api/client';
 
 /** Who uses the app, and for whom they work. */
 export type Account = { user: User; organisations: Organisation[]; organisation: string | null };
@@ -29,6 +29,9 @@ export type Change = {
   refused: string | null;
 };
 
+/** The stations of an organisation, to find one by its sign. */
+export type Stations = { organisation: string; at: string; all: Station[] };
+
 type Copy = { organisation: string; ticket: Ticket };
 
 type Kept = {
@@ -39,13 +42,14 @@ type Kept = {
   changes: Change[];
   /** What was typed and not saved yet, by the ticket or step it is for. */
   drafts: Record<string, string>;
+  stations: Stations | null;
   /** Kept because Android may close the app while its camera is open. */
   taking: Taking | null;
   /** When the server was last asked with success. */
   checkedAt: string | null;
 };
 
-const nothing: Kept = { account: null, copies: [], changes: [], drafts: {}, taking: null, checkedAt: null };
+const nothing: Kept = { account: null, copies: [], changes: [], drafts: {}, stations: null, taking: null, checkedAt: null };
 
 let opened: SQLiteDatabase | undefined;
 let kept: Kept | undefined;
@@ -77,6 +81,7 @@ function read(): Kept {
   };
   return {
     account: fact('account'),
+    stations: fact('stations'),
     taking: fact('taking'),
     checkedAt: fact('checkedAt'),
     copies: db
@@ -113,6 +118,8 @@ const writeFact = (db: SQLiteDatabase, name: string, value: unknown) =>
   db.runSync('INSERT OR REPLACE INTO facts (name, value) VALUES (?, ?)', name, JSON.stringify(value));
 
 export const saveAccount = (account: Account) => save((db) => writeFact(db, 'account', account), { account });
+
+export const saveStations = (stations: Stations) => save((db) => writeFact(db, 'stations', stations), { stations });
 
 export const setTaking = (taking: Taking | null) => save((db) => writeFact(db, 'taking', taking), { taking });
 
@@ -201,6 +208,15 @@ export function saveTickets(organisation: string, tickets: Ticket[]) {
       writeFact(db, 'checkedAt', checkedAt);
     },
     { copies: [...phone().copies.filter((copy) => copy.organisation !== organisation), ...tickets.map((ticket) => ({ organisation, ticket }))], checkedAt },
+  );
+}
+
+/** Adds a ticket that the person has just taken. */
+export function addTicket(organisation: string, ticket: Ticket) {
+  save(
+    (db) =>
+      db.runSync('INSERT OR REPLACE INTO tickets (id, organisation, place, story) VALUES (?, ?, ?, ?)', ticket.id, organisation, -1, JSON.stringify(ticket)),
+    { copies: [{ organisation, ticket }, ...phone().copies.filter((copy) => copy.ticket.id !== ticket.id)] },
   );
 }
 
