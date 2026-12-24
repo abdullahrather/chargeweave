@@ -87,6 +87,17 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
             for insert in (
                 "INSERT INTO own_roles (organisation_id, name, permissions)"
                 " VALUES (:organisation, 'Night shift', '{}')",
+                "INSERT INTO organisation_domains (organisation_id, domain, proof)"
+                " VALUES (:organisation, 'one.example', 'x')",
+                "INSERT INTO identity_providers"
+                " (organisation_id, issuer, client_id, client_secret)"
+                " VALUES (:organisation, 'https://x.example', 'x', '')",
+                "INSERT INTO identities (organisation_id, subject, user_id)"
+                " SELECT organisation_id, 'x', user_id FROM memberships"
+                " WHERE organisation_id = :organisation AND role = 'owner'",
+                "INSERT INTO sso_sign_ins (state_hash, organisation_id, browser_hash, nonce,"
+                " verifier, locale, expires_at)"
+                " VALUES (uuid_send(uuidv7()), :organisation, '', 'x', 'x', 'en', now())",
                 "INSERT INTO webhooks (organisation_id, url, secret, events)"
                 " VALUES (:organisation, 'https://x.example', '', '{}')",
                 "INSERT INTO webhook_deliveries (organisation_id, webhook_id, type, data)"

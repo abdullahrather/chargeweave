@@ -63,7 +63,15 @@ class Session(Base):
     """A signed-in browser or app. Only a hash of its token is stored."""
 
     __tablename__ = "sessions"
-    __table_args__ = (Index("sessions_user_id_idx", "user_id"),)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["sso_organisation_id", "user_id"],
+            ["memberships.organisation_id", "memberships.user_id"],
+            ondelete="CASCADE",
+        ),
+        Index("sessions_user_id_idx", "user_id"),
+        Index("sessions_sso_organisation_id_user_id_idx", "sso_organisation_id", "user_id"),
+    )
 
     token_hash: Mapped[bytes] = mapped_column(primary_key=True)
     user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -72,6 +80,8 @@ class Session(Base):
     expires_at: Mapped[datetime]
     # When the person last said who they are, by signing in or again since then.
     confirmed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Whose single sign-on it came from. It ends when they are no member there any more.
+    sso_organisation_id: Mapped[UUID | None]
 
 
 class EmailToken(Base):
@@ -183,6 +193,8 @@ class Organisation(Base):
     # Who it is to roaming partners, such as DE and NLD. Both or none.
     roaming_country: Mapped[str | None]
     roaming_party: Mapped[str | None]
+    # Whether members have to come with its single sign-on. Owners never have to.
+    sso_required: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -249,6 +261,104 @@ class ApiKey(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     expires_at: Mapped[datetime]
     last_used_at: Mapped[datetime | None]
+
+
+class OrganisationDomain(Base):
+    """What comes after the @ in its people's addresses."""
+
+    __tablename__ = "organisation_domains"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "domain"),
+        Index(
+            "organisation_domains_proven_idx",
+            "domain",
+            unique=True,
+            postgresql_where=text("proven_at IS NOT NULL"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    domain: Mapped[str]
+    # What the DNS has to say.
+    proof: Mapped[str]
+    # When it did.
+    proven_at: Mapped[datetime | None]
+
+
+class IdentityProvider(Base):
+    """Where an organisation keeps its people's accounts."""
+
+    __tablename__ = "identity_providers"
+    __table_args__ = (
+        CheckConstraint(
+            "role IN ('operator', 'technician', 'viewer', 'own')",
+            name="identity_providers_role_check",
+        ),
+        CheckConstraint(
+            "(role IS NOT DISTINCT FROM 'own') = (own_role_id IS NOT NULL)",
+            name="identity_providers_own_role_check",
+        ),
+        _of_own_role(),
+        Index(
+            "identity_providers_organisation_id_own_role_id_idx", "organisation_id", "own_role_id"
+        ),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    issuer: Mapped[str]
+    client_id: Mapped[str]
+    # Encrypted.
+    client_secret: Mapped[bytes]
+    # Of people who come for the first time without an invitation. Null if they can't.
+    role: Mapped[str | None]
+    own_role_id: Mapped[UUID | None]
+    # When somebody signed in with it first.
+    worked_at: Mapped[datetime | None]
+
+
+class SsoIdentity(Base):
+    """Which member somebody at the identity provider is."""
+
+    __tablename__ = "identities"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "user_id"],
+            ["memberships.organisation_id", "memberships.user_id"],
+            ondelete="CASCADE",
+        ),
+        UniqueConstraint("organisation_id", "user_id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(primary_key=True)
+    # What the provider calls them, which never changes, unlike an address.
+    subject: Mapped[str] = mapped_column(primary_key=True)
+    user_id: Mapped[UUID]
+
+
+class SsoSignIn(Base):
+    """Somebody who went to the identity provider and isn't back yet."""
+
+    __tablename__ = "sso_sign_ins"
+    __table_args__ = (
+        CheckConstraint("locale IN ('en', 'de')", name="sso_sign_ins_locale_check"),
+        Index("sso_sign_ins_organisation_id_idx", "organisation_id"),
+    )
+
+    state_hash: Mapped[bytes] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    # Only the browser that went there can come back.
+    browser_hash: Mapped[bytes]
+    nonce: Mapped[str]
+    verifier: Mapped[str]
+    locale: Mapped[str]
+    expires_at: Mapped[datetime]
 
 
 class Webhook(Base):

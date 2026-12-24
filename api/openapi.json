@@ -874,6 +874,170 @@
         }
       }
     },
+    "/auth/sso": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Where to sign in with the accounts of one's organisation",
+        "description": "404 `sso_unknown` if there is no such way for the address.",
+        "operationId": "startSso",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartSso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartedSso"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Something that it needs can't be reached. Try again soon.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sso/finish": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Sign in with what the provider gave the browser, and get a token",
+        "description": "The token is good for 12 hours.",
+        "operationId": "finishSso",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinishSso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedIn"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The link is unknown, used or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Something that it needs can't be reached. Try again soon.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations": {
       "get": {
         "tags": [
@@ -3179,6 +3343,638 @@
           },
           "429": {
             "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sso": {
+      "get": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "How single sign-on is set up (owners)",
+        "operationId": "getSso",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SsoOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sso/domains": {
+      "post": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Say that a domain is the organisation's (owners)",
+        "description": "Until the DNS has shown it, it is good for nothing.",
+        "operationId": "addDomain",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewDomain"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sso/domains/{domain_id}/check": {
+      "post": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Look whether the DNS shows that the domain is the organisation's (owners)",
+        "operationId": "checkDomain",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "domain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Domain Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Something that it needs can't be reached. Try again soon.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sso/domains/{domain_id}": {
+      "delete": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Take a domain away; its people can't sign in with the provider any more (owners)",
+        "operationId": "deleteDomain",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "domain_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Domain Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sso/provider": {
+      "put": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Say where people sign in (owners)",
+        "description": "With another issuer, everybody is connected anew by their address, and whoever is signed in with the old one is signed out.",
+        "operationId": "setIdentityProvider",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProviderIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "End single sign-on; people need a password again (owners)",
+        "operationId": "deleteIdentityProvider",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sso/required": {
+      "put": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Let members in only with single sign-on, or also with a password (owners)",
+        "description": "Owners always get in with their password as well, and API keys with their key. The others get 403 `sso_required`. Only once it has worked (409 `sso_not_tried`).",
+        "operationId": "requireSso",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SsoRequired"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
             "content": {
               "application/json": {
                 "schema": {
@@ -18271,6 +19067,13 @@
           "member.removed",
           "member.left",
           "invitation.revoked",
+          "domain.added",
+          "domain.proven",
+          "domain.deleted",
+          "sso.changed",
+          "sso.removed",
+          "sso.required",
+          "sso.optional",
           "role.added",
           "role.renamed",
           "role.changed",
@@ -21038,6 +21841,50 @@
         ],
         "title": "DifferentStation"
       },
+      "DomainOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "proven_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proven At"
+          },
+          "record_name": {
+            "type": "string",
+            "title": "Record Name",
+            "description": "Where the DNS has to have the TXT record."
+          },
+          "record_text": {
+            "type": "string",
+            "title": "Record Text",
+            "description": "What it has to say."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "domain",
+          "proven_at",
+          "record_name",
+          "record_text"
+        ],
+        "title": "DomainOut"
+      },
       "Downtime": {
         "properties": {
           "state": {
@@ -21236,6 +22083,42 @@
           "too_short",
           "too_long"
         ]
+      },
+      "FinishSso": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "State"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "browser_token": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Browser Token"
+          },
+          "device_name": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Device Name",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "code",
+          "browser_token"
+        ],
+        "title": "FinishSso"
       },
       "ForMany": {
         "oneOf": [
@@ -22751,6 +23634,21 @@
         ],
         "title": "NewApiKey"
       },
+      "NewDomain": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 253,
+            "title": "Domain",
+            "description": "What comes after the @ in people's addresses."
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "title": "NewDomain"
+      },
       "NewMaintenance": {
         "properties": {
           "site_id": {
@@ -22914,6 +23812,30 @@
           "name"
         ],
         "title": "NewPasskey"
+      },
+      "NewPeopleOut": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "own_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnRoleName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which one, if it is `own`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "own_role"
+        ],
+        "title": "NewPeopleOut"
       },
       "NewRoamingParty": {
         "properties": {
@@ -23379,6 +24301,12 @@
             "type": "boolean",
             "title": "Roaming",
             "description": "Whether it has said who it is to roaming partners."
+          },
+          "needs_sso": {
+            "type": "boolean",
+            "title": "Needs Sso",
+            "description": "Whether the person has to sign in with its single sign-on to get in.",
+            "default": false
           }
         },
         "type": "object",
@@ -25568,6 +26496,97 @@
         ],
         "title": "ProblemBody"
       },
+      "ProviderIn": {
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "maxLength": 1000,
+            "pattern": "^\\s*[\\x21-\\x7e]+\\s*$",
+            "title": "Issuer",
+            "description": "Its address, to which `/.well-known/openid-configuration` is added."
+          },
+          "client_id": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret",
+            "description": "Left out, it stays as it is, if the other two do too."
+          },
+          "new_people": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The role of people who come for the first time without an invitation, never owner. Without one they aren't let in."
+          }
+        },
+        "type": "object",
+        "required": [
+          "issuer",
+          "client_id"
+        ],
+        "title": "ProviderIn"
+      },
+      "ProviderOut": {
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "title": "Issuer"
+          },
+          "client_id": {
+            "type": "string",
+            "title": "Client Id"
+          },
+          "new_people": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NewPeopleOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "worked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worked At",
+            "description": "When somebody signed in with it first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "issuer",
+          "client_id",
+          "new_people",
+          "worked_at"
+        ],
+        "title": "ProviderOut"
+      },
       "ReadAmps": {
         "type": "number",
         "maximum": 6300.0,
@@ -27143,6 +28162,72 @@
         "title": "Spot",
         "description": "A square on the plan of a site, counted from zero at the top left."
       },
+      "SsoOut": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available",
+            "description": "Whether this server is set up for it."
+          },
+          "redirect_url": {
+            "type": "string",
+            "title": "Redirect Url",
+            "description": "What the provider has to allow as the way back."
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProviderOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "domains": {
+            "items": {
+              "$ref": "#/components/schemas/DomainOut"
+            },
+            "type": "array",
+            "title": "Domains"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          },
+          "left_out": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Left Out",
+            "description": "Addresses of members who can't sign in with it, because their domain isn't one of the proven ones. Owners always have their password."
+          }
+        },
+        "type": "object",
+        "required": [
+          "available",
+          "redirect_url",
+          "provider",
+          "domains",
+          "required",
+          "left_out"
+        ],
+        "title": "SsoOut"
+      },
+      "SsoRequired": {
+        "properties": {
+          "required": {
+            "type": "boolean",
+            "title": "Required"
+          }
+        },
+        "type": "object",
+        "required": [
+          "required"
+        ],
+        "title": "SsoRequired"
+      },
       "StartCharging": {
         "properties": {
           "kind": {
@@ -27163,6 +28248,25 @@
           "evse"
         ],
         "title": "StartCharging"
+      },
+      "StartSso": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/Locale",
+            "description": "For emails, if it makes a new account."
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "locale"
+        ],
+        "title": "StartSso"
       },
       "StartThere": {
         "properties": {
@@ -27214,6 +28318,26 @@
           "card_id"
         ],
         "title": "StartThere"
+      },
+      "StartedSso": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url",
+            "description": "Where the browser goes to sign in."
+          },
+          "browser_token": {
+            "type": "string",
+            "title": "Browser Token",
+            "description": "Keep it in this browser until it comes back. It shows that whoever comes back is who went there."
+          }
+        },
+        "type": "object",
+        "required": [
+          "url",
+          "browser_token"
+        ],
+        "title": "StartedSso"
       },
       "State-Input": {
         "type": "string",

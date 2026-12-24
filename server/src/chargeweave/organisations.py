@@ -17,7 +17,15 @@ from chargeweave.permissions import Permission, Permissions, Role, permissions_o
 from chargeweave.problems import Problem, not_found, problems, too_many_tries
 from chargeweave.rate_limits import Limit, network, require
 from chargeweave.security import hash_token, new_token
-from chargeweave.tenancy import Action, InOrganisation, ask_as, enter, record, show_invitation
+from chargeweave.tenancy import (
+    Action,
+    InOrganisation,
+    ask_as,
+    enter,
+    needs_sso,
+    record,
+    show_invitation,
+)
 
 INVITATION_LIFETIME = timedelta(days=7)
 
@@ -57,6 +65,9 @@ class OrganisationOut(WithRole):
         description="Whether every card may charge, or only those that were added."
     )
     roaming: bool = Field(description="Whether it has said who it is to roaming partners.")
+    needs_sso: bool = Field(
+        False, description="Whether the person has to sign in with its single sign-on to get in."
+    )
 
 
 class MemberOut(WithRole):
@@ -117,6 +128,7 @@ async def list_organisations(current: RequireSignIn, sessions: Database) -> list
                 Organisation.name,
                 Organisation.accept_unknown_cards,
                 Organisation.roaming_party.is_not(None).label("roaming"),
+                Organisation.sso_required,
                 Membership.role,
                 OwnRole,
             )
@@ -131,9 +143,10 @@ async def list_organisations(current: RequireSignIn, sessions: Database) -> list
                 name=name,
                 accept_unknown_cards=accept,
                 roaming=roaming,
+                needs_sso=needs_sso(id_, current, role, required=required),
                 **role_fields(role, own),
             )
-            for id_, name, accept, roaming, role, own in rows
+            for id_, name, accept, roaming, required, role, own in rows
         ]
 
 
@@ -233,7 +246,7 @@ async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleChoic
         tenant.must_have(allowed(body.role, gets), role=body.role)
         if member.role == "owner":
             await _require_another_owner(db, tenant.id)
-        details = _told("before", member.role, had) | _told("after", body.role, gets)
+        details = told("before", member.role, had) | told("after", body.role, gets)
         tenant.record(db, "member.role_changed", email=email, **details)
         member.role, member.own_role_id = body.role, body.own_role_id
 
@@ -332,7 +345,7 @@ async def invite(
                 },
             )
         )
-        tenant.record(db, "member.invited", email=body.email, **_told("role", body.role, gets))
+        tenant.record(db, "member.invited", email=body.email, **told("role", body.role, gets))
         name = await _name(db, tenant.id)
     mails.invited(body.email, tenant.user, name, token)
 
@@ -411,7 +424,7 @@ async def accept_invitation(
                 current.user.id,
                 "member.joined",
                 email=current.user.email,
-                **_told("role", member.role, own),
+                **told("role", member.role, own),
             )
         return _out(await db.get_one(Organisation, found.organisation_id), member.role, own)
 
@@ -521,7 +534,7 @@ def role_fields(role: str, own: OwnRole | None, *, is_key: bool = False) -> Any:
     }
 
 
-def _told(field: str, role: str, own: OwnRole | None) -> dict[str, str]:
+def told(field: str, role: str, own: OwnRole | None) -> dict[str, str]:
     """For the audit log. The organisation's own role is there by its name, like this one:
 
     {"role": "own", "own_role": "Night shift"}

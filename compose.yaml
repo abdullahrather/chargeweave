@@ -16,6 +16,7 @@ services:
       # Says in Base64 that it is only for local use. Make your own for anything else.
       SECRETS_KEY: &secrets-key Y2hhcmdld2VhdmUtb25seS1mb3ItbG9jYWwtdXNlISE=
       ROAMING_PRIVATE_PARTNERS: 'true'
+      SSO_PRIVATE_PROVIDERS: 'true'
       # Partners are other programs in Docker's network.
       ROAMING_URL: http://server:8400/ocpi
     ports:

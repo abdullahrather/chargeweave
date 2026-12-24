@@ -45,6 +45,8 @@ from chargeweave import (
     roles,
     search,
     settlements,
+    sso,
+    sso_sign_in,
     tickets,
     uptime,
     vehicles,
@@ -148,6 +150,8 @@ def create_app(
     app.state.phones = phones
     app.state.roaming = roaming
     app.state.vault = vault
+    app.state.private_providers = settings.sso_private_providers
+    app.state.look_up = sso.look_up
     app.state.web_url = str(settings.web_url)
     app.state.mailer = mailer
     app.state.stripe_webhook_secret = settings.stripe_webhook_secret.get_secret_value()
@@ -157,10 +161,12 @@ def create_app(
     app.include_router(health.router)
     app.include_router(accounts.router)
     app.include_router(passkeys.router)
+    app.include_router(sso_sign_in.router)
     app.include_router(organisations.router)
     app.include_router(roles.router)
     app.include_router(api_keys.router)
     app.include_router(webhooks.router)
+    app.include_router(sso.router)
     app.include_router(inventory.router)
     app.include_router(circuits.router)
     app.include_router(batteries.router)
