@@ -578,6 +578,34 @@ class ChargingPlan(Base):
     quarters: Mapped[list[int]] = mapped_column(ARRAY(Integer))
 
 
+class PowerReason(Base):
+    """What a car may take from this moment on, and why. balancing.py writes it."""
+
+    __tablename__ = "power_reasons"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "session_id"],
+            ["charging_sessions.organisation_id", "charging_sessions.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    session_id: Mapped[UUID] = mapped_column(primary_key=True)
+    at: Mapped[datetime] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID]
+    # As in reasons.py.
+    reason: Mapped[str]
+    # From each phase. Null if nobody limits it.
+    amps: Mapped[int | None]
+    # How many phases the car uses, as far as it has shown.
+    phases: Mapped[int]
+    # The name of the circuit that is full, as it was called then.
+    circuit: Mapped[str | None]
+    # How many cars share it, and what everything else there counts with.
+    cars: Mapped[int]
+    others: Mapped[int]
+
+
 class MeterReading(Base):
     """What the meter said at one moment of a session."""
 

@@ -14,6 +14,12 @@ export function power(lang: Locale, watts: number): string {
   return `${number(lang, watts / 1000, 1)}\u00a0kW`;
 }
 
+/** Such as "4.1–7.4 kW", or one number if both are the same. */
+export function powerRange(lang: Locale, least: number, most: number): string {
+  const [from, to] = [number(lang, least / 1000, 1), power(lang, most)];
+  return power(lang, least) === to ? to : `${from}–${to}`;
+}
+
 export function percent(lang: Locale, value: number): string {
   return new Intl.NumberFormat(tags[lang], { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
 }

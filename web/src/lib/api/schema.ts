@@ -754,6 +754,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/charging-sessions/{session_id}/reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Why the car got the power it got, oldest first
+         * @description Empty if its station was never on a circuit.
+         */
+        get: operations["listPowerReasons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
         parameters: {
             query?: never;
@@ -1869,6 +1889,51 @@ export interface components {
             /** Longitude */
             longitude: number;
         };
+        /**
+         * PowerReasonOut
+         * @description What the car could take for some time, and what kept it from getting more.
+         */
+        PowerReasonOut: {
+            /**
+             * Since
+             * Format: date-time
+             */
+            since: string;
+            /**
+             * Until
+             * @description Null while it is so.
+             */
+            until: string | null;
+            /** @description `station`: it gives no more. `car`: it takes no more. `price`: so much is enough to get what it needs while electricity is cheap, with 0 it waits. `circuit`: one is full. `turn`: other cars charge first. `uncontrolled`: the station doesn't keep limits or can't be asked. `free`: it isn't on any circuit. */
+            reason: components["schemas"]["Reason"];
+            /**
+             * Least Amps
+             * @description The least of what it could take from each phase in that time. Null if nobody limits it.
+             */
+            least_amps: number | null;
+            /** Most Amps */
+            most_amps: number | null;
+            /**
+             * Phases
+             * @description How many phases the car uses, as far as it has shown.
+             */
+            phases: number;
+            /**
+             * Circuit
+             * @description The one that is full, for `circuit` and `turn`.
+             */
+            circuit: string | null;
+            /**
+             * Cars
+             * @description How many cars charge on it, at the end of that time.
+             */
+            cars: number;
+            /**
+             * Others
+             * @description The amps that everything else on it counts with.
+             */
+            others: number;
+        };
         /** Price */
         Price: {
             /**
@@ -1912,6 +1977,8 @@ export interface components {
              */
             soc: number | null;
         };
+        /** @enum {string} */
+        Reason: "station" | "car" | "price" | "circuit" | "turn" | "uncontrolled" | "free";
         /** ReportIn */
         ReportIn: {
             /**
@@ -5350,6 +5417,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadingOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listPowerReasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerReasonOut"][];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

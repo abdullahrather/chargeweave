@@ -10,17 +10,19 @@ import logging
 import math
 import time
 from collections import defaultdict
-from collections.abc import Hashable, Iterable, Sequence
+from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
 from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.batteries import allow, batteries_at, may_take
-from chargeweave.building import buildings
+from chargeweave.building import buildings, own_phases
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
 from chargeweave.limits import UNLIMITED, Kind, Limit, ask
@@ -30,9 +32,12 @@ from chargeweave.models import (
     ChargingSession,
     Circuit,
     Connector,
+    PowerReason,
     Station,
 )
+from chargeweave.optimising import VOLTS
 from chargeweave.planning import MARGIN, Now, Point, Want, plan
+from chargeweave.reasons import Why, why
 from chargeweave.sharing import LEAST, Phase
 from chargeweave.sharing import Circuit as Fuse
 from chargeweave.tenancy import enter
@@ -56,6 +61,10 @@ AFTER_REFUSAL = timedelta(minutes=10)
 SETTLED = timedelta(seconds=10)
 # A station that takes this many amps more than it agreed to doesn't keep limits.
 IGNORES = 3
+# What a car may take is written down for no less than this. What changes sooner replaces it.
+AT_LEAST = timedelta(minutes=1)
+# A car that takes less than this share of what it may couldn't use more either.
+CLEARLY = Decimal("0.8")
 
 type Place = tuple[UUID, UUID]
 type Limits = dict[Kind, ChargingLimit]
@@ -180,7 +189,9 @@ class Balancer:
                     .order_by(Station.id)
                 )
             ).all()
-            points = await _points(db, stations, now)
+            sessions = await running_sessions(db, [station.id for station in stations])
+            plans = await current_plans(db, [session.id for session in sessions.values()], now)
+            points = await _points(db, stations, sessions, plans, now)
             # No battery is told anything meanwhile.
             batteries = await batteries_at(db, organisation_id, site_id, lock=True)
             others = [*building.now, *(may_take(battery, now) for battery in batteries)]
@@ -191,6 +202,17 @@ class Balancer:
                 kind: Kind = "fallback" if until is None else "now"
                 await ask(db, organisation_id, station_id, Limit(evse, kind, wanted.amps, until))
             allow(batteries, fuses, building.now, points, now, settled=not asks)
+            planned = {
+                (station_id, evse): plans[session.id].amps if session.id in plans else None
+                for (station_id, evse), session in sessions.items()
+                if evse is not None
+            }
+            try:
+                reasons = why(fuses, others, points, planned, now.timestamp())
+                async with db.begin_nested():
+                    await _remember(db, stations, circuits, sessions, reasons, now)
+            except Exception:  # sharing the power matters more than explaining it
+                log.exception("nobody will know why the cars of site %s got their power", site_id)
             return (
                 not asks
                 and not batteries
@@ -204,7 +226,11 @@ class Balancer:
 
 
 async def _points(
-    db: AsyncSession, stations: Sequence[Station], now: datetime
+    db: AsyncSession,
+    stations: Sequence[Station],
+    sessions: Mapping[tuple[UUID, int | None], ChargingSession],
+    plans: Mapping[UUID, ChargingPlan],
+    now: datetime,
 ) -> dict[tuple[UUID, int], Point]:
     """The charging points of the site that hang on a circuit. Others are told to forget their
     limits."""
@@ -219,8 +245,6 @@ async def _points(
             evses[connector.station_id].add(connector.evse)
             if connector.status == "suspended_by_car":
                 done.add((connector.station_id, connector.evse))
-    sessions = await running_sessions(db, ids)
-    plans = await current_plans(db, [session.id for session in sessions.values()], now)
 
     points = {}
     for station in stations:
@@ -239,6 +263,65 @@ async def _points(
                     point = _as_planned(point, plans[session.id].amps)
             points[place] = point
     return points
+
+
+async def _remember(
+    db: AsyncSession,
+    stations: Iterable[Station],
+    circuits: Iterable[Circuit],
+    sessions: Mapping[tuple[UUID, int | None], ChargingSession],
+    reasons: Mapping[tuple[UUID, int], Why],
+    now: datetime,
+) -> None:
+    """Writes down what each car may take and why, if that has changed."""
+    wired = {station.id: station for station in stations}
+    names = {circuit.id: circuit.name for circuit in circuits}
+    last = {
+        one.session_id: one
+        for one in await db.scalars(
+            select(PowerReason)
+            .where(PowerReason.session_id.in_([session.id for session in sessions.values()]))
+            .ext(distinct_on(PowerReason.session_id))
+            .order_by(PowerReason.session_id, PowerReason.at.desc())
+        )
+    }
+    for place, session in sessions.items():
+        station, before = wired[place[0]], last.get(session.id)
+        reason = reasons.get((place[0], place[1] or 0))
+        if reason is None:
+            if station.circuit_id or before is None:
+                continue
+            reason = Why("free", None)
+        # What is left flows for lamps and heating, not into the battery.
+        used = sum(amps > 1 for amps in session.amps or ())
+        phases = used or (before.phases if before else len(own_phases(station)))
+        if reason.amps and _takes_less(session, reason.amps * phases):
+            reason = Why("car", reason.amps)
+        now_so = {
+            "reason": reason.reason,
+            "amps": reason.amps,
+            "phases": phases,
+            "circuit": names.get(cast(UUID, reason.circuit)),
+            "cars": reason.cars,
+        }
+        if before and all(getattr(before, name) == value for name, value in now_so.items()):
+            continue
+        if before is None or now - before.at >= AT_LEAST:
+            before = PowerReason(
+                session_id=session.id, organisation_id=session.organisation_id, at=now
+            )
+            db.add(before)
+        for name, value in now_so.items():
+            setattr(before, name, value)
+        before.others = reason.others
+
+
+def _takes_less(session: ChargingSession, amps: int) -> bool:
+    """Whether the car takes clearly less than these amps of all phases, where the station only
+    says how much power it takes. Otherwise `needs` has found out already."""
+    if session.amps or session.power_w is None:
+        return False
+    return session.power_w < CLEARLY * VOLTS * amps
 
 
 async def known_limits(

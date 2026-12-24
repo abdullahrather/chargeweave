@@ -1,7 +1,7 @@
 """Charging sessions: who sees them, and how."""
 
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -15,6 +15,7 @@ from chargeweave.models import (
     ChargingPlan,
     ChargingSession,
     MeterReading,
+    PowerReason,
     Site,
     Station,
     StationCommand,
@@ -22,6 +23,7 @@ from chargeweave.models import (
 )
 from chargeweave.prices import QUARTER
 from chargeweave.problems import Problem, not_found, problems
+from chargeweave.reasons import Reason
 from chargeweave.tenancy import InOrganisation
 
 # Nobody knows more than a week ahead when they leave.
@@ -88,6 +90,28 @@ class ReadingOut(BaseModel):
     energy_wh: float | None = Field(description="What the car got up to here.")
     power_w: float | None
     soc: float | None = Field(description="How full the car's battery was, in percent.")
+
+
+class PowerReasonOut(BaseModel):
+    """What the car could take for some time, and what kept it from getting more."""
+
+    since: datetime
+    until: datetime | None = Field(description="Null while it is so.")
+    reason: Reason = Field(
+        description="`station`: it gives no more. `car`: it takes no more. `price`: so much is"
+        " enough to get what it needs while electricity is cheap, with 0 it waits. `circuit`: one"
+        " is full. `turn`: other cars charge first. `uncontrolled`: the station doesn't keep"
+        " limits or can't be asked. `free`: it isn't on any circuit."
+    )
+    least_amps: int | None = Field(
+        description="The least of what it could take from each phase in that time. Null if nobody"
+        " limits it."
+    )
+    most_amps: int | None
+    phases: int = Field(description="How many phases the car uses, as far as it has shown.")
+    circuit: str | None = Field(description="The one that is full, for `circuit` and `turn`.")
+    cars: int = Field(description="How many cars charge on it, at the end of that time.")
+    others: int = Field(description="The amps that everything else on it counts with.")
 
 
 # More than a curve on a screen can show.
@@ -311,3 +335,53 @@ async def list_readings(tenant: InOrganisation, session_id: UUID) -> list[Readin
         return [
             ReadingOut.model_validate(row, from_attributes=True) for row in await db.execute(query)
         ]
+
+
+@router.get(
+    "/charging-sessions/{session_id}/reasons",
+    operation_id="listPowerReasons",
+    summary="Why the car got the power it got, oldest first",
+    description="Empty if its station was never on a circuit.",
+    responses=problems(401, 404, 422),
+)
+async def list_power_reasons(tenant: InOrganisation, session_id: UUID) -> list[PowerReasonOut]:
+    query = (
+        select(PowerReason)
+        .where(PowerReason.organisation_id == tenant.id, PowerReason.session_id == session_id)
+        .order_by(PowerReason.at)
+    )
+    async with tenant.as_member() as (db, _):
+        session = await _one(db, tenant.id, session_id)
+        found: list[PowerReasonOut] = []
+        for one in await db.scalars(query):
+            last = found[-1] if found else None
+            if last:
+                last.until = one.at
+            if (
+                last
+                and last.least_amps is not None
+                and last.most_amps is not None
+                and one.amps is not None
+                and (last.reason, last.circuit, last.phases)
+                == (one.reason, one.circuit, one.phases)
+            ):
+                last.least_amps = min(last.least_amps, one.amps)
+                last.most_amps = max(last.most_amps, one.amps)
+                last.cars, last.others, last.until = one.cars, one.others, None
+                continue
+            found.append(
+                PowerReasonOut(
+                    since=one.at,
+                    until=None,
+                    reason=cast(Reason, one.reason),
+                    least_amps=one.amps,
+                    most_amps=one.amps,
+                    phases=one.phases,
+                    circuit=one.circuit,
+                    cars=one.cars,
+                    others=one.others,
+                )
+            )
+        if found:
+            found[-1].until = session.ended_at
+        return found

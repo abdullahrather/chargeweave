@@ -404,6 +404,19 @@ export type Dictionary = {
     asUsual: string;
     waits: string;
   };
+  whyPower: {
+    title: string;
+    since: string;
+    before: string;
+    all: string;
+    upTo: string;
+    nothing: string;
+    unlimited: string;
+    reasons: Record<"station" | "car" | "price" | "waits" | "circuit" | "turn" | "uncontrolled" | "free", string>;
+    cars: string;
+    others: string;
+    onePhase: string;
+  };
   prices: {
     title: string;
     text: string;
@@ -980,6 +993,28 @@ export const en: Dictionary = {
     save: "Save",
     asUsual: "As usual here",
     waits: "Probably until",
+  },
+  whyPower: {
+    title: "Why this power?",
+    since: "Since",
+    before: "Before that ({count})",
+    all: "During the session ({count})",
+    upTo: "Up to {power}",
+    nothing: "No power",
+    unlimited: "No limit",
+    reasons: {
+      station: "The charging station gives no more.",
+      car: "The car takes no more.",
+      price: "This is enough for the car to get what it needs while electricity is cheap.",
+      waits: "The car waits for cheaper electricity.",
+      circuit: "“{circuit}” is full.",
+      turn: "“{circuit}” has no room for another car. Others charge first, then it is this car's turn.",
+      uncontrolled: "The station doesn't answer or doesn't keep limits, so it counts with all it may take.",
+      free: "The station isn't on a circuit, so nobody limits it.",
+    },
+    cars: "{cars} cars share it.",
+    others: "{amps} A per phase there are kept for everything else, such as the building.",
+    onePhase: "The car uses only one phase.",
   },
   prices: {
     title: "Prices",
