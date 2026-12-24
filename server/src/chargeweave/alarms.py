@@ -26,7 +26,7 @@ from chargeweave.inventory import SILENCE
 from chargeweave.mail import Mailer
 from chargeweave.models import Alarm, Membership, Organisation, OwnRole, Site, Station, Ticket, User
 from chargeweave.permissions import Permission, Permissions, permissions_of
-from chargeweave.problems import not_found, problems
+from chargeweave.problems import Problem, not_found, problems
 from chargeweave.readiness import at_risk
 from chargeweave.tenancy import InOrganisation, Tenant, enter, having
 
@@ -480,5 +480,7 @@ async def set_alarm_rules(tenant: InOrganisation, body: AlarmRules) -> None:
 )
 async def email_me_alarms(tenant: InOrganisation, body: EmailMe) -> None:
     async with tenant.may("tickets.work") as db:
+        if tenant.is_key:
+            raise Problem(403, "forbidden", "An API key gets no emails.")
         member = await db.get_one(Membership, (tenant.id, tenant.user.id))
         member.alarm_emails = body.email_me

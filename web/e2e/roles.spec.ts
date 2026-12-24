@@ -61,7 +61,7 @@ test("a role of the organisation's own allows what is chosen, and nobody gives m
   await page.getByRole("button", { name: "Delete role" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("button", { name: "Delete role" }).click();
-  await expect(dialog.getByText("A member or an open invitation has this role.")).toBeVisible();
+  await expect(dialog.getByText("A member, an open invitation or an API key has this role.")).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("checkbox", { name: /^Members and roles/ }).uncheck();
   await page.getByRole("button", { name: "Save" }).click();

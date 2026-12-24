@@ -32,9 +32,13 @@ async def password_matches(password_hash: str | None, password: str) -> bool:
     return await asyncio.to_thread(check)
 
 
-def new_token() -> tuple[str, bytes]:
+# So that people and scanners recognise a key that got out.
+KEY_PREFIX = "cwk_"
+
+
+def new_token(prefix: str = "") -> tuple[str, bytes]:
     """A random token to give out, and the hash to store in its place."""
-    token = secrets.token_urlsafe(32)
+    token = prefix + secrets.token_urlsafe(32)
     return token, hash_token(token)
 
 

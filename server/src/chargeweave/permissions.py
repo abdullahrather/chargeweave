@@ -19,6 +19,7 @@ type Permission = Literal[
     "billing.manage",  # details on invoices, shares of site owners
     "partners.manage",
     "organisation.manage",
+    "integrations.manage",  # API keys
     "members.manage",
     "audit.see",
 ]
@@ -37,6 +38,7 @@ EVERYTHING: Permissions = _OPERATOR | {
     "billing.manage",
     "partners.manage",
     "organisation.manage",
+    "integrations.manage",
     "members.manage",
     "audit.see",
 }
@@ -55,6 +57,13 @@ def with_needed(permissions: Iterable[Permission]) -> Permissions:
     return chosen | {"business.see"} if chosen & _NEEDS_BUSINESS else chosen
 
 
-def permissions_of(role: str, own: Iterable[Permission] | None) -> Permissions:
+# A key that got out must not be able to make others.
+_NOT_FOR_KEYS: Permissions = frozenset({"integrations.manage", "members.manage"})
+
+
+def permissions_of(
+    role: str, own: Iterable[Permission] | None, *, is_key: bool = False
+) -> Permissions:
     """`own` is what the organisation's own role allows, if it is one."""
-    return ROLES[role] if own is None else frozenset(own)
+    permissions = ROLES[role] if own is None else frozenset(own)
+    return permissions - _NOT_FOR_KEYS if is_key else permissions

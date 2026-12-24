@@ -78,6 +78,7 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
             role="viewer",
         )
         base = f"/organisations/{organisation}"
+        api.post(f"{base}/api-keys", 201, mira, name="Import", role="viewer", days=1)
         site = api.post(f"{base}/sites", 201, mira, name="Harbour", address="Kiel")["id"]
         station = api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
         with owner.begin() as db:

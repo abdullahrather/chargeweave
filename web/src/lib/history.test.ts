@@ -4,7 +4,7 @@ import type { AuditEntry } from "./api/client";
 import { describeEntry } from "./history";
 
 const entry = (action: AuditEntry["action"], details: Record<string, string>, actor: string | null = "Mira") =>
-  ({ id: "1", at: "2027-01-01T10:00:00Z", actor, action, details }) satisfies AuditEntry;
+  ({ id: "1", at: "2027-01-01T10:00:00Z", actor, by_key: false, action, details }) satisfies AuditEntry;
 
 it("writes the entry as a sentence, with the roles in the visitor's language", () => {
   const change = entry("member.role_changed", { email: "jonas@example.com", before: "viewer", after: "operator" });
@@ -17,6 +17,11 @@ it("names the organisation's own roles as they are, and what they allow", () => 
   expect(describeEntry(getDictionary("en"), change)).toBe("Mira changed the role of jonas@example.com from owner to Viewer");
   const role = entry("role.changed", { name: "Yard", before: "", after: "audit.see, tickets.work" });
   expect(describeEntry(getDictionary("en"), role)).toBe("Mira changed what the role Yard allows. Before: Sees the network, nothing more. Now: History, Tickets and alarms");
+});
+
+it("says that a program did it", () => {
+  const added = { ...entry("site.deleted", { name: "Kai" }, "Import"), by_key: true };
+  expect(describeEntry(getDictionary("en"), added)).toMatch(/^Import \(API key\) /);
 });
 
 it("says which command a station was given", () => {

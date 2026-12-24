@@ -12,7 +12,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.models import Invitation, Membership, OwnRole
+from chargeweave.models import Invitation, Membership, OwnRole, User
 from chargeweave.organisations import Name, WithRole, role_fields
 from chargeweave.permissions import ROLES, Permission, with_needed
 from chargeweave.problems import Problem, not_found, problems
@@ -27,7 +27,7 @@ class OwnRoleIn(BaseModel):
 
 
 class RoleOut(WithRole):
-    members: int = Field(description="So many have it.")
+    members: int = Field(description="So many have it. API keys don't count.")
 
 
 router = APIRouter(prefix="/organisations/{organisation_id}/roles", tags=["Organisations"])
@@ -36,14 +36,15 @@ router = APIRouter(prefix="/organisations/{organisation_id}/roles", tags=["Organ
 @router.get(
     "",
     operation_id="listRoles",
-    summary="The usual roles, then the organisation's own by name (who manages members)",
+    summary="The usual roles, then the organisation's own by name (who gives them)",
     responses=problems(401, 403, 404, 422),
 )
 async def list_roles(tenant: InOrganisation) -> list[RoleOut]:
-    async with tenant.may("members.manage") as db:
+    async with tenant.may("members.manage", "integrations.manage") as db:
         counted = await db.execute(
             select(Membership.role, Membership.own_role_id, func.count())
-            .where(Membership.organisation_id == tenant.id)
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.organisation_id == tenant.id, User.email.is_not(None))
             .group_by(Membership.role, Membership.own_role_id)
         )
         having = {(role, own_id): count for role, own_id, count in counted}
@@ -127,7 +128,9 @@ async def delete_role(tenant: InOrganisation, role_id: UUID) -> None:
         try:
             await db.flush()
         except IntegrityError as error:
-            raise Problem(409, "role_in_use", "A member or an invitation has this role.") from error
+            raise Problem(
+                409, "role_in_use", "A member, an invitation or an API key has it."
+            ) from error
         tenant.record(db, "role.deleted", name=role.name)
 
 

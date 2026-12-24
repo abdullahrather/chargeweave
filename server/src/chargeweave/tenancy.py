@@ -17,7 +17,7 @@ from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from chargeweave.accounts import Me, RequireSignIn
+from chargeweave.accounts import Caller, Me, RequireCaller
 from chargeweave.database import Database, Sessions
 from chargeweave.models import AuditEntry, Membership, OwnRole
 from chargeweave.permissions import ROLES, Permission, Permissions, permissions_of
@@ -38,6 +38,8 @@ type Action = Literal[
     "role.renamed",
     "role.changed",
     "role.deleted",
+    "key.added",
+    "key.deleted",
     "site.created",
     "site.changed",
     "site.deleted",
@@ -142,9 +144,10 @@ async def show_invitation(db: AsyncSession, token_hash: bytes) -> None:
 class Tenant:
     """The organisation in the address of a request, and who is asking."""
 
-    def __init__(self, organisation_id: UUID, user: Me, sessions: Sessions) -> None:
+    def __init__(self, organisation_id: UUID, user: Caller, sessions: Sessions) -> None:
         self.id = organisation_id
         self.user = user
+        self.is_key = not isinstance(user, Me)
         # Known in a transaction.
         self.role = ""
         self.own_role: OwnRole | None = None
@@ -167,12 +170,14 @@ class Tenant:
 
     @contextlib.asynccontextmanager
     async def may(
-        self, permission: Permission, *, alone: bool = False
+        self, *permissions: Permission, alone: bool = False
     ) -> AsyncIterator[AsyncSession]:
-        """The same for those with the permission. 403 for the others."""
+        """The same for those with the permission, or one of them. 403 for the others."""
         async with self.as_anyone(alone=alone) as db:
-            if permission not in self.permissions:
-                raise Problem(403, "forbidden", f"This needs the permission {permission}.")
+            if self.permissions.isdisjoint(permissions):
+                raise Problem(
+                    403, "forbidden", f"This needs the permission {' or '.join(permissions)}."
+                )
             yield db
 
     def must_have(self, permissions: Iterable[Permission], *, role: str = "own") -> None:
@@ -196,7 +201,7 @@ class Tenant:
         await enter(db, self.id)
         self.role, self.own_role = found
         self.permissions = permissions_of(
-            self.role, self.own_role.permissions if self.own_role else None
+            self.role, self.own_role.permissions if self.own_role else None, is_key=self.is_key
         )
 
     def record(self, db: AsyncSession, action: Action, **details: str) -> None:
@@ -213,8 +218,8 @@ def having(permission: Permission) -> ColumnElement[bool]:
     )
 
 
-def _tenant(organisation_id: UUID, current: RequireSignIn, sessions: Database) -> Tenant:
-    return Tenant(organisation_id, current.user, sessions)
+def _tenant(organisation_id: UUID, caller: RequireCaller, sessions: Database) -> Tenant:
+    return Tenant(organisation_id, caller, sessions)
 
 
 InOrganisation = Annotated[Tenant, Depends(_tenant)]

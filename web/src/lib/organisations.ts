@@ -50,6 +50,11 @@ export const listRoles = cache(async (lang: Locale, id: string) => {
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/roles", { headers: await authorization(lang, back), params: { path: { organisation_id: id } } }));
 });
 
+export async function listApiKeys(lang: Locale, id: string) {
+  const back = organisationPath(lang, id, "settings/api-keys");
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/api-keys", { headers: await authorization(lang, back), params: { path: { organisation_id: id } } }));
+}
+
 export const listMembers = cache(async (lang: Locale, id: string) => {
   const back = organisationPath(lang, id, "members");
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
