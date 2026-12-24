@@ -158,6 +158,11 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO alarms (organisation_id, kind, site_id, since)"
                 " SELECT organisation_id, 'offline', id, now() FROM sites"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO tickets (organisation_id, number, title, kind, priority, site_id)"
+                " SELECT organisation_id, 1, 'x', 'repair', 'low', id FROM sites"
+                " WHERE organisation_id = :organisation",
+                "INSERT INTO ticket_entries (organisation_id, ticket_id)"
+                " SELECT organisation_id, id FROM tickets WHERE organisation_id = :organisation",
             ):
                 db.execute(text(insert), {"organisation": organisation, "station": station["id"]})
     for table, column in tenant_tables(owner).items():
@@ -240,6 +245,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), 1, 'fallback')",
         "INSERT INTO alarms (organisation_id, kind, site_id, since)"
         " VALUES (:theirs, 'fault', uuidv7(), now())",
+        "INSERT INTO tickets (organisation_id, number, title, kind, priority, site_id)"
+        " VALUES (:theirs, 1, 'x', 'repair', 'low', uuidv7())",
+        "INSERT INTO ticket_entries (organisation_id, ticket_id) VALUES (:theirs, uuidv7())",
         "INSERT INTO meter_readings (organisation_id, session_id, at)"
         " VALUES (:theirs, uuidv7(), now())",
     ],

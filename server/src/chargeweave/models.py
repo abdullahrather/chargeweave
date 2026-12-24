@@ -1,6 +1,6 @@
 """The database tables. Migrations create them; a test checks that both agree."""
 
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -1342,7 +1342,7 @@ class Alarm(Base):
             ["sites.organisation_id", "sites.id"],
             ondelete="CASCADE",
         ),
-        Index("alarms_organisation_id_id_idx", "organisation_id", "id"),
+        UniqueConstraint("organisation_id", "id"),
         Index("alarms_organisation_id_station_id_idx", "organisation_id", "station_id"),
         Index("alarms_organisation_id_site_id_idx", "organisation_id", "site_id"),
         Index("alarms_taken_by_idx", "taken_by"),
@@ -1373,3 +1373,85 @@ class Alarm(Base):
     taken_at: Mapped[datetime | None]
     taken_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     emailed_at: Mapped[datetime | None]
+
+
+class Ticket(Base):
+    """Work at a station or a site: a repair, maintenance, an installation."""
+
+    __tablename__ = "tickets"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        UniqueConstraint("organisation_id", "number"),
+        # An alarm has one ticket at most.
+        UniqueConstraint("organisation_id", "alarm_id"),
+        CheckConstraint("(state = 'done') = (done_at IS NOT NULL)", name="tickets_done_check"),
+        ForeignKeyConstraint(
+            ["organisation_id", "site_id"],
+            ["sites.organisation_id", "sites.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "station_id"],
+            ["stations.organisation_id", "stations.id"],
+            ondelete="SET NULL (station_id)",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "alarm_id"],
+            ["alarms.organisation_id", "alarms.id"],
+            ondelete="SET NULL (alarm_id)",
+        ),
+        # Who leaves the organisation has no tickets there any more.
+        ForeignKeyConstraint(
+            ["organisation_id", "assigned_to"],
+            ["memberships.organisation_id", "memberships.user_id"],
+            ondelete="SET NULL (assigned_to)",
+        ),
+        Index("tickets_organisation_id_site_id_idx", "organisation_id", "site_id"),
+        Index("tickets_organisation_id_station_id_idx", "organisation_id", "station_id"),
+        Index("tickets_organisation_id_assigned_to_idx", "organisation_id", "assigned_to"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    # What people call it, from 1 in each organisation.
+    number: Mapped[int]
+    title: Mapped[str]
+    description: Mapped[str | None]
+    kind: Mapped[str]
+    priority: Mapped[str]
+    state: Mapped[str] = mapped_column(server_default=text("'open'"))
+    site_id: Mapped[UUID]
+    station_id: Mapped[UUID | None]
+    # What it was made for, if an alarm was the reason.
+    alarm_id: Mapped[UUID | None]
+    due_on: Mapped[date | None]
+    assigned_to: Mapped[UUID | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    changed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    done_at: Mapped[datetime | None]
+
+
+class TicketEntry(Base):
+    """Something that happened to a ticket. The server can't change it afterwards."""
+
+    __tablename__ = "ticket_entries"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "ticket_id"],
+            ["tickets.organisation_id", "tickets.id"],
+            ondelete="CASCADE",
+        ),
+        Index(
+            "ticket_entries_organisation_id_ticket_id_id_idx", "organisation_id", "ticket_id", "id"
+        ),
+        Index("ticket_entries_by_id_idx", "by_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    ticket_id: Mapped[UUID]
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    by_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    note: Mapped[str | None]
+    # What was changed: its name, with the value before and after.
+    changes: Mapped[dict[str, list[str | None]]] = mapped_column(JSONB, server_default=text("'{}'"))

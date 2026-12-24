@@ -1,0 +1,338 @@
+"""Tickets: work at a station or a site, who does it, and what has happened to it so far.
+
+Each change and each note is an entry of its own, which the server can add but not change. So the
+story of a ticket is complete, also when several people work on it.
+"""
+
+from datetime import date, datetime
+from typing import Annotated, Any, Literal, Self
+from uuid import UUID
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel, Field, StringConstraints, model_validator
+from sqlalchemy import Select, func, select
+from sqlalchemy.dialects.postgresql import array
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from chargeweave.alarms import Kind as AlarmKind
+from chargeweave.alarms import announce_at, find_alarm, take
+from chargeweave.inventory import find_site, find_station
+from chargeweave.models import Alarm, Membership, Site, Station, Ticket, TicketEntry, User
+from chargeweave.organisations import Name
+from chargeweave.problems import Problem, not_found, problems
+from chargeweave.tenancy import InOrganisation, Tenant
+
+type Kind = Literal["repair", "maintenance", "installation"]
+type Priority = Literal["urgent", "high", "normal", "low"]
+type State = Literal["open", "in_progress", "waiting", "done"]
+PRIORITIES: list[Priority] = ["urgent", "high", "normal", "low"]
+
+type Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+
+
+class NewTicket(BaseModel):
+    title: Name
+    description: Text | None = None
+    kind: Kind = "repair"
+    priority: Priority = "normal"
+    due_on: date | None = None
+    assigned_to: UUID | None = Field(None, description="A member who isn't a viewer.")
+    site_id: UUID | None = Field(None, description="If it is about a site as a whole.")
+    station_id: UUID | None = None
+    alarm_id: UUID | None = Field(
+        None, description="Then it is about the station or site of the alarm, and takes it."
+    )
+
+    @model_validator(mode="after")
+    def _one_place(self) -> Self:
+        if [self.site_id, self.station_id, self.alarm_id].count(None) != 2:
+            raise ValueError("either a site, a station or an alarm")
+        return self
+
+
+class TicketChange(BaseModel):
+    """What isn't there stays as it is."""
+
+    title: Name | None = Field(None, description="Null: it stays.")
+    description: Text | None = None
+    kind: Kind | None = Field(None, description="Null: it stays.")
+    priority: Priority | None = Field(None, description="Null: it stays.")
+    state: State | None = Field(None, description="Null: it stays.")
+    due_on: date | None = None
+    assigned_to: UUID | None = Field(None, description="A member who isn't a viewer.")
+    note: Text | None = Field(None, description="Said about it, as part of the same entry.")
+
+
+class TicketOut(BaseModel):
+    id: UUID
+    number: int = Field(description="What people call it. Each organisation counts from 1.")
+    title: str
+    description: str | None
+    kind: Kind
+    priority: Priority
+    state: State
+    site_id: UUID
+    site: str
+    station_id: UUID | None = Field(description="Null if it is about the whole site.")
+    station: str | None
+    due_on: date | None
+    assigned_to: UUID | None
+    assignee: str | None = Field(description="The name of the person who does it.")
+    created_at: datetime
+    changed_at: datetime
+    done_at: datetime | None
+
+
+class TicketAlarm(BaseModel):
+    id: UUID
+    kind: AlarmKind
+    detail: str | None
+    since: datetime
+    closed_at: datetime | None = Field(description="Null as long as it goes on.")
+
+
+class TicketEntryOut(BaseModel):
+    id: UUID
+    at: datetime
+    by: str | None = Field(description="Null if the person has no account any more.")
+    note: str | None
+    changes: dict[str, tuple[str | None, str | None]] = Field(
+        description="What was changed, each with the value before and after. People by name."
+    )
+
+
+class TicketStory(TicketOut):
+    alarm: TicketAlarm | None = Field(description="The one it was made for.")
+    entries: list[TicketEntryOut] = Field(
+        description="What happened to it, the oldest first. The first is its beginning."
+    )
+
+
+router = APIRouter(prefix="/organisations/{organisation_id}/tickets", tags=["Tickets"])
+
+
+@router.get(
+    "",
+    operation_id="listTickets",
+    summary="Tickets that are not done, the most urgent first, or those that are, newest first",
+    responses=problems(401, 404, 422),
+)
+async def list_tickets(
+    tenant: InOrganisation,
+    done: bool = False,
+    mine: Annotated[bool, Query(description="Only those of the person asking.")] = False,
+    site_id: UUID | None = None,
+    station_id: UUID | None = None,
+    skip: Annotated[int, Query(ge=0, le=100_000)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+) -> list[TicketOut]:
+    query = _named(tenant.id).where((Ticket.state == "done") == done).offset(skip).limit(limit)
+    if done:
+        query = query.order_by(Ticket.done_at.desc(), Ticket.id.desc())
+    else:
+        query = query.order_by(
+            func.array_position(array(PRIORITIES), Ticket.priority),
+            Ticket.due_on.asc().nulls_last(),
+            Ticket.id,
+        )
+    if mine:
+        query = query.where(Ticket.assigned_to == tenant.user.id)
+    if site_id:
+        query = query.where(Ticket.site_id == site_id)
+    if station_id:
+        query = query.where(Ticket.station_id == station_id)
+    async with tenant.as_member() as (db, _):
+        return [TicketOut(**_fields(*row)) for row in await db.execute(query)]
+
+
+@router.post(
+    "",
+    status_code=201,
+    operation_id="addTicket",
+    summary="Make a ticket (owners and operators)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def add_ticket(tenant: InOrganisation, body: NewTicket) -> TicketStory:
+    async with tenant.as_operator() as db:
+        site, station, alarm = body.site_id, body.station_id, None
+        if body.alarm_id:
+            alarm = await find_alarm(db, tenant.id, body.alarm_id)
+            known = select(Ticket.id).where(
+                Ticket.organisation_id == tenant.id, Ticket.alarm_id == alarm.id
+            )
+            if await db.scalar(known):
+                raise Problem(409, "ticket_known", "This alarm already has a ticket.")
+            site, station = alarm.site_id, alarm.station_id
+            await take(db, tenant, alarm)
+        elif station:
+            site = (await find_station(db, tenant.id, station)).site_id
+        elif site:
+            await find_site(db, tenant.id, site)
+        if body.assigned_to:
+            await _worker(db, tenant.id, body.assigned_to)
+        # One after the other, so that no two get the same number.
+        key = func.hashtextextended(f"tickets {tenant.id}", 0)
+        await db.execute(select(func.pg_advisory_xact_lock(key)))
+        last = await db.scalar(
+            select(func.max(Ticket.number)).where(Ticket.organisation_id == tenant.id)
+        )
+        ticket = Ticket(
+            organisation_id=tenant.id,
+            number=(last or 0) + 1,
+            **body.model_dump(exclude={"site_id", "station_id"}),
+            site_id=site,
+            station_id=station,
+        )
+        db.add(ticket)
+        await db.flush()
+        _write(db, tenant, ticket)
+        await announce_at(db, tenant.id, ticket.site_id, ticket.station_id)
+        return await _story(db, tenant.id, ticket.id)
+
+
+@router.get(
+    "/{ticket_id}",
+    operation_id="getTicket",
+    summary="A ticket and what has happened to it",
+    responses=problems(401, 404, 422),
+)
+async def get_ticket(tenant: InOrganisation, ticket_id: UUID) -> TicketStory:
+    async with tenant.as_member() as (db, _):
+        return await _story(db, tenant.id, ticket_id)
+
+
+@router.patch(
+    "/{ticket_id}",
+    operation_id="changeTicket",
+    summary="Change a ticket or say something about it (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def change_ticket(tenant: InOrganisation, ticket_id: UUID, body: TicketChange) -> TicketStory:
+    async with tenant.as_operator() as db:
+        ticket = await db.scalar(
+            select(Ticket)
+            .where(Ticket.organisation_id == tenant.id, Ticket.id == ticket_id)
+            .with_for_update()
+        )
+        if ticket is None:
+            raise not_found()
+        wanted = body.model_dump(exclude_unset=True, exclude={"note"})
+        for name in ("title", "kind", "priority", "state"):
+            if wanted.get(name, "") is None:
+                del wanted[name]
+        changed = {name: new for name, new in wanted.items() if getattr(ticket, name) != new}
+        if not changed and not body.note:
+            return await _story(db, tenant.id, ticket.id)
+        said = {
+            name: [_said(getattr(ticket, name)), _said(new)]
+            for name, new in changed.items()
+            if name != "assigned_to"
+        }
+        if "assigned_to" in changed:
+            before, after = ticket.assigned_to, changed["assigned_to"]
+            said["assigned_to"] = [
+                await db.scalar(select(User.name).where(User.id == before)) if before else None,
+                await _worker(db, tenant.id, after) if after else None,
+            ]
+        for name, new in changed.items():
+            setattr(ticket, name, new)
+        if "state" in changed:
+            ticket.done_at = func.now() if ticket.state == "done" else None
+        ticket.changed_at = func.now()
+        _write(db, tenant, ticket, body.note, said)
+        await db.flush()
+        await announce_at(db, tenant.id, ticket.site_id, ticket.station_id)
+        return await _story(db, tenant.id, ticket.id)
+
+
+def _said(value: date | str | None) -> str | None:
+    return value.isoformat() if isinstance(value, date) else value
+
+
+def _write(
+    db: AsyncSession,
+    tenant: Tenant,
+    ticket: Ticket,
+    note: str | None = None,
+    changes: dict[str, list[str | None]] | None = None,
+) -> None:
+    db.add(
+        TicketEntry(
+            organisation_id=tenant.id,
+            ticket_id=ticket.id,
+            by_id=tenant.user.id,
+            note=note,
+            changes=changes or {},
+        )
+    )
+
+
+async def _worker(db: AsyncSession, organisation_id: UUID, user_id: UUID) -> str:
+    """The name of a member who can be given work."""
+    name = await db.scalar(
+        select(User.name)
+        .join(Membership, Membership.user_id == User.id)
+        .where(
+            Membership.organisation_id == organisation_id,
+            Membership.user_id == user_id,
+            Membership.role != "viewer",
+        )
+        # Whoever is removed at this moment waits.
+        .with_for_update(of=Membership, read=True, key_share=True)
+    )
+    if name is None:
+        raise not_found()
+    return name
+
+
+def _named(organisation_id: UUID) -> Select[Ticket, str, str, str]:
+    """Tickets with the names of their site, station and the person who does them."""
+    return (
+        select(Ticket, Site.name, Station.name, User.name)
+        .join(Site, Site.id == Ticket.site_id)
+        .outerjoin(Station, Station.id == Ticket.station_id)
+        .outerjoin(User, User.id == Ticket.assigned_to)
+        .where(Ticket.organisation_id == organisation_id)
+    )
+
+
+def _fields(ticket: Ticket, site: str, station: str | None, assignee: str | None) -> dict[str, Any]:
+    names = {"site": site, "station": station, "assignee": assignee}
+    own = TicketOut.model_fields.keys() - names.keys()
+    return {name: getattr(ticket, name) for name in own} | names
+
+
+async def _story(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> TicketStory:
+    row = (
+        await db.execute(
+            _named(organisation_id)
+            .where(Ticket.id == ticket_id)
+            .execution_options(populate_existing=True)
+        )
+    ).one_or_none()
+    if row is None:
+        raise not_found()
+    alarm_id = row[0].alarm_id
+    alarm = await db.get(Alarm, alarm_id) if alarm_id else None
+    entries = await db.execute(
+        select(TicketEntry, User.name)
+        .outerjoin(User, User.id == TicketEntry.by_id)
+        .where(TicketEntry.organisation_id == organisation_id, TicketEntry.ticket_id == ticket_id)
+        .order_by(TicketEntry.id)
+    )
+    return TicketStory(
+        **_fields(*row),
+        alarm=TicketAlarm.model_validate(alarm, from_attributes=True) if alarm else None,
+        entries=[
+            TicketEntryOut.model_validate(
+                {
+                    "id": entry.id,
+                    "at": entry.at,
+                    "by": name,
+                    "note": entry.note,
+                    "changes": entry.changes,
+                }
+            )
+            for entry, name in entries
+        ],
+    )

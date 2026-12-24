@@ -70,5 +70,6 @@ export type Reservation = Schemas["ReservationOut"];
 export type CommandStatus = Schemas["CommandStatus"];
 export type BulkOrder = Schemas["ForMany"];
 export type Alarm = Schemas["AlarmOut"];
+export type Ticket = Schemas["TicketOut"];
 export type AlarmSettings = Schemas["AlarmSettings"];
 export type AuditEntry = Schemas["AuditEntryOut"];

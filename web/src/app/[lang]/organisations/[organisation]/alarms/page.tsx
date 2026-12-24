@@ -125,7 +125,7 @@ function AlarmRow({ t, lang, organisation, alarm, operator }: { t: Dictionary; l
           </p>
         )}
       </div>
-      <div className="flex text-sm sm:w-40 sm:justify-end sm:text-right">
+      <div className="flex flex-col items-start gap-1.5 text-sm sm:w-40 sm:items-end sm:text-right">
         {alarm.taken_at ? (
           <span className="text-muted wrap-anywhere">{fill(a.takenBy, { name: alarm.taken_by ?? t.history.someone })}</span>
         ) : alarm.closed_at ? (
@@ -134,6 +134,17 @@ function AlarmRow({ t, lang, organisation, alarm, operator }: { t: Dictionary; l
           <TakeAlarmButton t={t} lang={lang} organisation={organisation} alarm={alarm.id} name={name} />
         ) : (
           <span className="text-muted">{a.notTaken}</span>
+        )}
+        {alarm.ticket_id ? (
+          <Link href={page(`tickets/${alarm.ticket_id}`)} className={linkClass}>
+            {fill(t.tickets.one, { number: String(alarm.ticket_number) })}
+          </Link>
+        ) : (
+          operator && (
+            <Link href={page(`tickets/new?alarm=${alarm.id}&for=${encodeURIComponent(name)}`)} aria-label={fill(t.tickets.addFor, { name })} className={linkClass}>
+              {t.tickets.add}
+            </Link>
+          )
         )}
       </div>
     </li>

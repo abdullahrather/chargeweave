@@ -8,6 +8,7 @@ import { organisationPath } from "@/lib/organisations";
 import type { Target } from "@/lib/station-actions";
 import { isClosed, pointsOf, toneOf, type Point } from "@/lib/station-state";
 import { gatewayAddress, getStation, listCircuits, listReservations, listSessions, listSites, mayOperate } from "@/lib/stations";
+import { listTickets } from "@/lib/tickets";
 import { energy, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
@@ -20,6 +21,7 @@ import { Copy } from "../../../copy";
 import { Reserving, type CardChoice } from "../../../reservation-forms";
 import { NewPasswordButton, OutletForm, RemoveStationButton, RenameStationForm } from "../../../station-forms";
 import { Back, Battery, Online, Rows, Sessions, State } from "../../../station-parts";
+import { Tickets } from "../../../ticket-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/stations/[station]">;
 
@@ -32,13 +34,14 @@ export default async function StationPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id, station: stationId } = await params;
-  const [station, sites, ongoing, latest, operator, reservations] = await Promise.all([
+  const [station, sites, ongoing, latest, operator, reservations, tickets] = await Promise.all([
     getStation(lang, id, stationId),
     listSites(lang, id),
     listSessions(lang, id, { station_id: stationId, ongoing: true, limit: 100 }),
     listSessions(lang, id, { station_id: stationId, limit: 10 }),
     mayOperate(lang, id),
     listReservations(lang, id, { station_id: stationId }),
+    listTickets(lang, id, { station_id: stationId }),
   ]);
   const [circuits, allCards] = operator ? await Promise.all([listCircuits(lang, id, station.site_id), listCards(lang, id, { limit: 100 })]) : [[], []];
   const cards = allCards.filter((card) => !card.blocked && !card.expired).map(({ id, label }) => ({ id, label }));
@@ -98,6 +101,12 @@ export default async function StationPage({ params }: Props) {
           ) : (
             <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{t.stations.noPoints}</p>
           )}
+          {tickets.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <h2 className={heading}>{t.tickets.title}</h2>
+              <Tickets t={t} lang={lang} organisation={id} tickets={tickets} />
+            </section>
+          )}
           {latest.length > 0 && (
             <section className="flex flex-col gap-3">
               <h2 className={heading}>{t.sessions.title}</h2>
@@ -112,6 +121,11 @@ export default async function StationPage({ params }: Props) {
             {operator && station.last_seen_at && (
               <Link href={organisationPath(lang, id, `stations/${station.id}/messages`)} className={`${linkClass} self-start text-sm`}>
                 {t.messages.title}
+              </Link>
+            )}
+            {operator && (
+              <Link href={organisationPath(lang, id, `tickets/new?station=${station.id}`)} className={`${linkClass} self-start text-sm`}>
+                {t.tickets.add}
               </Link>
             )}
             {points.length > 0 && (
