@@ -105,7 +105,7 @@ test.describe("with Keycloak", () => {
     await expect(page.getByText("Saved. Now try it.")).toBeVisible();
     await page.getByRole("button", { name: "Sign in with it" }).click();
     await signInThere(page, mira);
-    await expect(page.getByText(/It works since/)).toBeVisible();
+    await expect(page.getByText(/It has worked since/)).toBeVisible();
 
     await page.getByRole("button", { name: "Require single sign-on" }).click();
     await expect(page.getByText("Members get in only with single sign-on.")).toBeVisible();

@@ -1799,7 +1799,7 @@ export const en: Dictionary = {
     endText: "Whoever has signed in with it is signed out. They need a password then, which they can choose with “Forgot your password?”.",
     tryIt: "Try it",
     tryItText: "You go there and come back here. Your address has to be in one of your domains.",
-    worked: "It works since {day}.",
+    worked: "It has worked since {day}.",
     needsDomain: "Show first that a domain is yours.",
     tryButton: "Sign in with it",
     required: "Only with single sign-on",
