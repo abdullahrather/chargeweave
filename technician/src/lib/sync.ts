@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { api, type Station, type Ticket, type TicketRow } from './api/client';
-import { addChange, addTicket, changeSent, dropChange, markRefused, phone, reopenFirst, saveStations, saveTickets, type Change, type Work } from './phone';
+import { addChange, addTicket, changeSent, dropChange, markRefused, phone, reopenFirst, saveParts, saveStations, saveTickets, type Change, type Work } from './phone';
 import { photoFile, sweepPhotos } from './photo-files';
 import { authorized, currentToken, keepAccount, sessionOver, workplaces } from './session';
 
@@ -99,15 +99,31 @@ async function send(token: string, { id, organisation, ticket, work }: Change): 
       const params = { path: { ...path, photo_id: work.photo } };
       return ask(token, (options) => api.DELETE('/organisations/{organisation_id}/tickets/{ticket_id}/photos/{photo_id}', { ...options, params }));
     }
+    case 'part': {
+      const params = { path: { ...path, use_id: id } };
+      const body = { part_id: work.part, place_id: work.place, count: work.count };
+      return ask(token, (options) => api.PUT('/organisations/{organisation_id}/tickets/{ticket_id}/parts/{use_id}', { ...options, params, body }));
+    }
+    case 'unpart': {
+      const params = { path: { ...path, use_id: work.use } };
+      return ask(token, (options) => api.DELETE('/organisations/{organisation_id}/tickets/{ticket_id}/parts/{use_id}', { ...options, params }));
+    }
   }
 }
+
+/** The numbers of spare parts on the phone are from before. */
+let partsMoved = false;
 
 async function sendAll(token: string) {
   for (let change = nextToSend(phone().changes); change; change = nextToSend(phone().changes)) {
     const { data, error } = await send(token, change);
-    if (data) changeSent(change, data);
+    const { kind } = change.work;
+    if (data) {
+      changeSent(change, data);
+      if (kind === 'part' || kind === 'unpart') partsMoved = true;
+    }
     // It is gone, as it should be. Perhaps the answer to the first try got lost.
-    else if (change.work.kind === 'unphoto' && error?.code === 'not_found') dropChange(change.id);
+    else if ((kind === 'unphoto' || kind === 'unpart') && error?.code === 'not_found') dropChange(change.id);
     else markRefused(change.id, error?.code ?? 'unknown');
   }
 }
@@ -155,6 +171,8 @@ async function refresh(token: string) {
   saveTickets(organisation, [...tickets, ...others.map(({ ticket }) => ticket)]);
   const { stations } = phone();
   if (stations?.organisation !== organisation || Date.now() - Date.parse(stations.at) > HOUR) await refreshStations(token, organisation).catch(asBefore);
+  const { parts } = phone();
+  if (partsMoved || parts?.organisation !== organisation || Date.now() - Date.parse(parts.at) > HOUR) await refreshParts(token, organisation).catch(asBefore);
 }
 
 /** What only helps can stay as it was. The tickets have arrived, so the phone is up to date. */
@@ -176,6 +194,22 @@ async function refreshStations(token: string, organisation: string) {
     return { id, name, identity, vendor, model, serial_number, firmware_version, code: guest_code, site: site?.name ?? '', address: site?.address ?? '' };
   });
   saveStations({ organisation, at: new Date().toISOString(), all });
+}
+
+async function refreshParts(token: string, organisation: string) {
+  const params = { path: { organisation_id: organisation } };
+  const places = await ask(token, (options) => api.GET('/organisations/{organisation_id}/part-places', { ...options, params }));
+  const parts = await ask(token, (options) => api.GET('/organisations/{organisation_id}/parts', { ...options, params }));
+  if (!places.data || !parts.data) return;
+  partsMoved = false;
+  const all = parts.data.map(({ id, name, number, stock }) => ({ id, name, number: number ?? null, stock }));
+  saveParts({ organisation, at: new Date().toISOString(), all, places: places.data });
+}
+
+/** How many there are now, if the server can be asked. */
+export async function countParts(organisation: string) {
+  const token = currentToken();
+  if (token) await refreshParts(token, organisation).catch(() => undefined);
 }
 
 /** The station with that code on its sign. One that the phone doesn't know is asked for. Null: there is none. Undefined: the server can't be asked now. */

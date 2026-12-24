@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { useSyncExternalStore } from 'react';
 
-import type { Organisation, Station, Step, Ticket, TicketState, User } from './api/client';
+import type { Organisation, Part, PartPlace, Station, Step, Ticket, TicketState, User } from './api/client';
 
 /** Who uses the app, and for whom they work. */
 export type Account = { user: User; organisations: Organisation[]; organisation: string | null };
@@ -12,7 +12,10 @@ export type Work =
   | { kind: 'change'; state?: TicketState; note?: string }
   | { kind: 'answer'; step: string; value: Step['value'] }
   | { kind: 'photo'; photo: string; step: string | null; width: number; height: number }
-  | { kind: 'unphoto'; photo: string };
+  | { kind: 'unphoto'; photo: string }
+  | { kind: 'part'; part: string; name: string; number: string | null; place: string; from: string; count: number }
+  /** The id of the change that noted it, which is also what the server calls it. */
+  | { kind: 'unpart'; use: string; name: string };
 
 /** What a photo is being taken for. */
 export type Taking = { organisation: string; ticket: string; step: string | null };
@@ -32,6 +35,9 @@ export type Change = {
 /** The stations of an organisation, to find one by its sign. */
 export type Stations = { organisation: string; at: string; all: Station[] };
 
+/** The spare parts of an organisation, and where they are. */
+export type Parts = { organisation: string; at: string; all: Part[]; places: PartPlace[] };
+
 type Copy = { organisation: string; ticket: Ticket };
 
 type Kept = {
@@ -43,13 +49,16 @@ type Kept = {
   /** What was typed and not saved yet, by the ticket or step it is for. */
   drafts: Record<string, string>;
   stations: Stations | null;
+  parts: Parts | null;
+  /** Where the person took a part from last, which is mostly their own van. */
+  partPlace: string | null;
   /** Kept because Android may close the app while its camera is open. */
   taking: Taking | null;
   /** When the server was last asked with success. */
   checkedAt: string | null;
 };
 
-const nothing: Kept = { account: null, copies: [], changes: [], drafts: {}, stations: null, taking: null, checkedAt: null };
+const nothing: Kept = { account: null, copies: [], changes: [], drafts: {}, stations: null, parts: null, partPlace: null, taking: null, checkedAt: null };
 
 let opened: SQLiteDatabase | undefined;
 let kept: Kept | undefined;
@@ -82,6 +91,8 @@ function read(): Kept {
   return {
     account: fact('account'),
     stations: fact('stations'),
+    parts: fact('parts'),
+    partPlace: fact('partPlace'),
     taking: fact('taking'),
     checkedAt: fact('checkedAt'),
     copies: db
@@ -120,6 +131,10 @@ const writeFact = (db: SQLiteDatabase, name: string, value: unknown) =>
 export const saveAccount = (account: Account) => save((db) => writeFact(db, 'account', account), { account });
 
 export const saveStations = (stations: Stations) => save((db) => writeFact(db, 'stations', stations), { stations });
+
+export const saveParts = (parts: Parts) => save((db) => writeFact(db, 'parts', parts), { parts });
+
+export const setPartPlace = (partPlace: string) => save((db) => writeFact(db, 'partPlace', partPlace), { partPlace });
 
 export const setTaking = (taking: Taking | null) => save((db) => writeFact(db, 'taking', taking), { taking });
 
