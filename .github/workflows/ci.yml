@@ -166,10 +166,13 @@ jobs:
     name: Chargers
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # With a second server.
+      COMPOSE_FILE: compose.yaml:interop/roaming.yaml
     steps:
       - uses: actions/checkout@v6
       - run: docker compose up -d --build
-      - run: curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:8400/healthz localhost:8401/healthz
+      - run: curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:8400/healthz localhost:8401/healthz localhost:8410/healthz
       - uses: actions/setup-node@v6
         with:
           node-version: 24
@@ -177,6 +180,8 @@ jobs:
         run: |
           docker build -t chargeweave-interop-solidstudio interop/solidstudio
           node --test interop/chargers.test.ts
+      - name: A card of one server charges at a station of another
+        run: node --test interop/roaming.test.ts
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.14.0

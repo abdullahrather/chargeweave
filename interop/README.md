@@ -28,6 +28,17 @@ EVEREST=1 node --test interop/chargers.test.ts
 
 On GitHub, Solidstudio's program runs on every pull request, and EVerest every night.
 
+## Roaming between two servers
+
+`roaming.yaml` adds a second Chargeweave with a database and a key of its own. The two share nothing but the network, and talk OCPI 2.3.0. One has a station, which the test plays itself, the other has a card. The second one sees the station with its price. The card charges there twice, once shown at the station and once started and stopped from afar, and both bills have the right amount.
+
+```bash
+docker compose -f compose.yaml -f interop/roaming.yaml up -d --build
+node --test interop/roaming.test.ts
+```
+
+It runs on every pull request. Both sides come from the same hands, so it finds what goes wrong between servers, not what both misread.
+
 ## The apps on a device
 
 [`app/`](app) tries the [app for drivers](../app/README.md) on an Android emulator, with [Maestro](https://maestro.dev): somebody finds a site, pays, charges, closes the app in between, stops and gets the receipt. The website, the servers and the payment page are the real ones; the station is a small program, and the payment page belongs to the pretended Stripe. GitHub does this after each build of the app and keeps the pictures for seven days.
