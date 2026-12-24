@@ -106,6 +106,9 @@ address = "Hannover"
 latitude = 52.375
 longitude = 9.735
 within_km = 9
+# This share of the drivers has no card. They scan the code on the station and pay with a card of
+# their bank. Without this line everyone has a card.
+guests = 0.4
 sites = 8
 stations = 2
 grid = 0.6
@@ -119,6 +122,7 @@ address = "On the A2"
 latitude = 52.425
 longitude = 9.72
 within_km = 2
+guests = 0.7
 sites = 2
 stations = 6
 grid = 0.5

@@ -132,6 +132,7 @@ def test_the_comparison_finds_what_differs() -> None:
         replace(first, at=ten + timedelta(minutes=5), energy_wh=1900, power_w=11_000),
     ]
     row: dict[str, Any] = {
+        "id": "1",
         "evse": 1,
         "card": "SIM-1",
         "started_at": "2026-12-23T10:00:00Z",
@@ -154,6 +155,8 @@ def test_the_comparison_finds_what_differs() -> None:
     }.items():
         [difference] = compare([session], [(row | {name: wrong}, readings)], is_16=False)
         assert name in difference
+    # The server doesn't tell the number that a guest's session had.
+    assert compare([session], [(row | {"card": None}, readings)], is_16=False, paid={"1"}) == []
     changed = deepcopy(readings)
     changed[1]["power_w"] = 7000.0
     for other in (readings[:1], changed):
@@ -173,6 +176,7 @@ def test_the_server_shows_a_long_session_with_fewer_readings() -> None:
         for number in range(600)
     ]
     row = {
+        "id": "1",
         "evse": 1,
         "card": "SIM-1",
         "started_at": ten.isoformat(),

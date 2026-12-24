@@ -143,6 +143,15 @@ def test_a_shift_makes_it_another_time_of_the_day() -> None:
         assert one.car == other.car
 
 
+def test_guests_change_nothing_but_how_drivers_pay() -> None:
+    shop = KINDS["shop"]
+    without = list(islice(CITY.visits(shop, "S-1", 1, FRIDAY), 400))
+    some = list(islice(CITY.visits(shop, "S-1", 1, FRIDAY, guests=0.4), 400))
+    assert not any(one.is_guest for one in without)
+    assert [replace(one, is_guest=False) for one in some] == without
+    assert 0.33 < sum(one.is_guest for one in some) / 400 < 0.47
+
+
 def test_the_scenario() -> None:
     sites = CITY.sites()
     identities = [identity for site in sites for identity in site.stations]
@@ -171,6 +180,7 @@ def test_the_scenario() -> None:
         ('kind = "depot"', 'kind = "work"', "Van depot has to be a depot"),
         ('name = "Fast charging"', 'name = "Everyone"', "a name of its own"),
         ('name = "Fast charging"', 'name = "Fast"', "Market has a price_list"),
+        ("guests = 0.4", "guests = 40", "guests of Market"),
     ],
 )
 def test_a_wrong_scenario_says_what_is_wrong(

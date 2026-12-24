@@ -48,7 +48,8 @@ def costs(total: int, *lines: tuple[int, str, int]) -> dict[str, Any]:
 def test_it_finds_what_the_server_got_wrong() -> None:
     readings = read((0, 0), (60, 11_000), (90, 11_000))
     right = costs(774, (1, "energy", 539), (2, "idle", 200), (3, "start", 35))
-    booked = [{"total": 700}, {"total": -700}, {"total": 774}]
+    totals = [("session", 700), ("session", -700), ("session", 774), ("payment", -774)]
+    booked = [{"kind": kind, "total": total} for kind, total in totals]
     found = compare_cost(readings, right, booked, was_held=False)
     assert (found.differences, found.mine) == ([], 774)
 
@@ -59,5 +60,5 @@ def test_it_finds_what_the_server_got_wrong() -> None:
         "it costs 773 cents, but 774 are booked",
     ]
     # Only the server knows how long the car had to wait.
-    found = compare_cost(readings, wrong, [{"total": 773}], was_held=True)
+    found = compare_cost(readings, wrong, [{"kind": "session", "total": 773}], was_held=True)
     assert (found.differences, found.mine) == ([], 574)
