@@ -2134,6 +2134,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/station-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the settings of each model should be, and what they are (owners and operators)
+         * @description Only models of stations that have been connected once.
+         */
+        get: operations["listModelSettings"];
+        /**
+         * Say what the settings of a model should be (owners and operators)
+         * @description The stations are asked what they are now. Nothing is changed at them yet.
+         */
+        put: operations["setModelSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/station-settings/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The stations of a model with other settings than they should have (owners and operators) */
+        get: operations["listDifferentStations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/stations/{station_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the settings of a station should be, and what they are */
+        get: operations["listStationSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/station-settings/set-back": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Have settings set back to what they should be (owners and operators)
+         * @description Only those that are different. A station that isn't connected now gets it once it is.
+         */
+        post: operations["setStationSettingsBack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/search": {
         parameters: {
             query?: never;
@@ -2166,7 +2244,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back";
         /** AgreementIn */
         AgreementIn: {
             /**
@@ -3081,6 +3159,22 @@ export interface components {
              */
             last: string | null;
         };
+        /** DifferentStation */
+        DifferentStation: {
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /** Name */
+            name: string;
+            /** Site */
+            site: string;
+            /** Online */
+            online: boolean;
+            /** Different */
+            different: components["schemas"]["StationSettingOut"][];
+        };
         /** EmailMe */
         EmailMe: {
             /** Email Me */
@@ -3594,6 +3688,63 @@ export interface components {
             model: string;
             /** Versions */
             versions: components["schemas"]["VersionCount"][];
+        };
+        /** ModelSettingOut */
+        ModelSettingOut: {
+            /** Name */
+            name: string;
+            /** Value */
+            value: string;
+            /**
+             * As Wanted
+             * @description So many stations have this value.
+             */
+            as_wanted: number;
+            /** Different */
+            different: number;
+            /**
+             * Unknown
+             * @description So many don't have such a setting.
+             */
+            unknown: number;
+            /**
+             * Not Read
+             * @description So many haven't been asked yet.
+             */
+            not_read: number;
+            /**
+             * Others
+             * @description The most frequent other values, at most five.
+             */
+            others: components["schemas"]["SaidValue"][];
+        };
+        /** ModelSettingsIn */
+        ModelSettingsIn: {
+            /**
+             * Vendor
+             * @description As its stations say it.
+             */
+            vendor: string;
+            /** Model */
+            model: string;
+            /**
+             * Settings
+             * @description All of them. Those that are left out aren't looked after any more.
+             */
+            settings: components["schemas"]["SettingIn"][];
+        };
+        /** ModelSettingsOut */
+        ModelSettingsOut: {
+            /** Vendor */
+            vendor: string;
+            /** Model */
+            model: string;
+            /** Stations */
+            stations: number;
+            /** Ocpp Versions */
+            ocpp_versions: string[];
+            /** Settings */
+            settings: components["schemas"]["ModelSettingOut"][];
         };
         /** Money */
         Money: {
@@ -4593,6 +4744,16 @@ export interface components {
         RoleOnly: {
             role: components["schemas"]["Role"];
         };
+        /** SaidValue */
+        SaidValue: {
+            /**
+             * Value
+             * @description Null if they have the setting, but don't tell.
+             */
+            value: string | null;
+            /** Stations */
+            stations: number;
+        };
         /** SendTo */
         SendTo: {
             /**
@@ -4628,6 +4789,41 @@ export interface components {
              * @description Null for the whole station.
              */
             evse?: number | null;
+        };
+        /** SetBack */
+        SetBack: {
+            /** Vendor */
+            vendor: string;
+            /** Model */
+            model: string;
+            /**
+             * Station Id
+             * @description Null for all stations of the model.
+             */
+            station_id?: string | null;
+            /**
+             * Name
+             * @description Null for all settings.
+             */
+            name?: string | null;
+        };
+        /** SetBackOut */
+        SetBackOut: {
+            /**
+             * Settings
+             * @description So many settings are changed, at all stations together.
+             */
+            settings: number;
+        };
+        /** SettingIn */
+        SettingIn: {
+            /**
+             * Name
+             * @description As the station calls it: a key in OCPP 1.6, such as `HeartbeatInterval`, or component and variable in 2.0.1, such as `OCPPCommCtrlr.HeartbeatInterval`.
+             */
+            name: string;
+            /** Value */
+            value: string;
         };
         /**
          * Share
@@ -4907,6 +5103,37 @@ export interface components {
              * @description For the charger's settings. It can't be shown again.
              */
             password: string;
+        };
+        /** StationSettingOut */
+        StationSettingOut: {
+            /** Name */
+            name: string;
+            /** Wanted */
+            wanted: string;
+            /** Said */
+            said: string | null;
+            /**
+             * Known
+             * @description Whether the station has such a setting. Null: not asked yet.
+             */
+            known: boolean | null;
+            /**
+             * Same
+             * @description Null if that isn't known.
+             */
+            same: boolean | null;
+            /** Read At */
+            read_at: string | null;
+            /**
+             * Asked At
+             * @description Since when it is to be set back. Null again once that has worked.
+             */
+            asked_at: string | null;
+            /**
+             * Answer
+             * @description The station's own word for it, such as `RebootRequired`. Null: not sent yet.
+             */
+            answer: string | null;
         };
         /** @enum {string} */
         Status: "available" | "preparing" | "occupied" | "charging" | "suspended_by_car" | "suspended_by_station" | "finishing" | "reserved" | "unavailable" | "faulted";
@@ -14537,6 +14764,319 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSettingsOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setModelSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelSettingsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelSettingsOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listDifferentStations: {
+        parameters: {
+            query: {
+                vendor: string;
+                model: string;
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DifferentStation"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listStationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                station_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationSettingOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setStationSettingsBack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetBack"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetBackOut"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

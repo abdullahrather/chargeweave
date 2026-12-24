@@ -36,6 +36,9 @@ _library_log.addFilter(_without_contents)
 # Between a phase and neutral.
 VOLTS = 230
 
+# So many settings are asked for in one message. Stations may refuse longer ones.
+SETTINGS_AT_ONCE = 10
+
 # In one message, however many the station would take, and where it doesn't say.
 MOST_CARDS, FEW_CARDS = 200, 20
 
@@ -57,6 +60,9 @@ class Link(ChargePoint):
         self.changed: Callable[[], None] = lambda: None
         self.sending_cards = asyncio.Lock()
         self.sending_limits = asyncio.Lock()
+        self.reading_settings = asyncio.Lock()
+        # When the settings were last asked for, by the clock that never jumps.
+        self.settings_asked_at = float("-inf")
 
     async def route_message(self, raw_msg: str | bytes) -> None:
         message = raw_msg if isinstance(raw_msg, str) else raw_msg.decode(errors="replace")
@@ -106,6 +112,14 @@ class Link(ChargePoint):
     @abstractmethod
     async def clear_limit(self, evse: int, kind: Kind) -> str:
         """Takes a limit away."""
+
+    @abstractmethod
+    async def read_settings(self, names: Sequence[str]) -> dict[str, str | None]:
+        """What the settings are now. Those that the station doesn't have are missing."""
+
+    @abstractmethod
+    async def change_setting(self, name: str, value: str) -> str:
+        """Changes a setting, and returns the station's answer."""
 
     async def _limit(self, amps: int, phases: int) -> tuple[bool, int]:
         """Whether the station wants the limit in watts, and the limit."""

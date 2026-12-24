@@ -1420,6 +1420,47 @@ class FirmwareUpdate(Base):
     ended_at: Mapped[datetime | None]
 
 
+class ModelSetting(Base):
+    """What a setting should be at all stations of a model."""
+
+    __tablename__ = "model_settings"
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    vendor: Mapped[str] = mapped_column(primary_key=True)
+    model: Mapped[str] = mapped_column(primary_key=True)
+    # As the station calls it. In OCPP 2.0.1: component.variable.
+    name: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[str]
+
+
+class StationSetting(Base):
+    """What a station last said about a setting."""
+
+    __tablename__ = "station_settings"
+    __table_args__ = (
+        CheckConstraint("known OR value IS NULL", name="station_settings_value_check"),
+        CheckConstraint(
+            "answer IS NULL OR asked_at IS NOT NULL", name="station_settings_answer_check"
+        ),
+        _of_station(),
+        Index("station_settings_organisation_id_station_id_idx", "organisation_id", "station_id"),
+    )
+
+    station_id: Mapped[UUID] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID]
+    name: Mapped[str] = mapped_column(primary_key=True)
+    # Whether the station has such a setting.
+    known: Mapped[bool]
+    value: Mapped[str | None]
+    read_at: Mapped[datetime]
+    # Since when it should be set to what it should be, until the station says that it is.
+    asked_at: Mapped[datetime | None]
+    # The station's own word for it.
+    answer: Mapped[str | None]
+
+
 class Alarm(Base):
     """Something that is wrong at a station, or at a whole site. The server closes it once it is
     over."""

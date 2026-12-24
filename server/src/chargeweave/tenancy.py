@@ -98,6 +98,8 @@ type Action = Literal[
     "unknown_cards.accepted",
     "unknown_cards.refused",
     "alarms.changed",
+    "settings.changed",
+    "settings.set_back",
 ]
 
 

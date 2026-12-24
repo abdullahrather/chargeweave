@@ -1,8 +1,9 @@
+import json
 from typing import Any
 
 import pytest
 
-from chargeweave_simulator.rollout import compare
+from chargeweave_simulator.rollout import compare, compare_settings
 from chargeweave_simulator.station import BadUpdate, Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
 from chargeweave_simulator.v201 import Talk201
@@ -19,6 +20,21 @@ async def update(server: Server) -> Any:
         )
     firmware = {"location": ADDRESS, "retrieveDateTime": "2027-01-01T10:00:00Z"}
     return await server.tell("UpdateFirmware", requestId=7, firmware=firmware)
+
+
+BEAT = {"component": {"name": "OCPPCommCtrlr"}, "variable": {"name": "HeartbeatInterval"}}
+
+
+async def set_heartbeat(server: Server) -> Any:
+    if server.protocol == "ocpp1.6":
+        return await server.tell("ChangeConfiguration", key="HeartbeatInterval", value="120")
+    return await server.tell("SetVariables", setVariableData=[BEAT | {"attributeValue": "120"}])
+
+
+async def heartbeat(server: Server) -> Any:
+    if server.protocol == "ocpp1.6":
+        return await server.tell("GetConfiguration", key=["HeartbeatInterval"])
+    return await server.tell("GetVariables", getVariableData=[BEAT])
 
 
 async def booted(server: Server) -> str:
@@ -42,12 +58,15 @@ def test_new_firmware(
     async def scenario(server: Server, station: Station) -> None:
         station.settings.bad_update = bad
         station.settings.update_seconds = 0.01
+        assert "Accepted" in json.dumps(await set_heartbeat(server))
+        assert '"120"' in json.dumps(await heartbeat(server))
         assert await update(server) == ({} if version is Talk16 else {"status": "Accepted"})
         said = await server.heard("FirmwareStatusNotification", lambda one: one["status"] == last)
         assert said.get("requestId") == (None if version is Talk16 else 7)
         if then:
             assert await booted(server) == then
         assert station.firmware == (then or "1.0")
+        assert station.configuration["HeartbeatInterval"] == ("300" if then == "1.1" else "120")
 
     play(version, scenario)
 
@@ -75,3 +94,15 @@ def test_what_the_server_says_is_compared() -> None:
     assert compare([good, bad], added, [fine, failed]) == []
     assert len(compare([good, bad], added, [fine, failed | {"failure": "download"}])) == 1
     assert len(compare([good, bad], added, [failed])) == 1
+
+
+def test_what_the_server_says_of_settings_is_compared() -> None:
+    stations = [Station("A", Settings(), Talk16), Station("B", Settings(), Talk201)]
+    stations[1].configuration["HeartbeatInterval"] = "120"
+    old: dict[str, str | None] = {"HeartbeatInterval": "300", "MeterValueSampleInterval": "60"}
+    new: dict[str, str | None] = {
+        "OCPPCommCtrlr.HeartbeatInterval": "120",
+        "SampledDataCtrlr.TxUpdatedInterval": "60",
+    }
+    assert compare_settings(stations, [old, new]) == []
+    assert len(compare_settings(stations, [old | {"HeartbeatInterval": "120"}, {}])) == 2

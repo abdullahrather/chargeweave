@@ -384,6 +384,26 @@ class Api:
             if len(page) < 100:
                 return found
 
+    def want_settings(self, model: str, settings: dict[str, str]) -> None:
+        """Says what the settings of all stations of the model should be."""
+        listed = [{"name": name, "value": value} for name, value in settings.items()]
+        body = {"vendor": "Chargeweave", "model": model, "settings": listed}
+        self._call("PUT", f"{self._base}/station-settings", body)
+
+    def set_back(self, model: str) -> None:
+        body = {"vendor": "Chargeweave", "model": model}
+        self._call("POST", f"{self._base}/station-settings/set-back", body)
+
+    def model_settings(self, model: str) -> list[dict[str, Any]]:
+        """How many stations have which value."""
+        models = self._call("GET", f"{self._base}/station-settings")
+        return next((list(one["settings"]) for one in models if one["model"] == model), [])
+
+    def station_settings(self, station: str) -> dict[str, str | None]:
+        """What the station said about each setting it has."""
+        found = self._call("GET", f"{self._base}/stations/{station}/settings")
+        return {one["name"]: one["said"] for one in found if one["known"]}
+
     def _call(self, method: str, path: str, body: Any = None) -> Any:
         request = urllib.request.Request(  # noqa: S310  # the address is the user's own
             self._url + path,

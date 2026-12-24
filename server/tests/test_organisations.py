@@ -152,6 +152,7 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "listStationSettings",
     "reconcilePayments",
     "getAgreement",
     "listStatements",
@@ -201,6 +202,7 @@ MEMBERS_MAY = {
 }
 # Of what members may. The rest is none of their business.
 TECHNICIANS_SEE = {
+    "listStationSettings",
     "listBatteries",
     "getOrganisation",
     "listMembers",
@@ -246,6 +248,10 @@ WORKERS_MAY = {
     "listMessages",
 }
 OPERATORS_MAY = {
+    "listModelSettings",
+    "setModelSettings",
+    "listDifferentStations",
+    "setStationSettingsBack",
     "listFirmware",
     "startFirmwareCampaign",
     "listFirmwareCampaigns",
@@ -323,6 +329,8 @@ OWNERS_MAY = {
 METERS_MAY = {"measureBuilding", "reportBattery"}
 PRICES = {"currency": "EUR", "tax_percent": 19, "parts": [{"kind": "energy", "price": 0.49}]}
 BODIES: dict[str, Any] = {
+    "setModelSettings": {"vendor": "x", "model": "x", "settings": []},
+    "setStationSettingsBack": {"vendor": "x", "model": "x"},
     "startFirmwareCampaign": {
         "vendor": "x",
         "model": "x",
@@ -389,6 +397,7 @@ BODIES: dict[str, Any] = {
 
 
 QUERIES = {
+    "listDifferentStations": "?vendor=x&model=x",
     "search": "?q=one",
     "whatIf": f"?day={date.today() - timedelta(days=2)}",
     "exportLedger": "?month=2027-01",

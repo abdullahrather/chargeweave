@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime
+from itertools import batched
 from typing import Any
 from uuid import UUID
 
@@ -58,6 +59,7 @@ from chargeweave.gateway.events import (
 )
 from chargeweave.gateway.link import (
     LEVELS,
+    SETTINGS_AT_ONCE,
     Link,
     format_time,
     items_at_once,
@@ -98,6 +100,12 @@ VERDICTS = {
 LIST_SWITCHES = (("LocalAuthListCtrlr", "Enabled"), ("AuthCtrlr", "LocalAuthorizeOffline"))
 LIST_ITEMS = ("LocalAuthListCtrlr", "ItemsPerMessage")
 LIMIT_UNITS = ("SmartChargingCtrlr", "RateUnit")
+
+
+def _component_and_variable(name: str) -> tuple[str, str] | None:
+    """The two parts of a setting's name; None if no station can have it."""
+    component, _, variable = name.partition(".")
+    return (component, variable) if 0 < len(component) <= 50 and 0 < len(variable) <= 50 else None
 
 
 def _info(found: Permission) -> IdTokenInfoType:
@@ -306,6 +314,33 @@ class Link201(Link, ChargePoint):
                 )
             )
         return items_at_once(settings[LIST_ITEMS])
+
+    async def read_settings(self, names: Sequence[str]) -> dict[str, str | None]:
+        found: dict[str, str | None] = {}
+        known = {name: parts for name in names if (parts := _component_and_variable(name))}
+        for some in batched(known.items(), SETTINGS_AT_ONCE, strict=False):
+            answer = await self._settings(*(parts for _, parts in some))
+            # Upper and lower case don't matter in OCPP, so the station may write it differently.
+            said = {f"{one}.{other}".lower(): value for (one, other), value in answer.items()}
+            found |= {name: said[name.lower()] for name, _ in some if name.lower() in said}
+        return found
+
+    async def change_setting(self, name: str, value: str) -> str:
+        parts = _component_and_variable(name)
+        if parts is None:
+            return "UnknownVariable"
+        answer = await self._request(
+            call.SetVariables(
+                set_variable_data=[
+                    SetVariableDataType(
+                        attribute_value=value,
+                        component=ComponentType(name=parts[0]),
+                        variable=VariableType(name=parts[1]),
+                    )
+                ]
+            )
+        )
+        return str(answer.set_variable_result[0]["attribute_status"])
 
     def listable(self, cards: Sequence[Card]) -> Sequence[Card]:
         return cards

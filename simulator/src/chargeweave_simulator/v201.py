@@ -53,6 +53,11 @@ LIST_SWITCHES = (
 )
 LIST_ITEMS = ("LocalAuthListCtrlr", "ItemsPerMessage")
 LIMIT_UNITS = ("SmartChargingCtrlr", "RateUnit")
+# What the settings in station.py are called here.
+CONFIGURATION = {
+    ("OCPPCommCtrlr", "HeartbeatInterval"): "HeartbeatInterval",
+    ("SampledDataCtrlr", "TxUpdatedInterval"): "MeterValueSampleInterval",
+}
 # How long a list of cards may be in one message.
 CARDS_AT_ONCE = 10
 
@@ -245,6 +250,7 @@ class Talk201(Talk, ChargePoint):
     def get_variables(self, get_variable_data: list[dict[str, Any]]) -> call_result.GetVariables:
         on = "true" if self.station.card_list_on else "false"
         known = dict.fromkeys(LIST_SWITCHES, on) | {LIST_ITEMS: str(CARDS_AT_ONCE)}
+        known |= {name: self.station.configuration[ours] for name, ours in CONFIGURATION.items()}
         if self.station.settings.limits_in:
             known[LIMIT_UNITS] = self.station.settings.limits_in
         results = []
@@ -266,9 +272,12 @@ class Talk201(Talk, ChargePoint):
     def set_variables(self, set_variable_data: list[dict[str, Any]]) -> call_result.SetVariables:
         results = []
         for asked in set_variable_data:
-            known = (asked["component"]["name"], asked["variable"]["name"]) in LIST_SWITCHES
-            if known:
+            name = (asked["component"]["name"], asked["variable"]["name"])
+            known = name in LIST_SWITCHES or name in CONFIGURATION
+            if name in LIST_SWITCHES:
                 self.station.card_list_on = asked["attribute_value"] == "true"
+            elif name in CONFIGURATION:
+                self.station.configuration[CONFIGURATION[name]] = asked["attribute_value"]
             results.append(
                 SetVariableResultType(
                     attribute_status=SetVariableStatusEnumType.accepted

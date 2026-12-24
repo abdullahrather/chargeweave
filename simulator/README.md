@@ -28,7 +28,9 @@ Stations keep the limits that the server sets for them as a `TxDefaultProfile`: 
 
 A charging point can be kept for a card: others are turned away, and the reservation ends when its card charges, when it is cancelled or when its time is over.
 
-When the server has new firmware for a station, it says that it loads and installs it, and starts again with the version in the file's name: `1.1` for `…/simulator-1.1.bin`. Nothing is really loaded.
+When the server has new firmware for a station, it says that it loads and installs it, and starts again with the version in the file's name: `1.1` for `…/simulator-1.1.bin`. Nothing is really loaded. As it happens with real stations, its settings are then back to what they were at first.
+
+The server can change two settings, how often it says that it is there and how often it reports readings. The station keeps the values but doesn't follow them; the options below decide that.
 
 It doesn't simulate limits that change by the time of day yet.
 
@@ -81,7 +83,9 @@ It signs in like the load test does, and the organisation has to refuse unknown 
 uv run chargeweave-simulator update <organisation id> --stations 30 --bad 3
 ```
 
-This adds stations, three of which can't take new firmware: one refuses it, one can't load it, one can't install it. It starts a campaign in three waves, lets it go on whenever failures have paused it, and in the end compares each station with what Chargeweave says about it. It takes about a minute.
+This adds stations, three of which can't take new firmware: one refuses it, one can't load it, one can't install it. It starts a campaign in three waves, lets it go on whenever failures have paused it, and in the end compares each station with what Chargeweave says about it.
+
+Before that it has Chargeweave change two settings at every station. The update makes the stations forget them, so Chargeweave has to notice and, when told to, set them back. All of it takes about a minute.
 
 ## Checks
 

@@ -102,6 +102,7 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
         ready = asyncio.Event()
         listening = asyncio.create_task(dispatcher.listen(str(settings.database_url), ready))
         announcing = asyncio.create_task(dispatcher.announce())
+        looking = asyncio.create_task(dispatcher.look_at_settings())
         signing = asyncio.create_task(give_signs(signs, gateway_id))
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(5):
@@ -132,6 +133,7 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
             yield server
         listening.cancel()
         announcing.cancel()
+        looking.cancel()
         # The connections are closed now, so nothing waits for a station any more.
         await dispatcher.finish()
         signing.cancel()

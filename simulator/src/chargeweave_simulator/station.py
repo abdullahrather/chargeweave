@@ -40,6 +40,10 @@ GUEST_WAITS = 60
 # it can't be installed, or the station starts with the old one again.
 type BadUpdate = Literal["refused", "download", "install", "old"]
 
+# Settings that the server may change, as they are in a new station. It keeps what it is told, but
+# nothing it does depends on them.
+CONFIGURATION = {"HeartbeatInterval": "300", "MeterValueSampleInterval": "60"}
+
 type Status = Literal[
     "available",
     "preparing",
@@ -343,6 +347,7 @@ class Station:
         self.card_list_number = 0
         self.card_list_on = False
         self.firmware = settings.firmware
+        self.configuration = dict(CONFIGURATION)
         self.sessions: list[Session] = []
         self.troubles: Counter[str] = Counter()
         # What the server has to know, in order. It stays here until the server has answered.
@@ -907,6 +912,8 @@ class Station:
             await asyncio.sleep(0.2)
         if bad != "old":
             self.firmware = address.rsplit("/", 1)[-1].rsplit(".", 1)[0].rsplit("-", 1)[-1]
+            # As it happens with real ones.
+            self.configuration = dict(CONFIGURATION)
         await self._restart()
 
     def _do(self, work: Coroutine[Any, Any, None]) -> None:
