@@ -19,8 +19,9 @@ type Source = Literal["hand", "timetable", "site"]
 LATE = timedelta(hours=2)
 # A regular week, and one day more because today's departure may be over.
 AHEAD = 8
-# Some of what the meter counts becomes heat and never reaches the battery.
-LOSSES = 1.1
+# Some of what the meter counts becomes heat and never reaches the battery: about 10 to 15 %. Too
+# little here would leave vans short, and too much only lets them be ready sooner.
+LOSSES = 1.15
 
 
 class ExceptionalDay(BaseModel):

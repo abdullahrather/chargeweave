@@ -9,7 +9,16 @@ from functools import partial
 from chargeweave_simulator.city import SCENARIO, read
 
 from chargeweave_bench.prices import JUDGED, TUNING, Prices
-from chargeweave_bench.week import BATTERY_RULES, RULES, SOLAR_RULES, Result, Rule, Settings, Week
+from chargeweave_bench.week import (
+    BATTERY_RULES,
+    RULES,
+    SOLAR_RULES,
+    VAN_RULES,
+    Result,
+    Rule,
+    Settings,
+    Week,
+)
 
 # Cars stay long enough there to wait for a better price. Fast chargers are left out: their
 # guests leave when they have enough.
@@ -22,6 +31,49 @@ MORE: dict[str | None, dict[str, Rule]] = {
     "solar": SOLAR_RULES,
     "battery": BATTERY_RULES,
 }
+# What a depot may take from the grid, in percent of what all its charging points could take. The
+# first is what the city has.
+CONNECTIONS = (35, 20, 15, 12, 10)
+
+
+def night_shift(seed: int, settings: Settings, job: tuple[int, str, str, date]) -> Result:
+    percent, rule, name, monday = job
+    city = replace(read(SCENARIO), seed=seed)
+    [site] = [site for site in city.sites() if site.name == name]
+    points = len(site.stations) * site.points
+    site = replace(site, grid_amps=round(points * site.station_amps * percent / 100))
+    week = Week(city, site, monday, Prices.read(), settings, vans=True)
+    return week.run(VAN_RULES[rule])
+
+
+def compare_vans(weeks: list[date], seed: int, settings: Settings) -> list[str]:
+    """Which vans are ready when their timetable says so, with ever smaller connections."""
+    names = [site.name for site in read(SCENARIO).sites() if site.vans]
+    jobs = [
+        (percent, rule, name, monday)
+        for percent in CONNECTIONS
+        for rule in VAN_RULES
+        for name in names
+        for monday in weeks
+    ]
+    with ProcessPoolExecutor() as pool:
+        found = list(zip(jobs, pool.map(partial(night_shift, seed, settings), jobs), strict=True))
+    lines = []
+    for percent in CONNECTIONS:
+        lines.append(f"{percent} % of what all could take at once")
+        for rule in VAN_RULES:
+            each = [result for job, result in found if job[:2] == (percent, rule)]
+            result = sum(each, Result())
+            # The most that one depot lacked in a week more than it had to.
+            worst = max(one.lacked - one.least for one in each)
+            lines.append(
+                f"  {rule:<10}{result.cars:>5} departures  short {result.short:>4}"
+                f"  missing {result.lacked:>7,.1f} kWh  at least {result.least:>7,.1f} kWh"
+                f"  worst week {worst:>6,.1f} kWh more"
+                f"  {result.euros / result.kwh * 100:>6.2f} ct/kWh"
+                f"  starts {result.starts / result.cars:>4.1f}  too much {result.too_much}"
+            )
+    return lines
 
 
 def one(seed: int, settings: Settings, more: str | None, job: tuple[str, str, date]) -> Result:
@@ -81,7 +133,11 @@ def table(title: str, results: dict[str, Result], on_top: float) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="chargeweave-bench", description=__doc__)
     parser.add_argument("--judge", action="store_true", help="the weeks that weren't tuned on")
-    parser.add_argument("--more", choices=["solar", "battery"], help="only sites that have that")
+    parser.add_argument(
+        "--more",
+        choices=["solar", "battery", "vans"],
+        help="only sites that have that; vans have timetables and come back every evening",
+    )
     parser.add_argument("--optimised", type=int, help="minutes of reserve", metavar="MINUTES")
     parser.add_argument("--cheapest", type=int, help="the same", metavar="MINUTES")
     parser.add_argument("--building", type=float, help="share of its most that it will take")
@@ -94,6 +150,9 @@ def main() -> None:
     if arguments.building is not None:
         settings = replace(settings, building=arguments.building)
     weeks, seed = (JUDGED, 2) if arguments.judge else (TUNING, 1)
+    if arguments.more == "vans":
+        print(*compare_vans(weeks, seed, settings), sep="\n")
+        return
     results = compare(weeks, seed, settings, arguments.more)
     on_top = 0 if arguments.more else ON_TOP
 

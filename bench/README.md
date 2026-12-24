@@ -31,7 +31,7 @@ At offices and depots a few more cars leave short than with equal shares, but th
 ## How it is measured
 
 - **Prices:** German day-ahead prices for every quarter of an hour, from the Bundesnetzagentur. The rules only know what was published at that moment: tomorrow's from 13:00 on. For later quarters they expect the mean of the seven days before.
-- **Cars and buildings** are those of the [simulator](../simulator/README.md#a-whole-city), at the 16 homes, 5 offices and 2 depots of its city, with their limits. Cars charge slower as they get full.
+- **Cars and buildings** are those of the [simulator](../simulator/README.md#a-whole-city), at the 16 homes, 5 offices and 2 depots of its city, with their limits. At depots any van comes, not the same ones every day; those are [compared on their own](#vans-that-have-to-be-ready). Cars charge slower as they get full.
 - **Drivers** say how much they need and when they leave, and are up to half an hour wrong about that, either way.
 - **Every rule only proposes,** as the server's planner does. What the cars get is decided by the server's load management every five minutes, the same code as in operation.
 - **A car leaves short** if it lacks more than 0.5 kWh of what it wanted.
@@ -78,6 +78,28 @@ The same weeks at the 5 offices, with 60 kWh and 30 kW each and the solar roof f
 - **Wear isn't in the prices.** The batteries gave 8,277 kWh and saved 1,045 €. At the 4 ct for each kWh that the optimiser expects them to age, 714 € remain, for all seven sites in the four weeks. That is before anybody has paid for a battery.
 - They begin empty, and what is left in them at the end counts for nothing. 5 % is lost when they are charged and again when they give power. No limit was exceeded.
 
+## Vans that have to be ready
+
+At the two depots each of the 20 vans now has a timetable. It leaves between 5:30 and 8:30, comes back after 7 to 12 hours with what its route has left in the battery, and has to be 80 to 100 % full the next morning. If it wasn't, it lacks that the next evening too. The question is how small a depot's connection to the grid may be, in percent of what all its charging points could take at once.
+
+Vans that left short, of 420 departures in the four weeks, and the kWh they lacked together:
+
+| Connection | Equal shares | Cheapest quarters first | Optimiser | **Optimiser, and who would be short comes first** | At least missing |
+|---|---|---|---|---|---|
+| 35 %, as in the city | 0 | 0 | 0 | **0** | 0 kWh |
+| 20 % | 0 | 127 (893 kWh) | 0 | **0** | 0 kWh |
+| 15 % | 34 (208 kWh) | 254 (3,573 kWh) | 0 | **0** | 0 kWh |
+| 12 % | 105 (1,469 kWh) | 338 (6,816 kWh) | 90 (156 kWh) | **76 (206 kWh)** | 0 kWh |
+| 10 % | 170 (3,048 kWh) | 383 (9,449 kWh) | 241 (1,394 kWh) | **226 (1,389 kWh)** | 708 kWh |
+
+- **Down to 15 % every van was ready,** and a kWh cost 29 to 46 % less at the exchange than with equal shares.
+- **Below that the planner isn't good enough.** At 12 % all vans could have been ready. The likely reason: it only plans for those that are plugged in, so it lets the first ones wait for cheap hours that the later ones then need too.
+- **Letting some come first helps less than expected.** At 12 and 10 % a few more vans are ready, but others lack more for it, and cars are switched on and off more often: 4.3 and 11.6 times a night instead of about 2.
+- **"At least missing"** is worked out afterwards, for the last rule, by code that shares nothing with the planner. It knows every arrival in advance and lets vans charge as fast until they are full, so it is a little less than what was really possible.
+- No limit was exceeded.
+
+What counts was written down before the first run: every van that could be ready is at the city's depots, with smaller connections no more than a tenth or 5 kWh a week is missing beyond what has to be, and no limit is exceeded. **The second one fails at 12 and 10 %.** One thing was changed on the four weeks for tuning: the server now expects 15 % of losses between the meter and the battery instead of 10, because vans were left a little short. The four weeks above were then run once.
+
 ## Run it
 
 ```sh
@@ -86,6 +108,7 @@ uv run chargeweave-bench            # the weeks for tuning, about a minute and a
 uv run chargeweave-bench --judge    # the four weeks above
 uv run chargeweave-bench --judge --more solar
 uv run chargeweave-bench --judge --more battery
+uv run chargeweave-bench --judge --more vans
 ```
 
 The same version gives the same numbers every time.

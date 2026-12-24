@@ -5,11 +5,11 @@ import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from chargeweave_simulator.building import Meter
-from chargeweave_simulator.city import Added, City, Site
+from chargeweave_simulator.city import Added, City, Site, Van
 from chargeweave_simulator.grid import ROTATIONS
 
 AT_SITE = 10
@@ -73,7 +73,9 @@ class Api:
         for card in self._card_ids:
             self._call("DELETE", f"{self._base}/cards/{card}")
 
-    def settle(self, city: City, sites: list[Site]) -> tuple[dict[str, Added], Keys]:
+    def settle(
+        self, city: City, sites: list[Site], shift: timedelta = timedelta()
+    ) -> tuple[dict[str, Added], Keys]:
         """Adds what the organisation doesn't have yet. Stations that are there get a new password
         meters and batteries a new key, since nobody can look up the old one."""
         keys = Keys({}, {})
@@ -136,6 +138,45 @@ class Api:
             ]
             added = dict(pool.map(add_station, wanted))
             list(pool.map(connect_to_grid, [site for site in sites if site.grid_amps]))
+            known = self._call("GET", f"{self._base}/vehicles")
+            vehicles = {one["name"]: one["id"] for one in known}
+
+            def add_van(wanted: tuple[Site, Van]) -> None:
+                site, van = wanted
+                path = f"{self._base}/vehicles"
+                id = vehicles.get(van.name)
+                if not id:
+                    battery = round(van.model.battery_wh / 1000)
+                    body = {"name": van.name, "battery_kwh": battery, "site_id": there[site.name]}
+                    id = self._call("POST", path, body)["id"]
+                leaves = van.timetable(city.timezone, shift)
+                table = {"leaves_at": leaves, "percent": van.percent}
+                self._call("PUT", f"{path}/{id}/timetable", {"timetable": table})
+                # The server writes cards in capitals.
+                if van.card.upper() not in cards:
+                    card = {"number": van.card, "label": van.name, "vehicle_id": id}
+                    self._call("POST", f"{self._base}/cards", card)
+
+            list(pool.map(add_van, [(site, van) for site in sites for van in site.vans.values()]))
+
+            def arrange(site: Site) -> None:
+                """In two rows with a lane between them, unless somebody has arranged them."""
+                there_now = self._call("GET", f"{self._base}/stations?site_id={there[site.name]}")
+                if any(station["spot"] for station in there_now):
+                    return
+                half = (len(site.stations) + 1) // 2
+                spots = [
+                    {
+                        "station_id": added[identity].id,
+                        "column": number % half,
+                        "row": number // half * 2,
+                    }
+                    for number, identity in enumerate(site.stations)
+                ]
+                path = f"{self._base}/sites/{there[site.name]}/plan"
+                self._call("PUT", path, {"stations": spots})
+
+            list(pool.map(arrange, [site for site in sites if site.vans]))
             return added, keys
 
     def clear(self, city: City, sites: list[Site]) -> None:
@@ -144,7 +185,9 @@ class Api:
         ours = {identity for site in sites for identity in site.stations}
         names = {site.name for site in sites}
         # The server writes them in capitals.
-        cards = {card.upper() for card in city.cards}
+        vans = [van for site in sites for van in site.vans.values()]
+        cards = {card.upper() for card in [*city.cards, *(van.card for van in vans)]}
+        van_names = {van.name for van in vans}
         with ThreadPoolExecutor(20) as pool:
             gone = [f"/stations/{id}" for identity, id in stations.items() if identity in ours]
             list(pool.map(self._delete, gone))
@@ -159,6 +202,11 @@ class Api:
                 f"/cards/{card['id']}"
                 for card in self._pages("/cards?limit=100")
                 if card["number"] in cards
+            ]
+            gone += [
+                f"/vehicles/{one['id']}"
+                for one in self._call("GET", f"{self._base}/vehicles")
+                if one["name"] in van_names
             ]
             list(pool.map(self._delete, gone))
 

@@ -5,23 +5,26 @@ Cars and buildings are the simulator's. What the cars may take is worked out by 
 
 import math
 import random
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 
 from chargeweave.balancing import needs
-from chargeweave.optimising import Battery, Stay, optimise
+from chargeweave.optimising import Battery, Stay, comes_first, optimise
 from chargeweave.prices import QUARTER, quarter
 from chargeweave.sharing import LEAST, Circuit, Load, Phase, carried, overloaded, share
 from chargeweave.sharing import Car as Sharer
 from chargeweave.solar import usual
+from chargeweave.timetables import LOSSES
 from chargeweave_simulator.battery import Battery as RealBattery
 from chargeweave_simulator.building import measured, taken
 from chargeweave_simulator.car import CONVERTED, STORED, VOLTS, Car
 from chargeweave_simulator.city import City, Site
 from chargeweave_simulator.grid import ROTATIONS
+from chargeweave_simulator.station import Visit
 
+from chargeweave_bench.hindsight import Night, least_missing
 from chargeweave_bench.prices import HERE, Prices
 
 # Limits change this often.
@@ -33,6 +36,8 @@ ENOUGH_KWH = 0.5
 LATE = timedelta(minutes=30)
 # Quarters that are looked ahead. Nobody stays longer than 16 hours.
 AHEAD = 66
+# But vans stay over the weekend. The server looks no further than this.
+TWO_DAYS = 2 * 96
 ALL: tuple[Phase, ...] = ("L1", "L2", "L3")
 LONG_AGO = datetime.min.replace(tzinfo=UTC)
 
@@ -74,12 +79,24 @@ class Guest:
     # When it last started or stopped charging.
     turned: datetime = LONG_AGO
     kwh: float = 0
+    # A van, whose needs are worked out from its timetable.
+    van: bool = False
+    # Whether it comes before others.
+    first: bool = False
 
     @property
     def lacks(self) -> float:
         """The kWh it still needs from the station."""
         missing = max(self.car.wanted_soc - self.car.soc, 0) / 100 * self.car.model.battery_wh
         return missing / STORED / CONVERTED / 1000
+
+    @property
+    def asks(self) -> float:
+        """The kWh that the server takes it to need."""
+        if not self.van:
+            return self.lacks
+        missing = max(self.car.wanted_soc - self.car.soc, 0) / 100 * self.car.model.battery_wh
+        return missing / 1000 * LOSSES
 
     @property
     def can_take(self) -> int:
@@ -104,6 +121,8 @@ class Result:
     starts: int = 0
     # Plans and limits that would have been too much for a circuit.
     too_much: int = 0
+    # What vans had to lack together, however well it was shared.
+    least: float = 0
 
     def __add__(self, other: Result) -> Result:
         return Result(
@@ -116,6 +135,7 @@ class Result:
             self.stored + other.stored,
             self.starts + other.starts,
             self.too_much + other.too_much,
+            self.least + other.least,
         )
 
 
@@ -136,6 +156,8 @@ class Moment:
     sold: float = 0
     on_top: float = 0
     battery: RealBattery | None = None
+    # Quarters.
+    ahead: int = AHEAD
 
 
 # The most that each car should take now. Load management then says what it may.
@@ -159,29 +181,29 @@ def cheapest(moment: Moment, *, early: timedelta | None = None) -> dict[Place, i
         slots = max(math.ceil(stays / timedelta(minutes=15)), 1)
         prices = moment.prices.expected(moment.now, slots)
         kwh = guest.can_take * VOLTS * len(guest.phases) / 1000 / 4
-        needed = math.ceil(guest.lacks / kwh) if kwh else 0
+        needed = math.ceil(guest.asks / kwh) if kwh else 0
         # Of quarters at the same price the first.
         best = sorted(range(slots), key=lambda number: (prices[number], number))[:needed]
         found[id] = guest.can_take if 0 in best else 0
     return found
 
 
-def optimised(moment: Moment) -> dict[Place, int]:
-    prices = [price + moment.on_top for price in moment.prices.expected(moment.now, AHEAD)]
+def optimised(moment: Moment, *, first: bool = False) -> dict[Place, int]:
+    prices = [price + moment.on_top for price in moment.prices.expected(moment.now, moment.ahead)]
     later = Load("main", frozenset(ALL), round(moment.building_most * moment.settings.building))
     stays = {
         id: Stay(
             "main",
             guest.phases,
             guest.can_take,
-            guest.lacks,
+            guest.asks,
             max((guest.said - moment.settings.optimised - moment.now) / timedelta(hours=1), 0.25),
             guest.given >= LEAST,
         )
         for id, guest in moment.guests.items()
     }
     circuits: dict[Hashable, Circuit] = {"main": Circuit(moment.limit)}
-    building = [moment.building, *[[later]] * (AHEAD - 1)]
+    building = [moment.building, *[[later]] * (moment.ahead - 1)]
     batteries: dict[Place, Battery] = {}
     if one := moment.battery:
         most = one.kw * 1000 / 3 / VOLTS
@@ -196,7 +218,13 @@ def optimised(moment: Moment) -> dict[Place, int]:
         batteries=batteries,
     )
     _check(circuits, building, stays, plan)
-    return {id: round(amps[0]) for id, amps in plan.items()}
+    now = {id: round(amps[0]) for id, amps in plan.items()}
+    if first:
+        for id, guest in moment.guests.items():
+            guest.first = comes_first(stays[id], plan[id], before=guest.first)
+            if guest.first:
+                now[id] = guest.can_take
+    return now
 
 
 def _check(
@@ -244,6 +272,14 @@ BATTERY_RULES: dict[str, Rule] = {
     "optimised": optimised,
 }
 
+# At depots whose vans have timetables.
+VAN_RULES: dict[str, Rule] = {
+    "equal": equal,
+    "cheapest": cheapest,
+    "no first": optimised,
+    "optimised": partial(optimised, first=True),
+}
+
 
 @dataclass
 class Week:
@@ -256,6 +292,8 @@ class Week:
     solar: bool = False
     # Whether there is a battery, where the city has one.
     battery: bool = False
+    # Whether the same vans come every day, where the city has some, or any as elsewhere.
+    vans: bool = False
     _battery: RealBattery | None = None
     # What the building took in each quarter of the days before, on all phases.
     _took: dict[datetime, float] = field(default_factory=dict)
@@ -266,7 +304,9 @@ class Week:
         now = _midnight(self.monday)
         ends = _midnight(self.monday + timedelta(days=days))
         coming = self._visits(now, ends)
+        following = {point: next(visits, None) for point, visits in coming.items()}
         guests: dict[Place, Guest] = {}
+        nights: dict[Place, Night] = {}
         if self.battery and self.site.battery:
             # Empty at first, and what is in it at the end counts for nothing.
             self._battery = RealBattery(*self.site.battery, full=0, _at=now.timestamp())
@@ -275,14 +315,22 @@ class Week:
                 if guest.leaves <= now:
                     del guests[id]
                     self._add(result, guest)
-            for id, (arrives, guest) in list(coming.items()):
-                if arrives <= now and id[0] not in {point for point, _ in guests}:
+                    # Only now it shows with what a van comes back.
+                    following[id[0]] = next(coming[id[0]], None)
+            for point, one in following.items():
+                if one and one[1] <= now and point not in {point for point, _ in guests}:
+                    id, _, guest = one
                     guests[id] = guest
                     guest.turned = now
-                    del coming[id]
+                    following[point] = None
+                    nights[id] = Night(now, guest.leaves, guest.lacks)
             if guests or self._battery:
                 self._step(rule, now, guests, result)
             now += STEP
+        if self.vans:
+            [most] = {van.model.ac_w / 1000 for van in self.site.vans.values()}
+            grid = self.site.grid_amps * VOLTS * 3 / 1000
+            result.least = least_missing(list(nights.values()), STEP, most, grid)
         return result
 
     def _step(self, rule: Rule, now: datetime, guests: dict[Place, Guest], result: Result) -> None:
@@ -309,6 +357,7 @@ class Week:
                 sold / 100,
                 on_top / 100,
                 self._battery,
+                TWO_DAYS if self.vans else AHEAD,
             )
         )
         sharers = {
@@ -318,6 +367,7 @@ class Week:
                 most[id],
                 (now - guest.turned).total_seconds(),
                 guest.given >= LEAST,
+                int(guest.first),
             )
             for id, guest in guests.items()
         }
@@ -382,29 +432,54 @@ class Week:
             result.short += 1
             result.lacked += guest.lacks
 
-    def _visits(self, begins: datetime, ends: datetime) -> dict[Place, tuple[datetime, Guest]]:
+    def _visits(
+        self, begins: datetime, ends: datetime
+    ) -> dict[str, Iterator[tuple[Place, datetime, Guest]]]:
+        """Who comes to each charging point, and when."""
         found = {}
         for number, station in enumerate(self.site.stations):
             rotation = ROTATIONS[number % len(ROTATIONS)]
-            wires: tuple[Phase, ...] = tuple(
-                phase for i in range(0, 6, 2) for phase in ALL if phase == rotation[i : i + 2]
-            )
+            wires = [phase for i in range(0, 6, 2) for phase in ALL if phase == rotation[i : i + 2]]
             for evse in range(1, self.site.points + 1):
-                chance = random.Random(f"{self.city.seed}-said-{station}-{evse}")  # noqa: S311
-                visits = self.city.visits(self.site.kind, station, evse, begins)
-                for count, visit in enumerate(visits):
-                    if visit.arrives >= ends:
-                        break
-                    model = visit.car.model
-                    most = min(self.site.station_amps, round(model.ac_w / VOLTS / model.phases))
-                    said = visit.leaves + LATE * chance.uniform(-1, 1)
-                    found[f"{station}-{evse}", count] = (
-                        max(visit.arrives, begins),
-                        Guest(
-                            visit.car, frozenset(wires[: model.phases]), most, visit.leaves, said
-                        ),
-                    )
+                come = self._vans if self.vans else self._cars
+                found[f"{station}-{evse}"] = come(station, evse, wires, begins, ends)
         return found
+
+    def _cars(
+        self, station: str, evse: int, wires: list[Phase], begins: datetime, ends: datetime
+    ) -> Iterator[tuple[Place, datetime, Guest]]:
+        chance = random.Random(f"{self.city.seed}-said-{station}-{evse}")  # noqa: S311
+        visits = self.city.visits(self.site.kind, station, evse, begins)
+        for count, visit in enumerate(visits):
+            if visit.arrives >= ends:
+                break
+            said = visit.leaves + LATE * chance.uniform(-1, 1)
+            yield (
+                (f"{station}-{evse}", count),
+                max(visit.arrives, begins),
+                self._guest(visit, wires, said),
+            )
+
+    def _vans(
+        self, station: str, evse: int, wires: list[Phase], begins: datetime, ends: datetime
+    ) -> Iterator[tuple[Place, datetime, Guest]]:
+        visits = self.city.van_visits(self.site.vans[station, evse], begins)
+        for count, visit in enumerate(visits):
+            if visit.arrives >= ends:
+                break
+            if visit.arrives < begins:
+                # It had the days before for that.
+                visit.car.soc = visit.car.wanted_soc
+                continue
+            # Timetables are in quarters of an hour, and vans leave a little later.
+            guest = self._guest(visit, wires, quarter(visit.leaves))
+            guest.van = True
+            yield (f"{station}-{evse}", count), visit.arrives, guest
+
+    def _guest(self, visit: Visit, wires: list[Phase], said: datetime) -> Guest:
+        model = visit.car.model
+        most = min(self.site.station_amps, round(model.ac_w / VOLTS / model.phases))
+        return Guest(visit.car, frozenset(wires[: model.phases]), most, visit.leaves, said)
 
 
 def _midnight(day: date) -> datetime:
