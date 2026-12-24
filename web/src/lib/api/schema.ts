@@ -4296,6 +4296,19 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** NewRoamingParty */
+        NewRoamingParty: {
+            /**
+             * Country
+             * @description As in ISO 3166, such as DE.
+             */
+            country: string;
+            /**
+             * Party
+             * @description Three letters or digits, such as NLD.
+             */
+            party: string;
+        };
         /** NewStation */
         NewStation: {
             /**
@@ -16761,7 +16774,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RoamingParty"];
+                "application/json": components["schemas"]["NewRoamingParty"];
             };
         };
         responses: {

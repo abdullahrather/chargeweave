@@ -1,0 +1,39 @@
+# Roaming with a network whose OCPI is by others. Every night, and when something about roaming
+# changes.
+name: Roaming
+
+on:
+  schedule:
+    - cron: '47 2 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - interop/network.ts
+      - interop/ocpi-toolkit/**
+      - interop/ocpi-toolkit.test.ts
+      - server/src/chargeweave/roaming/**
+      - .github/workflows/roaming.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roaming-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  roaming:
+    name: IZIVIA's OCPI toolkit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose up -d --build
+      - run: docker build -t chargeweave-interop-ocpi-toolkit interop/ocpi-toolkit
+      - run: curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:8400/healthz localhost:8401/healthz
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: node --test interop/ocpi-toolkit.test.ts
+      - if: failure()
+        run: docker compose logs

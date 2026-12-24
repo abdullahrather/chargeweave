@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 from sqlalchemy import exists, select
 from sqlalchemy.exc import IntegrityError
 
@@ -19,6 +19,29 @@ from chargeweave.tenancy import InOrganisation
 
 router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Roaming"])
 
+# ISO 3166-1, as words so that it takes ten lines and not 249.
+COUNTRIES = frozenset(
+    """
+    AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR
+    BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ
+    EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW
+    GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY
+    KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV
+    MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY
+    QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG
+    TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM
+    ZW
+    """.split()  # noqa: SIM905
+)
+
+
+def _exists(country: str) -> str:
+    # UK, for one, doesn't. Strict partners would refuse whatever we tell them.
+    if country not in COUNTRIES:
+        raise ValueError("there is no such country in ISO 3166")
+    return country
+
+
 type PartnerState = Literal["invited", "connecting", "connected", "ended"]
 
 
@@ -27,6 +50,12 @@ class RoamingParty(BaseModel):
 
     country: Country = Field(description="Such as DE.")
     party: Party = Field(description="Three letters or digits, such as NLD.")
+
+
+class NewRoamingParty(RoamingParty):
+    country: Annotated[Country, AfterValidator(_exists)] = Field(
+        description="As in ISO 3166, such as DE."
+    )
 
 
 class RoamingOut(BaseModel):
@@ -108,7 +137,7 @@ async def get_roaming(request: Request, tenant: InOrganisation) -> RoamingOut:
     "(409 `has_partners`), and not what another organisation has already (409 `party_taken`).",
     responses=problems(401, 403, 404, 409, 422),
 )
-async def set_roaming(_: IsRoaming, tenant: InOrganisation, body: RoamingParty) -> RoamingParty:
+async def set_roaming(_: IsRoaming, tenant: InOrganisation, body: NewRoamingParty) -> RoamingParty:
     try:
         async with tenant.as_owner() as db:
             own = await db.get_one(Organisation, tenant.id, with_for_update=True)

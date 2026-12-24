@@ -16,7 +16,7 @@ async function owner(browser: Browser, baseURL: string, name: string): Promise<P
   const page = await context.newPage();
   await page.goto(`/en/organisations/${id}/settings`);
   await page.getByRole("link", { name: "Partners" }).click();
-  await page.getByLabel("Country").fill(some(LETTERS, 2));
+  await page.getByLabel("Country").fill("DE");
   await page.getByLabel("Party ID").fill(some(LETTERS, 3));
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Invite a partner" })).toBeVisible();
@@ -87,7 +87,7 @@ test("a card may charge at partners' stations", async ({ page, baseURL }) => {
   // There is nobody to share it with.
   await expect(page.getByRole("button", { name: "Add the card" })).toBeVisible();
   await expect(box).toBeHidden();
-  await call("PUT", `/organisations/${id}/roaming`, { country: some(LETTERS, 2), party: some(LETTERS, 3) }, token);
+  await call("PUT", `/organisations/${id}/roaming`, { country: "DE", party: some(LETTERS, 3) }, token);
   await page.reload();
   await page.getByRole("textbox", { name: "Label" }).fill("Van 7");
   await box.check();
@@ -113,7 +113,7 @@ test("a card charges at a partner's station, and the bill comes", async ({ page,
     ["Südwind Laden", "Nordlicht Laden"].map(async (name) => {
       const token = await newPerson("Mira Kowalski", newAddress("mira"));
       const { id } = await call<{ id: string }>("POST", "/organisations", { name }, token);
-      await call("PUT", `/organisations/${id}/roaming`, { country: some(LETTERS, 2), party: some(LETTERS, 3) }, token);
+      await call("PUT", `/organisations/${id}/roaming`, { country: "DE", party: some(LETTERS, 3) }, token);
       return { base: `/organisations/${id}`, id, token };
     }),
   );
