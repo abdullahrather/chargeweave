@@ -246,10 +246,10 @@ def test_names_are_never_read_as_markup_and_any_letters_work(visit: Visit) -> No
 
 
 def test_how_numbers_are_written() -> None:
-    money = invoice_pdf._money
+    money = invoice_pdf.write_money
     assert money("de", 1234.5, "EUR") == "1.234,50\u00a0€"
     assert money("en", -1234.5, "EUR") == "-€1,234.50"
     assert money("en", 0.4925, "EUR", most=4) == "€0.4925"
     assert money("de", 0.5, "CHF", most=4) == "0,50\u00a0CHF"
-    assert invoice_pdf._number("en", 19, 0, most=2) == "19"
-    assert invoice_pdf._number("de", 7.7, 0, most=2) == "7,7"
+    assert invoice_pdf.write_number("en", 19, 0, most=2) == "19"
+    assert invoice_pdf.write_number("de", 7.7, 0, most=2) == "7,7"

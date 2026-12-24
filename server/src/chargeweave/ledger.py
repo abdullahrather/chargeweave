@@ -7,6 +7,8 @@ taken back with its opposite and the new one is booked. The database refuses eve
 Money that Stripe took from a card or gave back is booked with the order that made it do so. It
 lies with Stripe then, less its fee.
 
+What the owner of a site gets for a month is booked with the statement, see settlements.py.
+
 Months are those in which something was booked. So a month that is over never changes.
 """
 
@@ -31,6 +33,7 @@ from chargeweave.models import (
     PaymentOrder,
     SessionCost,
     Site,
+    Statement,
     Station,
 )
 from chargeweave.prices import MARKET
@@ -38,8 +41,8 @@ from chargeweave.pricing import Currency
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 
-type Account = Literal["drivers", "revenue", "tax", "provider", "fees"]
-type Kind = Literal["session", "payment", "refund"]
+type Account = Literal["drivers", "revenue", "tax", "provider", "fees", "shares", "owners"]
+type Kind = Literal["session", "payment", "refund", "settlement"]
 
 
 async def book(db: AsyncSession, session: ChargingSession, cost: SessionCost) -> None:
@@ -66,7 +69,7 @@ async def book(db: AsyncSession, session: ChargingSession, cost: SessionCost) ->
             )
         )
         known = {account: amount for account, amount in entries}
-        if (booked.currency, known) == (cost.currency, wanted):
+        if (booked.currency, booked.kwh, known) == (cost.currency, cost.kwh, wanted):
             return
         back = LedgerTransaction(
             organisation_id=booked.organisation_id,
@@ -77,6 +80,7 @@ async def book(db: AsyncSession, session: ChargingSession, cost: SessionCost) ->
             site=booked.site,
             station=booked.station,
             currency=booked.currency,
+            kwh=booked.kwh,
             takes_back=booked.id,
         )
         await _add(db, back, {account: -amount for account, amount in known.items()})
@@ -96,6 +100,7 @@ async def book(db: AsyncSession, session: ChargingSession, cost: SessionCost) ->
             site=place.name,
             station=place.station,
             currency=cost.currency,
+            kwh=cost.kwh,
         )
         await _add(db, new, wanted)
 
@@ -117,6 +122,20 @@ async def book_payment(db: AsyncSession, payment: Payment, order: PaymentOrder, 
     amounts = {"drivers": -paid, "provider": paid - fee, "fees": fee}
     booked = {account: amount for account, amount in amounts.items() if amount}
     await _add(db, transaction, booked)
+
+
+async def book_settlement(db: AsyncSession, statement: Statement) -> None:
+    """Books what is owed to the owner of the site."""
+    if statement.amount:
+        transaction = LedgerTransaction(
+            organisation_id=statement.organisation_id,
+            statement_id=statement.id,
+            charged_at=begin_of(statement.month),
+            site_id=statement.site_id,
+            site=statement.site,
+            currency=statement.currency,
+        )
+        await _add(db, transaction, {"shares": statement.amount, "owners": -statement.amount})
 
 
 async def _add(
@@ -147,20 +166,28 @@ type Month = Annotated[
 
 class LedgerTransactionOut(BaseModel):
     id: UUID
-    kind: Kind = Field(description="What a session costs, or money that was paid or given back.")
+    kind: Kind = Field(
+        description="What a session costs, money that was paid or given back, or what the "
+        "owner of a site gets for a month."
+    )
     booked_at: datetime
-    charged_at: datetime = Field(description="When the session began.")
-    session_id: UUID | None = Field(description="Null if the session was deleted.")
+    charged_at: datetime = Field(
+        description="When the session began, or the month that was settled."
+    )
+    session_id: UUID | None = Field(
+        description="Null for settlements, and if the session was deleted."
+    )
     site: str = Field(description="As it was called then, like the station.")
-    station: str
+    station: str | None = Field(description="Null for settlements.")
     currency: Currency
     total: int = Field(
         description="What the driver owes, in hundredths. Below zero if it takes a booking back, "
         "and for what was paid."
     )
-    revenue: int = Field(description="What of that is left without the tax. 0 for payments.")
+    revenue: int = Field(description="What of that is left without the tax. Only for sessions.")
     tax: int
     fee: int = Field(description="What the payment provider kept of what was paid.")
+    share: int = Field(description="What the owner of the site gets.")
     takes_back: UUID | None = Field(description="The booking that this one is the opposite of.")
     taken_back: bool = Field(description="Whether there is an opposite of this one.")
 
@@ -170,7 +197,8 @@ class Balance(BaseModel):
 
     currency: Currency
     account: Account = Field(
-        description="`drivers`: what they still owe. `provider`: what lies with Stripe."
+        description="`drivers`: what they still owe. `provider`: what lies with Stripe. "
+        "`owners`: what is owed to the owners of sites."
     )
     amount: int = Field(description="In hundredths. Above zero is debit, below is credit.")
 
@@ -190,12 +218,21 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Ledger"])
 _MONTH = func.to_char(func.timezone(MARKET.key, LedgerTransaction.booked_at), "YYYY-MM")
 
 
-def _within(first: str, last: str) -> ColumnElement[bool]:
+def within(first: str, last: str) -> ColumnElement[bool]:
     """From the start of the first month to the end of the last."""
-    begins = datetime(int(first[:4]), int(first[5:]), 1, tzinfo=MARKET)
-    year, month = divmod(int(last[:4]) * 12 + int(last[5:]), 12)
-    ends = datetime(year, month + 1, 1, tzinfo=MARKET)
-    return (LedgerTransaction.booked_at >= begins) & (LedgerTransaction.booked_at < ends)
+    return (LedgerTransaction.booked_at >= begin_of(first)) & (
+        LedgerTransaction.booked_at < begin_of(after(last))
+    )
+
+
+def begin_of(month: str) -> datetime:
+    return datetime(int(month[:4]), int(month[5:]), 1, tzinfo=MARKET)
+
+
+def after(month: str) -> str:
+    """The next month."""
+    year, month_before = divmod(int(month[:4]) * 12 + int(month[5:]), 12)
+    return f"{year}-{month_before + 1:02}"
 
 
 def _amount(account: Account) -> ColumnElement[int]:
@@ -204,10 +241,14 @@ def _amount(account: Account) -> ColumnElement[int]:
     ).label(account)
 
 
+# What a booking shows.
+ACCOUNTS_SHOWN: tuple[Account, ...] = ("drivers", "revenue", "tax", "fees", "shares")
+
+
 def _transactions(organisation_id: UUID) -> Any:
     opposite = aliased(LedgerTransaction)
     amounts = (
-        select(_amount("drivers"), _amount("revenue"), _amount("tax"), _amount("fees"))
+        select(*(_amount(one) for one in ACCOUNTS_SHOWN))
         .where(
             LedgerEntry.organisation_id == organisation_id,
             LedgerEntry.transaction_id == LedgerTransaction.id,
@@ -219,6 +260,7 @@ def _transactions(organisation_id: UUID) -> Any:
             LedgerTransaction.id,
             case(
                 (LedgerTransaction.cost_id.is_not(None), "session"),
+                (LedgerTransaction.statement_id.is_not(None), "settlement"),
                 (amounts.c.drivers < 0, "payment"),
                 else_="refund",
             ).label("kind"),
@@ -232,6 +274,7 @@ def _transactions(organisation_id: UUID) -> Any:
             (-amounts.c.revenue).label("revenue"),
             (-amounts.c.tax).label("tax"),
             amounts.c.fees.label("fee"),
+            amounts.c.shares.label("share"),
             LedgerTransaction.takes_back,
             exists()
             .where(
@@ -272,7 +315,7 @@ async def list_ledger(
 ) -> list[LedgerTransactionOut]:
     query = _transactions(tenant.id).order_by(LedgerTransaction.id.desc()).limit(limit)
     if month:
-        query = query.where(_within(month, month))
+        query = query.where(within(month, month))
     if site_id:
         query = query.where(LedgerTransaction.site_id == site_id)
     if session_id:
@@ -327,11 +370,11 @@ async def list_balances(tenant: InOrganisation) -> list[Balance]:
     responses={200: {"content": {"text/csv": {}}}} | problems(401, 404, 422),
 )
 async def export_ledger(tenant: InOrganisation, month: Month) -> Response:
-    query = _transactions(tenant.id).where(_within(month, month)).order_by(LedgerTransaction.id)
+    query = _transactions(tenant.id).where(within(month, month)).order_by(LedgerTransaction.id)
     table = io.StringIO()
     rows = csv.writer(table)
     names = ("id", "kind", "booked_at", "charged_at", "session_id", "site", "station", "currency")
-    rows.writerow([*names, "total", "revenue", "tax", "fee", "takes_back"])
+    rows.writerow([*names, "total", "revenue", "tax", "fee", "takes_back", "share"])
     async with tenant.as_member() as (db, _):
         for row in await db.execute(query):
             rows.writerow(
@@ -342,10 +385,11 @@ async def export_ledger(tenant: InOrganisation, month: Month) -> Response:
                     row.charged_at.isoformat(timespec="seconds"),
                     row.session_id,
                     _harmless(row.site),
-                    _harmless(row.station),
+                    _harmless(row.station or ""),
                     row.currency,
                     *(_decimal(amount) for amount in (row.total, row.revenue, row.tax, row.fee)),
                     row.takes_back,
+                    _decimal(row.share),
                 ]
             )
     return Response(
@@ -365,6 +409,38 @@ def _decimal(hundredths: int) -> str:
     return f"{'-' if hundredths < 0 else ''}{whole}.{rest:02}"
 
 
+def earned(organisation_id: UUID, first: str, last: str) -> Any:
+    """What each site earned in each month from the first to the last."""
+    # One row for each booking, so that a session with tax counts once.
+    amounts = _transactions(organisation_id).where(
+        within(first, last), LedgerTransaction.cost_id.is_not(None)
+    )
+    booked = amounts.add_columns(
+        _MONTH.label("month"),
+        LedgerTransaction.site_id.label("site_id"),
+        LedgerTransaction.kwh.label("kwh"),
+    ).subquery()
+    return (
+        select(
+            booked.c.month,
+            booked.c.site_id,
+            func.max(booked.c.site).label("site"),
+            booked.c.currency,
+            func.sum(case((booked.c.takes_back.is_(None), 1), else_=-1)).label("sessions"),
+            func.sum(
+                case(
+                    (booked.c.takes_back.is_(None), booked.c.kwh),
+                    else_=-booked.c.kwh,
+                )
+            ).label("kwh"),
+            func.sum(booked.c.total).label("total"),
+            func.sum(booked.c.tax).label("tax"),
+        )
+        .group_by(booked.c.month, booked.c.site_id, booked.c.currency)
+        .order_by(booked.c.month, func.sum(booked.c.total).desc(), booked.c.site_id)
+    )
+
+
 @router.get(
     "/revenue",
     operation_id="listRevenue",
@@ -374,26 +450,7 @@ def _decimal(hundredths: int) -> str:
 async def list_revenue(
     tenant: InOrganisation, year: Annotated[int, Query(ge=2000, le=2099)]
 ) -> list[Revenue]:
-    # One row for each booking, so that a session with tax counts once.
-    amounts = _transactions(tenant.id).where(
-        _within(f"{year}-01", f"{year}-12"), LedgerTransaction.cost_id.is_not(None)
-    )
-    booked = amounts.add_columns(
-        _MONTH.label("month"), LedgerTransaction.site_id.label("site_id")
-    ).subquery()
-    query = (
-        select(
-            booked.c.month,
-            booked.c.site_id,
-            func.max(booked.c.site).label("site"),
-            booked.c.currency,
-            func.sum(case((booked.c.takes_back.is_(None), 1), else_=-1)).label("sessions"),
-            func.sum(booked.c.total).label("total"),
-            func.sum(booked.c.tax).label("tax"),
-        )
-        .group_by(booked.c.month, booked.c.site_id, booked.c.currency)
-        .order_by(booked.c.month, func.sum(booked.c.total).desc(), booked.c.site_id)
-    )
+    query = earned(tenant.id, f"{year}-01", f"{year}-12")
     async with tenant.as_member() as (db, _):
         found = [
             Revenue.model_validate(row, from_attributes=True) for row in await db.execute(query)

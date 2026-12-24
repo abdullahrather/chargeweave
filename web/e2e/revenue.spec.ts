@@ -45,6 +45,26 @@ test("what a session costs, from the plug to the ledger", async ({ page, baseURL
   await chart.focus();
   await expect(chart).toHaveAttribute("aria-valuetext", /: €4\.50$/);
 
+  // The site belongs to a hotel, which gets a share.
+  await main.getByRole("link", { name: "Statements for site owners" }).click();
+  await expect(main.getByText("There are no statements yet.")).toBeVisible();
+  await page.goto(`/en/organisations/${id}/sites/${site.id}`);
+  const agreement = main.locator("section").filter({ has: page.getByRole("heading", { name: "Owner of the site" }) }).last();
+  await agreement.getByLabel("Name").fill("Hotel Seeblick");
+  await agreement.getByLabel("Address").fill("Strandweg 1\n24103 Kiel");
+  const save = agreement.getByRole("button", { name: "Save the agreement" });
+  await save.click();
+  await expect(agreement.locator("[aria-invalid=true]")).toHaveCount(1);
+  await agreement.getByLabel("Share of the revenue in percent").fill("40");
+  await agreement.getByLabel("Amount per kWh").fill("0,02");
+  await save.click();
+  // 40 % of 4.50 and two cents for each of 10 kWh.
+  await expect(agreement.getByText("€2.00", { exact: true })).toBeVisible();
+  await agreement.getByRole("button", { name: "Remove" }).click();
+  await agreement.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(agreement.getByText("So far this month")).toHaveCount(0);
+
+  await page.goto(`/en/organisations/${id}/revenue`);
   await main.getByRole("link", { name: "All bookings" }).click();
   await expect(main.getByRole("row")).toHaveCount(4);
   await expect(main.getByRole("row", { name: /Taken back: charged/ })).toContainText("-€4.85");

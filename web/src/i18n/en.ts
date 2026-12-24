@@ -284,6 +284,7 @@ export type Dictionary = {
     owed: string;
     provider: string;
     fees: string;
+    owners: string;
     byMonth: string;
     bySite: string;
     site: string;
@@ -300,6 +301,7 @@ export type Dictionary = {
     charged: string;
     paid: string;
     refunded: string;
+    settled: string;
     fee: string;
     takesBack: string;
     takenBack: string;
@@ -371,6 +373,30 @@ export type Dictionary = {
     prefixHint: string;
     invoice: string;
     cancellation: string;
+  };
+  settlements: {
+    title: string;
+    text: string;
+    none: string;
+    end: string;
+    older: string;
+    file: string;
+    siteTitle: string;
+    siteText: string;
+    name: string;
+    address: string;
+    percent: string;
+    percentHint: string;
+    perKwh: string;
+    perKwhHint: string;
+    save: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    keep: string;
+    soFar: string;
+    nothingYet: string;
+    of: string;
   };
   payments: {
     title: string;
@@ -1200,6 +1226,7 @@ export const en: Dictionary = {
     owed: "Owed by drivers, all years",
     provider: "With the payment provider",
     fees: "Payment fees, all years",
+    owners: "Owed to site owners, all years",
     byMonth: "Without tax, by month",
     bySite: "By site and month, without tax",
     site: "Site",
@@ -1216,6 +1243,7 @@ export const en: Dictionary = {
     charged: "Charged",
     paid: "Paid by card: charged",
     refunded: "Given back: charged",
+    settled: "Share of the site's owner:",
     fee: "of which {fee} fee",
     takesBack: "Taken back: charged",
     takenBack: "Taken back later",
@@ -1325,6 +1353,30 @@ export const en: Dictionary = {
     prefixHint: "For example NL-, then the numbers are NL-00001, NL-00002 and so on. Must not end with a digit.",
     invoice: "Invoice {number}",
     cancellation: "Cancellation {number}",
+  },
+  settlements: {
+    title: "Statements for site owners",
+    text: "What the owners of your sites get. The statement for a month is written by itself when the month is over. What is reported late is in the next one.",
+    none: "There are no statements yet. Enter on the page of a site what its owner gets.",
+    end: "There are no older statements.",
+    older: "Older statements",
+    file: "Statement as PDF",
+    siteTitle: "Owner of the site",
+    siteText: "If the site belongs to someone else, such as a hotel, you can share what it earns. A statement is written for every month and what you owe is booked. You transfer the money yourself.",
+    name: "Name",
+    address: "Address",
+    percent: "Share of the revenue in percent",
+    percentHint: "Without tax. 0 for none.",
+    perKwh: "Amount per kWh",
+    perKwhHint: "In euros or whatever the prices are in, such as 0.02. 0 for none.",
+    save: "Save the agreement",
+    remove: "Remove",
+    removeTitle: "The owner gets nothing any more?",
+    removeText: "This month is not settled any more either. Statements that are there stay.",
+    keep: "Keep it",
+    soFar: "So far this month",
+    nothingYet: "Nothing so far this month.",
+    of: "of {revenue} without tax and {kwh}",
   },
   payments: {
     title: "Card payments",
@@ -1816,6 +1868,8 @@ export const en: Dictionary = {
       "guests.allowed": "{actor} let guests pay by card at {name}, with {reserve} reserved",
       "guests.refused": "{actor} stopped guests from paying at {name}",
       "invoices.changed": "{actor} changed who the invoices are from",
+      "agreement.changed": "{actor} set that {owner} gets {percent} % and {per_kwh} per kWh of what {name} earns",
+      "agreement.removed": "{actor} ended the share of {owner} in {name}",
       "tariff.changed": "{actor} set that electricity at {name} costs {on_top} ct/kWh on top and solar power earns {fed_in}",
       "site.arranged": "{actor} arranged the stations of the site {name}",
       "site.deleted": "{actor} deleted the site {name}",

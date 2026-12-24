@@ -24,10 +24,10 @@ test("a guest scans the code, pays, charges and gets a receipt", async ({ page, 
   const office = await operator.newPage();
   await office.goto(`/en/organisations/${id}/sites/${site.id}`);
   await office.getByLabel("Amount to reserve").fill("5");
-  await office.getByRole("button", { name: "Save" }).last().click();
+  await office.locator("form").filter({ has: office.getByLabel("Amount to reserve") }).getByRole("button", { name: "Save" }).click();
   await expect(office.getByText("This is not valid.").or(office.locator("[aria-invalid=true]")).first()).toBeVisible();
   await office.getByLabel("Amount to reserve").fill("50");
-  await office.getByRole("button", { name: "Save" }).last().click();
+  await office.locator("form").filter({ has: office.getByLabel("Amount to reserve") }).getByRole("button", { name: "Save" }).click();
   await expect(office.getByText("An owner has to enter in the settings first who it is from.")).toBeVisible();
   await office.goto(`/en/organisations/${id}/settings`);
   const seller = office.locator("form").filter({ has: office.getByLabel("VAT or tax number") });
@@ -42,7 +42,7 @@ test("a guest scans the code, pays, charges and gets a receipt", async ({ page, 
   await expect(seller.getByRole("status")).toBeVisible();
   await office.goto(`/en/organisations/${id}/sites/${site.id}`);
   await office.getByLabel("Amount to reserve").fill("50");
-  await office.getByRole("button", { name: "Save" }).last().click();
+  await office.locator("form").filter({ has: office.getByLabel("Amount to reserve") }).getByRole("button", { name: "Save" }).click();
   await expect(office.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
   await office.goto(`/en/organisations/${id}/stations/${added.id}`);
   await office.getByRole("link", { name: "QR codes for guests" }).click();

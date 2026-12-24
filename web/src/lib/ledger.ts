@@ -31,6 +31,18 @@ export async function listPayments(lang: Locale, id: string, query: { before?: s
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/payments", options));
 }
 
+export async function listStatements(lang: Locale, id: string, query: { before?: string }) {
+  const back = organisationPath(lang, id, "revenue/statements");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query: { ...query, limit: LEDGER_PAGE } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/statements", options));
+}
+
+export async function getAgreement(lang: Locale, id: string, site: string) {
+  const back = organisationPath(lang, id, `sites/${site}`);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, site_id: site } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}/agreement", options));
+}
+
 export async function getInvoiceDetails(lang: Locale, id: string) {
   const back = organisationPath(lang, id, "settings");
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
@@ -55,6 +67,17 @@ export async function getInvoice(organisation: string, invoice: string): Promise
   const { response } = await api.GET("/organisations/{organisation_id}/invoices/{invoice_id}", {
     headers: { Authorization: `Bearer ${token}` },
     params: { path: { organisation_id: organisation, invoice_id: invoice } },
+    parseAs: "stream",
+  });
+  return passOn(response);
+}
+
+export async function getStatement(lang: Locale, organisation: string, statement: string): Promise<Response> {
+  const token = await sessionToken();
+  if (!token) return new Response(null, { status: 401 });
+  const { response } = await api.GET("/organisations/{organisation_id}/statements/{statement_id}", {
+    headers: { Authorization: `Bearer ${token}` },
+    params: { path: { organisation_id: organisation, statement_id: statement }, query: { language: lang } },
     parseAs: "stream",
   });
   return passOn(response);

@@ -1205,6 +1205,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the owner of a site gets, and how much that is so far this month
+         * @description Null if nothing is agreed.
+         */
+        get: operations["getAgreement"];
+        /**
+         * Say what the owner of a site gets (owners)
+         * @description It counts from the month on that isn't settled yet, for all of that month.
+         */
+        put: operations["setAgreement"];
+        post?: never;
+        /**
+         * The owner of a site gets nothing any more (owners)
+         * @description Months that aren't settled yet are not settled any more.
+         */
+        delete: operations["deleteAgreement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What owners of sites got, newest first */
+        get: operations["listStatements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/statements/{statement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A statement as a PDF file */
+        get: operations["getStatement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guests/points/{code}/{evse}": {
         parameters: {
             query?: never;
@@ -1629,9 +1691,45 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Account: "drivers" | "revenue" | "tax" | "provider" | "fees";
+        Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        /** AgreementIn */
+        AgreementIn: {
+            /**
+             * Name
+             * @description Who the owner of the site is.
+             */
+            name: string;
+            /** Address */
+            address: string;
+            /**
+             * Percent
+             * @description Of the revenue without the tax.
+             */
+            percent: number | string;
+            /**
+             * Per Kwh
+             * @description For each kWh, in whole euros or whatever the prices are in.
+             */
+            per_kwh: number | string;
+        };
+        /** AgreementOut */
+        AgreementOut: {
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            /** Percent */
+            percent: number;
+            /** Per Kwh */
+            per_kwh: number;
+            /**
+             * So Far
+             * @description This month, one for each currency.
+             */
+            so_far: components["schemas"]["Share"][];
+        };
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -1801,7 +1899,7 @@ export interface components {
          */
         Balance: {
             currency: components["schemas"]["Currency"];
-            /** @description `drivers`: what they still owe. `provider`: what lies with Stripe. */
+            /** @description `drivers`: what they still owe. `provider`: what lies with Stripe. `owners`: what is owed to the owners of sites. */
             account: components["schemas"]["Account"];
             /**
              * Amount
@@ -2566,7 +2664,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** @description What a session costs, or money that was paid or given back. */
+            /** @description What a session costs, money that was paid or given back, or what the owner of a site gets for a month. */
             kind: components["schemas"]["chargeweave__ledger__Kind"];
             /**
              * Booked At
@@ -2576,12 +2674,12 @@ export interface components {
             /**
              * Charged At
              * Format: date-time
-             * @description When the session began.
+             * @description When the session began, or the month that was settled.
              */
             charged_at: string;
             /**
              * Session Id
-             * @description Null if the session was deleted.
+             * @description Null for settlements, and if the session was deleted.
              */
             session_id: string | null;
             /**
@@ -2589,8 +2687,11 @@ export interface components {
              * @description As it was called then, like the station.
              */
             site: string;
-            /** Station */
-            station: string;
+            /**
+             * Station
+             * @description Null for settlements.
+             */
+            station: string | null;
             currency: components["schemas"]["Currency"];
             /**
              * Total
@@ -2599,7 +2700,7 @@ export interface components {
             total: number;
             /**
              * Revenue
-             * @description What of that is left without the tax. 0 for payments.
+             * @description What of that is left without the tax. Only for sessions.
              */
             revenue: number;
             /** Tax */
@@ -2609,6 +2710,11 @@ export interface components {
              * @description What the payment provider kept of what was paid.
              */
             fee: number;
+            /**
+             * Share
+             * @description What the owner of the site gets.
+             */
+            share: number;
             /**
              * Takes Back
              * @description The booking that this one is the opposite of.
@@ -3457,6 +3563,32 @@ export interface components {
              */
             evse?: number | null;
         };
+        /**
+         * Share
+         * @description What the owner gets for a month.
+         */
+        Share: {
+            /**
+             * Month
+             * @description Such as 2027-01, by the clock in Germany.
+             */
+            month: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Sessions
+             * @description Those booked in that month, less those taken back.
+             */
+            sessions: number;
+            /** Kwh */
+            kwh: number;
+            /**
+             * Revenue
+             * @description In hundredths, without the tax.
+             */
+            revenue: number;
+            /** Amount */
+            amount: number;
+        };
         /** SignIn */
         SignIn: {
             /**
@@ -3591,6 +3723,46 @@ export interface components {
             kind: "start";
             /** Evse */
             evse: number;
+        };
+        /** StatementOut */
+        StatementOut: {
+            /**
+             * Month
+             * @description Such as 2027-01, by the clock in Germany.
+             */
+            month: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Sessions
+             * @description Those booked in that month, less those taken back.
+             */
+            sessions: number;
+            /** Kwh */
+            kwh: number;
+            /**
+             * Revenue
+             * @description In hundredths, without the tax.
+             */
+            revenue: number;
+            /** Amount */
+            amount: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Site
+             * @description As it was called then.
+             */
+            site: string;
+            /** Owner */
+            owner: string;
         };
         /** StationIn */
         StationIn: {
@@ -4024,7 +4196,7 @@ export interface components {
         /** @enum {string} */
         chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
         /** @enum {string} */
-        chargeweave__ledger__Kind: "session" | "payment" | "refund";
+        chargeweave__ledger__Kind: "session" | "payment" | "refund" | "settlement";
         /** @enum {string} */
         chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
         /** @enum {string} */
@@ -8921,6 +9093,281 @@ export interface operations {
             header?: never;
             path: {
                 invoice_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getAgreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementOut"] | null;
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setAgreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgreementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    deleteAgreement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listStatements: {
+        parameters: {
+            query?: {
+                /** @description The last one of the page before, for the next one. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StatementOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getStatement: {
+        parameters: {
+            query?: {
+                language?: "en" | "de";
+            };
+            header?: never;
+            path: {
+                statement_id: string;
                 organisation_id: string;
             };
             cookie?: never;

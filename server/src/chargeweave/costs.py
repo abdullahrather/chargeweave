@@ -247,7 +247,10 @@ class Biller:
                 .order_by(SessionCost.id.desc())
                 .limit(1)
             )
-            if last is None or (last.price_version_id, last.lines) != (version.id, lines):
+            start_wh = session.meter_start_wh or Decimal()
+            kwh = max((session.meter_wh or start_wh) - start_wh, Decimal()) / 1000
+            known = last and (last.price_version_id, last.lines, last.kwh)
+            if last is None or known != (version.id, lines, kwh):
                 last = SessionCost(
                     organisation_id=organisation_id,
                     session_id=session_id,
@@ -256,6 +259,7 @@ class Biller:
                     total=found.total,
                     tax=found.tax,
                     lines=lines,
+                    kwh=kwh,
                 )
                 db.add(last)
                 await db.flush()

@@ -6,7 +6,7 @@ import { LEDGER_PAGE, listLedger } from "@/lib/ledger";
 import { organisationPath } from "@/lib/organisations";
 import { todayInGermany } from "@/lib/price-days";
 import { lastMonths } from "@/lib/revenue";
-import { money } from "@/lib/units";
+import { money, monthOf } from "@/lib/units";
 import { LocalTime } from "../../../../local-time";
 import { localeOf, queryValue } from "../../../../locale";
 import { buttonClass, cardClass, inputClass, linkClass } from "../../../../styles";
@@ -80,16 +80,18 @@ export default async function LedgerPage({ params, searchParams }: Props) {
               {booked.map((one) => (
                 <tr key={one.id}>
                   <td className={`${cell} wrap-anywhere`}>
-                    {one.takes_back ? r.takesBack : { session: r.charged, payment: r.paid, refund: r.refunded }[one.kind]}{" "}
+                    {one.takes_back ? r.takesBack : { session: r.charged, payment: r.paid, refund: r.refunded, settlement: r.settled }[one.kind]}{" "}
                     {one.session_id ? (
                       <Link href={organisationPath(lang, id, `sessions/${one.session_id}`)} className={linkClass}>
                         <LocalTime lang={lang} at={one.charged_at} />
                       </Link>
+                    ) : one.kind === "settlement" ? (
+                      monthOf(lang, one.charged_at)
                     ) : (
                       <LocalTime lang={lang} at={one.charged_at} />
                     )}
                     <span className="block text-sm text-muted">
-                      {one.site} · {one.station}
+                      {[one.site, one.station].filter(Boolean).join(" · ")}
                     </span>
                     {one.taken_back && <span className="block text-sm text-muted">{r.takenBack}</span>}
                   </td>
@@ -97,7 +99,7 @@ export default async function LedgerPage({ params, searchParams }: Props) {
                     <LocalTime lang={lang} at={one.booked_at} />
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>
-                    <span className={one.taken_back ? "text-muted line-through" : "font-medium"}>{money(lang, one.total, one.currency)}</span>
+                    <span className={one.taken_back ? "text-muted line-through" : "font-medium"}>{money(lang, one.kind === "settlement" ? one.share : one.total, one.currency)}</span>
                     {one.kind === "session" && (
                       <span className="block text-sm text-muted">{fill(r.split, { net: money(lang, one.revenue, one.currency), tax: money(lang, one.tax, one.currency) })}</span>
                     )}

@@ -35,6 +35,7 @@ from chargeweave import (
     readiness,
     reservations,
     search,
+    settlements,
     vehicles,
     what_if,
 )
@@ -72,6 +73,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
                 asyncio.create_task(gateways.Lookout(sessions).run()),
                 asyncio.create_task(prices.Keeper(sessions).run()),
                 asyncio.create_task(costs.Biller(sessions).run()),
+                asyncio.create_task(settlements.Settler(sessions).run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
             if stripe:
@@ -120,6 +122,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(ledger.router)
     app.include_router(payments.router)
     app.include_router(invoices.router)
+    app.include_router(settlements.router)
     app.include_router(guests.router)
     app.include_router(commands.router)
     app.include_router(reservations.router)

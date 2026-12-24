@@ -152,6 +152,9 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "getAgreement",
+    "listStatements",
+    "getStatement",
     "getInvoiceDetails",
     "getInvoice",
     "getOrganisation",
@@ -238,6 +241,8 @@ OPERATORS_MAY = {
     "stopBulkCommand",
 }
 OWNERS_MAY = {
+    "setAgreement",
+    "deleteAgreement",
     "setInvoiceDetails",
     "changeOrganisation",
     "setMemberRole",
@@ -252,6 +257,7 @@ OWNERS_MAY = {
 METERS_MAY = {"measureBuilding", "reportBattery"}
 PRICES = {"currency": "EUR", "tax_percent": 19, "parts": [{"kind": "energy", "price": 0.49}]}
 BODIES: dict[str, Any] = {
+    "setAgreement": {"name": "x", "address": "x", "percent": 10, "per_kwh": 0},
     "setInvoiceDetails": {"name": "x", "address": "x", "tax_number": "x", "prefix": ""},
     "addPriceList": {"name": "Another one", "prices": PRICES},
     "renamePriceList": {"name": "Taken over"},
@@ -319,6 +325,7 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     return BODIES.get(name)
 
 
+AGREEMENT = BODIES["setAgreement"]
 INVOICE: dict[str, Any] = {
     "seller": BODIES["setInvoiceDetails"],
     "language": "en",
@@ -394,7 +401,20 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             ),
             {"organisation": base.split("/")[-1], "content": json.dumps(INVOICE)},
         )
+        statement = db.scalar(
+            text(
+                "INSERT INTO statements (organisation_id, site_id, site, month, currency, sessions,"
+                " kwh, revenue, amount, content) VALUES (:organisation, :site, 'Harbour',"
+                " '2027-01', 'EUR', 1, 1, 1, 1, :content) RETURNING id::text"
+            ),
+            {
+                "organisation": base.split("/")[-1],
+                "site": site,
+                "content": json.dumps({"payer": "x", "payer_address": "x"} | AGREEMENT),
+            },
+        )
     assert invoice
+    assert statement
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -406,6 +426,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     return {
         "session_id": session,
         "invoice_id": invoice,
+        "statement_id": statement,
         "price_list_id": prices["id"],
         "version_id": version["id"],
         "alarm_id": alarm,

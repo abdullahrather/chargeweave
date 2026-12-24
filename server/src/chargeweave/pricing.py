@@ -211,7 +211,7 @@ def cost(prices: Prices, started_at: datetime, pieces: Sequence[Piece], zone: Zo
 
 def tax_in(total: int, percent: Fraction) -> int:
     """What of an amount in hundredths is tax."""
-    return _round(total * percent / (100 + percent))
+    return round_half_up(total * percent / (100 + percent))
 
 
 def _add(spans: list[Span], new: Span) -> None:
@@ -224,7 +224,7 @@ def _add(spans: list[Span], new: Span) -> None:
 
 def _line(number: int, part: Part, spans: list[Span]) -> Line:
     quantity = sum((span.quantity for span in spans), Fraction())
-    amount = _round(quantity * Fraction(part.price) * 100)
+    amount = round_half_up(quantity * Fraction(part.price) * 100)
     return Line(number, part.kind, part.price, quantity, amount, spans)
 
 
@@ -246,7 +246,7 @@ def _quarters(begins: datetime, ends: datetime) -> Iterator[tuple[datetime, date
         begins = full
 
 
-def _round(hundredths: Fraction) -> int:
+def round_half_up(hundredths: Fraction) -> int:
     """Half up, as on every bill."""
     whole, rest = divmod(hundredths.numerator, hundredths.denominator)
     return whole + (2 * rest >= hundredths.denominator)

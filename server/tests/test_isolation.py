@@ -131,6 +131,11 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO payment_orders (organisation_id, payment_id, kind, amount)"
                 " SELECT organisation_id, id, 'release', 100 FROM payments"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO agreements (organisation_id, site_id, name, address, percent, per_kwh,"
+                " next_month) VALUES (:organisation, uuidv7(), 'x', 'x', 1, 0, '2099-01')",
+                "INSERT INTO statements (organisation_id, site_id, site, month, currency, sessions,"
+                " kwh, revenue, amount, content) VALUES (:organisation, uuidv7(), 'x', '2027-01',"
+                " 'EUR', 1, 1, 1, 1, '{}')",
                 "INSERT INTO invoice_details (organisation_id, name, address, tax_number, prefix)"
                 " VALUES (:organisation, 'x', 'x', 'x', '')",
                 "INSERT INTO invoices (organisation_id, number, payment_id, currency, total, tax,"
@@ -212,6 +217,11 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), 'x', uuidv7(), 'x', 1, 'EUR', 1, now(), 'x')",
         "INSERT INTO payment_orders (organisation_id, payment_id, kind, amount)"
         " VALUES (:theirs, uuidv7(), 'release', 1)",
+        "INSERT INTO agreements (organisation_id, site_id, name, address, percent, per_kwh,"
+        " next_month) VALUES (:theirs, uuidv7(), 'x', 'x', 1, 0, '2099-01')",
+        "INSERT INTO statements (organisation_id, site_id, site, month, currency, sessions, kwh,"
+        " revenue, amount, content) VALUES (:theirs, uuidv7(), 'x', '2027-01', 'EUR', 1, 1, 1, 1,"
+        " '{}')",
         "INSERT INTO invoice_details (organisation_id, name, address, tax_number, prefix)"
         " VALUES (:theirs, 'x', 'x', 'x', '')",
         "INSERT INTO invoices (organisation_id, number, payment_id, currency, total, tax, content)"
@@ -314,9 +324,12 @@ def test_the_audit_log_can_not_be_changed(api: Api, app_db: Connection) -> None:
                 app_db.execute(text(statement))
 
 
-def test_invoices_can_not_be_changed_or_deleted(api: Api, app_db: Connection) -> None:
+@pytest.mark.parametrize("table", ["invoices", "statements"])
+def test_what_was_issued_can_not_be_changed_or_deleted(
+    api: Api, app_db: Connection, table: str
+) -> None:
     ours = api.organisation(api.account("mira@example.com"))
-    for statement in ("UPDATE invoices SET total = 2", "DELETE FROM invoices"):
+    for statement in (f"UPDATE {table} SET currency = 'x'", f"DELETE FROM {table}"):
         with pytest.raises(ProgrammingError, match="permission denied"), app_db.begin():
             enter(app_db, ours)
             app_db.execute(text(statement))

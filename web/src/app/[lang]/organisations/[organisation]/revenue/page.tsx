@@ -30,8 +30,8 @@ export default async function RevenuePage({ params, searchParams }: Props) {
   const year = /^20\d\d$/.test(asked) ? Math.min(Number(asked), thisYear) : thisYear;
   const [rows, balances] = await Promise.all([listRevenue(lang, id, year), listBalances(lang, id)]);
   const all = sumsOf(rows);
-  const names: Partial<Record<(typeof balances)[number]["account"], string>> = { drivers: r.owed, provider: r.provider, fees: r.fees };
-  const left = balances.flatMap(({ account, amount, currency }) => (names[account] ? [{ name: names[account], amount, currency }] : []));
+  const names: Partial<Record<(typeof balances)[number]["account"], string>> = { drivers: r.owed, provider: r.provider, fees: r.fees, owners: r.owners };
+  const left = balances.flatMap(({ account, amount, currency }) => (names[account] ? [{ name: names[account], amount: account === "owners" ? -amount : amount, currency }] : []));
   const path = organisationPath(lang, id, "revenue");
   return (
     <div className="flex flex-col gap-8">
@@ -43,6 +43,9 @@ export default async function RevenuePage({ params, searchParams }: Props) {
         <div className="flex flex-wrap gap-2">
           <Link href={`${path}/payments`} className={buttonClass("secondary", "sm")}>
             {t.payments.title}
+          </Link>
+          <Link href={`${path}/statements`} className={buttonClass("secondary", "sm")}>
+            {t.settlements.title}
           </Link>
           <Link href={`${path}/ledger`} className={buttonClass("secondary", "sm")}>
             {r.ledger}
