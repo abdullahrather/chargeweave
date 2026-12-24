@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { Charger } from "./charger";
 import { emptyMap } from "./map";
 import { call, invoiceDetails, newAddress, newPerson, payAsGuest } from "./people";
+import { photo } from "./photo";
 
 let token: string;
 let organisation: string;
@@ -74,12 +76,15 @@ test.beforeAll(async () => {
     { text: "Isolationsüberwachungseinrichtung ausgelöst und zurückgesetzt" },
     { text: "Schleifenimpedanz", answer: "number", unit: "Ω" },
     { text: "Auffälligkeiten", answer: "text", required: false },
+    { text: "Typenschild", answer: "photo" },
   ];
   checklist = (await call<{ id: string }>("POST", `/organisations/${organisation}/checklists`, { name: "Wiederholungsprüfung", steps }, token)).id;
   await call("POST", `/organisations/${organisation}/checklists`, { name: "Sichtprüfung", steps: steps.slice(0, 1) }, token);
   const made = await call<{ id: string; checklists: { steps: { id: string }[] }[] }>("POST", `/organisations/${organisation}/tickets`, { ...work, checklist_id: checklist }, token);
   ticket = made.id;
   await call("PUT", `/organisations/${organisation}/tickets/${ticket}/steps/${made.checklists[0].steps[0].id}`, { value: false }, token);
+  await call("PUT", `/organisations/${organisation}/tickets/${ticket}/photos/${randomUUID()}`, photo(600, 400), token);
+  await call("PUT", `/organisations/${organisation}/tickets/${ticket}/photos/${randomUUID()}?step_id=${made.checklists[0].steps[3].id}`, photo(400, 600), token);
   await call("PATCH", `/organisations/${organisation}/tickets/${ticket}`, { state: "waiting", note: "Das Ersatzteil ist bestellt." }, token);
   await charger.status(4, "SuspendedEV");
   await charger.status(5, "Available");

@@ -17,11 +17,11 @@ export async function call<T>(method: string, path: string, body?: unknown, toke
   const response = await fetch(api + path, {
     method,
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": body instanceof Buffer ? "image/png" : "application/json",
       "X-Forwarded-For": visitor(),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : body instanceof Buffer ? new Uint8Array(body) : JSON.stringify(body),
   });
   const text = await response.text();
   if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${text}`);

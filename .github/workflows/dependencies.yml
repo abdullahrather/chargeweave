@@ -39,7 +39,9 @@ jobs:
         with:
           version: 0.14.0
       - run: uv export --locked --no-dev --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt"
-      - run: uvx pip-audit --disable-pip --requirement "$RUNNER_TEMP/requirements.txt"
+      # Pillow, all versions up to 13.0.0: dividing with ImageMath can crash on numbers from a TIFF. The
+      # server never uses ImageMath and opens no TIFF. Remove this once a version with the fix is out.
+      - run: uvx pip-audit --disable-pip --ignore-vuln CVE-2026-137940 --requirement "$RUNNER_TEMP/requirements.txt"
 
   npm:
     name: npm audit (${{ matrix.project }})
