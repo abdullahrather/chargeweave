@@ -79,7 +79,7 @@ async def list_vehicles(tenant: InOrganisation, site_id: UUID | None = None) -> 
     query = _vehicles(tenant.id).order_by(sorted_as_read(Vehicle.name))
     if site_id:
         query = query.where(Vehicle.site_id == site_id)
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return await _describe(db, tenant.id, query)
 
 
@@ -91,7 +91,7 @@ async def list_vehicles(tenant: InOrganisation, site_id: UUID | None = None) -> 
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_vehicle(tenant: InOrganisation, body: VehicleIn) -> VehicleOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         vehicle = Vehicle(organisation_id=tenant.id)
         db.add(vehicle)
         tenant.record(db, "vehicle.added", name=body.name)
@@ -105,7 +105,7 @@ async def add_vehicle(tenant: InOrganisation, body: VehicleIn) -> VehicleOut:
     responses=problems(401, 404, 422),
 )
 async def get_vehicle(tenant: InOrganisation, vehicle_id: UUID) -> VehicleOut:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return await _one(db, tenant.id, vehicle_id)
 
 
@@ -116,7 +116,7 @@ async def get_vehicle(tenant: InOrganisation, vehicle_id: UUID) -> VehicleOut:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def change_vehicle(tenant: InOrganisation, vehicle_id: UUID, body: VehicleIn) -> VehicleOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         vehicle = await find_vehicle(db, tenant.id, vehicle_id)
         if any(getattr(vehicle, name) != value for name, value in body.model_dump().items()):
             tenant.record(db, "vehicle.changed", before=vehicle.name, after=body.name)
@@ -134,7 +134,7 @@ async def change_vehicle(tenant: InOrganisation, vehicle_id: UUID, body: Vehicle
 )
 async def set_timetable(tenant: InOrganisation, vehicle_id: UUID, body: TimetableIn) -> VehicleOut:
     table = body.timetable
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         vehicle = await find_vehicle(db, tenant.id, vehicle_id)
         if table:
             if table.percent and vehicle.battery_kwh is None:
@@ -160,7 +160,7 @@ async def set_timetable(tenant: InOrganisation, vehicle_id: UUID, body: Timetabl
     responses=problems(401, 403, 404, 422),
 )
 async def delete_vehicle(tenant: InOrganisation, vehicle_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         vehicle = await find_vehicle(db, tenant.id, vehicle_id)
         tenant.record(db, "vehicle.deleted", name=vehicle.name)
         await db.delete(vehicle)

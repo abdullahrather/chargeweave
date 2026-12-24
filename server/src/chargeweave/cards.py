@@ -99,7 +99,7 @@ async def list_cards(
         query = query.where(Card.at_partners, ~Card.blocked, expired.is_not(True))
     if before:
         query = query.where(Card.id < before)
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         return [_out(card, vehicle) for card, vehicle in await db.execute(query)]
 
 
@@ -111,7 +111,7 @@ async def list_cards(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         vehicle = await _vehicle_name(db, tenant.id, body.vehicle_id)
         card = Card(organisation_id=tenant.id, **body.model_dump())
         db.add(card)
@@ -133,7 +133,7 @@ async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
     responses=problems(401, 403, 404, 422),
 )
 async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -> CardOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         card = await _card(db, tenant.id, card_id)
         vehicle = await _vehicle_name(db, tenant.id, body.vehicle_id)
         if card.blocked != body.blocked:
@@ -162,7 +162,7 @@ async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -
     responses=problems(401, 403, 404, 422),
 )
 async def delete_card(tenant: InOrganisation, card_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         card = await _card(db, tenant.id, card_id)
         tenant.record(db, "card.deleted", label=card.label)
         await _tell_stations(db, tenant.id)

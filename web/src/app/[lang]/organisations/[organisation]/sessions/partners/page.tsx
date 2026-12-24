@@ -25,11 +25,11 @@ export default async function AtPartnersPage({ params, searchParams }: Props) {
   const e = t.elsewhere;
   const [before, only] = await Promise.all(["before", "only"].map((name) => queryValue(searchParams, name)));
   const wrong = only === "wrong";
-  const { id, role, roaming } = await getOrganisation(lang, (await params).organisation);
+  const { id, permissions, roaming } = await getOrganisation(lang, (await params).organisation);
   const [sessions, bills] = await Promise.all([before || wrong ? undefined : listPartnerSessions(lang, id), listPartnerBills(lang, id, { wrong, before: before || undefined })]);
   const path = organisationPath(lang, id, "sessions/partners");
   const page = (query: Record<string, string>) => `${path}?${new URLSearchParams(query)}`;
-  const operator = role === "owner" || role === "operator";
+  const reserving = permissions.includes("fleet.manage");
   const heading = "text-lg font-semibold tracking-tight";
   const empty = "rounded-xl border border-dashed border-line px-5 py-4 text-muted";
   return (
@@ -55,7 +55,7 @@ export default async function AtPartnersPage({ params, searchParams }: Props) {
               <p className="max-w-2xl text-muted">{e.openText}</p>
               <ul className={`${cardClass} divide-y divide-line`}>
                 {sessions.map((session) => (
-                  <Session key={`${session.partner_id} ${session.country_code} ${session.party_id} ${session.id}`} {...{ t, lang, session }} organisation={operator ? id : undefined} />
+                  <Session key={`${session.partner_id} ${session.country_code} ${session.party_id} ${session.id}`} {...{ t, lang, session }} organisation={reserving ? id : undefined} />
                 ))}
               </ul>
             </>

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getAlarmSettings } from "@/lib/alarms";
 import { getInvoiceDetails } from "@/lib/ledger";
-import { getOrganisation, organisationPath } from "@/lib/organisations";
+import { getOrganisation, organisationPath, permissionsOf } from "@/lib/organisations";
 import { localeOf } from "../../../locale";
 import { buttonClass } from "../../../styles";
 import { AlarmRulesForm } from "../../alarm-forms";
@@ -19,34 +19,44 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SettingsPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
-  const organisation = await getOrganisation(lang, (await params).organisation);
-  if (organisation.role !== "owner") notFound();
+  const { organisation: id } = await params;
+  const [organisation, may] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id)]);
+  const [managing, billing, partners] = [may("organisation.manage"), may("billing.manage"), may("partners.manage")];
+  if (!managing && !billing && !partners) notFound();
   return (
     <div className="flex max-w-sm flex-col gap-10">
       <section className="flex flex-col gap-4">
         <h1 className="text-xl font-semibold tracking-tight">{t.settings.title}</h1>
-        <RenameForm t={t} lang={lang} organisation={organisation.id} name={organisation.name} />
+        {managing && <RenameForm t={t} lang={lang} organisation={organisation.id} name={organisation.name} />}
       </section>
-      <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold tracking-tight">{t.cards.title}</h2>
-        <UnknownCardsForm t={t} lang={lang} organisation={organisation.id} accepted={organisation.accept_unknown_cards} />
-      </section>
-      <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold tracking-tight">{t.invoices.settings}</h2>
-        <p className="text-sm text-muted">{t.invoices.settingsText}</p>
-        <InvoiceDetailsForm t={t} lang={lang} organisation={organisation.id} details={await getInvoiceDetails(lang, organisation.id)} />
-      </section>
-      <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold tracking-tight">{t.alarms.title}</h2>
-        <AlarmRulesForm t={t} lang={lang} organisation={organisation.id} settings={await getAlarmSettings(lang, organisation.id)} />
-      </section>
-      <section className="flex flex-col items-start gap-4">
-        <h2 className="text-lg font-semibold tracking-tight">{t.roaming.title}</h2>
-        <p className="text-sm text-muted">{t.roaming.intro}</p>
-        <Link href={organisationPath(lang, organisation.id, "settings/roaming")} className={buttonClass("secondary")}>
-          {t.roaming.open}
-        </Link>
-      </section>
+      {managing && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.cards.title}</h2>
+          <UnknownCardsForm t={t} lang={lang} organisation={organisation.id} accepted={organisation.accept_unknown_cards} />
+        </section>
+      )}
+      {billing && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.invoices.settings}</h2>
+          <p className="text-sm text-muted">{t.invoices.settingsText}</p>
+          <InvoiceDetailsForm t={t} lang={lang} organisation={organisation.id} details={await getInvoiceDetails(lang, organisation.id)} />
+        </section>
+      )}
+      {managing && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.alarms.title}</h2>
+          <AlarmRulesForm t={t} lang={lang} organisation={organisation.id} settings={await getAlarmSettings(lang, organisation.id)} />
+        </section>
+      )}
+      {partners && (
+        <section className="flex flex-col items-start gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.roaming.title}</h2>
+          <p className="text-sm text-muted">{t.roaming.intro}</p>
+          <Link href={organisationPath(lang, organisation.id, "settings/roaming")} className={buttonClass("secondary")}>
+            {t.roaming.open}
+          </Link>
+        </section>
+      )}
     </div>
   );
 }

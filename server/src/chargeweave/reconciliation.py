@@ -213,7 +213,7 @@ def _compared(organisation_id: UUID, read_until: datetime) -> Any:
     responses=problems(401, 404, 422),
 )
 async def reconcile(tenant: InOrganisation) -> Reconciliation:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         read_until = (await db.execute(select(ProviderReading.read_until))).scalar_one()
         compared = _compared(tenant.id, read_until)
         differs = compared.c.provider != compared.c.ledger

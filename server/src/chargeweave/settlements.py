@@ -193,7 +193,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Settlements
     responses=problems(401, 404, 422),
 )
 async def get_agreement(tenant: InOrganisation, site_id: UUID) -> AgreementOut | None:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         await find_site(db, tenant.id, site_id)
         agreement = await _agreement(db, tenant.id, site_id)
         return await _describe(db, agreement) if agreement else None
@@ -207,7 +207,7 @@ async def get_agreement(tenant: InOrganisation, site_id: UUID) -> AgreementOut |
     responses=problems(401, 403, 404, 422),
 )
 async def set_agreement(tenant: InOrganisation, site_id: UUID, body: AgreementIn) -> AgreementOut:
-    async with tenant.as_owner() as db:
+    async with tenant.may("billing.manage", alone=True) as db:
         site = await find_site(db, tenant.id, site_id)
         agreement = await _agreement(db, tenant.id, site_id, lock=True)
         if agreement is None:
@@ -233,7 +233,7 @@ async def set_agreement(tenant: InOrganisation, site_id: UUID, body: AgreementIn
     responses=problems(401, 403, 404, 422),
 )
 async def delete_agreement(tenant: InOrganisation, site_id: UUID) -> None:
-    async with tenant.as_owner() as db:
+    async with tenant.may("billing.manage", alone=True) as db:
         site = await find_site(db, tenant.id, site_id)
         agreement = await _agreement(db, tenant.id, site_id, lock=True)
         if agreement:
@@ -262,7 +262,7 @@ async def list_statements(
     )
     if before:
         query = query.where(Statement.id < before)
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return [
             StatementOut.model_validate(
                 {name: getattr(one, name, None) for name in StatementOut.model_fields}
@@ -282,7 +282,7 @@ async def list_statements(
 async def get_statement(
     tenant: InOrganisation, statement_id: UUID, language: Literal["en", "de"] = "en"
 ) -> Response:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         statement = await db.scalar(
             select(Statement).where(
                 Statement.organisation_id == tenant.id, Statement.id == statement_id

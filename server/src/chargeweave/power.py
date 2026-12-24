@@ -74,7 +74,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Circuits"])
     responses=problems(401, 404, 422),
 )
 async def get_site_power(tenant: InOrganisation, site_id: UUID) -> SitePower:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         await find_site(db, tenant.id, site_id)
         now = (await db.execute(select(func.now()))).scalar_one()
         circuits = (

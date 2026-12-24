@@ -104,7 +104,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Prices for 
     responses=problems(401, 404, 422),
 )
 async def list_price_lists(tenant: InOrganisation) -> list[PriceListOut]:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return await _describe(db, tenant.id)
 
 
@@ -117,7 +117,7 @@ async def list_price_lists(tenant: InOrganisation) -> list[PriceListOut]:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_price_list(tenant: InOrganisation, body: PriceListIn) -> PriceListOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         others = await db.scalar(
             select(func.count()).where(PriceList.organisation_id == tenant.id, PriceList.usual)
         )
@@ -137,7 +137,7 @@ async def add_price_list(tenant: InOrganisation, body: PriceListIn) -> PriceList
     responses=problems(401, 404, 422),
 )
 async def get_price_list(tenant: InOrganisation, price_list_id: UUID) -> PriceListOut:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return await _one(db, tenant.id, price_list_id)
 
 
@@ -150,7 +150,7 @@ async def get_price_list(tenant: InOrganisation, price_list_id: UUID) -> PriceLi
 async def rename_price_list(
     tenant: InOrganisation, price_list_id: UUID, body: PriceListName
 ) -> PriceListOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         price_list = await _find(db, tenant.id, price_list_id)
         if price_list.name != body.name:
             tenant.record(db, "price_list.renamed", before=price_list.name, after=body.name)
@@ -169,7 +169,7 @@ async def rename_price_list(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def delete_price_list(tenant: InOrganisation, price_list_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         price_list = await _find(db, tenant.id, price_list_id)
         lists = await db.scalar(
             select(func.count()).where(
@@ -200,7 +200,7 @@ async def delete_price_list(tenant: InOrganisation, price_list_id: UUID) -> None
 async def change_prices(
     tenant: InOrganisation, price_list_id: UUID, body: VersionIn
 ) -> PriceListOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         price_list = await _find(db, tenant.id, price_list_id)
         now = datetime.now(UTC)
         valid_from = body.valid_from or now
@@ -223,7 +223,7 @@ async def change_prices(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def withdraw_prices(tenant: InOrganisation, price_list_id: UUID, version_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         price_list = await _find(db, tenant.id, price_list_id)
         this = (
             PriceListVersion.organisation_id == tenant.id,
@@ -247,7 +247,7 @@ async def withdraw_prices(tenant: InOrganisation, price_list_id: UUID, version_i
     responses=problems(401, 403, 404, 422),
 )
 async def set_usual_price_list(tenant: InOrganisation, body: UsualIn) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         price_list = await _find(db, tenant.id, body.price_list_id)
         if price_list.usual:
             return
@@ -265,7 +265,7 @@ async def set_usual_price_list(tenant: InOrganisation, body: UsualIn) -> None:
     responses=problems(401, 403, 404, 422),
 )
 async def set_price_list_of_site(tenant: InOrganisation, site_id: UUID, body: Chosen) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         await _choose(db, tenant, await find_site(db, tenant.id, site_id), body)
 
 
@@ -277,7 +277,7 @@ async def set_price_list_of_site(tenant: InOrganisation, site_id: UUID, body: Ch
     responses=problems(401, 403, 404, 422),
 )
 async def set_price_list_of_station(tenant: InOrganisation, station_id: UUID, body: Chosen) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         await _choose(db, tenant, await find_station(db, tenant.id, station_id), body)
 
 
@@ -289,7 +289,7 @@ async def set_price_list_of_station(tenant: InOrganisation, station_id: UUID, bo
     responses=problems(401, 404, 422),
 )
 async def work_out_price(tenant: InOrganisation, body: Example) -> CostOut:
-    async with tenant.as_member():
+    async with tenant.may("business.see"):
         pass
     begins = body.begins_at.replace(tzinfo=MARKET).astimezone(UTC)
     full = begins + timedelta(minutes=body.charging_minutes)

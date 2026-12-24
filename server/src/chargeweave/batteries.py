@@ -96,7 +96,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Circuits"])
     responses=problems(401, 404, 422),
 )
 async def list_batteries(tenant: InOrganisation, site_id: UUID) -> list[BatteryOut]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         await find_site(db, tenant.id, site_id)
         return [_describe(battery) for battery in await batteries_at(db, tenant.id, site_id)]
 
@@ -109,7 +109,7 @@ async def list_batteries(tenant: InOrganisation, site_id: UUID) -> list[BatteryO
     responses=problems(401, 403, 404, 422),
 )
 async def set_battery(tenant: InOrganisation, circuit_id: UUID, body: BatteryIn) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         circuit = await find_circuit(db, tenant.id, circuit_id)
         battery, size = await db.get(Battery, circuit_id), body.battery
         if size is None:
@@ -137,7 +137,7 @@ async def set_battery(tenant: InOrganisation, circuit_id: UUID, body: BatteryIn)
     responses=problems(401, 403, 404, 409, 422),
 )
 async def replace_battery_key(tenant: InOrganisation, circuit_id: UUID) -> BatteryKey:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         circuit = await find_circuit(db, tenant.id, circuit_id)
         battery = await db.get(Battery, circuit_id)
         if battery is None:

@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { listFirmware } from "@/lib/firmware";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { Fresh } from "../../../../../fresh";
 import { localeOf, queryValue } from "../../../../../locale";
 import { StartFirmwareForm } from "../../../../firmware-forms";
@@ -19,7 +18,7 @@ export default async function NewFirmwarePage({ params, searchParams }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "firmware.manage"))) notFound();
   const [vendor, model] = await Promise.all([queryValue(searchParams, "vendor"), queryValue(searchParams, "model")]);
   const { models } = await listFirmware(lang, id);
   const choices = models.map(({ vendor, model }) => ({ value: JSON.stringify([vendor, model]), label: `${vendor} ${model}` }));

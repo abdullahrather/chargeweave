@@ -5,8 +5,7 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { FirmwareCampaign } from "@/lib/api/client";
 import { listFirmware } from "@/lib/firmware";
 import { isOver, progressOf } from "@/lib/firmware-progress";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { Live } from "../../../../live";
 import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
@@ -24,7 +23,7 @@ export default async function FirmwarePage({ params }: Props) {
   const t = getDictionary(lang);
   const f = t.firmware;
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "firmware.manage"))) notFound();
   const { models, campaigns } = await listFirmware(lang, id);
   const page = (path: string) => organisationPath(lang, id, `stations/firmware/${path}`);
   return (

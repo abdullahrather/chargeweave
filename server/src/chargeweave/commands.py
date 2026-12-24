@@ -145,7 +145,7 @@ router = APIRouter(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def command_station(tenant: InOrganisation, station_id: UUID, body: Command) -> CommandOut:
-    async with tenant.as_worker() as db:
+    async with tenant.may("stations.operate") as db:
         station = await find_station(db, tenant.id, station_id)
         if isinstance(body, StopCharging) and not await db.scalar(
             select(ChargingSession.id).where(
@@ -206,7 +206,7 @@ async def send(
 async def get_station_command(
     tenant: InOrganisation, station_id: UUID, command_id: UUID
 ) -> CommandOut:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         command = await db.scalar(
             select(StationCommand).where(
                 StationCommand.organisation_id == tenant.id,

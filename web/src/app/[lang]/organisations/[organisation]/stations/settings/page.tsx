@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { listModelSettings, modelPath } from "@/lib/station-settings";
-import { mayOperate } from "@/lib/stations";
 import { Live } from "../../../../live";
 import { localeOf } from "../../../../locale";
 import { buttonClass, cardClass } from "../../../../styles";
@@ -22,7 +21,7 @@ export default async function StationSettingsPage({ params }: Props) {
   const t = getDictionary(lang);
   const s = t.stationSettings;
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "network.manage"))) notFound();
   const models = await listModelSettings(lang, id);
   return (
     <div className="flex flex-col gap-8">

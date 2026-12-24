@@ -20,8 +20,8 @@ export default async function MembersPage({ params }: Props) {
   const { organisation: id } = await params;
   const [me, organisation, members] = await Promise.all([currentUser(), getOrganisation(lang, id), listMembers(lang, id)]);
   if (!me) signInFirst(lang, organisationPath(lang, id, "members"));
-  const owner = organisation.role === "owner";
-  const invitations = owner ? await listInvitations(lang, id) : [];
+  const managing = organisation.permissions.includes("members.manage");
+  const invitations = managing ? await listInvitations(lang, id) : [];
   const common = { t, lang, organisation: organisation.id };
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -44,12 +44,12 @@ export default async function MembersPage({ params }: Props) {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    {owner ? (
+                    {managing ? (
                       <RoleForm {...common} user={member.user_id} name={member.name} role={member.role} />
                     ) : (
                       <Badge>{t.roles[member.role].name}</Badge>
                     )}
-                    {(owner || self) && <RemoveButton {...common} user={member.user_id} name={member.name} self={self} />}
+                    {(managing || self) && <RemoveButton {...common} user={member.user_id} name={member.name} self={self} />}
                   </div>
                 </li>
               );
@@ -76,7 +76,7 @@ export default async function MembersPage({ params }: Props) {
           </section>
         )}
       </div>
-      {owner && (
+      {managing && (
         <section className="flex flex-col gap-4">
           <h2 className="text-xl font-semibold tracking-tight">{t.members.invite}</h2>
           <InviteForm {...common} />

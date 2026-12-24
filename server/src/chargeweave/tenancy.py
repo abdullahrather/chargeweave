@@ -20,11 +20,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from chargeweave.accounts import Me, RequireSignIn
 from chargeweave.database import Database, Sessions
 from chargeweave.models import AuditEntry, Membership
+from chargeweave.permissions import ROLES, Permission, Permissions
 from chargeweave.problems import Problem, not_found
 
 log = logging.getLogger(__name__)
 
-type Role = Literal["owner", "operator", "technician", "viewer"]
 type Action = Literal[
     "organisation.created",
     "organisation.renamed",
@@ -145,19 +145,8 @@ class Tenant:
         self._sessions = sessions
 
     @contextlib.asynccontextmanager
-    async def as_member(self) -> AsyncIterator[tuple[AsyncSession, str]]:
-        """A transaction for those who may see how the business goes: everyone but technicians.
-
-        What technicians need as well says so by using `as_anyone`.
-        """
-        async with self.as_anyone() as (db, role):
-            if role == "technician":
-                raise Problem(403, "forbidden", "Technicians can't see this.")
-            yield db, role
-
-    @contextlib.asynccontextmanager
-    async def as_anyone(self, *, alone: bool = False) -> AsyncIterator[tuple[AsyncSession, str]]:
-        """A transaction in the organisation, and the person's role. 404 for everyone else.
+    async def as_anyone(self, *, alone: bool = False) -> AsyncIterator[AsyncSession]:
+        """A transaction in the organisation, for everyone who belongs to it. 404 for the others.
 
         With `alone`, one at a time per organisation: two owners who remove each other or leave at
         once must not leave it without one.
@@ -166,33 +155,25 @@ class Tenant:
             if alone:
                 key = func.hashtextextended(str(self.id), 0)
                 await db.execute(select(func.pg_advisory_xact_lock(key)))
-            yield db, await self._enter(db)
-
-    @contextlib.asynccontextmanager
-    async def as_owner(self) -> AsyncIterator[AsyncSession]:
-        """The same for owners only, one at a time per organisation."""
-        async with self.as_anyone(alone=True) as (db, role):
-            if role != "owner":
-                raise Problem(403, "forbidden", "Only owners can do this.")
+            await self._enter(db)
             yield db
 
     @contextlib.asynccontextmanager
-    async def as_operator(self) -> AsyncIterator[AsyncSession]:
-        """A transaction for those who run the network: operators and owners."""
-        async with self.as_anyone() as (db, role):
-            if role not in {"owner", "operator"}:
-                raise Problem(403, "forbidden", "Only owners and operators can do this.")
+    async def may(
+        self, permission: Permission, *, alone: bool = False
+    ) -> AsyncIterator[AsyncSession]:
+        """The same for those with the permission. 403 for the others."""
+        async with self.as_anyone(alone=alone) as db:
+            if permission not in self.permissions:
+                raise Problem(403, "forbidden", f"This needs the permission {permission}.")
             yield db
 
-    @contextlib.asynccontextmanager
-    async def as_worker(self) -> AsyncIterator[AsyncSession]:
-        """The same for technicians too: work at the stations."""
-        async with self.as_anyone() as (db, role):
-            if role == "viewer":
-                raise Problem(403, "forbidden", "Viewers can't do this.")
-            yield db
+    @property
+    def permissions(self) -> Permissions:
+        """Known in a transaction."""
+        return ROLES[self.role]
 
-    async def _enter(self, db: AsyncSession) -> str:
+    async def _enter(self, db: AsyncSession) -> None:
         await ask_as(db, self.user.id)
         role = await db.scalar(
             select(Membership.role).where(
@@ -203,7 +184,6 @@ class Tenant:
             raise not_found()
         await enter(db, self.id)
         self.role = role
-        return role
 
     def record(self, db: AsyncSession, action: Action, **details: str) -> None:
         record(db, self.id, self.user.id, action, **details)

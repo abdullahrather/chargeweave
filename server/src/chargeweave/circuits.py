@@ -95,7 +95,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Circuits"])
     responses=problems(401, 404, 422),
 )
 async def list_circuits(tenant: InOrganisation, site_id: UUID) -> list[CircuitOut]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         await find_site(db, tenant.id, site_id)
         circuits = await db.scalars(
             select(Circuit)
@@ -113,7 +113,7 @@ async def list_circuits(tenant: InOrganisation, site_id: UUID) -> list[CircuitOu
     responses=problems(401, 403, 404, 422),
 )
 async def add_circuit(tenant: InOrganisation, site_id: UUID, body: CircuitIn) -> CircuitOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         site = await find_site(db, tenant.id, site_id)
         circuit = Circuit(organisation_id=tenant.id, site_id=site_id, **body.model_dump())
         db.add(circuit)
@@ -135,7 +135,7 @@ async def add_circuit(tenant: InOrganisation, site_id: UUID, body: CircuitIn) ->
 async def change_circuit(
     tenant: InOrganisation, circuit_id: UUID, body: CircuitChange
 ) -> CircuitOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         circuit = await find_circuit(db, tenant.id, circuit_id)
         circuit.name, circuit.amps = body.name, body.amps
         if db.is_modified(circuit):
@@ -153,7 +153,7 @@ async def change_circuit(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def delete_circuit(tenant: InOrganisation, circuit_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         circuit = await find_circuit(db, tenant.id, circuit_id)
         tenant.record(db, "circuit.deleted", name=circuit.name)
         await db.delete(circuit)
@@ -172,7 +172,7 @@ async def delete_circuit(tenant: InOrganisation, circuit_id: UUID) -> None:
     responses=problems(401, 403, 404, 422),
 )
 async def set_building(tenant: InOrganisation, circuit_id: UUID, body: BuildingIn) -> CircuitOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         circuit = await find_circuit(db, tenant.id, circuit_id)
         circuit.building_amps = body.amps
         if db.is_modified(circuit):
@@ -196,7 +196,7 @@ async def set_building(tenant: InOrganisation, circuit_id: UUID, body: BuildingI
     responses=problems(401, 403, 404, 409, 422),
 )
 async def replace_meter_key(tenant: InOrganisation, circuit_id: UUID) -> MeterKey:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         circuit = await find_circuit(db, tenant.id, circuit_id)
         if circuit.building_amps is None:
             raise Problem(409, "no_building", "Say first what the building takes at most.")
@@ -271,7 +271,7 @@ class WiringIn(BaseModel):
     responses=problems(401, 403, 404, 422),
 )
 async def wire_station(tenant: InOrganisation, station_id: UUID, body: WiringIn) -> StationOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         station = await find_station(db, tenant.id, station_id)
         wiring = body.wiring
         station.circuit_id = wiring.circuit_id if wiring else None

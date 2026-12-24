@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { listReservations, listSessions, listSites, mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { listReservations, listSessions, listSites } from "@/lib/stations";
 import { percent } from "@/lib/units";
 import { getVehicle } from "@/lib/vehicles";
 import { Fresh } from "../../../../fresh";
@@ -35,7 +35,7 @@ export default async function VehiclePage({ params, searchParams }: Props) {
   const [sessions, sites, operator, reservations] = await Promise.all([
     listSessions(lang, id, { vehicle_id: vehicle.id, before: before || undefined, limit: PAGE }),
     listSites(lang, id),
-    mayOperate(lang, id),
+    may(lang, id, "fleet.manage"),
     listReservations(lang, id, { vehicle_id: vehicle.id }),
   ]);
   const path = organisationPath(lang, id, `vehicles/${vehicle.id}`);

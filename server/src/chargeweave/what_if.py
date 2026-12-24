@@ -272,7 +272,7 @@ async def what_if(
     today = datetime.now(MARKET).date()
     if not timedelta() < today - day <= timedelta(days=DAYS_BACK):
         raise Problem(422, "invalid", "Only the last eight days can be looked at.")
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         await find_site(db, tenant.id, site_id)
         found, was, left_out = await _read(db, tenant.id, site_id, day)
     if amps is not None:

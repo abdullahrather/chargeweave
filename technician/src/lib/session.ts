@@ -1,7 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 
-import { api, type Organisation, type User } from './api/client';
+import { api, type Organisation, type OrganisationOut, type User } from './api/client';
 import { sweepPhotos } from './photo-files';
 import { clearPhone, phone, saveAccount } from './phone';
 
@@ -35,8 +35,8 @@ export const useToken = () =>
 export const authorized = (key: string) => ({ Authorization: `Bearer ${key}` });
 
 /** The organisations that somebody can do work for. */
-export const workplaces = (all: Organisation[]): Organisation[] =>
-  all.filter(({ role }) => role !== 'viewer').map(({ id, name, role }) => ({ id, name, role }));
+export const workplaces = (all: OrganisationOut[]): Organisation[] =>
+  all.filter(({ permissions }) => permissions.includes('tickets.work')).map(({ id, name, role }) => ({ id, name, role }));
 
 export type SignInProblem = 'wrong' | 'notVerified' | 'tooMany' | 'offline' | 'generic' | 'somebodyElse';
 

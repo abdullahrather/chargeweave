@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { todayInGermany } from "@/lib/price-days";
-import { mayOperate } from "@/lib/stations";
 import { Fresh } from "../../../../fresh";
 import { localeOf } from "../../../../locale";
 import { PriceEditor } from "../../../price-editor";
@@ -20,7 +19,7 @@ export default async function NewPriceListPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "prices.manage"))) notFound();
   await connection();
   const back = organisationPath(lang, id, "price-lists");
   return (

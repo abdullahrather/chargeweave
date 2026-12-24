@@ -20,7 +20,7 @@ export const sent = () => server.asked.filter(({ method }) => method !== 'GET').
 export const later = (changes: Partial<Ticket>, minutes = 5): Ticket => ({ ...ticket, changed_at: `2026-12-20T08:${String(minutes).padStart(2, '0')}:00Z`, ...changes });
 
 export function online(tickets: Ticket[] = [ticket]) {
-  server.answers['/organisations'] = [200, [firm]];
+  server.answers['/organisations'] = [200, [{ ...firm, permissions: ['tickets.work'] }]];
   server.answers[TICKETS] = [200, tickets];
   for (const some of tickets) server.answers[`${TICKETS}/${some.id}`] = [200, some];
 }

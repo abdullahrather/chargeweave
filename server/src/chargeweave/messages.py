@@ -131,7 +131,7 @@ async def list_messages(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[MessageOut]:
     # Messages hold card numbers, which viewers must not see.
-    async with tenant.as_worker() as db:
+    async with tenant.may("stations.operate") as db:
         await find_station(db, tenant.id, station_id)
         session = None
         if session_id:
@@ -161,7 +161,7 @@ async def list_messages(
         found = []
         for row in rows:
             content, answer = row.content, row.answer
-            if tenant.role == "technician":
+            if "business.see" not in tenant.permissions:
                 content, answer = _without_cards(content, answer)
             found.append(
                 MessageOut(

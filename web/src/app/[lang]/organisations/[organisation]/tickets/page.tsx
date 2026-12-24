@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { mayWork } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { listTickets, TICKETS_PAGE } from "@/lib/tickets";
 import { Live } from "../../../live";
 import { localeOf, queryValue } from "../../../locale";
@@ -23,7 +22,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
   const show = await queryValue(searchParams, "show");
   const skip = Math.min(100_000, Number(/^\d+$/.exec((await queryValue(searchParams, "skip")) ?? "")?.[0] ?? 0));
   const [done, mine] = [show === "done", show === "mine"];
-  const [tickets, worker] = await Promise.all([listTickets(lang, id, { done, mine, skip }), mayWork(lang, id)]);
+  const [tickets, worker] = await Promise.all([listTickets(lang, id, { done, mine, skip }), may(lang, id, "tickets.work")]);
   const path = organisationPath(lang, id, "tickets");
   const view = done || mine ? `${path}?show=${show}` : path;
   const more = new URLSearchParams({ ...((done || mine) && { show: show! }), skip: String(skip + TICKETS_PAGE) });

@@ -3,11 +3,11 @@ import Link from "next/link";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Station } from "@/lib/api/client";
-import { organisationPath } from "@/lib/organisations";
+import { permissionsOf, organisationPath } from "@/lib/organisations";
 import { sumCounts } from "@/lib/map";
 import { atSite, sitePages } from "@/lib/site-pages";
 import { pointsOf, toneOf } from "@/lib/station-state";
-import { listSites, listStations, mayOperate } from "@/lib/stations";
+import { listSites, listStations } from "@/lib/stations";
 import { Count } from "../../count";
 import { Live } from "../../../live";
 import { LocalTime } from "../../../local-time";
@@ -25,7 +25,8 @@ export default async function StationsPage({ params, searchParams }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [sites, operator, wanted] = await Promise.all([listSites(lang, id), mayOperate(lang, id), queryValue(searchParams, "site")]);
+  const [sites, may, wanted] = await Promise.all([listSites(lang, id), permissionsOf(lang, id), queryValue(searchParams, "site")]);
+  const managing = may("network.manage");
   const pages = sitePages(sites);
   const current = Math.max(0, pages.findIndex((page) => page.some((site) => site.id === wanted)));
   const shown = pages[current] ?? [];
@@ -52,22 +53,22 @@ export default async function StationsPage({ params, searchParams }: Props) {
                 {t.uptime.title}
               </Link>
             )}
-            {operator && total > 0 && (
+            {may("firmware.manage") && total > 0 && (
               <Link href={page("stations/firmware")} className={buttonClass("secondary", "sm")}>
                 {t.firmware.title}
               </Link>
             )}
-            {operator && total > 0 && (
+            {managing && total > 0 && (
               <Link href={page("stations/settings")} className={buttonClass("secondary", "sm")}>
                 {t.stationSettings.title}
               </Link>
             )}
-            {operator && total > 1 && (
+            {managing && total > 1 && (
               <Link href={page("stations/bulk")} className={buttonClass("secondary", "sm")}>
                 {t.bulk.title}
               </Link>
             )}
-            {operator && addSite("secondary")}
+            {managing && addSite("secondary")}
           </div>
         )}
       </div>
@@ -75,9 +76,9 @@ export default async function StationsPage({ params, searchParams }: Props) {
         <section className={`${cardClass} flex flex-col items-start gap-4 p-8`}>
           <div className="flex flex-col gap-1">
             <h2 className="text-lg font-semibold tracking-tight">{t.stations.none}</h2>
-            <p className="text-muted">{operator ? t.stations.noneText : t.stations.noneViewer}</p>
+            <p className="text-muted">{managing ? t.stations.noneText : t.stations.noneViewer}</p>
           </div>
-          {operator && addSite("primary")}
+          {managing && addSite("primary")}
         </section>
       )}
       {total > 0 && (
@@ -108,19 +109,19 @@ export default async function StationsPage({ params, searchParams }: Props) {
                 >
                   {t.circuits.title}
                 </Link>
-                {operator && (
-                  <>
-                    <Link href={page(`sites/${site.id}`)} aria-label={`${t.sites.edit}: ${site.name}`} className={buttonClass("secondary", "sm")}>
-                      {t.sites.edit}
-                    </Link>
-                    <Link
-                      href={page(`sites/${site.id}/new-station`)}
-                      aria-label={`${t.stations.add}: ${site.name}`}
-                      className={buttonClass("secondary", "sm")}
-                    >
-                      {t.stations.add}
-                    </Link>
-                  </>
+                {(managing || may("prices.manage") || may("billing.manage")) && (
+                  <Link href={page(`sites/${site.id}`)} aria-label={`${t.sites.edit}: ${site.name}`} className={buttonClass("secondary", "sm")}>
+                    {t.sites.edit}
+                  </Link>
+                )}
+                {managing && (
+                  <Link
+                    href={page(`sites/${site.id}/new-station`)}
+                    aria-label={`${t.stations.add}: ${site.name}`}
+                    className={buttonClass("secondary", "sm")}
+                  >
+                    {t.stations.add}
+                  </Link>
                 )}
               </div>
             </div>

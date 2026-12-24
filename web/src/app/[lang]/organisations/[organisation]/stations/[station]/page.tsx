@@ -4,11 +4,11 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Reservation, Station } from "@/lib/api/client";
 import { listCards } from "@/lib/cards";
-import { getOrganisation, organisationPath } from "@/lib/organisations";
+import { organisationPath, permissionsOf } from "@/lib/organisations";
 import type { Target } from "@/lib/station-actions";
 import { isClosed, pointsOf, toneOf, type Point } from "@/lib/station-state";
 import { listStationSettings } from "@/lib/station-settings";
-import { gatewayAddress, getStation, listCircuits, listReservations, listSessions, listSites, mayOperate, mayWork } from "@/lib/stations";
+import { gatewayAddress, getStation, listCircuits, listReservations, listSessions, listSites } from "@/lib/stations";
 import { listTickets } from "@/lib/tickets";
 import { energy, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
@@ -37,19 +37,21 @@ export default async function StationPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id, station: stationId } = await params;
-  const [station, sites, ongoing, latest, operator, reservations, tickets, worker, { role }, settings] = await Promise.all([
+  const [station, sites, ongoing, latest, reservations, tickets, may, settings] = await Promise.all([
     getStation(lang, id, stationId),
     listSites(lang, id),
     listSessions(lang, id, { station_id: stationId, ongoing: true, limit: 100 }),
     listSessions(lang, id, { station_id: stationId, limit: 10 }),
-    mayOperate(lang, id),
     listReservations(lang, id, { station_id: stationId }),
     listTickets(lang, id, { station_id: stationId }),
-    mayWork(lang, id),
-    getOrganisation(lang, id),
+    permissionsOf(lang, id),
     listStationSettings(lang, id, stationId),
   ]);
-  const [circuits, allCards] = operator ? await Promise.all([listCircuits(lang, id, station.site_id), listCards(lang, id, { limit: 100 })]) : [[], []];
+  const [operating, managing, reserving] = [may("stations.operate"), may("network.manage"), may("fleet.manage")];
+  const [circuits, allCards] = await Promise.all([
+    managing ? listCircuits(lang, id, station.site_id) : [],
+    reserving ? listCards(lang, id, { limit: 100 }) : [],
+  ]);
   const cards = allCards.filter((card) => !card.blocked && !card.expired).map(({ id, label }) => ({ id, label }));
   const site = sites.find((site) => site.id === station.site_id);
   const target = { lang, organisation: id, station: station.id };
@@ -71,7 +73,7 @@ export default async function StationPage({ params }: Props) {
             {site.name}, {site.address}
           </p>
         )}
-        {station.online && worker && (
+        {station.online && operating && (
           <Commands
             t={t}
             target={target}
@@ -98,9 +100,9 @@ export default async function StationPage({ params }: Props) {
                 <li key={point.evse}>
                   <PointCard
                     {...{ t, lang, station, point, cards }}
-                    target={worker ? target : undefined}
-                    reserving={operator}
-                    hidden={role === "technician"}
+                    target={operating ? target : undefined}
+                    reserving={reserving}
+                    hidden={!may("business.see")}
                     reservation={reservations.find(({ evse }) => evse === point.evse)}
                   />
                 </li>
@@ -119,7 +121,7 @@ export default async function StationPage({ params }: Props) {
             <section className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <h2 className={heading}>{t.stationSettings.title}</h2>
-                {operator && station.vendor && station.model && settings.some(({ same }) => same === false) && (
+                {managing && station.vendor && station.model && settings.some(({ same }) => same === false) && (
                   <SetBackButton t={t} lang={lang} organisation={id} vendor={station.vendor} model={station.model} station={station.id} name={station.name} />
                 )}
               </div>
@@ -144,12 +146,12 @@ export default async function StationPage({ params }: Props) {
                 {t.uptime.title}
               </Link>
             )}
-            {worker && station.last_seen_at && (
+            {operating && station.last_seen_at && (
               <Link href={organisationPath(lang, id, `stations/${station.id}/messages`)} className={`${linkClass} self-start text-sm`}>
                 {t.messages.title}
               </Link>
             )}
-            {worker && (
+            {may("tickets.work") && (
               <Link href={organisationPath(lang, id, `tickets/new?station=${station.id}`)} className={`${linkClass} self-start text-sm`}>
                 {t.tickets.add}
               </Link>
@@ -160,7 +162,7 @@ export default async function StationPage({ params }: Props) {
               </Link>
             )}
           </section>
-          {operator && (
+          {managing && (
             <section className="flex flex-col gap-4">
               <h2 className={heading}>{t.circuits.connection}</h2>
               <Fresh>
@@ -171,7 +173,7 @@ export default async function StationPage({ params }: Props) {
               </Link>
             </section>
           )}
-          {operator && (
+          {managing && (
             <section className="flex flex-col gap-4">
               <h2 className={heading}>{t.publicMap.outlet}</h2>
               <Fresh>
@@ -179,7 +181,7 @@ export default async function StationPage({ params }: Props) {
               </Fresh>
             </section>
           )}
-          {operator && (
+          {managing && (
             <section className="flex flex-col gap-4">
               <h2 className={heading}>{t.stations.manage}</h2>
               <Fresh>

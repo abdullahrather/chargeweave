@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { listPartPlaces, listParts } from "@/lib/parts";
-import { mayOperate } from "@/lib/stations";
 import { Fresh } from "../../../../fresh";
 import { localeOf } from "../../../../locale";
 import { buttonClass, cardClass, linkClass } from "../../../../styles";
@@ -21,7 +20,7 @@ export default async function PartsPage({ params }: Props) {
   const t = getDictionary(lang);
   const p = t.parts;
   const { organisation: id } = await params;
-  const [parts, places, operator] = await Promise.all([listParts(lang, id), listPartPlaces(lang, id), mayOperate(lang, id)]);
+  const [parts, places, operator] = await Promise.all([listParts(lang, id), listPartPlaces(lang, id), may(lang, id, "upkeep.manage")]);
   const page = (name: string) => organisationPath(lang, id, `tickets${name}`);
   const nameOf = new Map(places.map((place) => [place.id, place.name]));
   return (

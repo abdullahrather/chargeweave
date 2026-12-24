@@ -4,8 +4,7 @@ import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { BULK_PAGE, getBulkCommand } from "@/lib/bulk";
 import { behind, describeOrder, progressOf, STATUS_TONES } from "@/lib/bulk-progress";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { Live } from "../../../../../live";
 import { LocalTime } from "../../../../../local-time";
 import { localeOf, queryValue } from "../../../../../locale";
@@ -23,7 +22,7 @@ export default async function BulkProgressPage({ params, searchParams }: Props) 
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id, bulk: bulkId } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "network.manage"))) notFound();
   const [wanted, after] = await Promise.all([queryValue(searchParams, "status"), queryValue(searchParams, "after")]);
   const status = behind(wanted);
   const { bulk, stations } = await getBulkCommand(lang, id, bulkId, { status, after: after || undefined });

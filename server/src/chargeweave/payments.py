@@ -150,7 +150,7 @@ async def list_payments(
         query = query.where(Payment.session_id == session_id)
     if before:
         query = query.where(Payment.id < before)
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         found = (await db.execute(query)).all()
         invoices = await invoices_of(db, tenant.id, [payment.id for payment, _ in found])
         return [

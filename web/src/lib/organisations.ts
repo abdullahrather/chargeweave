@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { Locale } from "@/i18n/locales";
 import { api } from "./api/client";
+import type { components } from "./api/schema";
 import { authorization, signInFirst } from "./session";
 
 // What the pages of an organisation read. Each call happens once per request, however many parts of
@@ -34,6 +35,18 @@ export const getOrganisation = cache(async (lang: Locale, id: string) => {
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}", options));
 });
+
+export type Permission = components["schemas"]["Permission"];
+
+/** What the signed-in person may do: `(await permissionsOf(lang, id))("prices.manage")`. */
+export async function permissionsOf(lang: Locale, id: string): Promise<(permission: Permission) => boolean> {
+  const { permissions } = await getOrganisation(lang, id);
+  return (permission) => permissions.includes(permission);
+}
+
+export async function may(lang: Locale, id: string, permission: Permission): Promise<boolean> {
+  return (await permissionsOf(lang, id))(permission);
+}
 
 export const listMembers = cache(async (lang: Locale, id: string) => {
   const back = organisationPath(lang, id, "members");

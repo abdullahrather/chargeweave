@@ -4451,6 +4451,11 @@ export interface components {
             roaming: boolean;
             /** @description The role of the person asking. */
             role: components["schemas"]["Role"];
+            /**
+             * Permissions
+             * @description What the person may do, besides seeing the network.
+             */
+            readonly permissions: components["schemas"]["Permission"][];
         };
         /**
          * Outlet
@@ -5012,6 +5017,8 @@ export interface components {
         };
         /** @enum {string} */
         PaymentState: "open" | "expired" | "reserved" | "released" | "captured" | "failed";
+        /** @enum {string} */
+        Permission: "business.see" | "tickets.work" | "stations.operate" | "network.manage" | "firmware.manage" | "fleet.manage" | "prices.manage" | "upkeep.manage" | "billing.manage" | "partners.manage" | "organisation.manage" | "members.manage" | "audit.see";
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
         /** PhoneIn */

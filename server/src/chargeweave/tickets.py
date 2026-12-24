@@ -39,6 +39,7 @@ from chargeweave.models import (
 )
 from chargeweave.organisations import Name
 from chargeweave.parts import PartUse, TicketPartOut, give_back, parts_of, use
+from chargeweave.permissions import roles_with
 from chargeweave.photos import (
     TicketPhotoOut,
     is_there,
@@ -190,7 +191,7 @@ async def list_tickets(
         query = query.where(Ticket.site_id == site_id)
     if station_id:
         query = query.where(Ticket.station_id == station_id)
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         return [TicketOut(**_fields(*row)) for row in await db.execute(query)]
 
 
@@ -202,7 +203,7 @@ async def list_tickets(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_ticket(tenant: InOrganisation, body: NewTicket, request: Request) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         site, station, alarm = body.site_id, body.station_id, None
         if body.alarm_id:
             alarm = await find_alarm(db, tenant.id, body.alarm_id)
@@ -250,7 +251,7 @@ async def add_ticket(tenant: InOrganisation, body: NewTicket, request: Request) 
     responses=problems(401, 404, 422),
 )
 async def get_ticket(tenant: InOrganisation, ticket_id: UUID) -> TicketStory:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         return await _story(db, tenant, ticket_id)
 
 
@@ -264,7 +265,7 @@ async def get_ticket(tenant: InOrganisation, ticket_id: UUID) -> TicketStory:
 async def change_ticket(
     tenant: InOrganisation, ticket_id: UUID, body: TicketChange, request: Request
 ) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _locked(db, tenant.id, ticket_id)
         if body.id:
             known = select(TicketEntry.id).where(
@@ -324,7 +325,7 @@ async def change_ticket(
 async def use_checklist(
     tenant: InOrganisation, ticket_id: UUID, body: ChecklistChoice
 ) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         name = await copy_to(db, ticket, body.checklist_id)
         _write(db, tenant, ticket, changes={"checklist": [None, name]})
@@ -338,7 +339,7 @@ async def use_checklist(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def drop_checklist(tenant: InOrganisation, ticket_id: UUID, copy_id: UUID) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         name = await take_from(db, ticket, copy_id)
         _write(db, tenant, ticket, changes={"checklist": [name, None]})
@@ -354,7 +355,7 @@ async def drop_checklist(tenant: InOrganisation, ticket_id: UUID, copy_id: UUID)
 async def answer_step(
     tenant: InOrganisation, ticket_id: UUID, step_id: UUID, body: StepAnswer
 ) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         if await write_answer(db, ticket, step_id, body.value, tenant.user.id):
             return await _touched(db, tenant, ticket)
@@ -385,14 +386,14 @@ async def add_photo(
     ] = None,
 ) -> TicketStory:
     # Whether it may be sent at all, before anything is read.
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         if step_id:
             await step_of(db, ticket, step_id)
         if await is_there(db, ticket, photo_id):
             return await _story(db, tenant, ticket.id)
     drawn = await receive(request)
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         if not await is_there(db, ticket, photo_id):
             await keep(db, ticket, photo_id, step_id, drawn, tenant.user.id)
@@ -413,7 +414,7 @@ async def get_photo(
     photo_id: UUID,
     small: Annotated[bool, Query(description="480 pixels at most, for lists.")] = False,
 ) -> Response:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         image = await load(db, tenant.id, ticket_id, photo_id, small)
     # It never changes, but others may use the same computer.
     return Response(image, 200, {"Cache-Control": "private, max-age=3600"}, "image/jpeg")
@@ -426,7 +427,7 @@ async def get_photo(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def delete_photo(tenant: InOrganisation, ticket_id: UUID, photo_id: UUID) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         await throw_away(db, ticket, photo_id)
         return await _touched(db, tenant, ticket)
@@ -443,7 +444,7 @@ async def delete_photo(tenant: InOrganisation, ticket_id: UUID, photo_id: UUID) 
 async def use_part(
     tenant: InOrganisation, ticket_id: UUID, use_id: UUID, body: PartUse
 ) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         if await use(db, ticket, use_id, body, tenant.user.id):
             return await _touched(db, tenant, ticket)
@@ -457,7 +458,7 @@ async def use_part(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def give_back_part(tenant: InOrganisation, ticket_id: UUID, use_id: UUID) -> TicketStory:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         ticket = await _still_open(db, tenant.id, ticket_id)
         if await give_back(db, ticket, use_id, tenant.user.id):
             return await _touched(db, tenant, ticket)
@@ -547,7 +548,7 @@ async def _worker(db: AsyncSession, organisation_id: UUID, user_id: UUID) -> Use
         .where(
             Membership.organisation_id == organisation_id,
             Membership.user_id == user_id,
-            Membership.role != "viewer",
+            Membership.role.in_(roles_with("tickets.work")),
         )
         # Whoever is removed at this moment waits.
         .with_for_update(of=Membership, read=True, key_share=True)
@@ -596,7 +597,7 @@ async def _story(db: AsyncSession, tenant: Tenant, ticket_id: UUID) -> TicketSto
     return TicketStory(
         **_fields(*row),
         alarm=TicketAlarm.model_validate(alarm, from_attributes=True).model_copy(
-            update={"detail": detail_for(tenant.role, alarm)}
+            update={"detail": detail_for(tenant.permissions, alarm)}
         )
         if alarm
         else None,

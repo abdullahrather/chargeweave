@@ -327,7 +327,7 @@ async def list_ledger(
         )
     if before:
         query = query.where(LedgerTransaction.id < before)
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return [
             LedgerTransactionOut.model_validate(row, from_attributes=True)
             for row in await db.execute(query)
@@ -355,7 +355,7 @@ async def list_balances(tenant: InOrganisation) -> list[Balance]:
         .group_by(LedgerTransaction.currency, LedgerEntry.account)
         .order_by(LedgerTransaction.currency, LedgerEntry.account)
     )
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return [
             Balance.model_validate(row, from_attributes=True) for row in await db.execute(query)
         ]
@@ -395,7 +395,7 @@ async def export_ledger(
         rows.writerow([*names, "takes_back", "account", "debit", "credit"])
     else:
         rows.writerow([*names, "total", "revenue", "tax", "fee", "takes_back", "share"])
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         for row in await db.execute(query):
             about = [
                 row.id,
@@ -477,7 +477,7 @@ async def list_revenue(
     tenant: InOrganisation, year: Annotated[int, Query(ge=2000, le=2099)]
 ) -> list[Revenue]:
     query = earned(tenant.id, f"{year}-01", f"{year}-12")
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         found = [
             Revenue.model_validate(row, from_attributes=True) for row in await db.execute(query)
         ]

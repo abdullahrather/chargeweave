@@ -26,6 +26,7 @@ from chargeweave.models import (
     sorted_as_read,
 )
 from chargeweave.organisations import Name
+from chargeweave.permissions import Permissions
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.roaming.shown import RoamingAddress
 from chargeweave.security import hash_token
@@ -282,7 +283,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Sites and s
     responses=problems(401, 404, 422),
 )
 async def list_sites(tenant: InOrganisation) -> list[SiteWithCounts]:
-    async with tenant.as_anyone() as (db, role):
+    async with tenant.as_anyone() as db:
         rows = await db.execute(_COUNT, {"organisation": tenant.id, "silence": SILENCE})
         counts = {row.site_id: row for row in rows}
         sites = await db.scalars(
@@ -292,7 +293,7 @@ async def list_sites(tenant: InOrganisation) -> list[SiteWithCounts]:
         )
         return [
             SiteWithCounts(
-                **_describe_site(site, role).model_dump(),
+                **_describe_site(site, tenant.permissions).model_dump(),
                 stations=counts[site.id].stations if site.id in counts else 0,
                 points=Points.model_validate(counts.get(site.id, Points()), from_attributes=True),
             )
@@ -308,13 +309,13 @@ async def list_sites(tenant: InOrganisation) -> list[SiteWithCounts]:
     responses=problems(401, 403, 404, 422),
 )
 async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         site = Site(organisation_id=tenant.id, name=body.name, address=body.address)
         _place(site, body.position)
         db.add(site)
         tenant.record(db, "site.created", name=body.name)
         await db.flush()
-        return _describe_site(site)
+        return _describe_site(site, tenant.permissions)
 
 
 @router.get(
@@ -324,9 +325,9 @@ async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
     responses=problems(401, 404, 422),
 )
 async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
-    async with tenant.as_anyone() as (db, role):
+    async with tenant.as_anyone() as db:
         site = await find_site(db, tenant.id, site_id)
-        return _describe_site(site, role)
+        return _describe_site(site, tenant.permissions)
 
 
 @router.patch(
@@ -336,14 +337,14 @@ async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
     responses=problems(401, 403, 404, 422),
 )
 async def change_site(tenant: InOrganisation, site_id: UUID, body: SiteIn) -> SiteOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         site = await find_site(db, tenant.id, site_id)
         site.name, site.address = body.name, body.address
         if "position" in body.model_fields_set:
             _place(site, body.position)
         if db.is_modified(site):
             tenant.record(db, "site.changed", name=body.name)
-        return _describe_site(site)
+        return _describe_site(site, tenant.permissions)
 
 
 @router.put(
@@ -353,7 +354,7 @@ async def change_site(tenant: InOrganisation, site_id: UUID, body: SiteIn) -> Si
     responses=problems(401, 403, 404, 422),
 )
 async def set_stay(tenant: InOrganisation, site_id: UUID, body: StayIn) -> SiteOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         site = await find_site(db, tenant.id, site_id)
         stay = body.stay
         site.stay_hours = stay.hours if stay else None
@@ -365,7 +366,7 @@ async def set_stay(tenant: InOrganisation, site_id: UUID, body: StayIn) -> SiteO
             else:
                 tenant.record(db, "stay.removed", name=site.name)
             await plan_soon(db, tenant.id, site_id)
-        return _describe_site(site)
+        return _describe_site(site, tenant.permissions)
 
 
 @router.put(
@@ -376,7 +377,7 @@ async def set_stay(tenant: InOrganisation, site_id: UUID, body: StayIn) -> SiteO
     responses=problems(401, 403, 404, 422),
 )
 async def arrange_site(tenant: InOrganisation, site_id: UUID, body: SitePlan) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         # One plan at a time.
         site = await find_site(db, tenant.id, site_id, lock=True)
         here = (Station.organisation_id == tenant.id) & (Station.site_id == site_id)
@@ -409,14 +410,14 @@ async def arrange_site(tenant: InOrganisation, site_id: UUID, body: SitePlan) ->
     responses=problems(401, 403, 404, 422),
 )
 async def set_tariff(tenant: InOrganisation, site_id: UUID, body: TariffIn) -> SiteOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         site = await find_site(db, tenant.id, site_id)
         site.on_top, site.fed_in = body.on_top, body.fed_in
         if db.is_modified(site):
             numbers = {"on_top": f"{body.on_top:.2f}", "fed_in": f"{body.fed_in:.2f}"}
             tenant.record(db, "tariff.changed", name=site.name, **numbers)
             await plan_soon(db, tenant.id, site_id)
-        return _describe_site(site)
+        return _describe_site(site, tenant.permissions)
 
 
 @router.put(
@@ -427,7 +428,7 @@ async def set_tariff(tenant: InOrganisation, site_id: UUID, body: TariffIn) -> S
     responses=problems(401, 403, 404, 409, 422),
 )
 async def set_guests(tenant: InOrganisation, site_id: UUID, body: GuestsIn) -> SiteOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("prices.manage") as db:
         site = await find_site(db, tenant.id, site_id)
         if body.reserve and await db.get(InvoiceDetails, tenant.id) is None:
             raise Problem(409, "invoice_details_missing", "Say who the invoices are from first.")
@@ -437,7 +438,7 @@ async def set_guests(tenant: InOrganisation, site_id: UUID, body: GuestsIn) -> S
                 tenant.record(db, "guests.allowed", name=site.name, reserve=str(body.reserve))
             else:
                 tenant.record(db, "guests.refused", name=site.name)
-        return _describe_site(site)
+        return _describe_site(site, tenant.permissions)
 
 
 @router.put(
@@ -449,7 +450,7 @@ async def set_guests(tenant: InOrganisation, site_id: UUID, body: GuestsIn) -> S
     responses=problems(401, 403, 404, 409, 422),
 )
 async def share_site(tenant: InOrganisation, site_id: UUID, body: SharedIn) -> SiteOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         site = await find_site(db, tenant.id, site_id)
         if body.address and (site.latitude is None or site.longitude is None):
             raise Problem(409, "no_position", "Put the site on the map first.")
@@ -457,7 +458,7 @@ async def share_site(tenant: InOrganisation, site_id: UUID, body: SharedIn) -> S
         if shared != site.roaming_address:
             site.roaming_address = shared
             tenant.record(db, "site.shared" if shared else "site.unshared", name=site.name)
-        return _describe_site(site)
+        return _describe_site(site, tenant.permissions)
 
 
 @router.delete(
@@ -468,7 +469,7 @@ async def share_site(tenant: InOrganisation, site_id: UUID, body: SharedIn) -> S
     responses=problems(401, 403, 404, 409, 422),
 )
 async def delete_site(tenant: InOrganisation, site_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         site = await find_site(db, tenant.id, site_id)
         tenant.record(db, "site.deleted", name=site.name)
         await db.delete(site)
@@ -494,7 +495,7 @@ async def list_stations(
     )
     if site_id:
         query = query.where(Station.site_id.in_(site_id))
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         return await describe_stations(db, tenant.id, list(await db.scalars(query)))
 
 
@@ -507,7 +508,7 @@ async def list_stations(
 )
 async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn) -> NewStation:
     password, password_hash = _new_password()
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         await find_site(db, tenant.id, site_id)
         station = Station(
             organisation_id=tenant.id,
@@ -537,7 +538,7 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
     responses=problems(401, 404, 422),
 )
 async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         station = await find_station(db, tenant.id, station_id)
         [described] = await describe_stations(db, tenant.id, [station])
         return described
@@ -550,7 +551,7 @@ async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
     responses=problems(401, 403, 404, 422),
 )
 async def rename_station(tenant: InOrganisation, station_id: UUID, body: StationName) -> StationOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         station = await find_station(db, tenant.id, station_id)
         if station.name != body.name:
             tenant.record(db, "station.renamed", before=station.name, after=body.name)
@@ -567,7 +568,7 @@ async def rename_station(tenant: InOrganisation, station_id: UUID, body: Station
     responses=problems(401, 403, 404, 422),
 )
 async def set_outlet(tenant: InOrganisation, station_id: UUID, body: OutletIn) -> StationOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         station = await find_station(db, tenant.id, station_id)
         wanted = body.outlet
         station.kilowatts = round(Decimal(str(wanted.kilowatts)), 1) if wanted else None
@@ -586,7 +587,7 @@ async def set_outlet(tenant: InOrganisation, station_id: UUID, body: OutletIn) -
 )
 async def replace_station_password(tenant: InOrganisation, station_id: UUID) -> StationPassword:
     password, password_hash = _new_password()
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         station = await find_station(db, tenant.id, station_id)
         station.password_hash = password_hash
         # Whoever is connected with the old one has to sign in again.
@@ -603,7 +604,7 @@ async def replace_station_password(tenant: InOrganisation, station_id: UUID) -> 
     responses=problems(401, 403, 404, 422),
 )
 async def delete_station(tenant: InOrganisation, station_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         station = await find_station(db, tenant.id, station_id)
         tenant.record(db, "station.deleted", name=station.name)
         await db.delete(station)
@@ -614,14 +615,14 @@ def _place(site: Site, position: Position | None) -> None:
     site.longitude = position.longitude if position else None
 
 
-def _describe_site(site: Site, role: str = "operator") -> SiteOut:
+def _describe_site(site: Site, permissions: Permissions) -> SiteOut:
     position = None
     if site.latitude is not None and site.longitude is not None:
         position = Position(latitude=site.latitude, longitude=site.longitude)
     stay = None
     if site.stay_hours is not None and site.stay_kwh is not None:
         stay = Stay(hours=site.stay_hours, kwh=site.stay_kwh)
-    prices = role != "technician"
+    prices = "business.see" in permissions
     return SiteOut(
         id=site.id,
         name=site.name,

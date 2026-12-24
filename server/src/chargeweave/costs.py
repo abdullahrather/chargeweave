@@ -302,7 +302,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Charging"])
     responses=problems(401, 404, 422),
 )
 async def get_session_costs(tenant: InOrganisation, session_id: UUID) -> SessionCosts:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         session = await db.scalar(
             select(ChargingSession).where(
                 ChargingSession.organisation_id == tenant.id, ChargingSession.id == session_id

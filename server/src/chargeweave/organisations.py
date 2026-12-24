@@ -5,7 +5,7 @@ from typing import Annotated
 from uuid import UUID, uuid7
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,10 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave.accounts import AccountMails, Email, Line, RequireSignIn, Token, may_email
 from chargeweave.database import Database
 from chargeweave.models import AuditEntry, Invitation, Membership, Organisation, User
+from chargeweave.permissions import ROLES, Permission, Role
 from chargeweave.problems import Problem, not_found, problems, too_many_tries
 from chargeweave.rate_limits import Limit, network, require
 from chargeweave.security import hash_token, new_token
-from chargeweave.tenancy import Action, InOrganisation, Role, ask_as, enter, record, show_invitation
+from chargeweave.tenancy import Action, InOrganisation, ask_as, enter, record, show_invitation
 
 INVITATION_LIFETIME = timedelta(days=7)
 
@@ -46,6 +47,11 @@ class OrganisationOut(BaseModel):
     )
     roaming: bool = Field(description="Whether it has said who it is to roaming partners.")
     role: Role = Field(description="The role of the person asking.")
+
+    @computed_field(description="What the person may do, besides seeing the network.")  # type: ignore[prop-decorator]
+    @property
+    def permissions(self) -> list[Permission]:
+        return sorted(ROLES[self.role])
 
 
 class MemberOut(BaseModel):
@@ -140,9 +146,9 @@ async def create_organisation(
     responses=problems(401, 404, 422),
 )
 async def get_organisation(tenant: InOrganisation) -> OrganisationOut:
-    async with tenant.as_anyone() as (db, role):
+    async with tenant.as_anyone() as db:
         organisation = await db.get_one(Organisation, tenant.id)
-        return _out(organisation, role)
+        return _out(organisation, tenant.role)
 
 
 @router.patch(
@@ -152,7 +158,7 @@ async def get_organisation(tenant: InOrganisation) -> OrganisationOut:
     responses=problems(401, 403, 404, 422),
 )
 async def change_organisation(tenant: InOrganisation, body: OrganisationChange) -> OrganisationOut:
-    async with tenant.as_owner() as db:
+    async with tenant.may("organisation.manage", alone=True) as db:
         organisation = await db.get_one(Organisation, tenant.id)
         if body.name is not None and body.name != organisation.name:
             tenant.record(db, "organisation.renamed", before=organisation.name, after=body.name)
@@ -161,7 +167,7 @@ async def change_organisation(tenant: InOrganisation, body: OrganisationChange) 
         if accept is not None and accept != organisation.accept_unknown_cards:
             tenant.record(db, "unknown_cards.accepted" if accept else "unknown_cards.refused")
             organisation.accept_unknown_cards = accept
-        return _out(organisation, "owner")
+        return _out(organisation, tenant.role)
 
 
 @router.get(
@@ -171,7 +177,7 @@ async def change_organisation(tenant: InOrganisation, body: OrganisationChange) 
     responses=problems(401, 404, 422),
 )
 async def list_members(tenant: InOrganisation) -> list[MemberOut]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         rows = await db.execute(
             select(Membership.user_id, User.name, User.email, Membership.role)
             .join(User, User.id == Membership.user_id)
@@ -189,7 +195,7 @@ async def list_members(tenant: InOrganisation) -> list[MemberOut]:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleOnly) -> None:
-    async with tenant.as_owner() as db:
+    async with tenant.may("members.manage", alone=True) as db:
         member, email = await _member(db, tenant.id, user_id)
         if member.role == body.role:
             return
@@ -208,10 +214,10 @@ async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleOnly)
 )
 async def remove_member(tenant: InOrganisation, user_id: UUID) -> None:
     if user_id == tenant.user.id:
-        async with tenant.as_anyone(alone=True) as (db, _):
+        async with tenant.as_anyone(alone=True) as db:
             await _remove(db, tenant, user_id)
     else:
-        async with tenant.as_owner() as db:
+        async with tenant.may("members.manage", alone=True) as db:
             await _remove(db, tenant, user_id)
 
 
@@ -230,7 +236,7 @@ async def _remove(db: AsyncSession, tenant: InOrganisation, user_id: UUID) -> No
     responses=problems(401, 403, 404, 422),
 )
 async def list_invitations(tenant: InOrganisation) -> list[InvitationOut]:
-    async with tenant.as_owner() as db:
+    async with tenant.may("members.manage") as db:
         rows = await db.scalars(
             select(Invitation)
             .where(Invitation.organisation_id == tenant.id, Invitation.expires_at > func.now())
@@ -257,7 +263,7 @@ async def invite(
     if not await may_email(sessions, body.email, network(request)):
         raise too_many_tries()
     token, token_hash = new_token()
-    async with tenant.as_owner() as db:
+    async with tenant.may("members.manage", alone=True) as db:
         if await db.scalar(
             select(Membership.user_id)
             .join(User, User.id == Membership.user_id)
@@ -294,7 +300,7 @@ async def invite(
     responses=problems(401, 403, 404, 422),
 )
 async def revoke_invitation(tenant: InOrganisation, invitation_id: UUID) -> None:
-    async with tenant.as_owner() as db:
+    async with tenant.may("members.manage", alone=True) as db:
         email = await db.scalar(
             delete(Invitation)
             .where(Invitation.organisation_id == tenant.id, Invitation.id == invitation_id)
@@ -383,7 +389,7 @@ async def list_audit_log(
     )
     if before:
         entries = entries.where(AuditEntry.id < before)
-    async with tenant.as_owner() as db:
+    async with tenant.may("audit.see") as db:
         rows = await db.execute(entries)
         return [AuditEntryOut.model_validate(row, from_attributes=True) for row in rows]
 

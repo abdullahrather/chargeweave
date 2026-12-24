@@ -121,7 +121,7 @@ def _describe(partner: Partner) -> PartnerOut:
     responses=problems(401, 403, 404, 422),
 )
 async def get_roaming(request: Request, tenant: InOrganisation) -> RoamingOut:
-    async with tenant.as_owner() as db:
+    async with tenant.may("partners.manage") as db:
         own = await db.get_one(Organisation, tenant.id)
         party = None
         if own.roaming_country and own.roaming_party:
@@ -139,7 +139,7 @@ async def get_roaming(request: Request, tenant: InOrganisation) -> RoamingOut:
 )
 async def set_roaming(_: IsRoaming, tenant: InOrganisation, body: NewRoamingParty) -> RoamingParty:
     try:
-        async with tenant.as_owner() as db:
+        async with tenant.may("partners.manage", alone=True) as db:
             own = await db.get_one(Organisation, tenant.id, with_for_update=True)
             if (own.roaming_country, own.roaming_party) != (body.country, body.party):
                 if await db.scalar(select(exists().where(Partner.state != "ended"))):
@@ -158,7 +158,7 @@ async def set_roaming(_: IsRoaming, tenant: InOrganisation, body: NewRoamingPart
     responses=problems(401, 403, 404, 422),
 )
 async def list_partners(tenant: InOrganisation) -> list[PartnerOut]:
-    async with tenant.as_owner() as db:
+    async with tenant.may("partners.manage") as db:
         query = (
             select(Partner)
             .where(Partner.organisation_id == tenant.id)
@@ -168,7 +168,7 @@ async def list_partners(tenant: InOrganisation) -> list[PartnerOut]:
 
 
 async def _need_party(tenant: InOrganisation) -> None:
-    async with tenant.as_owner() as db:
+    async with tenant.may("partners.manage") as db:
         if not (await db.get_one(Organisation, tenant.id)).roaming_party:
             raise Problem(409, "no_party", "Say first who you are to partners.")
 
@@ -186,7 +186,7 @@ async def invite_partner(
 ) -> PartnerInvitation:
     await _need_party(tenant)
     token, token_hash = new_token()
-    async with tenant.as_owner() as db:
+    async with tenant.may("partners.manage", alone=True) as db:
         partner = Partner(
             organisation_id=tenant.id, name=body.name, state="invited", token_hash=token_hash
         )
@@ -218,7 +218,7 @@ async def join_partner(roaming: IsRoaming, tenant: InOrganisation, body: Invited
         ) from error
     except PartnerError as error:
         raise Problem(409, "partner_unreachable", f"The partner's server {error}") from error
-    async with tenant.as_owner() as db:
+    async with tenant.may("partners.manage", alone=True) as db:
         partner = await db.get_one(Partner, partner_id)
         tenant.record(db, "partner.connected", name=partner.name)
         return _describe(partner)
@@ -232,7 +232,7 @@ async def join_partner(roaming: IsRoaming, tenant: InOrganisation, body: Invited
     responses=problems(401, 403, 404, 409, 422),
 )
 async def end_partner(roaming: IsRoaming, tenant: InOrganisation, partner_id: UUID) -> None:
-    async with tenant.as_owner() as db:
+    async with tenant.may("partners.manage", alone=True) as db:
         partner = await db.scalar(
             select(Partner)
             .where(Partner.organisation_id == tenant.id, Partner.id == partner_id)

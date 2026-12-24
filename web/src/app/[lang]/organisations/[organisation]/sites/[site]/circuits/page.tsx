@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { circuitTree, phasesOf } from "@/lib/circuits";
-import { getOrganisation, organisationPath } from "@/lib/organisations";
-import { getSite, getSitePower, listBatteries, listCircuits, listStations, mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { getSite, getSitePower, listBatteries, listCircuits, listStations } from "@/lib/stations";
 import { amps, power as kilowatts } from "@/lib/units";
 import { Fresh } from "../../../../../fresh";
 import { Live } from "../../../../../live";
@@ -40,9 +40,9 @@ export default async function CircuitsPage({ params }: Props) {
     listBatteries(lang, id, siteId),
     listStations(lang, id, [siteId]),
     getSitePower(lang, id, siteId),
-    mayOperate(lang, id),
+    may(lang, id, "network.manage"),
   ]);
-  const technician = (await getOrganisation(lang, id)).role === "technician";
+  const business = await may(lang, id, "business.see");
   const batteryOn = new Map(batteries.map((battery) => [battery.circuit_id, battery]));
   const carries = new Map(power.circuits.map((one) => [one.circuit_id, one]));
   const points = Map.groupBy(power.points, (point) => point.station_id);
@@ -79,7 +79,7 @@ export default async function CircuitsPage({ params }: Props) {
         <Back href={organisationPath(lang, id, "stations")}>{t.stations.title}</Back>
         <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{fill(c.of, { name: site.name })}</h1>
         <p className="text-muted">{c.intro}</p>
-        {circuits.length > 0 && !technician && (
+        {circuits.length > 0 && business && (
           <Link href={organisationPath(lang, id, `sites/${siteId}/what-if`)} className={`${linkClass} self-start`}>
             {t.whatIf.open}
           </Link>

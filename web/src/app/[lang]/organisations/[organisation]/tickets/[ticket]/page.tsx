@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { listChecklists } from "@/lib/checklists";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { listPartPlaces, listParts } from "@/lib/parts";
 import { atSite } from "@/lib/site-pages";
-import { mayWork } from "@/lib/stations";
 import { describeChanges } from "@/lib/ticket-story";
 import { getTicket, listWorkers } from "@/lib/tickets";
 import { Fresh } from "../../../../fresh";
@@ -35,7 +34,7 @@ export default async function TicketPage({ params }: Props) {
   const t = getDictionary(lang);
   const w = t.tickets;
   const { organisation: id, ticket: ticketId } = await params;
-  const [ticket, worker] = await Promise.all([getTicket(lang, id, ticketId), mayWork(lang, id)]);
+  const [ticket, worker] = await Promise.all([getTicket(lang, id, ticketId), may(lang, id, "tickets.work")]);
   const open = worker && ticket.state !== "done";
   const [workers, checklists, parts, places] = await Promise.all([
     worker ? listWorkers(lang, id) : [],
