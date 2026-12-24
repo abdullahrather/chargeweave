@@ -323,6 +323,7 @@ class Site(Base):
     __table_args__ = (
         UniqueConstraint("organisation_id", "id"),
         CheckConstraint("(stay_hours IS NULL) = (stay_kwh IS NULL)", name="sites_stay_check"),
+        CheckConstraint("guest_reserve BETWEEN 20 AND 5000", name="sites_guest_reserve_check"),
         _of_price_list("SET NULL (price_list_id)"),
         Index("sites_organisation_id_price_list_id_idx", "organisation_id", "price_list_id"),
     )
@@ -344,6 +345,9 @@ class Site(Base):
     fed_in: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
     # What drivers pay here, unless it is the usual list.
     price_list_id: Mapped[UUID | None]
+    # What guests have to reserve on their card, in whole euros or whatever the prices are in.
+    # Without it only cards that are known can charge here.
+    guest_reserve: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -475,6 +479,7 @@ class Station(Base):
     __tablename__ = "stations"
     __table_args__ = (
         UniqueConstraint("organisation_id", "identity"),
+        UniqueConstraint("guest_code"),
         UniqueConstraint("organisation_id", "id"),
         ForeignKeyConstraint(["organisation_id", "site_id"], ["sites.organisation_id", "sites.id"]),
         ForeignKeyConstraint(
@@ -517,6 +522,12 @@ class Station(Base):
     identity: Mapped[str]
     password_hash: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # What the QR codes at its charging points say.
+    guest_code: Mapped[str] = mapped_column(
+        server_default=text(
+            "substr(replace((gen_random_uuid())::text, '-'::text, ''::text), 1, 10)"
+        )
+    )
     # All three or none: the circuit it hangs on, the most amps per phase of each charging point,
     # and the circuit's phases that its own are on.
     circuit_id: Mapped[UUID | None]
@@ -859,6 +870,7 @@ class Payment(Base):
         UniqueConstraint("organisation_id", "id"),
         UniqueConstraint("organisation_id", "session_id"),
         UniqueConstraint("reference"),
+        UniqueConstraint("token_hash"),
         CheckConstraint("reserved > 0", name="payments_reserved_check"),
         CheckConstraint(
             "state IN ('open', 'expired', 'reserved', 'released', 'captured', 'failed')",
@@ -868,6 +880,18 @@ class Payment(Base):
         CheckConstraint("refunded BETWEEN 0 AND captured", name="payments_check1"),
         CheckConstraint("fee >= 0", name="payments_fee_check"),
         Index("payments_look_at_idx", "look_at", postgresql_where=text("look_at IS NOT NULL")),
+        Index(
+            "payments_command_id_idx",
+            "organisation_id",
+            "command_id",
+            postgresql_where=text("command_id IS NOT NULL"),
+        ),
+        Index(
+            "payments_reserved_idx",
+            "organisation_id",
+            "station_id",
+            postgresql_where=text("state = 'reserved'"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -887,6 +911,16 @@ class Payment(Base):
     # Until when the guest can pay.
     expires_at: Mapped[datetime]
     state: Mapped[str] = mapped_column(server_default="open")
+    # Whoever has the token sees this payment, and can stop charging.
+    token_hash: Mapped[bytes]
+    reserved_at: Mapped[datetime | None]
+    # The one that starts charging.
+    command_id: Mapped[UUID | None]
+    # The guest wants it, or what is reserved has nearly been used up.
+    stop_wanted: Mapped[bool] = mapped_column(server_default=text("false"))
+    stop_sent_at: Mapped[datetime | None]
+    # Stripe has something to say about it.
+    told: Mapped[bool] = mapped_column(server_default=text("false"))
     # What Stripe calls the page on which the guest pays.
     reference: Mapped[str | None]
     session_id: Mapped[UUID | None]

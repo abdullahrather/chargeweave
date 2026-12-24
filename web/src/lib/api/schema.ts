@@ -385,6 +385,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say whether guests can pay with a card of their bank (owners and operators) */
+        put: operations["setGuests"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations": {
         parameters: {
             query?: never;
@@ -1144,6 +1161,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guests/points/{code}/{evse}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A charging point, for those who stand in front of it */
+        get: operations["getGuestPoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guests/points/{code}/{evse}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have an amount reserved, so that charging can begin */
+        post: operations["payAsGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guests/payments/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What became of a payment, and of the car */
+        get: operations["getGuestPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guests/payments/{token}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop charging, or don't begin at all */
+        post: operations["stopAsGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
         parameters: {
             query?: never;
@@ -1465,7 +1550,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -2189,6 +2274,114 @@ export interface components {
         /** @enum {string} */
         FieldProblem: "required" | "invalid" | "too_short" | "too_long";
         ForMany: components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
+        /** GuestPayment */
+        GuestPayment: {
+            step: components["schemas"]["GuestStep"];
+            /** Site */
+            site: string;
+            /**
+             * Address
+             * @description Null if the site is gone.
+             */
+            address: string | null;
+            /** Station */
+            station: string;
+            /** Evse */
+            evse: number;
+            /**
+             * Code
+             * @description For the page of the station. Null if it is gone.
+             */
+            code: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Reserved
+             * @description In hundredths, like the other amounts.
+             */
+            reserved: number;
+            /**
+             * Captured
+             * @description What was taken.
+             */
+            captured: number;
+            /**
+             * Refunded
+             * @description What was given back of that.
+             */
+            refunded: number;
+            /**
+             * Plug In Until
+             * @description While it is `starting`.
+             */
+            plug_in_until: string | null;
+            session: components["schemas"]["GuestSession"] | null;
+        };
+        /**
+         * GuestPoint
+         * @description A charging point as a guest sees it.
+         */
+        GuestPoint: {
+            /**
+             * Organisation
+             * @description Who runs it.
+             */
+            organisation: string;
+            /** Site */
+            site: string;
+            /** Address */
+            address: string;
+            /** Station */
+            station: string;
+            /** Evse */
+            evse: number;
+            state: components["schemas"]["PointState"];
+            /** @description Null if there are none. */
+            prices: components["schemas"]["Prices-Output"] | null;
+            /**
+             * Reserve
+             * @description What has to be reserved on the card, in hundredths. Null if guests can't pay.
+             */
+            reserve: number | null;
+        };
+        /** GuestSession */
+        GuestSession: {
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Ended At */
+            ended_at: string | null;
+            /** Kwh */
+            kwh: number;
+            /**
+             * Power W
+             * @description Null once it is over.
+             */
+            power_w: number | null;
+            /**
+             * Soc
+             * @description How full the car's battery is, in percent.
+             */
+            soc: number | null;
+            /** @description So far, while it goes on. Null without prices. */
+            cost: components["schemas"]["CostOut"] | null;
+        };
+        /** @enum {string} */
+        GuestStep: "paying" | "expired" | "starting" | "charging" | "stopping" | "settling" | "paid" | "not_charged" | "failed";
+        /** GuestsIn */
+        GuestsIn: {
+            /**
+             * Reserve
+             * @description What guests have to reserve on their card, in whole euros or whatever the prices are in. Null: only cards that are known can charge.
+             */
+            reserve: number | null;
+        };
         /** Health */
         Health: {
             /**
@@ -2447,6 +2640,11 @@ export interface components {
             wiring: components["schemas"]["Wiring"] | null;
             /** @description Where it is on the plan of the site, if it is there. */
             spot: components["schemas"]["Spot"] | null;
+            /**
+             * Guest Code
+             * @description What the addresses of its pages for guests contain.
+             */
+            guest_code: string;
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
         };
@@ -2521,6 +2719,22 @@ export interface components {
         };
         /** @enum {string} */
         PartKind: "start" | "energy" | "charging" | "idle";
+        /** PayIn */
+        PayIn: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "de";
+        };
+        /** PayOut */
+        PayOut: {
+            /**
+             * Url
+             * @description Where the guest pays.
+             */
+            url: string;
+        };
         /** PaymentOut */
         PaymentOut: {
             /**
@@ -2619,6 +2833,8 @@ export interface components {
              */
             amps: number[] | null;
         };
+        /** @enum {string} */
+        PointState: "free" | "in_use" | "out_of_order" | "offline";
         /**
          * Points
          * @description Charging points of connected stations by what they do, and stations that aren't connected.
@@ -3162,6 +3378,11 @@ export interface components {
             stay: components["schemas"]["Stay"] | null;
             /** @description In cents for a kWh. */
             tariff: components["schemas"]["Tariff"];
+            /**
+             * Guest Reserve
+             * @description What guests have to reserve on their card. Null if they can't pay here.
+             */
+            guest_reserve: number | null;
         };
         /** SitePlan */
         SitePlan: {
@@ -3194,6 +3415,11 @@ export interface components {
             stay: components["schemas"]["Stay"] | null;
             /** @description In cents for a kWh. */
             tariff: components["schemas"]["Tariff"];
+            /**
+             * Guest Reserve
+             * @description What guests have to reserve on their card. Null if they can't pay here.
+             */
+            guest_reserve: number | null;
             /**
              * Stations
              * @description How many stations are there.
@@ -3281,6 +3507,11 @@ export interface components {
             wiring: components["schemas"]["Wiring"] | null;
             /** @description Where it is on the plan of the site, if it is there. */
             spot: components["schemas"]["Spot"] | null;
+            /**
+             * Guest Code
+             * @description What the addresses of its pages for guests contain.
+             */
+            guest_code: string;
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
         };
@@ -5153,6 +5384,69 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TariffIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuestsIn"];
             };
         };
         responses: {
@@ -8340,6 +8634,208 @@ export interface operations {
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getGuestPoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                evse: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestPoint"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    payAsGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+                evse: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PayOut"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Too many tries. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Something that it needs can't be reached. Try again soon. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getGuestPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestPayment"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    stopAsGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestPayment"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

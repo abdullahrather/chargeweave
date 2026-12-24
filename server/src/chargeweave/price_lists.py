@@ -300,6 +300,25 @@ async def work_out_price(tenant: InOrganisation, body: Example) -> CostOut:
     return shown(cost(body.prices, begins, pieces, MARKET))
 
 
+async def prices_now(db: AsyncSession, site: Site, station: Station) -> Prices | None:
+    """What a session that begins there now will cost. A trigger chooses the same for it."""
+    usual = select(PriceList.id).where(
+        PriceList.organisation_id == station.organisation_id, PriceList.usual
+    )
+    price_list_id = station.price_list_id or site.price_list_id or await db.scalar(usual)
+    found = await db.scalar(
+        select(PriceListVersion.prices)
+        .where(
+            PriceListVersion.organisation_id == station.organisation_id,
+            PriceListVersion.price_list_id == price_list_id,
+            PriceListVersion.valid_from <= func.now(),
+        )
+        .order_by(PriceListVersion.valid_from.desc())
+        .limit(1)
+    )
+    return None if found is None else Prices.model_validate(found)
+
+
 def shown(found: Cost) -> CostOut:
     return CostOut(
         currency=found.currency,

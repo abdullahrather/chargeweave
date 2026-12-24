@@ -307,6 +307,62 @@ export type Dictionary = {
     end: string;
     older: string;
   };
+  guests: {
+    settings: string;
+    settingsText: string;
+    reserve: string;
+    reserveHint: string;
+    codes: string;
+    codesText: string;
+    codesOff: string;
+    print: string;
+    scan: string;
+    codeOf: string;
+    states: Record<"free" | "in_use" | "out_of_order" | "offline", string>;
+    wait: Record<"in_use" | "out_of_order" | "offline", string>;
+    prices: string;
+    how: string;
+    stepReserve: string;
+    stepPlug: string;
+    stepPay: string;
+    pay: string;
+    refused: string;
+    runBy: string;
+    refusals: Record<"guests_refused" | "point_not_free" | "payments_unreachable", string>;
+    title: string;
+    steps: Record<Schemas["GuestStep"], string>;
+    headlines: Record<Schemas["GuestStep"], string>;
+    texts: Record<Schemas["GuestStep"], string>;
+    live: string;
+    used: string;
+    ofReserved: string;
+    battery: string;
+    since: string;
+    receipt: string;
+    paidByCard: string;
+    refunded: string;
+    again: string;
+    keep: string;
+    keepReceipt: string;
+    waits: string;
+    stop: string;
+    stopTitle: string;
+    stopText: string;
+    cancel: string;
+    cancelTitle: string;
+    cancelText: string;
+    goOn: string;
+  };
+  payments: {
+    title: string;
+    text: string;
+    states: Record<"open" | "expired" | "reserved" | "released" | "captured" | "failed", string>;
+    reserved: string;
+    refunded: string;
+    none: string;
+    end: string;
+    older: string;
+  };
   priceLists: {
     title: string;
     intro: string;
@@ -1148,6 +1204,100 @@ export const en: Dictionary = {
     end: "There are no older bookings.",
     older: "Older bookings",
   },
+  guests: {
+    settings: "Guests who pay by card",
+    settingsText: "Drivers without an account scan the code at the charging point, pay with a bank card and charge by the price list that counts there.",
+    reserve: "Amount to reserve",
+    reserveHint: "In whole euros, or whatever the prices are in, from 20 to 5000. Only what the session costs is taken. Empty: guests can't charge here.",
+    codes: "QR codes for guests",
+    codesText: "One for each charging point. It leads to the prices and lets guests pay there. The addresses stay the same.",
+    codesOff: "Guests can't pay at {site} yet. The page shows only the prices until you set an amount to reserve for the site.",
+    print: "Print",
+    scan: "Scan to charge",
+    codeOf: "QR code of charging point {number}",
+    states: { free: "Free", in_use: "In use", out_of_order: "Out of order", offline: "Not connected" },
+    wait: {
+      in_use: "Someone is charging here right now. This page notices when the charging point is free.",
+      out_of_order: "This charging point doesn't work right now. Please use another one.",
+      offline: "The station has no connection right now, so it can't be started from here. Please use another one.",
+    },
+    prices: "Prices",
+    how: "How it works",
+    stepReserve: "You let {amount} be reserved on your card.",
+    stepPlug: "You plug in, and the car charges.",
+    stepPay: "In the end you pay only what it costs. The rest is released.",
+    pay: "Reserve {amount} and charge",
+    refused: "At this charging point only cards that its operator knows can be used.",
+    runBy: "Run by {name}",
+    refusals: {
+      guests_refused: "Guests can't pay here right now.",
+      point_not_free: "The charging point isn't free any more.",
+      payments_unreachable: "Paying doesn't work right now. Nothing was reserved. Please try again soon.",
+    },
+    title: "Your charging session",
+    steps: {
+      paying: "Not paid yet",
+      expired: "Expired",
+      starting: "Paid",
+      charging: "Charging",
+      stopping: "Stopping",
+      settling: "Almost done",
+      paid: "Paid",
+      not_charged: "Nothing to pay",
+      failed: "Nothing to do",
+    },
+    headlines: {
+      paying: "Waiting for your payment",
+      expired: "The payment wasn't finished in time",
+      starting: "Plug in now",
+      charging: "Your car is charging",
+      stopping: "Charging is about to stop",
+      settling: "One moment",
+      paid: "Thank you and have a good trip",
+      not_charged: "Nothing was charged",
+      failed: "Nothing was charged",
+    },
+    texts: {
+      paying: "As soon as your bank agrees, you can plug in.",
+      expired: "Nothing was reserved.",
+      starting: "Charging begins by itself. If no car comes, the {amount} are released.",
+      charging: "",
+      stopping: "The station has been told. After that you can unplug.",
+      settling: "What it costs is being worked out.",
+      paid: "{amount} of what was reserved have been released. Your bank may take a few days to show it.",
+      not_charged: "The {amount} have been released. Your bank may take a few days to show it.",
+      failed: "You don't have to do anything.",
+    },
+    live: "Right now",
+    used: "How much of the reserved amount is used up",
+    ofReserved: "of {amount} reserved. Charging stops before that is used up.",
+    battery: "Battery",
+    since: "Since",
+    receipt: "Receipt",
+    paidByCard: "Paid by card",
+    refunded: "{amount} have been given back, because the station corrected its report.",
+    again: "Charge again",
+    keep: "Keep this page open or save its address: with it you can stop charging and see your receipt later.",
+    keepReceipt: "Save the address of this page if you want to see it again later.",
+    waits: "The station waits for your car until",
+    stop: "Stop charging",
+    stopTitle: "Stop charging?",
+    stopText: "You pay what it costs so far. To go on, you would have to pay again.",
+    cancel: "Don't charge after all",
+    cancelTitle: "Don't charge after all?",
+    cancelText: "The amount is released, and you pay nothing.",
+    goOn: "Go on",
+  },
+  payments: {
+    title: "Card payments",
+    text: "What guests let be reserved at the charging points, and what became of it.",
+    states: { open: "Not paid yet", expired: "Expired", reserved: "Reserved", released: "Released", captured: "Paid", failed: "Failed" },
+    reserved: "of {amount} reserved",
+    refunded: "{amount} given back",
+    none: "No guest has paid by card yet.",
+    end: "There are no older payments.",
+    older: "Older payments",
+  },
   priceLists: {
     title: "Price lists",
     intro: "What drivers pay. Prices contain the tax. The usual list counts everywhere, unless a site or a station has another one.",
@@ -1625,6 +1775,8 @@ export const en: Dictionary = {
       "site.changed": "{actor} changed the site {name}",
       "stay.changed": "{actor} set that cars at {name} stay {hours} hours and need {kwh} kWh",
       "stay.removed": "{actor} set that cars at {name} always charge at once",
+      "guests.allowed": "{actor} let guests pay by card at {name}, with {reserve} reserved",
+      "guests.refused": "{actor} stopped guests from paying at {name}",
       "tariff.changed": "{actor} set that electricity at {name} costs {on_top} ct/kWh on top and solar power earns {fed_in}",
       "site.arranged": "{actor} arranged the stations of the site {name}",
       "site.deleted": "{actor} deleted the site {name}",

@@ -41,6 +41,13 @@ export async function linkFromMail(address: string, page: string): Promise<strin
   throw new Error(`no email to ${address} with a link to ${page}`);
 }
 
+/** Pays at a charging point like someone who has scanned its code. Gives the path of the page that follows. */
+export async function payAsGuest(code: string, evse: number, language: "en" | "de"): Promise<string> {
+  const { url } = await call<{ url: string }>("POST", `/guests/points/${code}/${evse}/payments`, { language });
+  const answer = await fetch(url, { method: "POST", body: new URLSearchParams({ card: "works" }), redirect: "manual" });
+  return new URL(answer.headers.get("location")!).pathname;
+}
+
 /** Makes a confirmed account through the API and gives its session token. */
 export async function newPerson(name: string, email: string): Promise<string> {
   await call("POST", "/auth/sign-up", { name, email, password, locale: "en" });

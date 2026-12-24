@@ -8,7 +8,7 @@ old one. Nothing in here changes a result.
 import asyncio
 import logging
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from itertools import pairwise
@@ -136,7 +136,10 @@ class SessionCosts(BaseModel):
     )
 
 
-async def work_out(db: AsyncSession, session: ChargingSession, prices: Prices) -> CostOut:
+async def work_out(
+    db: AsyncSession, session: ChargingSession, prices: Prices, *, ahead: timedelta | None = None
+) -> CostOut:
+    """With `ahead`, what it will cost by then if the car goes on as it does now."""
     ended_at = await db.scalar(select(ENDED_AT).where(ChargingSession.id == session.id))
     start_wh = session.meter_start_wh or Decimal()
     whole_wh = max((session.meter_wh or start_wh) - start_wh, Decimal())
@@ -153,7 +156,20 @@ async def work_out(db: AsyncSession, session: ChargingSession, prices: Prices) -
         Fraction(whole_wh) / 1000,
         await _held(db, session.id, until),
     )
+    if ahead is not None and ended_at is None:
+        found.append(_going_on(session, until, max(datetime.now(UTC), until) + ahead, whole_wh))
     return shown(cost(prices, session.started_at, found, MARKET))
+
+
+def _going_on(
+    session: ChargingSession, since: datetime, until: datetime, so_far_wh: Decimal
+) -> Piece:
+    watts = session.power_w
+    if watts is None:  # the station doesn't say, so as much as on average
+        hours = Decimal((since - session.started_at) / timedelta(hours=1))
+        watts = so_far_wh / hours if hours else Decimal()
+    kwh = Fraction(watts) / 1000 * Fraction(_ticks(until - since), _HOUR)
+    return Piece(since, until, kwh, "charging" if watts >= LEAST_WATTS else "idle")
 
 
 async def _held(

@@ -47,7 +47,7 @@ export function SessionCost({ t, lang, organisation, costs }: { t: Dictionary; l
   );
 }
 
-function Bill({ t, lang, cost, freeMinutes }: { t: Dictionary; lang: Locale; cost: Cost; freeMinutes: number }) {
+export function Bill({ t, lang, cost, freeMinutes }: { t: Dictionary; lang: Locale; cost: Cost; freeMinutes: number }) {
   const p = t.priceLists;
   return (
     <div>

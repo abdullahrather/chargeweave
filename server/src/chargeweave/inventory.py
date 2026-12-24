@@ -88,6 +88,13 @@ class StayIn(BaseModel):
     stay: Stay | None = Field(description="Null: every car charges at once.")
 
 
+class GuestsIn(BaseModel):
+    reserve: Annotated[int, Field(ge=20, le=5000)] | None = Field(
+        description="What guests have to reserve on their card, in whole euros or whatever the "
+        "prices are in. Null: only cards that are known can charge."
+    )
+
+
 type Cents = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2, allow_inf_nan=False)]
 
 
@@ -118,6 +125,9 @@ class SiteOut(BaseModel):
     position: Position | None
     stay: Stay | None = Field(description="Null if cars don't wait for cheap electricity.")
     tariff: Tariff = Field(description="In cents for a kWh.")
+    guest_reserve: int | None = Field(
+        description="What guests have to reserve on their card. Null if they can't pay here."
+    )
 
 
 class Points(BaseModel):
@@ -217,6 +227,7 @@ class StationOut(BaseModel):
     )
     wiring: Wiring | None = Field(description="Null while it hangs on no circuit.")
     spot: Spot | None = Field(description="Where it is on the plan of the site, if it is there.")
+    guest_code: str = Field(description="What the addresses of its pages for guests contain.")
     connectors: list[ConnectorOut]
 
 
@@ -375,6 +386,24 @@ async def set_tariff(tenant: InOrganisation, site_id: UUID, body: TariffIn) -> S
         return _describe_site(site)
 
 
+@router.put(
+    "/sites/{site_id}/guests",
+    operation_id="setGuests",
+    summary="Say whether guests can pay with a card of their bank (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def set_guests(tenant: InOrganisation, site_id: UUID, body: GuestsIn) -> SiteOut:
+    async with tenant.as_operator() as db:
+        site = await find_site(db, tenant.id, site_id)
+        site.guest_reserve = body.reserve
+        if db.is_modified(site):
+            if body.reserve:
+                tenant.record(db, "guests.allowed", name=site.name, reserve=str(body.reserve))
+            else:
+                tenant.record(db, "guests.refused", name=site.name)
+        return _describe_site(site)
+
+
 @router.delete(
     "/sites/{site_id}",
     status_code=204,
@@ -524,6 +553,7 @@ def _describe_site(site: Site) -> SiteOut:
         position=position,
         stay=stay,
         tariff=Tariff(on_top=float(site.on_top), fed_in=float(site.fed_in)),
+        guest_reserve=site.guest_reserve,
     )
 
 

@@ -1,17 +1,15 @@
 """Payments of guests: an amount is reserved, what the session costs is taken, the rest let go.
 
 `settle` compares what a session costs with what was paid and writes down what Stripe should do.
-The Cashier has it done, again and again until Stripe has answered, and books it in the same
-database transaction that says it is done. Each order happens once at Stripe, see stripe.py.
+The cashier has it done, again and again until Stripe has answered, see cashier.py.
 
 What Stripe tells by itself is only a reason to look. So it does no harm if it comes twice, late,
 in the wrong order or not at all.
 """
 
-import asyncio
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -20,23 +18,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.database import UNREACHABLE, Database, Sessions
-from chargeweave.ledger import book_payment
+from chargeweave.database import Database
 from chargeweave.models import ChargingSession, Payment, PaymentOrder, SessionCost
 from chargeweave.pricing import Currency
 from chargeweave.problems import problems
-from chargeweave.stripe import Known, NotNow, Refused, Stripe, is_signed
-from chargeweave.tenancy import InOrganisation, enter
+from chargeweave.stripe import is_signed
+from chargeweave.tenancy import InOrganisation
 
 log = logging.getLogger(__name__)
-
-EVERY = 1.0
-AT_ONCE = 10
-# Longer than anything with Stripe takes. After that another server may try.
-LEASE = timedelta(minutes=2)
-# How often it looks whether a guest has paid, if Stripe doesn't tell.
-LOOK_EVERY = timedelta(minutes=1)
-LONGEST_WAIT = 600
 
 # Stripe charges no smaller amounts, in hundredths. What costs less is free for guests.
 LEAST: dict[str, int] = {
@@ -59,7 +48,7 @@ async def settle(db: AsyncSession, session_id: UUID) -> None:
     payment = await db.scalar(
         select(Payment).where(Payment.session_id == session_id).with_for_update()
     )
-    if payment is None or await _order_of(db, payment):
+    if payment is None or await order_of(db, payment):
         return  # the order that is under way comes back here when it is done
     owed = await db.scalar(
         select(SessionCost.total)
@@ -71,16 +60,16 @@ async def settle(db: AsyncSession, session_id: UUID) -> None:
     wanted = min(owed or 0, payment.reserved)
     if payment.state == "reserved":
         if wanted < LEAST[payment.currency]:
-            await _order(db, payment, "release", payment.reserved)
+            await order(db, payment, "release", payment.reserved)
         else:
-            await _order(db, payment, "capture", wanted)
+            await order(db, payment, "capture", wanted)
     elif payment.state == "captured":
         too_much = payment.captured - payment.refunded - wanted
         if too_much > 0:
-            await _order(db, payment, "refund", too_much)
+            await order(db, payment, "refund", too_much)
 
 
-async def _order(
+async def order(
     db: AsyncSession, payment: Payment, kind: Literal["capture", "release", "refund"], amount: int
 ) -> None:
     db.add(
@@ -96,7 +85,7 @@ async def _order(
     await db.flush()
 
 
-async def _order_of(db: AsyncSession, payment: Payment) -> PaymentOrder | None:
+async def order_of(db: AsyncSession, payment: Payment) -> PaymentOrder | None:
     """What Stripe should do for it right now."""
     order: PaymentOrder | None = await db.scalar(
         select(PaymentOrder).where(
@@ -106,136 +95,6 @@ async def _order_of(db: AsyncSession, payment: Payment) -> PaymentOrder | None:
         )
     )
     return order
-
-
-class Cashier:
-    """Has everything done that is ordered, and finds out who has paid."""
-
-    def __init__(self, sessions: Sessions, stripe: Stripe) -> None:
-        self._sessions = sessions
-        self._stripe = stripe
-
-    async def run(self) -> None:
-        while True:
-            try:
-                more = await self.look()
-            except UNREACHABLE as error:
-                log.error("payments were not looked at, trying again: %r", error)
-                more = False
-            except Exception:  # whatever it was, the next ones must go on
-                log.exception("payments were not looked at, trying again")
-                more = False
-            if not more:
-                await asyncio.sleep(EVERY)
-
-    async def look(self) -> bool:
-        """Returns whether there may be more to do right now."""
-        async with self._sessions() as db:
-            query = select("*").select_from(func.payments_due(AT_ONCE))
-            due = (await db.execute(query)).all()
-        await asyncio.gather(*(self._work_on(*one) for one in due))
-        return len(due) == AT_ONCE
-
-    async def _work_on(self, organisation_id: UUID, payment_id: UUID) -> None:
-        try:
-            await self._do(organisation_id, payment_id)
-        except UNREACHABLE as error:
-            log.error("payment %s has to wait: %r", payment_id, error)
-        except Exception:  # one payment must not stop the others
-            log.exception("payment %s has to wait", payment_id)
-
-    async def _do(self, organisation_id: UUID, payment_id: UUID) -> None:
-        async with self._sessions.begin() as db:
-            await enter(db, organisation_id)
-            payment = await db.scalar(
-                select(Payment)
-                .where(Payment.id == payment_id, Payment.look_at <= func.now())
-                .with_for_update(skip_locked=True)
-            )
-            if payment is None:
-                return  # another server is at it
-            order = await _order_of(db, payment)
-            payment.look_at = until = await _later(db, LEASE)
-            payment.tries += 1
-        known: Known | None = None
-        problem = refused = None
-        try:
-            known = await self._ask(payment, order)
-        except NotNow as error:
-            problem = str(error)
-            log.warning("payment %s: %s", payment_id, problem)
-        except Refused as error:
-            problem = refused = str(error)
-            log.error("payment %s was refused: %s", payment_id, problem)
-
-        async with self._sessions.begin() as db:
-            await enter(db, organisation_id)
-            payment = await db.get_one(Payment, payment_id, with_for_update=True)
-            if order:
-                order = await db.get_one(PaymentOrder, order.id)
-                if order.done_at:
-                    return  # it took so long that another server has done it
-            elif payment.look_at != until:
-                return  # something was ordered or told in the meantime
-            payment.problem = problem
-            if problem and not refused:
-                wait = timedelta(seconds=min(2**payment.tries, LONGEST_WAIT))
-                payment.look_at = await _later(db, wait)
-                return
-            payment.look_at = None
-            payment.tries = 0
-            if order:
-                order.done_at = func.now()
-                order.refused = refused
-            if refused:
-                if order is None or order.kind != "refund":
-                    payment.state = "failed"
-            elif order:
-                await self._finish(db, payment, order, known)
-            elif known:
-                payment.state = known.state if known.state != "captured" else "reserved"
-                if known.state == "open":
-                    payment.look_at = await _later(db, LOOK_EVERY)
-
-    async def _ask(self, payment: Payment, order: PaymentOrder | None) -> Known | None:
-        """Without an order, it finds out how things are."""
-        if payment.reference is None:
-            # The server stopped before it knew the page, so no guest has seen it either.
-            return Known("expired")
-        if order is None:
-            return await self._stripe.look(payment.reference)
-        if order.kind == "capture":
-            return await self._stripe.capture(payment.reference, order.amount, order.id)
-        if order.kind == "release":
-            await self._stripe.release(payment.reference, order.id)
-        else:
-            await self._stripe.refund(payment.reference, order.amount, order.id)
-        return None
-
-    async def _finish(
-        self, db: AsyncSession, payment: Payment, order: PaymentOrder, known: Known | None
-    ) -> None:
-        if order.kind == "release":
-            payment.state = "released"
-            return
-        fee = 0
-        if known:
-            # What Stripe says counts, also if someone took another amount on its own website.
-            order.amount = payment.captured = known.captured
-            payment.fee = fee = known.fee or 0
-            payment.state = "captured"
-        else:
-            payment.refunded += order.amount
-        await db.flush()
-        await book_payment(db, payment, order, fee)
-        if payment.session_id:
-            await settle(db, payment.session_id)
-
-
-async def _later(db: AsyncSession, wait: timedelta) -> datetime:
-    """By the database's clock, which decides what is due."""
-    found: datetime = (await db.execute(select(func.now() + wait))).scalar_one()
-    return found
 
 
 class PaymentOut(BaseModel):

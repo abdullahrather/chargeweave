@@ -55,6 +55,7 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
             "position": None,
             "stay": None,
             "tariff": {"on_top": 0, "fed_in": 0},
+            "guest_reserve": None,
         },
     )
     renamed = api.call("PATCH", f"{base}/stations/{one['id']}", {"name": "Uno"}, mira)

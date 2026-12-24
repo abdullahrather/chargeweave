@@ -5,7 +5,7 @@ import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Site, Wish } from "@/lib/api/client";
 import { writeCents } from "@/lib/cents";
-import { setStay, setTariff, setWish } from "@/lib/circuit-actions";
+import { setGuests, setStay, setTariff, setWish } from "@/lib/circuit-actions";
 import { nextTime, timeHere } from "@/lib/next-time";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 
@@ -39,6 +39,22 @@ export function TariffForm({ t, lang, organisation, site, tariff }: Props & { si
       <ErrorMessage state={state} />
       <Submit pending={pending} variant="secondary">
         {s.save}
+      </Submit>
+      {state.done && !pending && <Done>{t.sites.saved}</Done>}
+    </form>
+  );
+}
+
+export function GuestsForm({ t, lang, organisation, site, reserve }: Props & { site: string; reserve: number | null }) {
+  const [state, action, pending] = useActionState(setGuests, {});
+  const g = t.guests;
+  return (
+    <form action={action} className="flex flex-col gap-4" noValidate>
+      <Hidden lang={lang} organisation={organisation} site={site} />
+      <Field name="reserve" label={g.reserve} hint={g.reserveHint} inputMode="numeric" optional initial={String(reserve ?? "")} state={state} />
+      <ErrorMessage state={state} />
+      <Submit pending={pending} variant="secondary">
+        {t.stays.save}
       </Submit>
       {state.done && !pending && <Done>{t.sites.saved}</Done>}
     </form>
