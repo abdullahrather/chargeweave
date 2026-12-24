@@ -25,7 +25,8 @@
       "expo-router",
       ["expo-splash-screen", { "backgroundColor": "#C8F31D", "image": "./assets/images/splash-icon.png", "imageWidth": 96 }],
       "expo-localization",
-      ["expo-image-picker", { "cameraPermission": "Chargeweave Field uses the camera for photos of your work.", "photosPermission": "Chargeweave Field adds the photos that you choose to a ticket.", "microphonePermission": false }],
+      ["expo-camera", { "cameraPermission": "Chargeweave Field uses the camera for photos of your work and to read the code on a station.", "microphonePermission": false, "recordAudioAndroid": false }],
+      ["expo-image-picker", { "cameraPermission": "Chargeweave Field uses the camera for photos of your work and to read the code on a station.", "photosPermission": "Chargeweave Field adds the photos that you choose to a ticket.", "microphonePermission": false }],
       "expo-secure-store",
       "expo-sqlite"
     ],

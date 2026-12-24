@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
-import { api, type Ticket } from './api/client';
-import { addChange, changeSent, dropChange, markRefused, phone, reopenFirst, saveTickets, type Change, type Work } from './phone';
+import { api, type Station, type Ticket, type TicketRow } from './api/client';
+import { addChange, addTicket, changeSent, dropChange, markRefused, phone, reopenFirst, saveStations, saveTickets, type Change, type Work } from './phone';
 import { photoFile, sweepPhotos } from './photo-files';
 import { authorized, currentToken, keepAccount, sessionOver, workplaces } from './session';
 
@@ -153,6 +153,59 @@ async function refresh(token: string) {
     (ticket.done_at !== null && Date.now() - Date.parse(ticket.done_at) < WEEK);
   const others = copies.filter((copy) => copy.organisation === organisation && !there.has(copy.ticket.id) && stays(copy.ticket));
   saveTickets(organisation, [...tickets, ...others.map(({ ticket }) => ticket)]);
+  const { stations } = phone();
+  if (stations?.organisation !== organisation || Date.now() - Date.parse(stations.at) > HOUR) await refreshStations(token, organisation);
+}
+
+/** Stations hardly ever change, and there can be thousands. */
+const HOUR = 60 * 60 * 1000;
+
+async function refreshStations(token: string, organisation: string) {
+  const params = { path: { organisation_id: organisation } };
+  const sites = await ask(token, (options) => api.GET('/organisations/{organisation_id}/sites', { ...options, params }));
+  const stations = await ask(token, (options) => api.GET('/organisations/{organisation_id}/stations', { ...options, params }));
+  if (!sites.data || !stations.data) return;
+  const siteOf = new Map(sites.data.map((site) => [site.id, site]));
+  const all = stations.data.map(({ id, name, identity, vendor, model, serial_number, firmware_version, guest_code, site_id }): Station => {
+    const site = siteOf.get(site_id);
+    return { id, name, identity, vendor, model, serial_number, firmware_version, code: guest_code, site: site?.name ?? '', address: site?.address ?? '' };
+  });
+  saveStations({ organisation, at: new Date().toISOString(), all });
+}
+
+/** The station with that code on its sign. One that is new is asked for. */
+export async function findStation(organisation: string, code: string): Promise<Station | undefined> {
+  const find = () => {
+    const { stations } = phone();
+    return stations?.organisation === organisation ? stations.all.find((station) => station.code === code) : undefined;
+  };
+  const token = currentToken();
+  if (!find() && token) await refreshStations(token, organisation).catch(() => undefined);
+  return find();
+}
+
+/** What is open at a station, whoever does it. Undefined: the server can't be asked now. */
+export async function ticketsAt(organisation: string, station: string): Promise<TicketRow[] | undefined> {
+  const token = currentToken();
+  if (!token) return undefined;
+  const params = { path: { organisation_id: organisation }, query: { station_id: station, limit: PAGE } };
+  const answer = await ask(token, (options) => api.GET('/organisations/{organisation_id}/tickets', { ...options, params })).catch(() => undefined);
+  return answer?.data;
+}
+
+/** Gives a ticket to the person. That needs the server at once, because others may want it too. */
+export async function takeOver(organisation: string, ticket: string): Promise<boolean> {
+  // A list from before would throw the ticket out again.
+  await running;
+  const token = currentToken();
+  const { account } = phone();
+  if (!token || !account) return false;
+  const options = { params: { path: { organisation_id: organisation, ticket_id: ticket } }, body: { assigned_to: account.user.id } };
+  const answer = await ask(token, ({ headers }) => api.PATCH('/organisations/{organisation_id}/tickets/{ticket_id}', { ...options, headers })).catch(() => undefined);
+  if (!answer?.data) return false;
+  addTicket(organisation, answer.data);
+  void sync();
+  return true;
 }
 
 let running: Promise<void> | undefined;
@@ -167,9 +220,9 @@ async function run() {
     try {
       // First what the phone knows, or the answer would be older than what the person sees.
       await sendAll(token);
+      sweepPhotos();
       await refresh(token);
       setReach('reached');
-      sweepPhotos();
     } catch (problem) {
       setReach(problem instanceof NoAnswer ? 'offline' : 'unknown');
       if (!(problem instanceof NoAnswer || problem instanceof Over)) throw problem;

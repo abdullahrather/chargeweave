@@ -36,6 +36,16 @@ export const api = createClient<paths>({
 type Schemas = components['schemas'];
 export type User = Schemas['Me'];
 export type Organisation = Pick<Schemas['OrganisationOut'], 'id' | 'name' | 'role'>;
+type StationOut = Schemas['StationOut'];
+/** What the phone keeps of a station. */
+export type Station = Pick<StationOut, 'id' | 'name' | 'identity' | 'vendor' | 'model' | 'serial_number' | 'firmware_version'> & {
+  /** What its sign says. */
+  code: string;
+  site: string;
+  address: string;
+};
+/** A ticket in a list, without its story. */
+export type TicketRow = Schemas['TicketOut'];
 type Story = Schemas['TicketStory'];
 /** The values before and after, whose number the client's types lose on the way. */
 export type Entry = Omit<Story['entries'][number], 'changes'> & { changes: Record<string, (string | null)[]> };

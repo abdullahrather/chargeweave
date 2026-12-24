@@ -188,7 +188,7 @@ test('signing out warns about unsent work and leaves nothing behind', async () =
   await fireEvent.press(screen.getByRole('button', { name: 'Sign out and lose it' }));
   expect(await screen.findByLabelText('Password')).toBeOnTheScreen();
   closeApp();
-  expect(phone()).toEqual({ account: null, copies: [], changes: [], drafts: {}, taking: null, checkedAt: null });
+  expect(phone()).toEqual({ account: null, copies: [], changes: [], drafts: {}, stations: null, taking: null, checkedAt: null });
   expect(secrets.size).toBe(0);
 });
 
