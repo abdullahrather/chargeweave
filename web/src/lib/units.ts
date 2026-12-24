@@ -44,6 +44,16 @@ export function euros(lang: Locale, value: number): string {
   return new Intl.NumberFormat(tags[lang], { style: "currency", currency: "EUR" }).format(value);
 }
 
+/** An amount in hundredths of its currency. */
+export function money(lang: Locale, hundredths: number, currency: string): string {
+  return new Intl.NumberFormat(tags[lang], { style: "currency", currency }).format(hundredths / 100);
+}
+
+/** A price for one of something, with up to four decimals. */
+export function unitPrice(lang: Locale, value: number, currency: string): string {
+  return new Intl.NumberFormat(tags[lang], { style: "currency", currency, maximumFractionDigits: 4 }).format(value);
+}
+
 /** Such as "8.13 ct/kWh". Exchanges count in euros per MWh. */
 export function price(lang: Locale, eurosPerMwh: number): string {
   return `${number(lang, eurosPerMwh / 10, 2)}\u00a0ct/kWh`;

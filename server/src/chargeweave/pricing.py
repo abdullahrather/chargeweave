@@ -19,7 +19,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 # quarter, too.
 QUARTER = timedelta(minutes=15)
 
-type Kind = Literal["start", "energy", "charging", "idle"]
+type PartKind = Literal["start", "energy", "charging", "idle"]
 # Those with a hundredth as their smallest unit.
 type Currency = Literal["EUR", "CHF", "CZK", "DKK", "GBP", "NOK", "PLN", "SEK", "USD"]
 
@@ -101,7 +101,7 @@ def _between(after_first: bool, before_last: bool, wraps: bool) -> bool:
 class Part(BaseModel, frozen=True):
     """One price. Of several of a kind, the first that counts at a moment is taken."""
 
-    kind: Kind = Field(
+    kind: PartKind = Field(
         description="`start`: once. `energy`: for a kWh. `charging`: for an hour in which the car "
         "charges. `idle`: for an hour in which it only stands there."
     )
@@ -136,7 +136,7 @@ class Piece:
 class Line:
     # Which of the parts.
     part: int
-    kind: Kind
+    kind: PartKind
     price: Decimal
     # Kilowatt-hours, hours, or 1 for the start.
     quantity: Fraction
@@ -163,7 +163,7 @@ def cost(prices: Prices, started_at: datetime, pieces: Sequence[Piece], zone: Zo
     """The pieces are in order and don't overlap. Between two of them nothing is charged."""
     quantities: dict[int, Fraction] = {}
 
-    def count(kind: Kind, at: datetime, quantity: Fraction) -> None:
+    def count(kind: PartKind, at: datetime, quantity: Fraction) -> None:
         here = at.astimezone(zone)
         for number, part in enumerate(prices.parts):
             if part.kind == kind and part.times.include(here):

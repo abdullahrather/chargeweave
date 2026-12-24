@@ -113,8 +113,7 @@ def test_what_a_stop_would_cost(api: Api, base: str, mira: str) -> None:
         f"{base}/price-example",
         {
             "prices": PRICES,
-            # 21:00 in Germany.
-            "begins_at": "2027-01-08T20:00:00Z",
+            "begins_at": "2027-01-08T21:00:00",
             "kwh": 40,
             "charging_minutes": 120,
             "idle_minutes": 60,

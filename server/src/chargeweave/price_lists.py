@@ -8,7 +8,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field, NaiveDatetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +17,7 @@ from chargeweave.inventory import find_site, find_station
 from chargeweave.models import PriceList, PriceListVersion, Site, Station, sorted_as_read
 from chargeweave.organisations import Name
 from chargeweave.prices import MARKET
-from chargeweave.pricing import Currency, Kind, Piece, Prices, cost
+from chargeweave.pricing import Currency, PartKind, Piece, Prices, cost
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation, Tenant
 
@@ -66,7 +66,7 @@ class UsualIn(BaseModel):
 
 class Example(BaseModel):
     prices: Prices
-    begins_at: AwareDatetime
+    begins_at: NaiveDatetime = Field(description="By the clock in Germany.")
     kwh: Annotated[float, Field(ge=0, le=2000)]
     charging_minutes: Annotated[int, Field(ge=0, le=10_080)]
     idle_minutes: Annotated[int, Field(ge=0, le=10_080)] = 0
@@ -74,7 +74,7 @@ class Example(BaseModel):
 
 class CostLine(BaseModel):
     part: int = Field(description="Which of the prices, counted from 0.")
-    kind: Kind
+    kind: PartKind
     price: float
     quantity: float = Field(description="Kilowatt-hours, hours, or 1 for the start.")
     amount: int = Field(description="In hundredths of the currency, with the tax.")
@@ -273,12 +273,13 @@ async def set_price_list_of_station(tenant: InOrganisation, station_id: UUID, bo
 async def work_out_price(tenant: InOrganisation, body: Example) -> CostOut:
     async with tenant.as_member():
         pass
-    full = body.begins_at + timedelta(minutes=body.charging_minutes)
+    begins = body.begins_at.replace(tzinfo=MARKET).astimezone(UTC)
+    full = begins + timedelta(minutes=body.charging_minutes)
     pieces = [
-        Piece(body.begins_at, full, Fraction(str(body.kwh))),
+        Piece(begins, full, Fraction(str(body.kwh))),
         Piece(full, full + timedelta(minutes=body.idle_minutes), charging=False),
     ]
-    found = cost(body.prices, body.begins_at, pieces, MARKET)
+    found = cost(body.prices, begins, pieces, MARKET)
     return CostOut(
         currency=found.currency,
         lines=[

@@ -40,3 +40,8 @@ export function cheapestHour(prices: Price[], now: number): { starts: number; en
 export function mean(prices: Price[]): number {
   return prices.reduce((sum, { euros_per_mwh }) => sum + euros_per_mwh, 0) / prices.length;
 }
+
+/** Such as "2027-01-08". */
+export function todayInGermany(now: Date): string {
+  return date.format(now);
+}

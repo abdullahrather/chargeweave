@@ -8534,7 +8534,7 @@
             "title": "Id"
           },
           "kind": {
-            "$ref": "#/components/schemas/chargeweave__alarms__Kind",
+            "$ref": "#/components/schemas/Kind",
             "description": "Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves."
           },
           "site_id": {
@@ -9962,7 +9962,7 @@
             "description": "Which of the prices, counted from 0."
           },
           "kind": {
-            "$ref": "#/components/schemas/chargeweave__pricing__Kind"
+            "$ref": "#/components/schemas/PartKind"
           },
           "price": {
             "type": "number",
@@ -10093,7 +10093,8 @@
           "begins_at": {
             "type": "string",
             "format": "date-time",
-            "title": "Begins At"
+            "title": "Begins At",
+            "description": "By the clock in Germany."
           },
           "kwh": {
             "type": "number",
@@ -10278,13 +10279,13 @@
         ],
         "title": "Invite"
       },
-      "Kind-Input": {
+      "Kind": {
         "type": "string",
         "enum": [
-          "start",
-          "energy",
-          "charging",
-          "idle"
+          "offline",
+          "fault",
+          "unused",
+          "at_risk"
         ]
       },
       "Locale": {
@@ -10740,7 +10741,7 @@
       "Part-Input": {
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/Kind-Input",
+            "$ref": "#/components/schemas/PartKind",
             "description": "`start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there."
           },
           "price": {
@@ -10772,7 +10773,7 @@
       "Part-Output": {
         "properties": {
           "kind": {
-            "$ref": "#/components/schemas/chargeweave__pricing__Kind",
+            "$ref": "#/components/schemas/PartKind",
             "description": "`start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there."
           },
           "price": {
@@ -10791,6 +10792,15 @@
         ],
         "title": "Part",
         "description": "One price. Of several of a kind, the first that counts at a moment is taken."
+      },
+      "PartKind": {
+        "type": "string",
+        "enum": [
+          "start",
+          "energy",
+          "charging",
+          "idle"
+        ]
       },
       "Phases": {
         "type": "string",
@@ -13134,15 +13144,6 @@
         ],
         "title": "WishOut"
       },
-      "chargeweave__alarms__Kind": {
-        "type": "string",
-        "enum": [
-          "offline",
-          "fault",
-          "unused",
-          "at_risk"
-        ]
-      },
       "chargeweave__power__State": {
         "type": "string",
         "enum": [
@@ -13153,15 +13154,6 @@
           "offline",
           "refuses",
           "ignores"
-        ]
-      },
-      "chargeweave__pricing__Kind": {
-        "type": "string",
-        "enum": [
-          "start",
-          "energy",
-          "charging",
-          "idle"
         ]
       },
       "chargeweave__readiness__State": {

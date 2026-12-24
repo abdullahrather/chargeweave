@@ -248,7 +248,7 @@ BODIES: dict[str, Any] = {
     "setPriceListOfStation": {"price_list_id": None},
     "workOutPrice": {
         "prices": PRICES,
-        "begins_at": "2027-01-08T18:00:00Z",
+        "begins_at": "2027-01-08T18:00:00",
         "kwh": 40,
         "charging_minutes": 60,
     },

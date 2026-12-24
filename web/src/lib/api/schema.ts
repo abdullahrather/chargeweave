@@ -1377,7 +1377,7 @@ export interface components {
              */
             id: string;
             /** @description Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves. */
-            kind: components["schemas"]["chargeweave__alarms__Kind"];
+            kind: components["schemas"]["Kind"];
             /**
              * Site Id
              * Format: uuid
@@ -1956,7 +1956,7 @@ export interface components {
              * @description Which of the prices, counted from 0.
              */
             part: number;
-            kind: components["schemas"]["chargeweave__pricing__Kind"];
+            kind: components["schemas"]["PartKind"];
             /** Price */
             price: number;
             /**
@@ -2017,6 +2017,7 @@ export interface components {
             /**
              * Begins At
              * Format: date-time
+             * @description By the clock in Germany.
              */
             begins_at: string;
             /** Kwh */
@@ -2099,7 +2100,7 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /** @enum {string} */
-        "Kind-Input": "start" | "energy" | "charging" | "idle";
+        Kind: "offline" | "fault" | "unused" | "at_risk";
         /** @enum {string} */
         Locale: "en" | "de";
         /** Me */
@@ -2287,7 +2288,7 @@ export interface components {
          */
         "Part-Input": {
             /** @description `start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there. */
-            kind: components["schemas"]["Kind-Input"];
+            kind: components["schemas"]["PartKind"];
             /** Price */
             price: number | string;
             /** @default {} */
@@ -2299,12 +2300,14 @@ export interface components {
          */
         "Part-Output": {
             /** @description `start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there. */
-            kind: components["schemas"]["chargeweave__pricing__Kind"];
+            kind: components["schemas"]["PartKind"];
             /** Price */
             price: string;
             /** @default {} */
             times: components["schemas"]["Times"];
         };
+        /** @enum {string} */
+        PartKind: "start" | "energy" | "charging" | "idle";
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
         /** Placed */
@@ -3308,11 +3311,7 @@ export interface components {
             level_unknown: boolean;
         };
         /** @enum {string} */
-        chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
-        /** @enum {string} */
         chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
-        /** @enum {string} */
-        chargeweave__pricing__Kind: "start" | "energy" | "charging" | "idle";
         /** @enum {string} */
         chargeweave__readiness__State: "ready" | "on_track" | "at_risk" | "unknown" | "away";
     };
