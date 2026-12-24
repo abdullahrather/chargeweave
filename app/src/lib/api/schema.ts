@@ -1812,6 +1812,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/tickets/{ticket_id}/photos/{photo_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A photo of a ticket */
+        get: operations["getPhoto"];
+        /**
+         * Add a photo to a ticket (everyone but viewers)
+         * @description Whoever sends it makes its id, a new UUID. The same id once more changes nothing, so it can be sent again if no answer came. At most 8 MB and 40 for a ticket. It is made smaller, and only the picture is kept, not where or with what it was taken.
+         */
+        put: operations["addPhoto"];
+        post?: never;
+        /** Take a photo from a ticket (everyone but viewers) */
+        delete: operations["deletePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/bulk-commands": {
         parameters: {
             query?: never;
@@ -2089,7 +2111,7 @@ export interface components {
         Amps: number;
         Answer: boolean | number | string;
         /** @enum {string} */
-        AnswerKind: "check" | "number" | "text";
+        AnswerKind: "check" | "number" | "text" | "photo";
         /** AnswerOut */
         AnswerOut: {
             /**
@@ -4399,7 +4421,7 @@ export interface components {
              */
             text: string;
             /**
-             * @description check: fine or not. number: a reading. text: some words.
+             * @description check: fine or not. number: a reading. text: some words. photo: one or more.
              * @default check
              */
             answer: components["schemas"]["AnswerKind"];
@@ -4596,6 +4618,33 @@ export interface components {
             /** Done At */
             done_at: string | null;
         };
+        /** TicketPhotoOut */
+        TicketPhotoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Step Id
+             * @description The step of a checklist that it belongs to.
+             */
+            step_id: string | null;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * By
+             * @description Null if the person has no account any more.
+             */
+            by: string | null;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+        };
         /** TicketStepOut */
         TicketStepOut: {
             /**
@@ -4612,7 +4661,7 @@ export interface components {
             required: boolean;
             /**
              * Value
-             * @description True or false for a check, false meaning that something is wrong. Null: not answered yet.
+             * @description True or false for a check, false meaning that something is wrong. True for a photo once there is one. Null: not answered yet.
              */
             value: boolean | number | string | null;
             /** Answered At */
@@ -4681,6 +4730,11 @@ export interface components {
             alarm: components["schemas"]["TicketAlarm"] | null;
             /** Checklists */
             checklists: components["schemas"]["TicketChecklistOut"][];
+            /**
+             * Photos
+             * @description The oldest first.
+             */
+            photos: components["schemas"]["TicketPhotoOut"][];
             /**
              * Entries
              * @description What happened to it, the oldest first. The first is its beginning.
@@ -12185,6 +12239,216 @@ export interface operations {
                 "application/json": components["schemas"]["StepAnswer"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketStory"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getPhoto: {
+        parameters: {
+            query?: {
+                /** @description 480 pixels at most, for lists. */
+                small?: boolean;
+            };
+            header?: never;
+            path: {
+                ticket_id: string;
+                photo_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    addPhoto: {
+        parameters: {
+            query?: {
+                /** @description The step of a checklist that it belongs to. */
+                step_id?: string | null;
+            };
+            header?: never;
+            path: {
+                ticket_id: string;
+                photo_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketStory"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It is too large. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    deletePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticket_id: string;
+                photo_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -3,20 +3,22 @@
 import { useActionState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { TicketChecklist, TicketStep } from "@/lib/api/client";
+import type { TicketChecklist, TicketPhoto, TicketStep } from "@/lib/api/client";
 import { answerStep, dropChecklist, giveChecklist } from "@/lib/checklist-actions";
 import { progressOf } from "@/lib/step-answers";
 import { Choice, ErrorMessage, Hidden, Submit } from "../form-parts";
 import { cardClass, inputClass } from "../styles";
+import { Photos } from "./ticket-photos";
 
 type Props = { t: Dictionary; lang: Locale; organisation: string; ticket: string };
 
 /** A checklist of a ticket. With `open` its steps can be answered. */
-export function ChecklistOfTicket({ checklist, open, ...props }: Props & { checklist: TicketChecklist; open: boolean }) {
+export function ChecklistOfTicket({ checklist, photos, open, ...props }: Props & { checklist: TicketChecklist; photos: TicketPhoto[]; open: boolean }) {
   const { t, lang, organisation, ticket } = props;
   const c = t.checklists;
   const [state, action, pending] = useActionState(dropChecklist, {});
   const { all, answered, wrong } = progressOf(checklist.steps);
+  const begun = photos.some(({ step_id }) => checklist.steps.some(({ id }) => id === step_id));
   return (
     <section aria-label={checklist.name} className={cardClass}>
       <div className="flex flex-col gap-3 px-5 pt-4 pb-3">
@@ -41,11 +43,13 @@ export function ChecklistOfTicket({ checklist, open, ...props }: Props & { check
               </p>
               {step.answered_by && <p className="text-sm text-muted">{step.answered_by}</p>}
             </div>
-            {open ? <AnswerForm {...props} step={step} /> : <Answered t={t} lang={lang} step={step} />}
+            {step.answer !== "photo" && open && <AnswerForm {...props} step={step} />}
+            {!open && (step.answer !== "photo" || step.value === null) && <Answered t={t} lang={lang} step={step} />}
+            <PhotosOfStep {...props} step={step} open={open} photos={photos.filter(({ step_id }) => step_id === step.id)} />
           </li>
         ))}
       </ol>
-      {open && answered === 0 && (
+      {open && answered === 0 && !begun && (
         <form action={action} className="flex flex-col items-start gap-2 border-t border-line px-5 py-3">
           <Hidden lang={lang} organisation={organisation} ticket={ticket} copy={checklist.id} />
           <Submit pending={pending} variant="secondary" size="sm">
@@ -55,6 +59,16 @@ export function ChecklistOfTicket({ checklist, open, ...props }: Props & { check
         </form>
       )}
     </section>
+  );
+}
+
+/** Those it has. More can be added where one was asked for, or where something is wrong. */
+function PhotosOfStep({ step, photos, open, ...props }: Props & { step: TicketStep; photos: TicketPhoto[]; open: boolean }) {
+  if (photos.length === 0 && !(open && (step.answer === "photo" || step.value === false))) return null;
+  return (
+    <div className="w-full">
+      <Photos {...props} photos={photos} step={step.id} open={open} label={step.text} />
+    </div>
   );
 }
 

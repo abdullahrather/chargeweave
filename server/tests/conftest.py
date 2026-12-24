@@ -1,3 +1,4 @@
+import io
 import os
 import re
 from collections.abc import Awaitable, Callable, Iterator
@@ -8,6 +9,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from PIL import Image
 from pydantic import PostgresDsn
 from sqlalchemy import Engine, create_engine, text
 
@@ -87,9 +89,12 @@ class Api:
         headers = {}
         if token:
             headers["Authorization"] = f"Bearer {token}"
-        response = self._client.request(method, path, json=body, headers=headers)
+        sent = {"content": body} if isinstance(body, bytes) else {"json": body}
+        response = self._client.request(method, path, headers=headers, **sent)
         assert self._client.portal
         self._client.portal.call(self._app.state.background.finish)
+        if response.headers.get("content-type") == "image/jpeg":
+            return response.status_code, response.content
         is_json = response.content and "json" in response.headers.get("content-type", "")
         return response.status_code, response.json() if is_json else response.text or None
 
@@ -150,3 +155,12 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
     app = create_app(settings, outbox)
     with TestClient(app) as client:
         yield Api(app, client, outbox)
+
+
+def picture(width: int = 40, height: int = 30, kind: str = "JPEG", **more: Any) -> bytes:
+    """A photo as somebody would send it: red on the left, blue on the right."""
+    image = Image.new("RGB", (width, height), "red")
+    image.paste("blue", (width // 2, 0, width, height))
+    out = io.BytesIO()
+    image.save(out, kind, **more)
+    return out.getvalue()

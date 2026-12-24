@@ -74,6 +74,7 @@ export type Ticket = Schemas["TicketOut"];
 export type Checklist = Schemas["ChecklistOut"];
 export type ChecklistStep = Checklist["steps"][number];
 export type TicketChecklist = Schemas["TicketChecklistOut"];
+export type TicketPhoto = Schemas["TicketPhotoOut"];
 export type TicketStep = Schemas["TicketStepOut"];
 export type AlarmSettings = Schemas["AlarmSettings"];
 export type AuditEntry = Schemas["AuditEntryOut"];

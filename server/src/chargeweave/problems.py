@@ -36,6 +36,7 @@ _DESCRIPTIONS = {
     403: "Not allowed.",
     404: "It does not exist, or not for the person asking.",
     409: "It conflicts with how things are now.",
+    413: "It is too large.",
     422: "Some fields are missing or not valid.",
     429: "Too many tries.",
     503: "Something that it needs can't be reached. Try again soon.",

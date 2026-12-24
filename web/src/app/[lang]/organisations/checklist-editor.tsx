@@ -10,7 +10,7 @@ import { Confirm } from "../confirm";
 import { ErrorMessage, Hidden, Submit } from "../form-parts";
 import { buttonClass, cardClass, inputClass } from "../styles";
 
-const ANSWERS: ChecklistStep["answer"][] = ["check", "number", "text"];
+const ANSWERS: ChecklistStep["answer"][] = ["check", "number", "text", "photo"];
 const MOST = 100;
 
 type Props = { t: Dictionary; lang: Locale; organisation: string };

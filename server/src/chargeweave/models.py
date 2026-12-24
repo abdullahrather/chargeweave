@@ -1497,6 +1497,7 @@ class TicketStep(Base):
 
     __tablename__ = "ticket_steps"
     __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
         UniqueConstraint("organisation_id", "checklist_id", "position"),
         CheckConstraint(
             "(value IS NULL) = (answered_at IS NULL)", name="ticket_steps_answered_check"
@@ -1520,3 +1521,37 @@ class TicketStep(Base):
     value: Mapped[bool | float | str | None] = mapped_column(JSONB(none_as_null=True))
     answered_at: Mapped[datetime | None]
     answered_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class TicketPhoto(Base):
+    """A photo on a ticket, as JPEG, and a small one for lists."""
+
+    __tablename__ = "ticket_photos"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "ticket_id"],
+            ["tickets.organisation_id", "tickets.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "step_id"],
+            ["ticket_steps.organisation_id", "ticket_steps.id"],
+            ondelete="CASCADE",
+        ),
+        Index("ticket_photos_organisation_id_ticket_id_idx", "organisation_id", "ticket_id"),
+        Index("ticket_photos_organisation_id_step_id_idx", "organisation_id", "step_id"),
+        Index("ticket_photos_by_id_idx", "by_id"),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(primary_key=True)
+    # Made by whoever sends it, so that it can be sent again without being there twice.
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    ticket_id: Mapped[UUID]
+    # The step of a checklist that it belongs to.
+    step_id: Mapped[UUID | None]
+    at: Mapped[datetime] = mapped_column(server_default=func.now())
+    by_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    width: Mapped[int]
+    height: Mapped[int]
+    image: Mapped[bytes]
+    small: Mapped[bytes]

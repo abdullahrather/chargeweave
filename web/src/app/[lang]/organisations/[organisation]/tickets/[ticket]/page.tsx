@@ -16,6 +16,7 @@ import { Back, Rows } from "../../../station-parts";
 import { ChecklistOfTicket, GiveChecklistForm } from "../../../ticket-checklists";
 import { EditTicketForm, UpdateTicketForm } from "../../../ticket-forms";
 import { Due, TicketState } from "../../../ticket-parts";
+import { Photos } from "../../../ticket-photos";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/tickets/[ticket]">;
 
@@ -37,6 +38,7 @@ export default async function TicketPage({ params }: Props) {
   const [workers, checklists] = await Promise.all([worker ? listWorkers(lang, id) : [], open ? listChecklists(lang, id) : []]);
   const used = new Set(ticket.checklists.map(({ name }) => name));
   const others = checklists.filter(({ name }) => !used.has(name));
+  const loose = ticket.photos.filter(({ step_id }) => step_id === null);
   const common = { t, lang, organisation: id, ticket: ticket.id };
   const page = (name: string) => organisationPath(lang, id, name);
   const alarm = ticket.alarm;
@@ -58,9 +60,15 @@ export default async function TicketPage({ params }: Props) {
             <section className="flex flex-col gap-4">
               <h2 className={heading}>{t.checklists.title}</h2>
               {ticket.checklists.map((checklist) => (
-                <ChecklistOfTicket key={checklist.id} {...common} checklist={checklist} open={open} />
+                <ChecklistOfTicket key={checklist.id} {...common} checklist={checklist} photos={ticket.photos} open={open} />
               ))}
               {others.length > 0 && <GiveChecklistForm {...common} checklists={others} />}
+            </section>
+          )}
+          {(open || loose.length > 0) && (
+            <section className="flex flex-col gap-4">
+              <h2 className={heading}>{t.photos.title}</h2>
+              <Photos {...common} photos={loose} open={open} label={ticket.title} />
             </section>
           )}
           <section className="flex min-w-0 flex-col gap-4">

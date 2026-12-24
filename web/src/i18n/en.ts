@@ -323,6 +323,25 @@ export type Dictionary = {
     noneFor: string;
     answers: Record<Schemas["TicketStepOut"]["answer"], string>;
   };
+  photos: {
+    title: string;
+    of: string;
+    open: string;
+    add: string;
+    addTo: string;
+    sending: string;
+    before: string;
+    after: string;
+    delete: string;
+    close: string;
+    problems: {
+      no_photo: string;
+      photo_too_large: string;
+      photos_full: string;
+      ticket_done: string;
+      unreachable: string;
+    };
+  };
   statuses: Record<Schemas["Status"], string>;
   commands: {
     start: string;
@@ -1030,7 +1049,7 @@ export const en: Dictionary = {
     steps_missing: "Some required steps of the checklist have no answer yet.",
     ticket_done: "This ticket is done. Open it again to change its checklists.",
     checklist_used: "The ticket has this checklist already.",
-    checklist_begun: "Somebody has begun with this checklist. Take the answers back first.",
+    checklist_begun: "Somebody has begun with this checklist. Take back its answers and photos first.",
     checklist_known: "Another checklist has this name already.",
     last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
     already_member: "This address already belongs to a member.",
@@ -1390,7 +1409,26 @@ export const en: Dictionary = {
     giveSubmit: "Add",
     ofTicket: "Checklist",
     noneFor: "No checklist",
-    answers: { check: "Fine or not", number: "Number", text: "Text" },
+    answers: { check: "Fine or not", number: "Number", text: "Text", photo: "Photo" },
+  },
+  photos: {
+    title: "Photos",
+    of: "Photos: {name}",
+    open: "Open photo {number}: {name}",
+    add: "Add photos",
+    addTo: "Add photos: {name}",
+    sending: "Sending, {count} left…",
+    before: "Photo before",
+    after: "Next photo",
+    delete: "Delete",
+    close: "Close",
+    problems: {
+      no_photo: "This file isn't a photo that can be opened. JPEG, PNG and WebP work.",
+      photo_too_large: "This photo is too large. It can have 8 MB and 64 megapixels at most.",
+      photos_full: "A ticket can have 40 photos at most.",
+      ticket_done: "This ticket is done. Open it again to add photos.",
+      unreachable: "The photo couldn't be sent. Check your connection and try again.",
+    },
   },
   statuses: {
     available: "Free",

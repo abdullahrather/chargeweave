@@ -11,7 +11,7 @@ from sqlalchemy import Engine, text
 from chargeweave import organisations
 from chargeweave.background import clean_up
 
-from .conftest import Api
+from .conftest import Api, picture
 
 MIRA = "mira@example.com"
 JONAS = "jonas@example.com"
@@ -185,6 +185,7 @@ MEMBERS_MAY = {
     "listTickets",
     "getTicket",
     "listChecklists",
+    "getPhoto",
     "countAlarms",
     "getAlarmSettings",
     "search",
@@ -218,6 +219,7 @@ TECHNICIANS_SEE = {
     "listTickets",
     "getTicket",
     "listChecklists",
+    "getPhoto",
     "search",
     "followChanges",
 }
@@ -229,6 +231,8 @@ WORKERS_MAY = {
     "useChecklist",
     "dropChecklist",
     "answerStep",
+    "addPhoto",
+    "deletePhoto",
     "commandStation",
     "listMessages",
 }
@@ -368,6 +372,8 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
         return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
     if name == "addTicket":
         return {"title": "Another one", "site_id": ids["site_id"]}
+    if name == "addPhoto":
+        return picture()
     if name == "useChecklist":
         return {"checklist_id": ids["checklist_id"]}
     if name == "setUsualPriceList":
@@ -469,6 +475,9 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     checklist = api.post(f"{base}/checklists", 201, owner, name="Check", steps=steps)["id"]
     work = {"title": "Broken", "site_id": site, "checklist_id": checklist}
     ticket = api.post(f"{base}/tickets", 201, owner, **work)
+    photo = str(uuid4())
+    path = f"{base}/tickets/{ticket['id']}/photos/{photo}"
+    assert api.call("PUT", path, picture(), owner)[0] == 200
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -500,6 +509,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "ticket_id": ticket["id"],
         "copy_id": ticket["checklists"][0]["id"],
         "step_id": ticket["checklists"][0]["steps"][0]["id"],
+        "photo_id": photo,
     }
 
 

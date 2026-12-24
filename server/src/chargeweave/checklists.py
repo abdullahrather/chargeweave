@@ -18,15 +18,17 @@ from chargeweave.models import (
     Checklist,
     Ticket,
     TicketChecklist,
+    TicketPhoto,
     TicketStep,
     User,
     sorted_as_read,
 )
 from chargeweave.organisations import Name
+from chargeweave.photos import step_of
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation
 
-type AnswerKind = Literal["check", "number", "text"]
+type AnswerKind = Literal["check", "number", "text", "photo"]
 type Answer = (
     bool
     | Annotated[float, Field(allow_inf_nan=False)]
@@ -39,7 +41,8 @@ class Step(BaseModel):
         Field(description="What to check, measure or write down.")
     )
     answer: AnswerKind = Field(
-        "check", description="check: fine or not. number: a reading. text: some words."
+        "check",
+        description="check: fine or not. number: a reading. text: some words. photo: one or more.",
     )
     unit: (
         Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)] | None
@@ -70,7 +73,7 @@ class TicketStepOut(BaseModel):
     required: bool
     value: bool | float | str | None = Field(
         description="True or false for a check, false meaning that something is wrong. "
-        "Null: not answered yet."
+        "True for a photo once there is one. Null: not answered yet."
     )
     answered_at: datetime | None
     answered_by: str | None = Field(description="Null also if the person has no account any more.")
@@ -188,13 +191,17 @@ async def take_from(db: AsyncSession, ticket: Ticket, copy_id: UUID) -> str:
     )
     if copy is None:
         raise not_found()
+    photo = select(TicketPhoto.id).where(
+        TicketPhoto.organisation_id == TicketStep.organisation_id,
+        TicketPhoto.step_id == TicketStep.id,
+    )
     answered = select(TicketStep.id).where(
         TicketStep.organisation_id == ticket.organisation_id,
         TicketStep.checklist_id == copy.id,
-        TicketStep.answered_at.is_not(None),
+        TicketStep.answered_at.is_not(None) | photo.exists(),
     )
     if await db.scalar(answered.limit(1)):
-        raise Problem(409, "checklist_begun", "Some of its steps have answers already.")
+        raise Problem(409, "checklist_begun", "Some of its steps have answers or photos already.")
     await db.delete(copy)
     return copy.name
 
@@ -204,17 +211,9 @@ async def write_answer(
 ) -> bool:
     """Whether anything changed. The same answer once more, sent by an app that didn't hear
     back, doesn't count."""
-    step = await db.scalar(
-        select(TicketStep)
-        .join(TicketChecklist, TicketChecklist.id == TicketStep.checklist_id)
-        .where(
-            TicketStep.organisation_id == ticket.organisation_id,
-            TicketChecklist.ticket_id == ticket.id,
-            TicketStep.id == step_id,
-        )
-    )
-    if step is None:
-        raise not_found()
+    step = await step_of(db, ticket, step_id)
+    if step.answer == "photo":
+        raise Problem(422, "wrong_answer", "The answer to this step is its photos.")
     if (
         value is not None
         and type(value) is not {"check": bool, "number": float, "text": str}[step.answer]

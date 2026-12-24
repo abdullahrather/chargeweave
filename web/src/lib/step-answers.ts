@@ -2,6 +2,8 @@ import type { TicketStep } from "./api/client";
 
 /** What was typed as the API takes it. Null takes an answer back, undefined can't be sent. */
 export function readAnswer(kind: TicketStep["answer"], typed: string): TicketStep["value"] | undefined {
+  // The answer to that is the photo itself.
+  if (kind === "photo") return undefined;
   const text = typed.trim();
   if (!text) return null;
   if (kind === "text") return text;

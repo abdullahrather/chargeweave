@@ -8,7 +8,7 @@ from datetime import date, datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import array
@@ -38,6 +38,16 @@ from chargeweave.models import (
     User,
 )
 from chargeweave.organisations import Name
+from chargeweave.photos import (
+    TicketPhotoOut,
+    is_there,
+    keep,
+    load,
+    photos_of,
+    receive,
+    step_of,
+    throw_away,
+)
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation, Tenant
 
@@ -134,6 +144,7 @@ class TicketEntryOut(BaseModel):
 class TicketStory(TicketOut):
     alarm: TicketAlarm | None = Field(description="The one it was made for.")
     checklists: list[TicketChecklistOut]
+    photos: list[TicketPhotoOut] = Field(description="The oldest first.")
     entries: list[TicketEntryOut] = Field(
         description="What happened to it, the oldest first. The first is its beginning."
     )
@@ -331,6 +342,77 @@ async def answer_step(
         return await _story(db, tenant, ticket.id)
 
 
+_JPEG: dict[str, Any] = {"image/jpeg": {"schema": {"type": "string", "format": "binary"}}}
+_PHOTO: dict[str, Any] = _JPEG | dict.fromkeys(("image/png", "image/webp"), _JPEG["image/jpeg"])
+
+
+@router.put(
+    "/{ticket_id}/photos/{photo_id}",
+    operation_id="addPhoto",
+    summary="Add a photo to a ticket (everyone but viewers)",
+    description="Whoever sends it makes its id, a new UUID. The same id once more changes nothing, "
+    "so it can be sent again if no answer came. At most 8 MB and 40 for a ticket. It is made "
+    "smaller, and only the picture is kept, not where or with what it was taken.",
+    openapi_extra={"requestBody": {"required": True, "content": _PHOTO}},
+    responses=problems(401, 403, 404, 409, 413, 422),
+)
+async def add_photo(
+    tenant: InOrganisation,
+    ticket_id: UUID,
+    photo_id: UUID,
+    request: Request,
+    step_id: Annotated[
+        UUID | None, Query(description="The step of a checklist that it belongs to.")
+    ] = None,
+) -> TicketStory:
+    # Whether it may be sent at all, before anything is read.
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        if step_id:
+            await step_of(db, ticket, step_id)
+        if await is_there(db, ticket, photo_id):
+            return await _story(db, tenant, ticket.id)
+    drawn = await receive(request)
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        if not await is_there(db, ticket, photo_id):
+            await keep(db, ticket, photo_id, step_id, drawn, tenant.user.id)
+            return await _touched(db, tenant, ticket)
+        return await _story(db, tenant, ticket.id)
+
+
+@router.get(
+    "/{ticket_id}/photos/{photo_id}",
+    operation_id="getPhoto",
+    summary="A photo of a ticket",
+    response_class=Response,
+    responses={200: {"content": _JPEG}} | problems(401, 404, 422),
+)
+async def get_photo(
+    tenant: InOrganisation,
+    ticket_id: UUID,
+    photo_id: UUID,
+    small: Annotated[bool, Query(description="480 pixels at most, for lists.")] = False,
+) -> Response:
+    async with tenant.as_anyone() as (db, _):
+        image = await load(db, tenant.id, ticket_id, photo_id, small)
+    # It never changes, but others may use the same computer.
+    return Response(image, 200, {"Cache-Control": "private, max-age=3600"}, "image/jpeg")
+
+
+@router.delete(
+    "/{ticket_id}/photos/{photo_id}",
+    operation_id="deletePhoto",
+    summary="Take a photo from a ticket (everyone but viewers)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def delete_photo(tenant: InOrganisation, ticket_id: UUID, photo_id: UUID) -> TicketStory:
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        await throw_away(db, ticket, photo_id)
+        return await _touched(db, tenant, ticket)
+
+
 async def _locked(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> Ticket:
     """The ticket, which nobody else can change until this is over."""
     ticket = await db.scalar(
@@ -466,6 +548,7 @@ async def _story(db: AsyncSession, tenant: Tenant, ticket_id: UUID) -> TicketSto
         if alarm
         else None,
         checklists=await checklists_of(db, organisation_id, ticket_id),
+        photos=await photos_of(db, organisation_id, ticket_id),
         entries=[
             TicketEntryOut.model_validate(
                 {
