@@ -214,7 +214,7 @@ test("cards decide who charges", async ({ page, baseURL }) => {
   // It charges once anyone may, and its number shows up.
   await page.goto(`/en/organisations/${id}/settings`);
   await page.getByRole("checkbox", { name: /Let every card charge/ }).check();
-  await button(page, "Save").click();
+  await page.locator("form").filter({ hasText: "Let every card charge" }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   expect(await verdict()).toBe("Accepted");
   await charger.charge(1);
