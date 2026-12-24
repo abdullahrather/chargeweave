@@ -525,6 +525,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Exchange prices of today and tomorrow
+         * @description German day-ahead prices for every quarter of an hour, without grid fees and taxes. Tomorrow's are there once they are published, in the early afternoon. Days begin at midnight in Berlin. Source: Bundesnetzagentur | SMARD.de, CC BY 4.0.
+         */
+        get: operations["listPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/cards": {
         parameters: {
             query?: never;
@@ -1644,6 +1664,17 @@ export interface components {
             latitude: number;
             /** Longitude */
             longitude: number;
+        };
+        /** Price */
+        Price: {
+            /**
+             * Starts At
+             * Format: date-time
+             * @description When its quarter of an hour begins.
+             */
+            starts_at: string;
+            /** Euros Per Mwh */
+            euros_per_mwh: number;
         };
         /** ProblemBody */
         ProblemBody: {
@@ -4180,6 +4211,35 @@ export interface operations {
             };
             /** @description Some fields are missing or not valid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Price"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

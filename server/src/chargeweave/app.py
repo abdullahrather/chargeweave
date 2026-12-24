@@ -23,6 +23,7 @@ from chargeweave import (
     messages,
     organisations,
     power,
+    prices,
     search,
 )
 from chargeweave.background import Background, clean_up_hourly
@@ -54,6 +55,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
                 asyncio.create_task(watch.run()),
                 asyncio.create_task(bulk.Runner(sessions).run()),
                 asyncio.create_task(gateways.Lookout(sessions).run()),
+                asyncio.create_task(prices.Keeper(sessions).run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
             yield
@@ -84,6 +86,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(inventory.router)
     app.include_router(circuits.router)
     app.include_router(power.router)
+    app.include_router(prices.router)
     app.include_router(cards.router)
     app.include_router(charging.router)
     app.include_router(commands.router)

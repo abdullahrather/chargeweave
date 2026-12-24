@@ -1,12 +1,13 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useId } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { nearest, timeSteps, valueSteps } from "@/lib/curve";
+import { timeSteps, valueSteps } from "@/lib/curve";
 import { duration, energy, percent, power } from "@/lib/units";
 import { LocalTime } from "../local-time";
 import { cardClass } from "../styles";
+import { useChoice } from "./choose";
 
 const writers = {
   power: { write: power, unit: 1000 },
@@ -37,7 +38,6 @@ export function Curve({
   tall?: boolean;
 }) {
   const heading = useId();
-  const [chosen, setChosen] = useState<number | null>(null);
   const { write, unit } = writers[kind];
   const start = Date.parse(from);
   const length = Date.parse(to) - start;
@@ -48,23 +48,8 @@ export function Curve({
   const down = readings.map(({ value }) => 100 - (Math.max(0, value) / top) * 100);
   const line = across.map((x, i) => `${i ? "L" : "M"}${x.toFixed(3)} ${down[i].toFixed(3)}`).join("");
   const last = readings.length - 1;
-  // The page reads its data again, and there may be fewer readings than before.
-  const shown = chosen === null ? null : Math.min(chosen, last);
+  const { shown, slider } = useChoice(across, last);
   const since = (at: string) => duration(from, at);
-
-  function point({ clientX, currentTarget }: PointerEvent<HTMLElement>) {
-    const { left, width } = currentTarget.getBoundingClientRect();
-    setChosen(nearest(across, ((clientX - left) / width) * 100));
-  }
-
-  function move(event: KeyboardEvent) {
-    const now = shown ?? last;
-    const next = { ArrowLeft: now - 1, ArrowDown: now - 1, ArrowRight: now + 1, ArrowUp: now + 1, Home: 0, End: last }[event.key];
-    if (event.key === "Escape") setChosen(null);
-    if (next === undefined) return;
-    event.preventDefault();
-    setChosen(Math.min(last, Math.max(0, next)));
-  }
 
   const spoken = readings[shown ?? last];
   return (
@@ -82,20 +67,10 @@ export function Curve({
         </div>
         <div className="min-w-0 flex-1">
           <div
-            role="slider"
-            tabIndex={0}
+            {...slider}
             aria-labelledby={heading}
-            aria-valuemin={0}
-            aria-valuemax={last}
-            aria-valuenow={shown ?? last}
             aria-valuetext={fill(t.sessions.valueAfter, { value: write(lang, spoken.value), time: since(spoken.at) })}
             className={`relative touch-pan-y ${tall ? "h-56" : "h-36"}`}
-            onPointerMove={point}
-            onPointerDown={point}
-            onPointerLeave={() => setChosen(null)}
-            onFocus={(event) => event.currentTarget.matches(":focus-visible") && setChosen(last)}
-            onBlur={() => setChosen(null)}
-            onKeyDown={move}
           >
             {steps.map((step) => (
               <span key={step} className="absolute inset-x-0 h-px bg-line" style={{ bottom: `${((step * unit) / top) * 100}%` }} />
