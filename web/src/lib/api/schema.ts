@@ -1056,6 +1056,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What was booked, newest first */
+        get: operations["listLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/ledger/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What is on each account by now */
+        get: operations["listBalances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/ledger/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was booked in a month, as a table for other programs
+         * @description CSV in UTF-8, the oldest first. Amounts have a point and two decimals.
+         */
+        get: operations["exportLedger"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What each site earned in each month of a year */
+        get: operations["listRevenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
         parameters: {
             query?: never;
@@ -1375,6 +1446,8 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
+        Account: "drivers" | "revenue" | "tax";
+        /** @enum {string} */
         Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
@@ -1538,6 +1611,20 @@ export interface components {
             details: {
                 [key: string]: string;
             };
+        };
+        /**
+         * Balance
+         * @description Everything on an account so far. Those of a currency add up to zero.
+         */
+        Balance: {
+            currency: components["schemas"]["Currency"];
+            /** @description `drivers`: what they owe. */
+            account: components["schemas"]["Account"];
+            /**
+             * Amount
+             * @description In hundredths. Above zero is debit, below is credit.
+             */
+            amount: number;
         };
         /** BatteryIn */
         BatteryIn: {
@@ -2140,6 +2227,60 @@ export interface components {
         };
         /** @enum {string} */
         Kind: "offline" | "fault" | "unused" | "at_risk";
+        /** LedgerTransactionOut */
+        LedgerTransactionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Booked At
+             * Format: date-time
+             */
+            booked_at: string;
+            /**
+             * Charged At
+             * Format: date-time
+             * @description When the session began.
+             */
+            charged_at: string;
+            /**
+             * Session Id
+             * @description Null if the session was deleted.
+             */
+            session_id: string | null;
+            /**
+             * Site
+             * @description As it was called then, like the station.
+             */
+            site: string;
+            /** Station */
+            station: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Total
+             * @description What the driver owes, in hundredths. Below zero if it takes a booking back.
+             */
+            total: number;
+            /**
+             * Revenue
+             * @description What of that is left without the tax.
+             */
+            revenue: number;
+            /** Tax */
+            tax: number;
+            /**
+             * Takes Back
+             * @description The booking that this one is the opposite of.
+             */
+            takes_back: string | null;
+            /**
+             * Taken Back
+             * @description Whether there is an opposite of this one.
+             */
+            taken_back: boolean;
+        };
         /** @enum {string} */
         Locale: "en" | "de";
         /** Me */
@@ -2234,6 +2375,8 @@ export interface components {
              */
             amount: number;
         };
+        /** @description In which it was booked, such as 2027-01, by the clock in Germany. */
+        Month: string;
         /** NewStation */
         NewStation: {
             /**
@@ -2810,6 +2953,37 @@ export interface components {
             worked_out_at: string;
             /** @description All the prices that counted, as they were then. */
             prices: components["schemas"]["Prices-Output"];
+        };
+        /** Revenue */
+        Revenue: {
+            /**
+             * Month
+             * @description Such as 2027-01, by the clock in Germany.
+             */
+            month: string;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /**
+             * Site
+             * @description Its name now, or one it had before it was deleted.
+             */
+            site: string;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Sessions
+             * @description Those booked in that month, less those taken back.
+             */
+            sessions: number;
+            /**
+             * Total
+             * @description In hundredths, with the tax.
+             */
+            total: number;
+            /** Tax */
+            tax: number;
         };
         /** @enum {string} */
         Role: "owner" | "operator" | "viewer";
@@ -7806,6 +7980,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionCosts"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listLedger: {
+        parameters: {
+            query?: {
+                month?: components["schemas"]["Month"] | null;
+                site_id?: string | null;
+                session_id?: string | null;
+                /** @description Part of a site's or station's name. */
+                q?: string | null;
+                /** @description The last one of the page before, for the next one. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerTransactionOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listBalances: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Balance"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    exportLedger: {
+        parameters: {
+            query: {
+                /** @description In which it was booked, such as 2027-01, by the clock in Germany. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listRevenue: {
+        parameters: {
+            query: {
+                year: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Revenue"][];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

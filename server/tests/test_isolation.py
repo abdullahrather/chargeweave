@@ -118,6 +118,13 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " FROM charging_sessions AS sessions"
                 " JOIN price_list_versions AS versions USING (organisation_id)"
                 " WHERE organisation_id = :organisation",
+                "WITH booked AS (INSERT INTO ledger_transactions (organisation_id, session_id,"
+                " cost_id, charged_at, site_id, site, station, currency)"
+                " VALUES (:organisation, uuidv7(), uuidv7(), now(), uuidv7(), 'x', 'x', 'EUR')"
+                " RETURNING id) SELECT set_config('test.booked', id::text, true) FROM booked",
+                "INSERT INTO ledger_entries (organisation_id, transaction_id, account, amount)"
+                " SELECT :organisation, current_setting('test.booked')::uuid, account, amount"
+                " FROM (VALUES ('drivers', 1), ('revenue', -1)) AS entries (account, amount)",
                 "INSERT INTO circuits (organisation_id, site_id, name, amps)"
                 " SELECT organisation_id, id, 'Main', 63 FROM sites"
                 " WHERE organisation_id = :organisation",
@@ -187,6 +194,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), now(), '{}')",
         "INSERT INTO session_costs (organisation_id, session_id, price_version_id, currency,"
         " total, tax, lines) VALUES (:theirs, uuidv7(), uuidv7(), 'EUR', 0, 0, '[]')",
+        "INSERT INTO ledger_transactions (organisation_id, session_id, cost_id, charged_at,"
+        " site_id, site, station, currency)"
+        " VALUES (:theirs, uuidv7(), uuidv7(), now(), uuidv7(), 'x', 'x', 'EUR')",
         "INSERT INTO circuits (organisation_id, site_id, name, amps)"
         " VALUES (:theirs, uuidv7(), 'x', 1)",
         "INSERT INTO building_readings (organisation_id, circuit_id, amps)"
