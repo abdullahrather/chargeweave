@@ -114,6 +114,11 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO firmware_updates (organisation_id, campaign_id, station_id, place)"
                 " SELECT organisation_id, id, :station, 0 FROM firmware_campaigns"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO model_settings (organisation_id, vendor, model, name, value)"
+                " VALUES (:organisation, 'x', 'x', 'x', 'x')",
+                "INSERT INTO station_settings"
+                " (organisation_id, station_id, name, known, read_at)"
+                " VALUES (:organisation, :station, 'x', false, now())",
                 "INSERT INTO price_lists (organisation_id, name) VALUES (:organisation, 'Usual')",
                 "INSERT INTO price_list_versions"
                 " (organisation_id, price_list_id, valid_from, prices)"
@@ -243,6 +248,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " waves, wait_hours, most_failures) VALUES (:theirs, 'x', 'x', 'x', 'x', '{100}', 1, 1)",
         "INSERT INTO firmware_updates (organisation_id, campaign_id, station_id, place)"
         " VALUES (:theirs, uuidv7(), uuidv7(), 0)",
+        "INSERT INTO model_settings (organisation_id, vendor, model, name, value)"
+        " VALUES (:theirs, 'x', 'x', 'x', 'x')",
+        "INSERT INTO station_settings (organisation_id, station_id, name, known, read_at)"
+        " VALUES (:theirs, uuidv7(), 'x', false, now())",
         "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
         "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
         " VALUES (:theirs, uuidv7(), now(), '{}')",

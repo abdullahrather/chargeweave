@@ -1332,6 +1332,8 @@ export const de: Dictionary = {
       "firmware.paused": "{actor} hat die Firmware {version} für {name} angehalten",
       "firmware.went_on": "{actor} hat die Firmware {version} für {name} fortgesetzt",
       "firmware.stopped": "{actor} hat die Firmware {version} für {name} abgebrochen",
+      "settings.changed": "{actor} hat festgelegt, wie {name} eingestellt sein soll (Einstellungen: {count})",
+      "settings.set_back": "{actor} lässt Einstellungen von {name} zurücksetzen (Anzahl: {count})",
       "part.added": "{actor} hat das Ersatzteil {name} hinzugefügt",
       "part.changed": "{actor} hat das Ersatzteil {name} geändert",
       "part.deleted": "{actor} hat das Ersatzteil {name} gelöscht",

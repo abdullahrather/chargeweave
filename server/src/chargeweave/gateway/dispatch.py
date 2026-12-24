@@ -25,10 +25,12 @@ from chargeweave.commands import (
     Reserve,
     StopCharging,
 )
+from chargeweave.configuration import CHANNEL as SETTINGS
 from chargeweave.database import Sessions
 from chargeweave.gateway.card_lists import CardLists
 from chargeweave.gateway.limits import LimitSender
 from chargeweave.gateway.link import Link
+from chargeweave.gateway.station_settings import SettingsKeeper
 from chargeweave.limits import CHANNEL as LIMITS
 from chargeweave.models import Card, ChargingSession, Reservation, Station, StationCommand
 from chargeweave.notifications import listen
@@ -53,6 +55,7 @@ class Dispatcher:
         self._background = Background()
         self._card_lists = CardLists(sessions, crowded)
         self._limits = LimitSender(sessions)
+        self._settings = SettingsKeeper(sessions, crowded)
         self._announcer = Announcer(sessions)
 
     def connected(self, link: Link) -> None:
@@ -81,6 +84,20 @@ class Dispatcher:
         # It may have forgotten its limits while it was away.
         self._background.run("sending limits", self._send_limits(link, again=True))
         self._background.run("sending cards", self._send_cards(link))
+        # It may have lost its settings, for example with an update or a repair.
+        self._background.run("reading settings", self._read_settings(link, restarted=True))
+
+    async def look_at_settings(self) -> None:
+        """Has the stations asked for their settings from time to time, until it is cancelled."""
+        while True:
+            await asyncio.sleep(60)
+            for link in self._links.values():
+                if self._settings.is_time(link):
+                    self._background.run("reading settings", self._read_settings(link))
+
+    async def _read_settings(self, link: Link, *, restarted: bool = False) -> None:
+        if await self._settings.look(link, restarted=restarted):
+            self.changed(link)
 
     async def _send_cards(self, link: Link) -> None:
         await self._card_lists.bring_up_to_date(link)
@@ -100,6 +117,7 @@ class Dispatcher:
             CHANNEL: self._hear,
             CARDS: self._hear_of_cards,
             LIMITS: self._hear_of_limits,
+            SETTINGS: self._hear_of_settings,
         }
         await listen(database_url, channels, ready)
 
@@ -117,6 +135,15 @@ class Dispatcher:
     def _hear_of_limits(self, payload: str) -> None:
         if link := self._links.get(UUID(payload)):
             self._background.run("sending limits", self._send_limits(link))
+
+    def _hear_of_settings(self, payload: str) -> None:
+        organisation_id, *station = (UUID(part) for part in payload.split())
+        for link in self._links.values():
+            if link.station.organisation_id == organisation_id and station in (
+                [],
+                [link.station.id],
+            ):
+                self._background.run("reading settings", self._read_settings(link))
 
     async def _pass_on(self, link: Link, organisation_id: UUID, command_id: UUID) -> None:
         async with self._sessions.begin() as db:

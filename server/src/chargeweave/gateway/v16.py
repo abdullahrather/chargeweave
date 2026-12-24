@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
+from itertools import batched
 from typing import Any
 from uuid import UUID
 
@@ -48,6 +49,7 @@ from chargeweave.gateway.events import (
 )
 from chargeweave.gateway.link import (
     LEVELS,
+    SETTINGS_AT_ONCE,
     Link,
     format_time,
     items_at_once,
@@ -247,6 +249,23 @@ class Link16(Link, ChargePoint):
             if str(settings.get(name)).lower() == "false":
                 await self._ask(call.ChangeConfiguration(key=name, value="true"))
         return items_at_once(settings.get("SendLocalListMaxLength"))
+
+    async def read_settings(self, names: Sequence[str]) -> dict[str, str | None]:
+        found: dict[str, str | None] = {}
+        # A longer name can't be asked for. No station has it.
+        for some in batched(
+            [name for name in names if len(name) <= 50], SETTINGS_AT_ONCE, strict=False
+        ):
+            answer = await self._request(call.GetConfiguration(key=list(some)))
+            # Upper and lower case don't matter in OCPP, so the station may write it differently.
+            said = {
+                entry["key"].lower(): entry.get("value") for entry in answer.configuration_key or []
+            }
+            found |= {name: said[name.lower()] for name in some if name.lower() in said}
+        return found
+
+    async def change_setting(self, name: str, value: str) -> str:
+        return await self._ask(call.ChangeConfiguration(key=name, value=value))
 
     def listable(self, cards: Sequence[Card]) -> Sequence[Card]:
         return [card for card in cards if len(card.number) <= 20]

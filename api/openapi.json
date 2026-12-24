@@ -13825,6 +13825,495 @@
         }
       }
     },
+    "/organisations/{organisation_id}/station-settings": {
+      "get": {
+        "tags": [
+          "Station settings"
+        ],
+        "summary": "What the settings of each model should be, and what they are (owners and operators)",
+        "description": "Only models of stations that have been connected once.",
+        "operationId": "listModelSettings",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelSettingsOut"
+                  },
+                  "title": "Response Listmodelsettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Station settings"
+        ],
+        "summary": "Say what the settings of a model should be (owners and operators)",
+        "description": "The stations are asked what they are now. Nothing is changed at them yet.",
+        "operationId": "setModelSettings",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelSettingsIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelSettingsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/station-settings/stations": {
+      "get": {
+        "tags": [
+          "Station settings"
+        ],
+        "summary": "The stations of a model with other settings than they should have (owners and operators)",
+        "operationId": "listDifferentStations",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "vendor",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "title": "Vendor"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "title": "Model"
+            }
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DifferentStation"
+                  },
+                  "title": "Response Listdifferentstations"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/settings": {
+      "get": {
+        "tags": [
+          "Station settings"
+        ],
+        "summary": "What the settings of a station should be, and what they are",
+        "operationId": "listStationSettings",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StationSettingOut"
+                  },
+                  "title": "Response Liststationsettings"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/station-settings/set-back": {
+      "post": {
+        "tags": [
+          "Station settings"
+        ],
+        "summary": "Have settings set back to what they should be (owners and operators)",
+        "description": "Only those that are different. A station that isn't connected now gets it once it is.",
+        "operationId": "setStationSettingsBack",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetBack"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetBackOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/search": {
       "get": {
         "tags": [
@@ -14014,7 +14503,9 @@
           "prices.withdrawn",
           "unknown_cards.accepted",
           "unknown_cards.refused",
-          "alarms.changed"
+          "alarms.changed",
+          "settings.changed",
+          "settings.set_back"
         ]
       },
       "AgreementIn": {
@@ -16211,6 +16702,43 @@
         ],
         "title": "Difference"
       },
+      "DifferentStation": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site"
+          },
+          "online": {
+            "type": "boolean",
+            "title": "Online"
+          },
+          "different": {
+            "items": {
+              "$ref": "#/components/schemas/StationSettingOut"
+            },
+            "type": "array",
+            "title": "Different"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "name",
+          "site",
+          "online",
+          "different"
+        ],
+        "title": "DifferentStation"
+      },
       "EmailMe": {
         "properties": {
           "email_me": {
@@ -17335,6 +17863,128 @@
           "versions"
         ],
         "title": "ModelOut"
+      },
+      "ModelSettingOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "value": {
+            "type": "string",
+            "title": "Value"
+          },
+          "as_wanted": {
+            "type": "integer",
+            "title": "As Wanted",
+            "description": "So many stations have this value."
+          },
+          "different": {
+            "type": "integer",
+            "title": "Different"
+          },
+          "unknown": {
+            "type": "integer",
+            "title": "Unknown",
+            "description": "So many don't have such a setting."
+          },
+          "not_read": {
+            "type": "integer",
+            "title": "Not Read",
+            "description": "So many haven't been asked yet."
+          },
+          "others": {
+            "items": {
+              "$ref": "#/components/schemas/SaidValue"
+            },
+            "type": "array",
+            "title": "Others",
+            "description": "The most frequent other values, at most five."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value",
+          "as_wanted",
+          "different",
+          "unknown",
+          "not_read",
+          "others"
+        ],
+        "title": "ModelSettingOut"
+      },
+      "ModelSettingsIn": {
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Vendor",
+            "description": "As its stations say it."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/SettingIn"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Settings",
+            "description": "All of them. Those that are left out aren't looked after any more."
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "model",
+          "settings"
+        ],
+        "title": "ModelSettingsIn"
+      },
+      "ModelSettingsOut": {
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "title": "Vendor"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "stations": {
+            "type": "integer",
+            "title": "Stations"
+          },
+          "ocpp_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ocpp Versions"
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/ModelSettingOut"
+            },
+            "type": "array",
+            "title": "Settings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "model",
+          "stations",
+          "ocpp_versions",
+          "settings"
+        ],
+        "title": "ModelSettingsOut"
       },
       "Money": {
         "properties": {
@@ -19555,6 +20205,32 @@
         ],
         "title": "RoleOnly"
       },
+      "SaidValue": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value",
+            "description": "Null if they have the setting, but don't tell."
+          },
+          "stations": {
+            "type": "integer",
+            "title": "Stations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "stations"
+        ],
+        "title": "SaidValue"
+      },
       "SendTo": {
         "properties": {
           "email": {
@@ -19653,6 +20329,90 @@
           "available"
         ],
         "title": "SetAvailability"
+      },
+      "SetBack": {
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Vendor"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id",
+            "description": "Null for all stations of the model."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 101
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name",
+            "description": "Null for all settings."
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "model"
+        ],
+        "title": "SetBack"
+      },
+      "SetBackOut": {
+        "properties": {
+          "settings": {
+            "type": "integer",
+            "title": "Settings",
+            "description": "So many settings are changed, at all stations together."
+          }
+        },
+        "type": "object",
+        "required": [
+          "settings"
+        ],
+        "title": "SetBackOut"
+      },
+      "SettingIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 101,
+            "pattern": "^[\\x21-\\x7e]+$",
+            "title": "Name",
+            "description": "As the station calls it: a key in OCPP 1.6, such as `HeartbeatInterval`, or component and variable in 2.0.1, such as `OCPPCommCtrlr.HeartbeatInterval`."
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "value"
+        ],
+        "title": "SettingIn"
       },
       "Share": {
         "properties": {
@@ -20376,6 +21136,102 @@
           "password"
         ],
         "title": "StationPassword"
+      },
+      "StationSettingOut": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "wanted": {
+            "type": "string",
+            "title": "Wanted"
+          },
+          "said": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Said"
+          },
+          "known": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Known",
+            "description": "Whether the station has such a setting. Null: not asked yet."
+          },
+          "same": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Same",
+            "description": "Null if that isn't known."
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read At"
+          },
+          "asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At",
+            "description": "Since when it is to be set back. Null again once that has worked."
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "The station's own word for it, such as `RebootRequired`. Null: not sent yet."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "wanted",
+          "said",
+          "known",
+          "same",
+          "read_at",
+          "asked_at",
+          "answer"
+        ],
+        "title": "StationSettingOut"
       },
       "Status": {
         "type": "string",

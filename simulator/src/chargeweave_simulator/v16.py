@@ -178,7 +178,7 @@ class Talk16(Talk, ChargePoint):
             "LocalAuthListEnabled": (on, False),
             "LocalAuthorizeOffline": (on, False),
             "SendLocalListMaxLength": (str(CARDS_AT_ONCE), True),
-        }
+        } | {name: (value, False) for name, value in self.station.configuration.items()}
         if self.station.settings.limits_in:
             unit = "Current" if self.station.settings.limits_in == "A" else "Power"
             settings["ChargingScheduleAllowedChargingRateUnit"] = (unit, True)
@@ -194,9 +194,12 @@ class Talk16(Talk, ChargePoint):
 
     @on(Action.change_configuration)
     def change_configuration(self, key: str, value: str) -> call_result.ChangeConfiguration:
-        if key not in {"LocalAuthListEnabled", "LocalAuthorizeOffline"}:
+        if key in self.station.configuration:
+            self.station.configuration[key] = value
+        elif key in {"LocalAuthListEnabled", "LocalAuthorizeOffline"}:
+            self.station.card_list_on = value == "true"
+        else:
             return call_result.ChangeConfiguration(ConfigurationStatus.not_supported)
-        self.station.card_list_on = value == "true"
         return call_result.ChangeConfiguration(ConfigurationStatus.accepted)
 
     @on(Action.send_local_list)

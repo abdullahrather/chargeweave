@@ -2440,6 +2440,8 @@ export const en: Dictionary = {
       "firmware.paused": "{actor} paused the firmware {version} for {name}",
       "firmware.went_on": "{actor} let the firmware {version} for {name} go on",
       "firmware.stopped": "{actor} stopped the firmware {version} for {name}",
+      "settings.changed": "{actor} said what the settings of {name} should be (settings: {count})",
+      "settings.set_back": "{actor} had settings of {name} set back (number: {count})",
       "part.added": "{actor} added the spare part {name}",
       "part.changed": "{actor} changed the spare part {name}",
       "part.deleted": "{actor} deleted the spare part {name}",

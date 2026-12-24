@@ -20,6 +20,7 @@ from chargeweave import (
     checklists,
     circuits,
     commands,
+    configuration,
     costs,
     firmware,
     gateways,
@@ -147,5 +148,6 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(tickets.router)
     app.include_router(bulk.router)
     app.include_router(firmware.router)
+    app.include_router(configuration.router)
     app.include_router(search.router)
     return app
