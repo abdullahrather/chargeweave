@@ -6,6 +6,7 @@ import { getGuestPayment } from "@/lib/guests";
 import type { Tone } from "@/lib/station-state";
 import { duration, energy, money, percent, power } from "@/lib/units";
 import { Again } from "../../again";
+import { BackToApp } from "../../back-to-app";
 import { EmailForm, StopButton } from "../../guest-forms";
 import { LocalTime } from "../../local-time";
 import { localeOf } from "../../locale";
@@ -24,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 const TONES: Record<string, Tone> = { charging: "active", starting: "busy", stopping: "busy", settling: "busy", paid: "free", not_charged: "free" };
 
 /** What a guest sees from paying until the car is unplugged. */
-export default async function GuestPage({ params }: Props) {
+export default async function GuestPage({ params, searchParams }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const g = t.guests;
@@ -48,6 +49,7 @@ export default async function GuestPage({ params }: Props) {
         <p role="status" className="empty:hidden">
           {fill(g.texts[step], { amount: money(lang, step === "paid" ? reserved - payment.captured : reserved, currency) })}
         </p>
+        <BackToApp t={t} searchParams={searchParams} />
       </div>
       {step === "starting" && payment.plug_in_until && (
         <div className={`${cardClass} flex items-center gap-5 p-5`}>

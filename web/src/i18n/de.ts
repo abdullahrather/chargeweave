@@ -516,6 +516,7 @@ export const de: Dictionary = {
     cancelTitle: "Doch nicht laden?",
     cancelText: "Der Betrag wird freigegeben, und Sie zahlen nichts.",
     goOn: "Weitermachen",
+    backToApp: "Zurück zur App",
   },
   invoices: {
     title: "Rechnung",

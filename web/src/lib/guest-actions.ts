@@ -11,7 +11,7 @@ export async function payAsGuest(_: FormState, form: FormData): Promise<FormStat
   const t = getDictionary(lang);
   const path = { code: text(form, "code"), evse: Number(text(form, "evse")) };
   const values = { bill_to: lines(form, "bill_to") };
-  const answer = await reach(() => api.POST("/guests/points/{code}/{evse}/payments", { params: { path }, body: { language: lang, bill_to: values.bill_to || null } }));
+  const answer = await reach(() => api.POST("/guests/points/{code}/{evse}/payments", { params: { path }, body: { language: lang, bill_to: values.bill_to || null, app: false } }));
   if (!answer) return { error: t.errors.generic, values };
   const { data, error, response } = answer;
   if (data) redirect(data.url);

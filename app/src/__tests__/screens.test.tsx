@@ -1,14 +1,14 @@
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
-import { openBrowserAsync } from 'expo-web-browser';
 
 import type { Site, SiteDetails } from '@/lib/api/client';
 
 import { camera } from '../test/fake-map';
+import { server, startServer } from '../test/server';
 
 let mockLanguage = 'en';
 let mockGranted = false;
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: mockLanguage }] }));
-jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
+jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null }));
 jest.mock('@maplibre/maplibre-react-native', () => jest.requireActual('../test/fake-map'));
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },
@@ -32,29 +32,19 @@ const details = {
   reserve: 5000,
   stations: [{ code: 'k7m2', name: 'Einfahrt', kilowatts: 150, plug: 'ccs', prices, points: [{ evse: 1, state: 'free' }, { evse: 2, state: 'in_use' }] }],
 } as unknown as SiteDetails;
-
-let asked: URL[];
-let answers: Record<string, [number, unknown?] | 'no connection'>;
+const point = { organisation: 'Nordlicht Laden', site: 'Hafen West', address: 'Kai 4, Kiel', station: 'Einfahrt', evse: 1, state: 'free', prices, reserve: 5000 };
 
 beforeEach(() => {
-  asked = [];
   mockLanguage = 'en';
   mockGranted = false;
-  answers = { '/guests/sites': [200, { sites: [harbour, market], more: false }], '/guests/sites/a1': [200, details] };
+  startServer({ '/guests/sites': [200, { sites: [harbour, market], more: false }], '/guests/sites/a1': [200, details], '/guests/points/k7m2/1': [200, point] });
   jest.clearAllMocks();
-  globalThis.fetch = jest.fn(async (request: Request) => {
-    const url = new URL(request.url);
-    asked.push(url);
-    const answer = answers[url.pathname] ?? [500, {}];
-    if (answer === 'no connection') throw new TypeError('Network request failed');
-    return new Response(JSON.stringify(answer[1] ?? {}), { status: answer[0], headers: { 'Content-Type': 'application/json' } });
-  }) as jest.Mock;
 });
 
 test('shows the sites in view, and those that fit', async () => {
   await renderRouter('./src/app');
   expect(await screen.findByRole('link', { name: /Hafen West.*1 of 4 free.*CCS · up to 150\skW/ })).toBeOnTheScreen();
-  expect(Object.fromEntries(asked[0].searchParams)).toEqual({ west: '9', south: '52', east: '10', north: '53' });
+  expect(Object.fromEntries(server.asked[0].url.searchParams)).toEqual({ west: '9', south: '52', east: '10', north: '53' });
   await fireEvent.press(screen.getByRole('button', { name: 'Free now' }));
   expect(screen.queryByRole('link', { name: /Markthalle/ })).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Type 2' }));
@@ -72,7 +62,7 @@ test('leads from the map to the prices and to paying', async () => {
   expect(screen.getByText('With 19 % tax. 10 minutes without charging are free.')).toBeOnTheScreen();
   expect(screen.getByRole('link', { name: /Charging point 2.*In use/ })).toBeOnTheScreen();
   await fireEvent.press(screen.getByRole('link', { name: /Charging point 1.*Free/ }));
-  expect(openBrowserAsync).toHaveBeenCalledWith('http://localhost:3000/en/charge/k7m2/1');
+  expect(await screen.findByRole('button', { name: 'Reserve €50.00 and charge' })).toBeOnTheScreen();
 });
 
 test('asks for the position only when somebody wants it', async () => {
@@ -88,19 +78,19 @@ test('asks for the position only when somebody wants it', async () => {
 
 test('says so without a connection, in German', async () => {
   mockLanguage = 'de';
-  answers['/guests/sites'] = 'no connection';
-  answers['/guests/sites/a1'] = 'no connection';
+  server.answers['/guests/sites'] = 'no connection';
+  server.answers['/guests/sites/a1'] = 'no connection';
   await renderRouter('./src/app');
   expect(await screen.findByText(/Keine Verbindung zum Server/)).toBeOnTheScreen();
   await renderRouter('./src/app', { initialUrl: '/sites/a1' });
   expect(await screen.findByText('Das kann gerade nicht geladen werden.')).toBeOnTheScreen();
-  answers['/guests/sites/a1'] = [200, details];
+  server.answers['/guests/sites/a1'] = [200, details];
   await fireEvent.press(screen.getByRole('button', { name: 'Noch einmal versuchen' }));
   expect(await screen.findByText('Stehen ohne Laden')).toBeOnTheScreen();
 });
 
 test('a site where guests can’t pay any more', async () => {
-  answers['/guests/sites/a1'] = [404, { code: 'not_found' }];
+  server.answers['/guests/sites/a1'] = [404, { code: 'not_found' }];
   await renderRouter('./src/app', { initialUrl: '/sites/a1' });
   expect(await screen.findByText('Guests can’t pay here any more.')).toBeOnTheScreen();
 });

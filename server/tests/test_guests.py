@@ -64,7 +64,7 @@ class Visit:
         assert status == 200, found
         return dict(found)
 
-    def try_to_pay(self, evse: int = 1, **body: str) -> tuple[int, Any]:
+    def try_to_pay(self, evse: int = 1, **body: Any) -> tuple[int, Any]:
         path = f"/guests/points/{self.code}/{evse}/payments"
         return self.api.call("POST", path, {"language": "de"} | body)
 
@@ -195,6 +195,19 @@ def test_a_guest_pays_charges_and_leaves(visit: Visit) -> None:
     assert (found["step"], found["captured"], found["refunded"]) == ("paid", 535, 0)
     assert found["session"]["ended_at"]
     assert visit.api.call("POST", path)[0] == 409
+
+
+def test_a_guest_who_pays_from_the_app(visit: Visit) -> None:
+    status, found = visit.try_to_pay(app=True)
+    assert status == 201
+    # Known before anything is paid, so that the app can go on without the way back.
+    assert visit.step(found["token"]) == "paying"
+    page = visit.desk.line.client.get(found["url"]).text
+    assert f"/de/charge/{visit.code}/1?app=1" in page
+    answer = visit.desk.line.client.post(found["url"], data={"card": "works"})
+    assert answer.headers["location"] == f"http://web.test/de/guest/{found['token']}?app=1"
+    visit.work()
+    assert visit.step(found["token"]) == "starting"
 
 
 def test_a_session_that_ended_before_anyone_looked(visit: Visit) -> None:

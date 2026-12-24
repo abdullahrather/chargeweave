@@ -6,8 +6,9 @@ import { FlatList, Pressable, ScrollView, StyleSheet, useWindowDimensions, View 
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Running } from '@/components/running';
 import { SiteMap } from '@/components/site-map';
-import { Chip, Dot, Logo, Text } from '@/components/ui';
+import { Button, Chip, Dot, Logo, Text } from '@/components/ui';
 import { fill, useText } from '@/i18n';
 import type { Site } from '@/lib/api/client';
 import { kilowatts } from '@/lib/format';
@@ -98,37 +99,45 @@ export default function MapScreen() {
           </View>
         )}
       </View>
-      <Animated.View style={[styles.sheet, sheet]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={tall ? t.map.hideList : t.map.showList}
-          onPress={() => setTall(!tall)}
-          style={styles.handleArea}
-        >
-          <View style={styles.handle} />
-          <Text weight="bold">{t.map.list}</Text>
-        </Pressable>
-        <FlatList
-          data={sites}
-          keyExtractor={(site) => site.id}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
-          renderItem={({ item }) => <Row site={item} onPress={() => open(item)} />}
-          ListEmptyComponent={
-            found ? (
-              <Text tone="muted" style={styles.note}>
-                {t.map.nothing}
-              </Text>
-            ) : undefined
-          }
-          ListFooterComponent={
-            found?.more ? (
-              <Text tone="muted" size="small" style={styles.note}>
-                {t.map.more}
-              </Text>
-            ) : undefined
-          }
-        />
-      </Animated.View>
+      <View style={styles.bottom} pointerEvents="box-none">
+        <View style={styles.floating} pointerEvents="box-none">
+          <Running />
+          <View style={styles.scan}>
+            <Button kind="primary" label={t.scan.open} onPress={() => router.push('/scan')} />
+          </View>
+        </View>
+        <Animated.View style={[styles.sheet, sheet]}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={tall ? t.map.hideList : t.map.showList}
+            onPress={() => setTall(!tall)}
+            style={styles.handleArea}
+          >
+            <View style={styles.handle} />
+            <Text weight="bold">{t.map.list}</Text>
+          </Pressable>
+          <FlatList
+            data={sites}
+            keyExtractor={(site) => site.id}
+            contentContainerStyle={{ paddingBottom: insets.bottom + 12 }}
+            renderItem={({ item }) => <Row site={item} onPress={() => open(item)} />}
+            ListEmptyComponent={
+              found ? (
+                <Text tone="muted" style={styles.note}>
+                  {t.map.nothing}
+                </Text>
+              ) : undefined
+            }
+            ListFooterComponent={
+              found?.more ? (
+                <Text tone="muted" size="small" style={styles.note}>
+                  {t.map.more}
+                </Text>
+              ) : undefined
+            }
+          />
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -164,12 +173,10 @@ const useStyles = themedStyles((c) =>
     chips: { gap: 8, paddingHorizontal: 12, paddingBottom: 4 },
     logo: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center' },
     problem: { marginHorizontal: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
+    bottom: { position: 'absolute', bottom: 0, width: '100%', maxWidth: contentWidth, alignSelf: 'center' },
+    floating: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
+    scan: { alignSelf: 'flex-end' },
     sheet: {
-      position: 'absolute',
-      bottom: 0,
-      width: '100%',
-      maxWidth: contentWidth,
-      alignSelf: 'center',
       backgroundColor: c.surface,
       borderTopLeftRadius: 20,
       borderTopRightRadius: 20,
