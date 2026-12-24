@@ -198,7 +198,10 @@ class Site(Base):
     """A place with charging stations, such as a car park."""
 
     __tablename__ = "sites"
-    __table_args__ = (UniqueConstraint("organisation_id", "id"),)
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        CheckConstraint("(stay_hours IS NULL) = (stay_kwh IS NULL)", name="sites_stay_check"),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
     organisation_id: Mapped[UUID] = mapped_column(
@@ -208,6 +211,9 @@ class Site(Base):
     address: Mapped[str]
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
+    # How long cars usually stay at least, and what they need then. Without it nobody waits.
+    stay_hours: Mapped[int | None]
+    stay_kwh: Mapped[int | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -435,6 +441,9 @@ class ChargingSession(Base):
         _of_station(),
         UniqueConstraint("station_id", "transaction_id"),
         UniqueConstraint("organisation_id", "id"),
+        CheckConstraint(
+            "(leaves_at IS NULL) = (wanted_kwh IS NULL)", name="charging_sessions_wish_check"
+        ),
         Index(
             "charging_sessions_not_ended_idx",
             "station_id",
@@ -481,6 +490,9 @@ class ChargingSession(Base):
     received: Mapped[list[Range[int]]] = mapped_column(INT4MULTIRANGE, server_default="{}")
     # The next car charges there already, and the station never said that this one was done.
     abandoned: Mapped[bool] = mapped_column(server_default=text("false"))
+    # When this driver leaves, and what the car should have got by then. Else as usual at the site.
+    leaves_at: Mapped[datetime | None]
+    wanted_kwh: Mapped[int | None]
 
 
 class MeterReading(Base):

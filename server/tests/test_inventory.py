@@ -49,7 +49,7 @@ def test_sites_and_their_stations(api: Api, mira: str, base: str) -> None:
     change = {"name": "Old harbour", "address": "Kiel"}
     assert api.call("PATCH", site, change, mira) == (
         200,
-        change | {"id": harbour["id"], "position": None},
+        change | {"id": harbour["id"], "position": None, "stay": None},
     )
     renamed = api.call("PATCH", f"{base}/stations/{one['id']}", {"name": "Uno"}, mira)
     assert renamed == (200, one | {"name": "Uno"})

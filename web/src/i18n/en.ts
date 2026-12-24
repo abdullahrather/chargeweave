@@ -355,6 +355,25 @@ export type Dictionary = {
     older: string;
     newest: string;
   };
+  stays: {
+    title: string;
+    text: string;
+    hours: string;
+    hoursHint: string;
+    kwh: string;
+    kwhHint: string;
+    leavesAt: string;
+    needs: string;
+    needsValue: string;
+    usual: string;
+    change: string;
+    time: string;
+    timeHint: string;
+    wanted: string;
+    wantedHint: string;
+    save: string;
+    asUsual: string;
+  };
   prices: {
     title: string;
     text: string;
@@ -882,6 +901,25 @@ export const en: Dictionary = {
     older: "Older sessions",
     newest: "Back to the newest",
   },
+  stays: {
+    title: "Wait for cheap electricity",
+    text: "Cars here can wait for hours when electricity costs less, if it is clear how long they stay. Leave both empty if they should always charge at once.",
+    hours: "Hours cars stay",
+    hoursHint: "Better too short than too long. A car that is still there afterwards goes on charging.",
+    kwh: "Energy a car needs, in kWh",
+    kwhHint: "Better too much than too little. A car that wants more gets it too, but not only at cheap hours.",
+    leavesAt: "Leaves at",
+    needs: "Needs until then",
+    needsValue: "{kwh} kWh",
+    usual: "as usual here",
+    change: "Change departure and energy",
+    time: "Leaves at",
+    timeHint: "Within the next 24 hours.",
+    wanted: "Energy for this session, in kWh",
+    wantedHint: "Counted from its start.",
+    save: "Save",
+    asUsual: "As usual here",
+  },
   prices: {
     title: "Prices",
     text: "What electricity costs at the exchange in Germany, without grid fees and taxes. All times are German time.",
@@ -939,6 +977,8 @@ export const en: Dictionary = {
       "invitation.revoked": "{actor} took back the invitation to {email}",
       "site.created": "{actor} added the site {name}",
       "site.changed": "{actor} changed the site {name}",
+      "stay.changed": "{actor} set that cars at {name} stay {hours} hours and need {kwh} kWh",
+      "stay.removed": "{actor} set that cars at {name} always charge at once",
       "site.deleted": "{actor} deleted the site {name}",
       "station.created": "{actor} added the station {name}",
       "station.renamed": "{actor} renamed the station from {before} to {after}",

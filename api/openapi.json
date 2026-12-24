@@ -1829,6 +1829,104 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/stay": {
+      "put": {
+        "tags": [
+          "Sites and stations"
+        ],
+        "summary": "Say how long cars usually stay and what they need (owners and operators)",
+        "operationId": "setStay",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StayIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations": {
       "get": {
         "tags": [
@@ -3830,6 +3928,114 @@
         }
       }
     },
+    "/organisations/{organisation_id}/charging-sessions/{session_id}/wish": {
+      "put": {
+        "tags": [
+          "Charging"
+        ],
+        "summary": "Say when a car leaves and what it needs until then (owners and operators)",
+        "operationId": "setWish",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WishChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChargingSessionOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/charging-sessions/{session_id}/readings": {
       "get": {
         "tags": [
@@ -5478,6 +5684,8 @@
           "site.created",
           "site.changed",
           "site.deleted",
+          "stay.changed",
+          "stay.removed",
           "station.created",
           "station.renamed",
           "station.password_replaced",
@@ -6309,6 +6517,17 @@
             ],
             "title": "Doubt",
             "description": "end_unknown: the next car came, but the station never reported the end. reports_missing: not all of the station's reports have arrived."
+          },
+          "wish": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it is over, or when the car doesn't wait for cheap electricity."
           }
         },
         "type": "object",
@@ -6327,7 +6546,8 @@
           "energy_wh",
           "power_w",
           "soc",
-          "doubt"
+          "doubt",
+          "wish"
         ],
         "title": "ChargingSessionOut"
       },
@@ -7668,6 +7888,17 @@
                 "type": "null"
               }
             ]
+          },
+          "stay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if cars don't wait for cheap electricity."
           }
         },
         "type": "object",
@@ -7675,7 +7906,8 @@
           "id",
           "name",
           "address",
-          "position"
+          "position",
+          "stay"
         ],
         "title": "SiteOut"
       },
@@ -7728,6 +7960,17 @@
               }
             ]
           },
+          "stay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if cars don't wait for cheap electricity."
+          },
           "stations": {
             "type": "integer",
             "title": "Stations",
@@ -7743,6 +7986,7 @@
           "name",
           "address",
           "position",
+          "stay",
           "stations",
           "points"
         ],
@@ -8008,6 +8252,51 @@
           "faulted"
         ]
       },
+      "Stay": {
+        "properties": {
+          "hours": {
+            "type": "integer",
+            "maximum": 48.0,
+            "minimum": 1.0,
+            "title": "Hours",
+            "description": "How long they usually stay at least."
+          },
+          "kwh": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Kwh",
+            "description": "What each needs until then at most."
+          }
+        },
+        "type": "object",
+        "required": [
+          "hours",
+          "kwh"
+        ],
+        "title": "Stay",
+        "description": "What cars at a site have in common, so that they can wait for cheap electricity."
+      },
+      "StayIn": {
+        "properties": {
+          "stay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stay"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: every car charges at once."
+          }
+        },
+        "type": "object",
+        "required": [
+          "stay"
+        ],
+        "title": "StayIn"
+      },
       "StopCharging": {
         "properties": {
           "kind": {
@@ -8120,6 +8409,76 @@
           "wiring"
         ],
         "title": "WiringIn"
+      },
+      "WishChange": {
+        "properties": {
+          "wish": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WishIn"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: as usual at the site."
+          }
+        },
+        "type": "object",
+        "required": [
+          "wish"
+        ],
+        "title": "WishChange"
+      },
+      "WishIn": {
+        "properties": {
+          "leaves_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Leaves At"
+          },
+          "kwh": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Kwh",
+            "description": "What the car should have got by then, since the session began."
+          }
+        },
+        "type": "object",
+        "required": [
+          "leaves_at",
+          "kwh"
+        ],
+        "title": "WishIn"
+      },
+      "WishOut": {
+        "properties": {
+          "leaves_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Leaves At"
+          },
+          "kwh": {
+            "type": "integer",
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Kwh",
+            "description": "What the car should have got by then, since the session began."
+          },
+          "usual": {
+            "type": "boolean",
+            "title": "Usual",
+            "description": "Whether it is only what is usual at the site."
+          }
+        },
+        "type": "object",
+        "required": [
+          "leaves_at",
+          "kwh",
+          "usual"
+        ],
+        "title": "WishOut"
       }
     },
     "securitySchemes": {

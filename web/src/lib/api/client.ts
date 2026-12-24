@@ -45,6 +45,7 @@ export type Connector = Schemas["ConnectorOut"];
 export type ConnectorStatus = Schemas["Status"];
 export type ChargingSession = Schemas["ChargingSessionOut"];
 export type Message = Schemas["MessageOut"];
+export type Wish = Schemas["WishOut"];
 export type Reading = Schemas["ReadingOut"];
 export type Price = Schemas["Price"];
 export type Card = Schemas["CardOut"];

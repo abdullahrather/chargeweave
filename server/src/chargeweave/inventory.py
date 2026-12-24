@@ -71,6 +71,21 @@ class Position(BaseModel):
     longitude: float = Field(ge=-180, le=180)
 
 
+class Stay(BaseModel):
+    """What cars at a site have in common, so that they can wait for cheap electricity."""
+
+    hours: Annotated[int, Field(ge=1, le=48)] = Field(
+        description="How long they usually stay at least."
+    )
+    kwh: Annotated[int, Field(ge=1, le=500)] = Field(
+        description="What each needs until then at most."
+    )
+
+
+class StayIn(BaseModel):
+    stay: Stay | None = Field(description="Null: every car charges at once.")
+
+
 class SiteIn(BaseModel):
     name: Name
     address: Annotated[Line, Field(min_length=1)]
@@ -84,6 +99,7 @@ class SiteOut(BaseModel):
     name: str
     address: str
     position: Position | None
+    stay: Stay | None = Field(description="Null if cars don't wait for cheap electricity.")
 
 
 class Points(BaseModel):
@@ -237,6 +253,27 @@ async def change_site(tenant: InOrganisation, site_id: UUID, body: SiteIn) -> Si
         return _describe_site(site)
 
 
+@router.put(
+    "/sites/{site_id}/stay",
+    operation_id="setStay",
+    summary="Say how long cars usually stay and what they need (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def set_stay(tenant: InOrganisation, site_id: UUID, body: StayIn) -> SiteOut:
+    async with tenant.as_operator() as db:
+        site = await find_site(db, tenant.id, site_id)
+        stay = body.stay
+        site.stay_hours = stay.hours if stay else None
+        site.stay_kwh = stay.kwh if stay else None
+        if db.is_modified(site):
+            if stay:
+                numbers = {"hours": str(stay.hours), "kwh": str(stay.kwh)}
+                tenant.record(db, "stay.changed", name=site.name, **numbers)
+            else:
+                tenant.record(db, "stay.removed", name=site.name)
+        return _describe_site(site)
+
+
 @router.delete(
     "/sites/{site_id}",
     status_code=204,
@@ -376,7 +413,10 @@ def _describe_site(site: Site) -> SiteOut:
     position = None
     if site.latitude is not None and site.longitude is not None:
         position = Position(latitude=site.latitude, longitude=site.longitude)
-    return SiteOut(id=site.id, name=site.name, address=site.address, position=position)
+    stay = None
+    if site.stay_hours is not None and site.stay_kwh is not None:
+        stay = Stay(hours=site.stay_hours, kwh=site.stay_kwh)
+    return SiteOut(id=site.id, name=site.name, address=site.address, position=position, stay=stay)
 
 
 async def describe_stations(
