@@ -33,6 +33,7 @@ SHARED = {
     "rate_limits",
     "gateways",
     "exchange_prices",
+    "provider_reading",
     "alembic_version",
 }
 
@@ -128,6 +129,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO payments (organisation_id, site_id, site, station_id, station, evse,"
                 " currency, reserved, expires_at, token_hash) VALUES (:organisation, uuidv7(), 'x',"
                 " uuidv7(), 'x', 1, 'EUR', 100, now(), uuid_send(uuidv7()))",
+                "INSERT INTO provider_entries (id, organisation_id, payment_id, happened_at, kind,"
+                " amount, fee) SELECT id, organisation_id, id, now(), 'charge', 100, 1"
+                " FROM payments WHERE organisation_id = :organisation",
                 "INSERT INTO payment_orders (organisation_id, payment_id, kind, amount)"
                 " SELECT organisation_id, id, 'release', 100 FROM payments"
                 " WHERE organisation_id = :organisation",

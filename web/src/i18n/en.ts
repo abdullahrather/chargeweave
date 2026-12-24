@@ -407,6 +407,17 @@ export type Dictionary = {
     none: string;
     end: string;
     older: string;
+    check: string;
+    agreeing: string;
+    differing: string;
+    agree: string;
+    differ: string;
+    until: string;
+    provider: string;
+    ledger: string;
+    last: string;
+    kinds: Record<string, string>;
+    more: string;
   };
   priceLists: {
     title: string;
@@ -1387,6 +1398,17 @@ export const en: Dictionary = {
     none: "No guest has paid by card yet.",
     end: "There are no older payments.",
     older: "Older payments",
+    check: "Comparison with Stripe",
+    agreeing: "They agree",
+    differing: "Different: {count}",
+    agree: "Stripe's own list and the ledger say the same.",
+    differ: "Stripe's own list and the ledger don't say the same. Look these payments up at Stripe. Nothing is changed here by itself.",
+    until: "Compared: {count}, everything booked until",
+    provider: "At Stripe",
+    ledger: "Ledger",
+    last: "Last at Stripe: {what}",
+    kinds: { charge: "payment", refund: "refund", refund_failure: "refund that failed", adjustment: "correction, such as a disputed payment", none: "nothing" },
+    more: "These are the newest {shown} of {all}.",
   },
   priceLists: {
     title: "Price lists",

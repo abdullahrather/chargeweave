@@ -14,9 +14,9 @@ import json
 import time
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Literal
 from urllib.parse import urlencode
@@ -61,6 +61,19 @@ class Known:
     captured: int = 0
     # Null as long as Stripe hasn't worked it out.
     fee: int | None = None
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A line of Stripe's own books that belongs to a payment. Amounts are in hundredths of the
+    payment's currency, below zero if they left the account."""
+
+    id: str
+    payment_id: UUID
+    happened_at: datetime
+    kind: str
+    amount: int
+    fee: int
 
 
 def over_http(url: str, key: str) -> Send:
@@ -175,7 +188,7 @@ class Stripe:
             return
         await self._ask("POST", path, {}, once=f"release-{order_id}")
 
-    async def refund(self, reference: str, amount: int, order_id: UUID) -> None:
+    async def refund(self, reference: str, amount: int, order_id: UUID, payment_id: UUID) -> None:
         known = await self.look(reference)
         if known.state != "captured" or known.intent is None:
             raise Refused("nothing was taken")
@@ -192,11 +205,51 @@ class Stripe:
                 "payment_intent": known.intent,
                 "amount": str(amount),
                 "metadata[order]": str(order_id),
+                "metadata[payment]": str(payment_id),
             },
             once=f"refund-{order_id}",
         )
         if found["status"] in ("failed", "canceled"):
             raise Refused(f"the refund was {found['status']}")
+
+    async def entries(self, since: datetime) -> AsyncIterator[list[Entry]]:
+        """What Stripe has booked since then, page by page, the newest first.
+
+        What isn't of a guest's payment is left out: the account may be used for other things, too.
+        """
+        asked = {"created[gte]": str(int(since.timestamp())), "limit": "100"}
+        more: dict[str, str] = {}
+        while True:
+            page = await self._ask(
+                "GET", "/v1/balance_transactions", asked | {"expand[0]": "data.source"} | more
+            )
+            found = []
+            for booked in page["data"]:
+                source = booked["source"]
+                if isinstance(source, dict) and (payment_id := await self._payment_of(source)):
+                    entry = Entry(
+                        id=booked["id"],
+                        payment_id=payment_id,
+                        happened_at=datetime.fromtimestamp(booked["created"], UTC),
+                        kind=booked["type"],
+                        amount=_amount(booked, source),
+                        fee=_in_payments_currency(booked, booked["fee"], source["currency"]),
+                    )
+                    found.append(entry)
+            yield found
+            if not page["has_more"]:
+                return
+            more = {"starting_after": page["data"][-1]["id"]}
+
+    async def _payment_of(self, source: Mapping[str, Any]) -> UUID | None:
+        """Disputes and refunds made on Stripe's website only name what they are about."""
+        about = source.get("metadata") or {}
+        if "payment" not in about and (intent := source.get("payment_intent")):
+            about = (await self._ask("GET", f"/v1/payment_intents/{intent}", {}))["metadata"]
+        try:
+            return UUID(about["payment"])
+        except KeyError, ValueError:
+            return None
 
     async def _ask(
         self, method: str, path: str, fields: Mapping[str, str], once: str | None = None
@@ -223,11 +276,23 @@ def _fee(intent: Mapping[str, Any]) -> int | None:
     booked = (intent["latest_charge"] or {}).get("balance_transaction")
     if booked is None:
         return None
-    if booked["currency"] == intent["currency"]:
-        return int(booked["fee"])
-    # The account is in another currency than the price.
-    fee = Decimal(booked["fee"]) / Decimal(str(booked["exchange_rate"]))
-    return int(fee.quantize(Decimal(1), ROUND_HALF_UP))
+    return _in_payments_currency(booked, booked["fee"], intent["currency"])
+
+
+def _amount(booked: Mapping[str, Any], source: Mapping[str, Any]) -> int:
+    if booked["currency"] == source["currency"]:
+        return int(booked["amount"])
+    # What the source says isn't rounded.
+    amount = int(source.get("amount_captured") or source["amount"])
+    return amount if booked["amount"] > 0 else -amount
+
+
+def _in_payments_currency(booked: Mapping[str, Any], amount: int, currency: str) -> int:
+    """The account may be in another currency than the price."""
+    if booked["currency"] == currency or not amount:
+        return amount
+    exact = Decimal(amount) / Decimal(str(booked["exchange_rate"]))
+    return int(exact.quantize(Decimal(1), ROUND_HALF_UP))
 
 
 def sign(secret: str, body: bytes, at: int) -> str:

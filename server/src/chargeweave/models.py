@@ -1055,6 +1055,41 @@ class PaymentOrder(Base):
     refused: Mapped[str | None]
 
 
+class ProviderEntry(Base):
+    """What Stripe says it has booked for a payment. Only reconciliation.py brings them in."""
+
+    __tablename__ = "provider_entries"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "payment_id"],
+            ["payments.organisation_id", "payments.id"],
+            ondelete="CASCADE",
+        ),
+        Index("provider_entries_organisation_id_payment_id_idx", "organisation_id", "payment_id"),
+    )
+
+    # The one that Stripe gave it.
+    id: Mapped[str] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID]
+    payment_id: Mapped[UUID]
+    happened_at: Mapped[datetime]
+    kind: Mapped[str]
+    # In hundredths of the payment's currency. Below zero if it left the account.
+    amount: Mapped[int] = mapped_column(BigInteger)
+    fee: Mapped[int] = mapped_column(BigInteger)
+
+
+class ProviderReading(Base):
+    """How far Stripe's list was read. There is one row."""
+
+    __tablename__ = "provider_reading"
+    __table_args__ = (CheckConstraint("single", name="provider_reading_single_check"),)
+
+    single: Mapped[bool] = mapped_column(primary_key=True, server_default=text("true"))
+    read_until: Mapped[datetime]
+    next_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class InvoiceDetails(Base):
     """Who the invoices of an organisation are from, and the number of the next one."""
 

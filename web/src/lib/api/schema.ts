@@ -1164,6 +1164,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/payments/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether Stripe's own books say the same as the ledger */
+        get: operations["reconcilePayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/invoice-details": {
         parameters: {
             query?: never;
@@ -1971,6 +1988,20 @@ export interface components {
              */
             kw: number;
         };
+        /** BothBooks */
+        BothBooks: {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Provider
+             * @description What lies with Stripe by its own list, in hundredths, less its fees.
+             */
+            provider: number;
+            /**
+             * Ledger
+             * @description The same by the ledger.
+             */
+            ledger: number;
+        };
         /** BuildingIn */
         BuildingIn: {
             /** @description The most that everything on this circuit takes from each phase, without the charging stations and without circuits further down. Null if there is nothing. */
@@ -2404,6 +2435,47 @@ export interface components {
             month: number;
             /** Day */
             day: number;
+        };
+        /** Difference */
+        Difference: {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Provider
+             * @description What lies with Stripe by its own list, in hundredths, less its fees.
+             */
+            provider: number;
+            /**
+             * Ledger
+             * @description The same by the ledger.
+             */
+            ledger: number;
+            /**
+             * Payment Id
+             * Format: uuid
+             */
+            payment_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Site
+             * @description As it was called then, like the station.
+             */
+            site: string;
+            /** Station */
+            station: string;
+            /**
+             * Session Id
+             * @description Null if it was deleted.
+             */
+            session_id: string | null;
+            /**
+             * Last
+             * @description What Stripe booked last for it, such as `charge`, `refund_failure` or `adjustment`. Null if it has nothing.
+             */
+            last: string | null;
         };
         /** EmailMe */
         EmailMe: {
@@ -3365,6 +3437,35 @@ export interface components {
         };
         /** @enum {string} */
         Reason: "station" | "car" | "price" | "circuit" | "turn" | "uncontrolled" | "free";
+        /** Reconciliation */
+        Reconciliation: {
+            /**
+             * Read Until
+             * Format: date-time
+             * @description Payments that had something booked after that aren't compared yet, nor are those that something is still to happen to.
+             */
+            read_until: string;
+            /**
+             * Payments
+             * @description How many were compared.
+             */
+            payments: number;
+            /**
+             * Sums
+             * @description Of all payments that were compared.
+             */
+            sums: components["schemas"]["BothBooks"][];
+            /**
+             * Differing
+             * @description How many payments differ.
+             */
+            differing: number;
+            /**
+             * Differences
+             * @description The newest 100 of them.
+             */
+            differences: components["schemas"]["Difference"][];
+        };
         /** ReportIn */
         ReportIn: {
             /**
@@ -8945,6 +9046,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    reconcilePayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reconciliation"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

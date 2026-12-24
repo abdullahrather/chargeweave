@@ -336,6 +336,26 @@ def create_app(settings: PretendSettings | None = None) -> FastAPI:
 
         return await change(request, work)
 
+    @app.get("/v1/payment_intents/{intent_id}")
+    def get_intent(intent_id: str) -> Object:
+        with book.step():
+            return book.get("payment_intent", intent_id)
+
+    @app.get("/v1/balance_transactions")
+    def list_booked(request: Request, limit: int = 10, starting_after: str = "") -> Object:
+        since = int(request.query_params.get("created[gte]", 0))
+        with book.step():
+            found = [one for one in book.all("balance_transaction") if one["created"] >= since]
+            if starting_after:
+                ids = [one["id"] for one in found]
+                found = found[ids.index(starting_after) + 1 :]
+            page = found[:limit]
+            if "data.source" in request.query_params.values():
+                for one in page:
+                    kind = {"ch": "charge", "re": "refund"}[one["source"].partition("_")[0]]
+                    one["source"] = book.get(kind, one["source"])
+            return {"object": "list", "has_more": len(found) > limit, "data": page}
+
     @app.post("/v1/payment_intents/{intent_id}/capture")
     async def capture(intent_id: str, request: Request) -> Object:
         def work(fields: dict[str, str]) -> Object:

@@ -7273,6 +7273,74 @@
         }
       }
     },
+    "/organisations/{organisation_id}/payments/reconciliation": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "Whether Stripe's own books say the same as the ledger",
+        "operationId": "reconcilePayments",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reconciliation"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/invoice-details": {
       "get": {
         "tags": [
@@ -11033,6 +11101,30 @@
         "title": "BatterySize",
         "description": "It hangs on this circuit itself, and the meter of the building there doesn't count it."
       },
+      "BothBooks": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "provider": {
+            "type": "integer",
+            "title": "Provider",
+            "description": "What lies with Stripe by its own list, in hundredths, less its fees."
+          },
+          "ledger": {
+            "type": "integer",
+            "title": "Ledger",
+            "description": "The same by the ledger."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "provider",
+          "ledger"
+        ],
+        "title": "BothBooks"
+      },
       "BuildingIn": {
         "properties": {
           "amps": {
@@ -12070,6 +12162,80 @@
         ],
         "title": "Day",
         "description": "A day of any year."
+      },
+      "Difference": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "provider": {
+            "type": "integer",
+            "title": "Provider",
+            "description": "What lies with Stripe by its own list, in hundredths, less its fees."
+          },
+          "ledger": {
+            "type": "integer",
+            "title": "Ledger",
+            "description": "The same by the ledger."
+          },
+          "payment_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Payment Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site",
+            "description": "As it was called then, like the station."
+          },
+          "station": {
+            "type": "string",
+            "title": "Station"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id",
+            "description": "Null if it was deleted."
+          },
+          "last": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last",
+            "description": "What Stripe booked last for it, such as `charge`, `refund_failure` or `adjustment`. Null if it has nothing."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "provider",
+          "ledger",
+          "payment_id",
+          "created_at",
+          "site",
+          "station",
+          "session_id",
+          "last"
+        ],
+        "title": "Difference"
       },
       "EmailMe": {
         "properties": {
@@ -14193,6 +14359,51 @@
           "uncontrolled",
           "free"
         ]
+      },
+      "Reconciliation": {
+        "properties": {
+          "read_until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Read Until",
+            "description": "Payments that had something booked after that aren't compared yet, nor are those that something is still to happen to."
+          },
+          "payments": {
+            "type": "integer",
+            "title": "Payments",
+            "description": "How many were compared."
+          },
+          "sums": {
+            "items": {
+              "$ref": "#/components/schemas/BothBooks"
+            },
+            "type": "array",
+            "title": "Sums",
+            "description": "Of all payments that were compared."
+          },
+          "differing": {
+            "type": "integer",
+            "title": "Differing",
+            "description": "How many payments differ."
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/Difference"
+            },
+            "type": "array",
+            "title": "Differences",
+            "description": "The newest 100 of them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "read_until",
+          "payments",
+          "sums",
+          "differing",
+          "differences"
+        ],
+        "title": "Reconciliation"
       },
       "ReportIn": {
         "properties": {
