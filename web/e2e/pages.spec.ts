@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { Charger } from "./charger";
@@ -104,6 +104,10 @@ test.beforeAll(async () => {
   await call("PUT", `/organisations/${organisation}/tickets/${ticket}/parts/${randomUUID()}`, { ...some, count: 2 }, token);
   await charger.status(4, "SuspendedEV");
   await charger.status(5, "Available");
+  const party = Array.from({ length: 3 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[randomInt(34)]).join("");
+  const country = Array.from({ length: 2 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[randomInt(24)]).join("");
+  await call("PUT", `/organisations/${organisation}/roaming`, { country, party }, token);
+  await call("POST", `/organisations/${organisation}/partners`, { name: "Ladeinfrastrukturbetreibergesellschaft" }, token);
   await call("PUT", `/organisations/${organisation}/invoice-details`, invoiceDetails, token);
   await call("PUT", `/organisations/${organisation}/sites/${site}/guests`, { reserve: 60 }, token);
   code = (await call<{ guest_code: string }>("GET", `/organisations/${organisation}/stations/${station}`, undefined, token)).guest_code;
@@ -118,7 +122,7 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/map", "/map/{site}", "/charge/{code}/1", "/charge/{code}/5", "{guest}", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/firmware", "stations/firmware/new", "stations/firmware/{campaign}", "stations/settings", "stations/uptime", "stations/uptime/plan", "stations/uptime/{site}", "stations/{station}/uptime", "stations/settings/model?vendor=Voltavia&model=Duo+22", "stations/settings/model?vendor=Voltavia&model=Duo+22&change=yes", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/firmware", "stations/firmware/new", "stations/firmware/{campaign}", "stations/settings", "stations/uptime", "stations/uptime/plan", "stations/uptime/{site}", "stations/{station}/uptime", "stations/settings/model?vendor=Voltavia&model=Duo+22", "stations/settings/model?vendor=Voltavia&model=Duo+22&change=yes", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "history", "settings", "settings/roaming"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];

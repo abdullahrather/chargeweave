@@ -76,6 +76,7 @@ export type ChecklistStep = Checklist["steps"][number];
 export type TicketChecklist = Schemas["TicketChecklistOut"];
 export type TicketPhoto = Schemas["TicketPhotoOut"];
 export type Part = Schemas["PartOut"];
+export type Partner = Schemas["PartnerOut"];
 export type Uptime = Pick<Schemas["SiteUptime"], "percent" | "down_seconds" | "maintenance_seconds">;
 export type Downtime = Schemas["Downtime"];
 export type Maintenance = Schemas["MaintenanceOut"];
