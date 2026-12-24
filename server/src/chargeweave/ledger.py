@@ -369,33 +369,59 @@ async def list_balances(tenant: InOrganisation) -> list[Balance]:
     response_class=Response,
     responses={200: {"content": {"text/csv": {}}}} | problems(401, 404, 422),
 )
-async def export_ledger(tenant: InOrganisation, month: Month) -> Response:
+async def export_ledger(
+    tenant: InOrganisation,
+    month: Month,
+    lines: Annotated[
+        Literal["bookings", "accounts"],
+        Query(
+            description="One line for each booking, or one for each account that it touches, with "
+            "debit and credit, as programs for accounting read it."
+        ),
+    ] = "bookings",
+) -> Response:
     query = _transactions(tenant.id).where(within(month, month)).order_by(LedgerTransaction.id)
+    if lines == "accounts":
+        line = aliased(LedgerEntry)
+        query = (
+            query.add_columns(line.account, line.amount)
+            .where(line.organisation_id == tenant.id, line.transaction_id == LedgerTransaction.id)
+            .order_by(line.amount.desc(), line.account)
+        )
     table = io.StringIO()
     rows = csv.writer(table)
-    names = ("id", "kind", "booked_at", "charged_at", "session_id", "site", "station", "currency")
-    rows.writerow([*names, "total", "revenue", "tax", "fee", "takes_back", "share"])
+    names = ["id", "kind", "booked_at", "charged_at", "session_id", "site", "station", "currency"]
+    if lines == "accounts":
+        rows.writerow([*names, "takes_back", "account", "debit", "credit"])
+    else:
+        rows.writerow([*names, "total", "revenue", "tax", "fee", "takes_back", "share"])
     async with tenant.as_member() as (db, _):
         for row in await db.execute(query):
-            rows.writerow(
-                [
-                    row.id,
-                    row.kind,
-                    row.booked_at.isoformat(timespec="seconds"),
-                    row.charged_at.isoformat(timespec="seconds"),
-                    row.session_id,
-                    _harmless(row.site),
-                    _harmless(row.station or ""),
-                    row.currency,
-                    *(_decimal(amount) for amount in (row.total, row.revenue, row.tax, row.fee)),
-                    row.takes_back,
-                    _decimal(row.share),
-                ]
-            )
+            about = [
+                row.id,
+                row.kind,
+                row.booked_at.isoformat(timespec="seconds"),
+                row.charged_at.isoformat(timespec="seconds"),
+                row.session_id,
+                _harmless(row.site),
+                _harmless(row.station or ""),
+                row.currency,
+            ]
+            if lines == "accounts":
+                debit, credit = max(row.amount, 0), max(-row.amount, 0)
+                rows.writerow(
+                    [*about, row.takes_back, row.account, _decimal(debit), _decimal(credit)]
+                )
+            else:
+                amounts = (row.total, row.revenue, row.tax, row.fee)
+                rows.writerow(
+                    [*about, *map(_decimal, amounts), row.takes_back, _decimal(row.share)]
+                )
+    name = "journal" if lines == "accounts" else "ledger"
     return Response(
         table.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="ledger-{month}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="{name}-{month}.csv"'},
     )
 
 

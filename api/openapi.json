@@ -7028,6 +7028,22 @@
               "title": "Month"
             },
             "description": "In which it was booked, such as 2027-01, by the clock in Germany."
+          },
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "bookings",
+                "accounts"
+              ],
+              "type": "string",
+              "description": "One line for each booking, or one for each account that it touches, with debit and credit, as programs for accounting read it.",
+              "default": "bookings",
+              "title": "Lines"
+            },
+            "description": "One line for each booking, or one for each account that it touches, with debit and credit, as programs for accounting read it."
           }
         ],
         "responses": {

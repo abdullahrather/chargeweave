@@ -8925,6 +8925,8 @@ export interface operations {
             query: {
                 /** @description In which it was booked, such as 2027-01, by the clock in Germany. */
                 month: string;
+                /** @description One line for each booking, or one for each account that it touches, with debit and credit, as programs for accounting read it. */
+                lines?: "bookings" | "accounts";
             };
             header?: never;
             path: {

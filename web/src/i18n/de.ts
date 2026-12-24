@@ -382,6 +382,7 @@ export const de: Dictionary = {
     anyMonth: "Alle Monate",
     show: "Anzeigen",
     export: "{month} als CSV herunterladen",
+    journal: "Für die Buchhaltung, mit Soll und Haben",
     what: "Wofür",
     booked: "Gebucht",
     amount: "Betrag",

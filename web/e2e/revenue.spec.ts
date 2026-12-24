@@ -78,6 +78,8 @@ test("what a session costs, from the plug to the ledger", async ({ page, baseURL
   await main.getByRole("button", { name: "Show" }).click();
   const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("link", { name: /as CSV/ }).click()]);
   expect(download.suggestedFilename()).toMatch(/^ledger-20\d\d-\d\d\.csv$/);
+  const [journal] = await Promise.all([page.waitForEvent("download"), main.getByRole("link", { name: "For accounting" }).click()]);
+  expect(journal.suggestedFilename()).toMatch(/^journal-20\d\d-\d\d\.csv$/);
   const lines = (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
   expect(lines).toHaveLength(4);
   expect(lines[1]).toContain(",Depot Süd,Einfahrt,EUR,4.85,4.08,0.77,");

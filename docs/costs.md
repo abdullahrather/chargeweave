@@ -32,6 +32,8 @@ In the ledger the first booking is taken back by its opposite, and the new amoun
 
 Every booking adds up to zero. PostgreSQL checks that itself at the end of each transaction. It also refuses changes, entries added later, and a second booking of the same result. The server's login can only read and add.
 
+Each month can be downloaded as CSV: one line for each booking, or for accounting programs one line for each account with debit and credit. Those add up to the same sum. The numbers that your accounts have there are assigned in that program.
+
 ## Payments by card
 
 A guest lets an amount be reserved on a card, through [Stripe](https://stripe.com). When the session is over, what it costs is taken and the rest is let go.

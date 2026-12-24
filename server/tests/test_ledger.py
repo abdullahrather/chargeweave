@@ -133,6 +133,21 @@ def test_a_month_as_a_table(bench: Bench) -> None:
     assert row["site"] == "'=1+1"
 
 
+def test_the_export_for_accounting(bench: Bench) -> None:
+    add_prices(bench, PRICES, at(-60))
+    bench.report(start(), end(30, 11_000, 1))
+    bill(bench)
+    path = f"/ledger/export?month={THIS_MONTH}&lines=accounts"
+    rows = list(csv.DictReader(io.StringIO(get(bench, path))))
+    assert [(one["account"], one["debit"], one["credit"]) for one in rows] == [
+        ("drivers", "5.35", "0.00"),
+        ("tax", "0.00", "0.85"),
+        ("revenue", "0.00", "4.50"),
+    ]
+    [booked] = get(bench, "/ledger")
+    assert {one["id"] for one in rows} == {booked["id"]}
+
+
 # What the database itself makes sure of, whatever the server does.
 
 TRANSACTION = text(
