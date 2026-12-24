@@ -111,6 +111,8 @@ The server reads its settings from the environment.
 | `WEB_URL` | where the website runs, for links in emails | `http://localhost:3000` |
 | `SMTP_HOST`, `SMTP_PORT` | the mail server | `localhost`, `1025` |
 | `SMTP_FROM` | the sender of emails | `Chargeweave <no-reply@chargeweave.example>` |
+| `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET` | the Stripe account that guests pay to | none, so no payments |
+| `STRIPE_URL` | where Stripe answers, or the stand-in for it | `https://api.stripe.com` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | sign-in for the mail server; with them, the connection has to be encrypted | none |
 | `FORWARDED_ALLOW_IPS` | proxies whose `X-Forwarded-For` is trusted; rate limits need the visitor's real address | `127.0.0.1` |
 

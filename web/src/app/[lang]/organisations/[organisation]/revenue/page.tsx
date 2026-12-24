@@ -30,7 +30,8 @@ export default async function RevenuePage({ params, searchParams }: Props) {
   const year = /^20\d\d$/.test(asked) ? Math.min(Number(asked), thisYear) : thisYear;
   const [rows, balances] = await Promise.all([listRevenue(lang, id, year), listBalances(lang, id)]);
   const all = sumsOf(rows);
-  const owed = balances.filter(({ account }) => account === "drivers");
+  const names: Partial<Record<(typeof balances)[number]["account"], string>> = { drivers: r.owed, provider: r.provider, fees: r.fees };
+  const left = balances.flatMap(({ account, amount, currency }) => (names[account] ? [{ name: names[account], amount, currency }] : []));
   const path = organisationPath(lang, id, "revenue");
   return (
     <div className="flex flex-col gap-8">
@@ -69,7 +70,7 @@ export default async function RevenuePage({ params, searchParams }: Props) {
               [r.net, money(lang, sums.net, sums.currency)],
               [r.tax, money(lang, sums.tax, sums.currency)],
               [t.sessions.title, new Intl.NumberFormat(lang).format(sums.sessions)],
-              ...owed.filter(({ currency }) => currency === sums.currency).map(({ amount }) => [r.owed, money(lang, amount, sums.currency)]),
+              ...left.filter(({ currency }) => currency === sums.currency).map(({ name, amount }) => [name, money(lang, amount, sums.currency)]),
             ].map(([label, value]) => (
               <div key={label} className="flex flex-col">
                 <dt className="text-sm text-muted">{label}</dt>

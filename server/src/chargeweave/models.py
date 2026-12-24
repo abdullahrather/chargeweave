@@ -757,7 +757,8 @@ class SessionCost(Base):
 
 
 class LedgerTransaction(Base):
-    """A booking of what a session costs, or the opposite of one that turned out wrong.
+    """A booking of what a session costs, or the opposite of one that turned out wrong. Or a
+    booking of money that was taken or given back.
 
     It names the session and the places without pointing at them, because it stays when they are
     deleted. The database refuses changes, and bookings that don't add up to zero.
@@ -776,6 +777,14 @@ class LedgerTransaction(Base):
             "cost_id",
             unique=True,
             postgresql_where=text("takes_back IS NULL"),
+        ),
+        CheckConstraint("num_nonnulls(cost_id, order_id) = 1", name="ledger_transactions_of_check"),
+        Index(
+            "ledger_transactions_order_id_idx",
+            "organisation_id",
+            "order_id",
+            unique=True,
+            postgresql_where=text("order_id IS NOT NULL"),
         ),
         Index(
             "ledger_transactions_takes_back_idx",
@@ -799,7 +808,9 @@ class LedgerTransaction(Base):
     )
     booked_at: Mapped[datetime] = mapped_column(server_default=func.now())
     session_id: Mapped[UUID]
-    cost_id: Mapped[UUID]
+    cost_id: Mapped[UUID | None]
+    # The payment order that moved money.
+    order_id: Mapped[UUID | None]
     # When the session began.
     charged_at: Mapped[datetime]
     # As they were called then.
@@ -819,7 +830,8 @@ class LedgerEntry(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint(
-            "account IN ('drivers', 'revenue', 'tax')", name="ledger_entries_account_check"
+            "account IN ('drivers', 'revenue', 'tax', 'provider', 'fees')",
+            name="ledger_entries_account_check",
         ),
         CheckConstraint("amount <> 0", name="ledger_entries_amount_check"),
         Index(
@@ -834,6 +846,100 @@ class LedgerEntry(Base):
     account: Mapped[str] = mapped_column(primary_key=True)
     # In hundredths. Above zero is debit, below is credit.
     amount: Mapped[int] = mapped_column(BigInteger)
+
+
+class Payment(Base):
+    """What a guest lets be reserved on a card for one session, and what became of it.
+
+    It names the session and the places without pointing at them, like the ledger.
+    """
+
+    __tablename__ = "payments"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        UniqueConstraint("organisation_id", "session_id"),
+        UniqueConstraint("reference"),
+        CheckConstraint("reserved > 0", name="payments_reserved_check"),
+        CheckConstraint(
+            "state IN ('open', 'expired', 'reserved', 'released', 'captured', 'failed')",
+            name="payments_state_check",
+        ),
+        CheckConstraint("captured BETWEEN 0 AND reserved", name="payments_check"),
+        CheckConstraint("refunded BETWEEN 0 AND captured", name="payments_check1"),
+        CheckConstraint("fee >= 0", name="payments_fee_check"),
+        Index("payments_look_at_idx", "look_at", postgresql_where=text("look_at IS NOT NULL")),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Where, as it was called then.
+    site_id: Mapped[UUID]
+    site: Mapped[str]
+    station_id: Mapped[UUID]
+    station: Mapped[str]
+    evse: Mapped[int]
+    currency: Mapped[str]
+    # In hundredths, like all amounts. While it is open, what should be reserved.
+    reserved: Mapped[int] = mapped_column(BigInteger)
+    # Until when the guest can pay.
+    expires_at: Mapped[datetime]
+    state: Mapped[str] = mapped_column(server_default="open")
+    # What Stripe calls the page on which the guest pays.
+    reference: Mapped[str | None]
+    session_id: Mapped[UUID | None]
+    captured: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    refunded: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    # What Stripe keeps for itself.
+    fee: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
+    # What went wrong last, in Stripe's words.
+    problem: Mapped[str | None]
+    # When there is something to do or to find out. Null if there isn't.
+    look_at: Mapped[datetime | None]
+    tries: Mapped[int] = mapped_column(server_default=text("0"))
+
+
+class PaymentOrder(Base):
+    """Something that Stripe should do. It is done once, and one after the other."""
+
+    __tablename__ = "payment_orders"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        ForeignKeyConstraint(
+            ["organisation_id", "payment_id"],
+            ["payments.organisation_id", "payments.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "kind IN ('capture', 'release', 'refund')", name="payment_orders_kind_check"
+        ),
+        CheckConstraint("amount > 0", name="payment_orders_amount_check"),
+        Index(
+            "payment_orders_not_done_idx",
+            "organisation_id",
+            "payment_id",
+            unique=True,
+            postgresql_where=text("done_at IS NULL"),
+        ),
+        Index(
+            "payment_orders_organisation_id_payment_id_id_idx",
+            "organisation_id",
+            "payment_id",
+            "id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    payment_id: Mapped[UUID]
+    kind: Mapped[str]
+    amount: Mapped[int] = mapped_column(BigInteger)
+    ordered_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    done_at: Mapped[datetime | None]
+    # Why Stripe will never do it, in its own words.
+    refused: Mapped[str | None]
 
 
 class ChargingPlan(Base):

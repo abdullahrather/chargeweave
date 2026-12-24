@@ -10,6 +10,9 @@ services:
       # The website runs on this machine (npm run dev) and reaches the API through Docker's
       # network, so its X-Forwarded-For names the visitor.
       FORWARDED_ALLOW_IPS: 172.16.0.0/12
+      STRIPE_URL: http://pretend-stripe:8402
+      STRIPE_KEY: sk_test_pretend
+      STRIPE_WEBHOOK_SECRET: whsec_pretend
     ports:
       - '127.0.0.1:8400:8400'
     depends_on:
@@ -102,6 +105,9 @@ services:
     command: uvicorn --factory chargeweave.pretend_stripe:create_app --host 0.0.0.0 --port 8402
     environment:
       PRETEND_STRIPE_FILE: /data/pretend-stripe.sqlite
+      PRETEND_STRIPE_KEY: sk_test_pretend
+      PRETEND_STRIPE_WEBHOOK_URL: http://server:8400/payments/stripe-events
+      PRETEND_STRIPE_WEBHOOK_SECRET: whsec_pretend
     volumes:
       - pretend-stripe:/data
     ports:

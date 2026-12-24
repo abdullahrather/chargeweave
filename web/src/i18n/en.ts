@@ -281,6 +281,8 @@ export type Dictionary = {
     net: string;
     tax: string;
     owed: string;
+    provider: string;
+    fees: string;
     byMonth: string;
     bySite: string;
     site: string;
@@ -295,6 +297,9 @@ export type Dictionary = {
     booked: string;
     amount: string;
     charged: string;
+    paid: string;
+    refunded: string;
+    fee: string;
     takesBack: string;
     takenBack: string;
     split: string;
@@ -1117,11 +1122,13 @@ export const en: Dictionary = {
     net: "Without tax",
     tax: "Tax",
     owed: "Owed by drivers, all years",
+    provider: "With the payment provider",
+    fees: "Payment fees, all years",
     byMonth: "Without tax, by month",
     bySite: "By site and month, without tax",
     site: "Site",
     months: "Months are those in which something was booked, by the clock in Germany. A correction belongs to the month in which it was made, so a month that is over never changes.",
-    ledgerText: "Every charging session with a price is booked once, when it is over. If a station reports something later that changes the price, the first booking is taken back and the new one is added. Nothing is ever changed or deleted.",
+    ledgerText: "Every charging session with a price is booked once, when it is over. If a station reports something later that changes the price, the first booking is taken back and the new one is added. What guests pay by card is booked too, below zero because they owe that much less. Nothing is ever changed or deleted.",
     search: "Site or station",
     month: "Booked in",
     anyMonth: "All months",
@@ -1131,6 +1138,9 @@ export const en: Dictionary = {
     booked: "Booked",
     amount: "Amount",
     charged: "Charged",
+    paid: "Paid by card: charged",
+    refunded: "Given back: charged",
+    fee: "of which {fee} fee",
     takesBack: "Taken back: charged",
     takenBack: "Taken back later",
     split: "{net} and {tax} tax",

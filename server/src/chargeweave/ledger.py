@@ -1,8 +1,11 @@
-"""The ledger: what drivers owe, what of it is revenue, and what is tax.
+"""The ledger: what drivers owe and have paid, what of it is revenue, and what is tax.
 
 Each result of costs.py is booked in the same database transaction in which it is written down, so
 there is never one without the other. If a later result is another amount, the first booking is
 taken back with its opposite and the new one is booked. The database refuses everything else.
+
+Money that Stripe took from a card or gave back is booked with the order that made it do so. It
+lies with Stripe then, less its fee.
 
 Months are those in which something was booked. So a month that is over never changes.
 """
@@ -24,6 +27,8 @@ from chargeweave.models import (
     ChargingSession,
     LedgerEntry,
     LedgerTransaction,
+    Payment,
+    PaymentOrder,
     SessionCost,
     Site,
     Station,
@@ -33,7 +38,8 @@ from chargeweave.pricing import Currency
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 
-type Account = Literal["drivers", "revenue", "tax"]
+type Account = Literal["drivers", "revenue", "tax", "provider", "fees"]
+type Kind = Literal["session", "payment", "refund"]
 
 
 async def book(db: AsyncSession, session: ChargingSession, cost: SessionCost) -> None:
@@ -45,6 +51,7 @@ async def book(db: AsyncSession, session: ChargingSession, cost: SessionCost) ->
         select(LedgerTransaction).where(
             LedgerTransaction.organisation_id == session.organisation_id,
             LedgerTransaction.session_id == session.id,
+            LedgerTransaction.cost_id.is_not(None),
             LedgerTransaction.takes_back.is_(None),
             ~exists().where(
                 opposite.organisation_id == session.organisation_id,
@@ -93,6 +100,25 @@ async def book(db: AsyncSession, session: ChargingSession, cost: SessionCost) ->
         await _add(db, new, wanted)
 
 
+async def book_payment(db: AsyncSession, payment: Payment, order: PaymentOrder, fee: int) -> None:
+    """Books money that was taken or, below zero, given back. The payment has a session."""
+    began = select(ChargingSession.started_at).where(ChargingSession.id == payment.session_id)
+    transaction = LedgerTransaction(
+        organisation_id=payment.organisation_id,
+        session_id=payment.session_id,
+        order_id=order.id,
+        charged_at=await db.scalar(began) or payment.created_at,
+        site_id=payment.site_id,
+        site=payment.site,
+        station=payment.station,
+        currency=payment.currency,
+    )
+    paid = -order.amount if order.kind == "refund" else order.amount
+    amounts = {"drivers": -paid, "provider": paid - fee, "fees": fee}
+    booked = {account: amount for account, amount in amounts.items() if amount}
+    await _add(db, transaction, booked)
+
+
 async def _add(
     db: AsyncSession, transaction: LedgerTransaction, amounts: Mapping[str, int]
 ) -> None:
@@ -121,6 +147,7 @@ type Month = Annotated[
 
 class LedgerTransactionOut(BaseModel):
     id: UUID
+    kind: Kind = Field(description="What a session costs, or money that was paid or given back.")
     booked_at: datetime
     charged_at: datetime = Field(description="When the session began.")
     session_id: UUID | None = Field(description="Null if the session was deleted.")
@@ -128,10 +155,12 @@ class LedgerTransactionOut(BaseModel):
     station: str
     currency: Currency
     total: int = Field(
-        description="What the driver owes, in hundredths. Below zero if it takes a booking back."
+        description="What the driver owes, in hundredths. Below zero if it takes a booking back, "
+        "and for what was paid."
     )
-    revenue: int = Field(description="What of that is left without the tax.")
+    revenue: int = Field(description="What of that is left without the tax. 0 for payments.")
     tax: int
+    fee: int = Field(description="What the payment provider kept of what was paid.")
     takes_back: UUID | None = Field(description="The booking that this one is the opposite of.")
     taken_back: bool = Field(description="Whether there is an opposite of this one.")
 
@@ -140,7 +169,9 @@ class Balance(BaseModel):
     """Everything on an account so far. Those of a currency add up to zero."""
 
     currency: Currency
-    account: Account = Field(description="`drivers`: what they owe.")
+    account: Account = Field(
+        description="`drivers`: what they still owe. `provider`: what lies with Stripe."
+    )
     amount: int = Field(description="In hundredths. Above zero is debit, below is credit.")
 
 
@@ -176,7 +207,7 @@ def _amount(account: Account) -> ColumnElement[int]:
 def _transactions(organisation_id: UUID) -> Any:
     opposite = aliased(LedgerTransaction)
     amounts = (
-        select(_amount("drivers"), _amount("revenue"), _amount("tax"))
+        select(_amount("drivers"), _amount("revenue"), _amount("tax"), _amount("fees"))
         .where(
             LedgerEntry.organisation_id == organisation_id,
             LedgerEntry.transaction_id == LedgerTransaction.id,
@@ -186,6 +217,11 @@ def _transactions(organisation_id: UUID) -> Any:
     return (
         select(
             LedgerTransaction.id,
+            case(
+                (LedgerTransaction.cost_id.is_not(None), "session"),
+                (amounts.c.drivers < 0, "payment"),
+                else_="refund",
+            ).label("kind"),
             LedgerTransaction.booked_at,
             LedgerTransaction.charged_at,
             ChargingSession.id.label("session_id"),
@@ -195,6 +231,7 @@ def _transactions(organisation_id: UUID) -> Any:
             amounts.c.drivers.label("total"),
             (-amounts.c.revenue).label("revenue"),
             (-amounts.c.tax).label("tax"),
+            amounts.c.fees.label("fee"),
             LedgerTransaction.takes_back,
             exists()
             .where(
@@ -293,20 +330,21 @@ async def export_ledger(tenant: InOrganisation, month: Month) -> Response:
     query = _transactions(tenant.id).where(_within(month, month)).order_by(LedgerTransaction.id)
     table = io.StringIO()
     rows = csv.writer(table)
-    names = ("id", "booked_at", "charged_at", "session_id", "site", "station", "currency")
-    rows.writerow([*names, "total", "revenue", "tax", "takes_back"])
+    names = ("id", "kind", "booked_at", "charged_at", "session_id", "site", "station", "currency")
+    rows.writerow([*names, "total", "revenue", "tax", "fee", "takes_back"])
     async with tenant.as_member() as (db, _):
         for row in await db.execute(query):
             rows.writerow(
                 [
                     row.id,
+                    row.kind,
                     row.booked_at.isoformat(timespec="seconds"),
                     row.charged_at.isoformat(timespec="seconds"),
                     row.session_id,
                     _harmless(row.site),
                     _harmless(row.station),
                     row.currency,
-                    *(_decimal(amount) for amount in (row.total, row.revenue, row.tax)),
+                    *(_decimal(amount) for amount in (row.total, row.revenue, row.tax, row.fee)),
                     row.takes_back,
                 ]
             )
@@ -337,7 +375,9 @@ async def list_revenue(
     tenant: InOrganisation, year: Annotated[int, Query(ge=2000, le=2099)]
 ) -> list[Revenue]:
     # One row for each booking, so that a session with tax counts once.
-    amounts = _transactions(tenant.id).where(_within(f"{year}-01", f"{year}-12"))
+    amounts = _transactions(tenant.id).where(
+        _within(f"{year}-01", f"{year}-12"), LedgerTransaction.cost_id.is_not(None)
+    )
     booked = amounts.add_columns(
         _MONTH.label("month"), LedgerTransaction.site_id.label("site_id")
     ).subquery()
