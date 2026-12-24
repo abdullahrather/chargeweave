@@ -45,6 +45,9 @@ export function AccountMenu({ t, lang, name, email }: { t: Dictionary; lang: Loc
           <Link href={`/${lang}/organisations`} className={menuItemClass}>
             {t.account.organisations}
           </Link>
+          <Link href={`/${lang}/account`} className={menuItemClass}>
+            {t.account.title}
+          </Link>
           <form action={signOut}>
             <input type="hidden" name="lang" value={lang} />
             <button type="submit" className={menuItemClass}>

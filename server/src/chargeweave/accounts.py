@@ -103,6 +103,15 @@ class SignedIn(BaseModel):
     user: Me
 
 
+def new_session(user_id: UUID, device_name: str) -> tuple[str, Session]:
+    """The token for the person, and what to save."""
+    token, token_hash = new_token()
+    expires_at = (datetime.now(UTC) + SESSION_LIFETIME).replace(microsecond=0)
+    return token, Session(
+        token_hash=token_hash, user_id=user_id, device_name=device_name, expires_at=expires_at
+    )
+
+
 async def may_email(sessions: Sessions, email: str, source: str) -> bool:
     # In this order: a network that is over its own limit no longer counts towards the inbox's.
     return await allow(sessions, EMAIL_LIMIT, f"{email}:{source}") and await allow(
@@ -132,6 +141,12 @@ class AccountMail:
 
     def invited(self, email: str, inviter: Caller, organisation: str, token: str) -> None:
         self._background.run("invitation email", self._invited(email, inviter, organisation, token))
+
+    def passkey_changed(self, user: Me, name: str, *, added: bool) -> None:
+        mail = emails.passkey_changed(
+            user.email, user.locale, user.name, name, self._web_url, added=added
+        )
+        self._background.run("passkey email", self._mailer.send(mail))
 
     async def _invited(self, email: str, inviter: Caller, organisation: str, token: str) -> None:
         # In the invited person's language if they have an account, else in the inviter's.
@@ -327,8 +342,7 @@ async def sign_in(body: SignIn, request: Request, sessions: Database) -> SignedI
     if user.email_verified_at is None:
         raise Problem(403, "email_not_verified", "Confirm the email address first.")
 
-    token, token_hash = new_token()
-    expires_at = (datetime.now(UTC) + SESSION_LIFETIME).replace(microsecond=0)
+    token, session = new_session(user.id, body.device_name)
     async with sessions.begin() as db:
         # The password may have been changed since it was checked. Changing it ends all sessions,
         # so this one must not slip in afterwards.
@@ -339,15 +353,8 @@ async def sign_in(body: SignIn, request: Request, sessions: Database) -> SignedI
         )
         if unchanged is None:
             raise wrong
-        db.add(
-            Session(
-                token_hash=token_hash,
-                user_id=user.id,
-                device_name=body.device_name,
-                expires_at=expires_at,
-            )
-        )
-    return SignedIn(token=token, expires_at=expires_at, user=Me.of(user))
+        db.add(session)
+    return SignedIn(token=token, expires_at=session.expires_at, user=Me.of(user))
 
 
 @router.post(

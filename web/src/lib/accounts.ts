@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { api } from "./api/client";
 import { failed, localeOfForm, reach, safeNext, text, type FormState } from "./form-state";
-import { SESSION_COOKIE, sessionToken } from "./session";
+import { keepSession, SESSION_COOKIE, sessionToken } from "./session";
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const locale = localeOfForm(form);
@@ -41,13 +41,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   if (response.status === 403) return { error: t.signIn.notVerified, unverified: true, values };
   if (!data) return failed(t, response.status, result.error, values);
 
-  (await cookies()).set(SESSION_COOKIE, data.token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    expires: new Date(data.expires_at),
-  });
+  await keepSession(data);
   redirect(safeNext(text(form, "next")) ?? `/${lang}/organisations`);
 }
 

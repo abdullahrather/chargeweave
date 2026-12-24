@@ -130,6 +130,7 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/map", "/map/{site}", "/charge/{code}/1", "/charge/{code}/5", "{guest}", "/nowhere"];
 const memberPages = [
   "/organisations",
+  "/account",
   ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/firmware", "stations/firmware/new", "stations/firmware/{campaign}", "stations/settings", "stations/uptime", "stations/uptime/plan", "stations/uptime/{site}", "stations/{station}/uptime", "stations/settings/model?vendor=Voltavia&model=Duo+22", "stations/settings/model?vendor=Voltavia&model=Duo+22&change=yes", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "sessions/partners", "sessions/partners?only=wrong", "sessions/partners/sites", "sessions/partners/sites?search=x", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "members/roles", "members/roles/new", "members/roles/{role}", "history", "settings", "settings/roaming", "settings/api-keys", "settings/webhooks", "settings/webhooks/{webhook}"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
@@ -194,6 +195,6 @@ test("the menus work with the keyboard", async ({ page, context, baseURL }) => {
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   // Tabbing past the end closes it too.
   await menu.press("Enter");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
   await expect(menu).toHaveAttribute("aria-expanded", "false");
 });

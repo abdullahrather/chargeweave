@@ -80,7 +80,36 @@ export type Dictionary = {
     failed: string;
     wrongAccount: string;
   };
-  account: { menu: string; organisations: string; signOut: string };
+  account: { menu: string; organisations: string; title: string; newPassword: string; signOut: string };
+  passkeys: {
+    title: string;
+    intro: string;
+    signIn: string;
+    none: string;
+    new: string;
+    name: string;
+    nameHint: string;
+    add: string;
+    added: string;
+    since: string;
+    used: string;
+    unused: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    unsupported: string;
+    who: string;
+    whoText: string;
+    confirm: string;
+    confirmWithPasskey: string;
+    confirmed: string;
+    wrongPassword: string;
+    unknown: string;
+    stopped: string;
+    known: string;
+    unusable: string;
+    tooMany: string;
+  };
   roles: Record<Exclude<Schemas["Role"], "own">, { name: string; text: string }>;
   permissions: Record<Schemas["Permission"], { name: string; text: string }>;
   apiKeys: {
@@ -1552,7 +1581,36 @@ export const en: Dictionary = {
     failed: "This invitation doesn't work any more. It may have been used, taken back or replaced, or be older than 7 days.",
     wrongAccount: "This invitation is for another email address. Sign out, then sign in with the address it was sent to.",
   },
-  account: { menu: "account menu", organisations: "Organisations", signOut: "Sign out" },
+  account: { menu: "account menu", organisations: "Organisations", title: "Your account", newPassword: "Choose a new password", signOut: "Sign out" },
+  passkeys: {
+    title: "Passkeys",
+    intro: "Sign in with your fingerprint, your face or the PIN of your device. A passkey can't be guessed or given away to a fake website.",
+    signIn: "Sign in with a passkey",
+    none: "You have no passkeys yet.",
+    new: "New passkey",
+    name: "Name",
+    nameHint: "So you recognise it, such as Work laptop.",
+    add: "Add passkey",
+    added: "Your passkey is ready. Use it the next time you sign in.",
+    since: "Added on {day}",
+    used: "last used on {day}",
+    unused: "never used",
+    remove: "Delete",
+    removeTitle: "Delete the passkey {name}?",
+    removeText: "You can't sign in with it any more. Remove it from your device too, or it is still offered there.",
+    unsupported: "This browser is too old for passkeys.",
+    who: "Is it you?",
+    whoText: "Enter your password before you change how you sign in.",
+    confirm: "Confirm",
+    confirmWithPasskey: "Use a passkey",
+    confirmed: "Thank you. Now try it again.",
+    wrongPassword: "The password is wrong.",
+    unknown: "This passkey isn't known here. It may have been deleted.",
+    stopped: "That didn't happen: it was stopped, took too long, or there is no passkey for Chargeweave on this device.",
+    known: "This device already has a passkey for your account.",
+    unusable: "This passkey can't be used. Please try again.",
+    tooMany: "You can have at most 20 passkeys. Delete one first.",
+  },
   roles: {
     owner: { name: "Owner", text: "Manages members and settings" },
     operator: { name: "Operator", text: "Runs the charging network" },

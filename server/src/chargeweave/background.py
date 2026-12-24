@@ -9,7 +9,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from chargeweave.database import Sessions
-from chargeweave.models import EmailToken, RateLimit, Session
+from chargeweave.models import EmailToken, PasskeyChallenge, RateLimit, Session
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ async def clean_up(sessions: Sessions) -> None:
     async with sessions.begin() as db:
         await db.execute(delete(Session).where(Session.expires_at <= func.now()))
         await db.execute(delete(EmailToken).where(EmailToken.expires_at <= func.now()))
+        await db.execute(delete(PasskeyChallenge).where(PasskeyChallenge.expires_at <= func.now()))
         await db.execute(delete(RateLimit).where(RateLimit.window_ends_at <= func.now()))
         await db.execute(select(func.delete_expired_invitations()))
         await db.execute(select(func.delete_old_station_messages()))
