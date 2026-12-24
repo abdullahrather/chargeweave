@@ -4,6 +4,7 @@ The API saves a command and notifies the gateways through PostgreSQL. The one th
 connected to sends it on and saves the answer.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID, uuid7
@@ -11,12 +12,13 @@ from uuid import UUID, uuid7
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, TypeAdapter
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.charging import GOES_ON
 from chargeweave.inventory import find_station, is_online
-from chargeweave.models import ChargingSession, StationCommand
+from chargeweave.models import ChargingSession, Station, StationCommand
 from chargeweave.problems import Problem, not_found, problems
-from chargeweave.tenancy import InOrganisation
+from chargeweave.tenancy import InOrganisation, Tenant
 
 # PostgreSQL's name for the notifications: "organisation station command".
 CHANNEL = "station_commands"
@@ -74,6 +76,19 @@ class SetAvailability(BaseModel):
     evse: Evse | None = Field(None, description="Null for the whole station.")
 
 
+class Reserve(BaseModel):
+    """Has a charging point kept for a card. See reservations.py."""
+
+    kind: Literal["reserve"]
+    evse: Evse
+    until: datetime
+
+
+class CancelReservation(BaseModel):
+    kind: Literal["cancel_reservation"]
+    reservation_id: UUID
+
+
 def card_number(command_id: UUID) -> str:
     """Stands in for a card when someone presses start: 20 characters are what OCPP 1.6 takes."""
     return command_id.hex[-20:].upper()
@@ -82,12 +97,17 @@ def card_number(command_id: UUID) -> str:
 type Command = Annotated[
     StartCharging | StopCharging | Unlock | Restart | SetAvailability, Field(discriminator="kind")
 ]
-COMMAND: TypeAdapter[Command] = TypeAdapter(Command)
+# Also those that have a request of their own.
+type AnyCommand = Annotated[
+    StartCharging | StopCharging | Unlock | Restart | SetAvailability | Reserve | CancelReservation,
+    Field(discriminator="kind"),
+]
+COMMAND: TypeAdapter[AnyCommand] = TypeAdapter(AnyCommand)
 
 
 class CommandOut(BaseModel):
     id: UUID
-    command: Command
+    command: AnyCommand
     status: CommandStatus
     answer: str | None = Field(description="The station's own word for it.")
     created_at: datetime
@@ -108,8 +128,6 @@ router = APIRouter(
 async def command_station(tenant: InOrganisation, station_id: UUID, body: Command) -> CommandOut:
     async with tenant.as_operator() as db:
         station = await find_station(db, tenant.id, station_id)
-        if not is_online(station):
-            raise Problem(409, "station_offline", "The station is not connected.")
         if isinstance(body, StopCharging) and not await db.scalar(
             select(ChargingSession.id).where(
                 ChargingSession.id == body.session_id,
@@ -119,20 +137,36 @@ async def command_station(tenant: InOrganisation, station_id: UUID, body: Comman
             )
         ):
             raise Problem(409, "session_over", "This session isn't going on at the station.")
-        command_id = uuid7()
-        command = StationCommand(
-            id=command_id,
-            organisation_id=tenant.id,
-            station_id=station_id,
-            command=body.model_dump(mode="json"),
-            asked_by=tenant.user.id,
-            card_number=card_number(command_id) if isinstance(body, StartCharging) else None,
-        )
-        db.add(command)
-        tenant.record(db, "station.commanded", name=station.name, command=body.kind)
+        return await give(tenant, db, station, body)
+
+
+async def give(
+    tenant: Tenant,
+    db: AsyncSession,
+    station: Station,
+    what: AnyCommand,
+    remember: Callable[[StationCommand], Awaitable[None]] | None = None,
+) -> CommandOut:
+    """Has the command sent when the transaction ends. `remember` saves what belongs to it."""
+    if not is_online(station):
+        raise Problem(409, "station_offline", "The station is not connected.")
+    command_id = uuid7()
+    command = StationCommand(
+        id=command_id,
+        organisation_id=tenant.id,
+        station_id=station.id,
+        command=what.model_dump(mode="json"),
+        asked_by=tenant.user.id,
+        card_number=card_number(command_id) if isinstance(what, StartCharging) else None,
+    )
+    db.add(command)
+    tenant.record(db, "station.commanded", name=station.name, command=what.kind)
+    await db.flush()
+    if remember:
+        await remember(command)
         await db.flush()
-        await db.execute(select(func.pg_notify(CHANNEL, f"{tenant.id} {station_id} {command.id}")))
-        return _out(command)
+    await db.execute(select(func.pg_notify(CHANNEL, f"{tenant.id} {station.id} {command.id}")))
+    return _out(command)
 
 
 @router.get(
@@ -157,16 +191,20 @@ async def get_station_command(
         return _out(command)
 
 
-def _out(command: StationCommand) -> CommandOut:
-    status = command.status
+def status_of(command: StationCommand) -> str:
     # The gateway may have gone away in the middle.
-    if status in LIMITS and datetime.now(UTC) > command.created_at + LIMITS[status]:
-        status = "unanswered"
+    limit = LIMITS.get(command.status)
+    if limit and datetime.now(UTC) > command.created_at + limit:
+        return "unanswered"
+    return command.status
+
+
+def _out(command: StationCommand) -> CommandOut:
     return CommandOut.model_validate(
         {
             "id": command.id,
             "command": command.command,
-            "status": status,
+            "status": status_of(command),
             "answer": command.answer,
             "created_at": command.created_at,
         }

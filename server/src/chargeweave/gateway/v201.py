@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -47,6 +48,7 @@ from chargeweave.gateway.events import (
     HEARTBEAT_SECONDS,
     Booted,
     ConnectorStatus,
+    ReservationEnded,
     SessionReport,
     Status,
 )
@@ -146,6 +148,7 @@ class Link201(Link, ChargePoint):
         meter_value: list[dict[str, Any]] | None = None,
         id_token: dict[str, Any] | None = None,
         offline: bool = False,
+        reservation_id: int | None = None,
         **_: Any,
     ) -> call_result.TransactionEvent:
         started, ended = event_type == "Started", event_type == "Ended"
@@ -168,6 +171,7 @@ class Link201(Link, ChargePoint):
                 ended=ended,
                 # OCPP leaves the reason out when the driver stopped it at the station.
                 stop_reason=transaction_info.get("stopped_reason", "Local") if ended else None,
+                reservation=reservation_id,
                 card_number=(id_token or {}).get("id_token") or None,
                 readings=read,
             )
@@ -186,6 +190,13 @@ class Link201(Link, ChargePoint):
     def measured(self, **_: Any) -> call_result.MeterValues:
         """Values outside a session. Those of a session come with its events."""
         return call_result.MeterValues()
+
+    @on(Action.reservation_status_update)
+    async def reservation_ended(
+        self, reservation_id: int, **_: Any
+    ) -> call_result.ReservationStatusUpdate:
+        await self.station.apply(ReservationEnded(reservation_id))
+        return call_result.ReservationStatusUpdate()
 
     @on(Action.data_transfer)
     def data(self, **_: Any) -> call_result.DataTransfer:
@@ -302,6 +313,19 @@ class Link201(Link, ChargePoint):
 
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RequestStopTransaction(transaction_id=transaction_id))
+
+    async def reserve(self, number: int, evse: int, card_number: str, until: datetime) -> str:
+        return await self._ask(
+            call.ReserveNow(
+                id=number,
+                expiry_date_time=format_time(until),
+                id_token=IdTokenType(id_token=card_number, type=IdTokenEnumType.iso14443),
+                evse_id=evse,
+            )
+        )
+
+    async def cancel_reservation(self, number: int) -> str:
+        return await self._ask(call.CancelReservation(reservation_id=number))
 
     async def set_limit(self, limit: Limit, phases: int) -> str:
         in_watts, most = await self._limit(limit.amps, phases)

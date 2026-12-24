@@ -22,6 +22,7 @@ ANSWERS: dict[str, dict[str, Any]] = {
     "TransactionEvent": {},
     "StartTransaction": {"transactionId": 7, "idTagInfo": {"status": "Accepted"}},
     "StopTransaction": {},
+    "ReservationStatusUpdate": {},
 }
 
 

@@ -26,6 +26,7 @@ from chargeweave import (
     power,
     prices,
     readiness,
+    reservations,
     search,
     vehicles,
     what_if,
@@ -98,6 +99,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(readiness.router)
     app.include_router(charging.router)
     app.include_router(commands.router)
+    app.include_router(reservations.router)
     app.include_router(messages.router)
     app.include_router(changes.router)
     app.include_router(alarms.router)

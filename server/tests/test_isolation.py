@@ -100,6 +100,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " FROM charging_sessions WHERE organisation_id = :organisation",
                 "INSERT INTO station_commands (organisation_id, station_id, command)"
                 " VALUES (:organisation, :station, '{}')",
+                "INSERT INTO reservations (id, organisation_id, station_id, evse, until)"
+                " SELECT id, organisation_id, station_id, 1, now() FROM station_commands"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO cards (organisation_id, number, label)"
                 " VALUES (:organisation, '04A1', 'Mira')",
                 "INSERT INTO vehicles (organisation_id, name) VALUES (:organisation, 'Van 1')",

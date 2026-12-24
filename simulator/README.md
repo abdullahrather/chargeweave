@@ -26,7 +26,9 @@ Each car has a battery size, a charger of its own for alternating current, and a
 
 Stations keep the limits that the server sets for them as a `TxDefaultProfile`: the one with the highest stack level counts until it runs out, also without a connection and for the next car. A car that uses one phase only takes from one, no car charges with less than 6 A, and the meter says what is taken from each phase.
 
-It doesn't simulate reservations, limits that change by the time of day, or firmware updates yet.
+A charging point can be kept for a card: others are turned away, and the reservation ends when its card charges, when it is cancelled or when its time is over.
+
+It doesn't simulate limits that change by the time of day, or firmware updates yet.
 
 ## A whole city
 

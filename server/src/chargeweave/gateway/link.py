@@ -78,6 +78,14 @@ class Link(ChargePoint):
         """Tells the station to stop charging."""
 
     @abstractmethod
+    async def reserve(self, number: int, evse: int, card_number: str, until: datetime) -> str:
+        """Tells the station to keep a charging point for a card."""
+
+    @abstractmethod
+    async def cancel_reservation(self, number: int) -> str:
+        """Tells the station to let everyone charge there again."""
+
+    @abstractmethod
     async def prepare_card_list(self) -> int | None:
         """Makes the station use its own list of cards. Returns how many it takes at once, or None
         if it can't keep any."""

@@ -9,6 +9,7 @@ from ocpp.v16.datatypes import KeyValue
 from ocpp.v16.enums import (
     Action,
     AvailabilityStatus,
+    CancelReservationStatus,
     ChargePointErrorCode,
     ChargePointStatus,
     ChargingProfileStatus,
@@ -16,13 +17,14 @@ from ocpp.v16.enums import (
     ConfigurationStatus,
     Reason,
     RemoteStartStopStatus,
+    ReservationStatus,
     ResetStatus,
     UnlockStatus,
     UpdateStatus,
 )
 from websockets.typing import Subprotocol
 
-from chargeweave_simulator.station import Reading, Session, Status, Talk
+from chargeweave_simulator.station import Reading, Reservation, Session, Status, Talk
 
 # How long a list of cards may be in one message.
 CARDS_AT_ONCE = 10
@@ -34,6 +36,7 @@ STATUSES: dict[Status, ChargePointStatus] = {
     "suspended_by_car": ChargePointStatus.suspended_ev,
     "suspended_by_station": ChargePointStatus.suspended_evse,
     "finishing": ChargePointStatus.finishing,
+    "reserved": ChargePointStatus.reserved,
     "unavailable": ChargePointStatus.unavailable,
     "faulted": ChargePointStatus.faulted,
 }
@@ -80,6 +83,7 @@ class Talk16(Talk, ChargePoint):
                 id_tag=session.card[:20],
                 meter_start=reading.energy_wh,
                 timestamp=reading.at.isoformat(),
+                reservation_id=session.reservation,
             )
         )
         session.id = str(answer.transaction_id)
@@ -145,6 +149,26 @@ class Talk16(Talk, ChargePoint):
         )
 
     # The list of cards
+
+    @on(Action.reserve_now)
+    def reserve_now(
+        self, connector_id: int, expiry_date: str, id_tag: str, reservation_id: int, **_: Any
+    ) -> call_result.ReserveNow:
+        until = datetime.fromisoformat(expiry_date)
+        return call_result.ReserveNow(
+            ReservationStatus(
+                self.station.reserve(connector_id, Reservation(reservation_id, id_tag, until))
+            )
+        )
+
+    @on(Action.cancel_reservation)
+    def cancel_reservation(self, reservation_id: int) -> call_result.CancelReservation:
+        return call_result.CancelReservation(
+            CancelReservationStatus(self.station.cancel_reservation(reservation_id))
+        )
+
+    async def reservation_expired(self, number: int) -> None:
+        """It only shows in the status, that the charging point is free again."""
 
     @on(Action.get_configuration)
     def get_configuration(self, key: list[str] | None = None) -> call_result.GetConfiguration:

@@ -1,6 +1,6 @@
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
@@ -159,6 +159,7 @@ MEMBERS_MAY = {
     "listBatteries",
     "getSitePower",
     "listStations",
+    "listReservations",
     "getStation",
     "listChargingSessions",
     "getChargingSession",
@@ -198,6 +199,8 @@ OPERATORS_MAY = {
     "listMessages",
     "listCards",
     "addCard",
+    "reserve",
+    "cancelReservation",
     "changeCard",
     "deleteCard",
     "addVehicle",
@@ -265,6 +268,9 @@ QUERIES = {"search": "?q=one", "whatIf": f"?day={date.today() - timedelta(days=2
 def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "commandStations":
         return {"command": {"kind": "restart"}, "station_ids": [ids["station_id"]]}
+    if name == "reserve":
+        until = datetime.now(UTC) + timedelta(hours=1)
+        return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
     return BODIES.get(name)
 
 
@@ -308,6 +314,17 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             ),
             {"organisation": base.split("/")[-1], "command": '{"kind": "restart"}'},
         )
+        db.execute(
+            text(
+                "INSERT INTO reservations (id, organisation_id, station_id, evse, until)"
+                " VALUES (:command, :organisation, :station, 1, now() + interval '1 hour')"
+            ),
+            {
+                "command": command,
+                "organisation": base.split("/")[-1],
+                "station": station["id"],
+            },
+        )
     assert command
     assert session
     assert bulk
@@ -317,6 +334,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "alarm_id": alarm,
         "bulk_id": bulk,
         "command_id": command,
+        "reservation_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],
         "vehicle_id": api.post(f"{base}/vehicles", 201, owner, name="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],

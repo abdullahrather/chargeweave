@@ -119,7 +119,7 @@ function stationPath(lang: string, organisation: string, station: string): strin
 }
 
 export type Target = { lang: string; organisation: string; station: string };
-export type Told = { id: string; status: CommandStatus } | { error: string };
+export type Told = { id: string; status: CommandStatus; answer: string | null } | { error: string };
 
 /** Gives a station a command. What becomes of it is asked for with commandResult. */
 export async function tellStation(target: Target, command: Command): Promise<Told> {
@@ -128,7 +128,26 @@ export async function tellStation(target: Target, command: Command): Promise<Tol
   const { data, refused } = await send(lang, stationPath(lang, target.organisation, target.station), (headers) =>
     api.POST("/organisations/{organisation_id}/stations/{station_id}/commands", { headers, params: { path }, body: command }),
   );
-  return data ? { id: data.id, status: data.status } : { error: refused?.error ?? "" };
+  return toldOf(data, refused);
+}
+
+/** Has a charging point kept for a card. */
+export async function reserve(target: Target, body: { evse: number; card_id: string; until: string }): Promise<Told> {
+  const lang = hasLocale(target.lang) ? target.lang : defaultLocale;
+  const path = { organisation_id: target.organisation, station_id: target.station };
+  const { data, refused } = await send(lang, stationPath(lang, target.organisation, target.station), (headers) =>
+    api.POST("/organisations/{organisation_id}/stations/{station_id}/reservations", { headers, params: { path }, body }),
+  );
+  return toldOf(data, refused);
+}
+
+export async function cancelReservation(target: Target, id: string): Promise<Told> {
+  const lang = hasLocale(target.lang) ? target.lang : defaultLocale;
+  const path = { organisation_id: target.organisation, reservation_id: id };
+  const { data, refused } = await send(lang, stationPath(lang, target.organisation, target.station), (headers) =>
+    api.POST("/organisations/{organisation_id}/reservations/{reservation_id}/cancel", { headers, params: { path } }),
+  );
+  return toldOf(data, refused);
 }
 
 export async function commandResult(target: Target, id: string): Promise<Told> {
@@ -137,5 +156,9 @@ export async function commandResult(target: Target, id: string): Promise<Told> {
   const { data, refused } = await send(lang, stationPath(lang, target.organisation, target.station), (headers) =>
     api.GET("/organisations/{organisation_id}/stations/{station_id}/commands/{command_id}", { headers, params: { path } }),
   );
-  return data ? { id: data.id, status: data.status } : { error: refused?.error ?? "" };
+  return toldOf(data, refused);
+}
+
+function toldOf(data: { id: string; status: CommandStatus; answer: string | null } | undefined, refused?: FormState): Told {
+  return data ? { id: data.id, status: data.status, answer: data.answer } : { error: refused?.error ?? Object.values(refused?.fields ?? {})[0] ?? "" };
 }

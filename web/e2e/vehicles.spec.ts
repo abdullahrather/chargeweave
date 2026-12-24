@@ -125,3 +125,58 @@ test("a van leaves by its timetable", async ({ page, baseURL }) => {
   await page.getByRole("button", { name: "Delete the timetable" }).click();
   await expect(page.getByText("It has none, so it charges as usual at the site.")).toBeVisible();
 });
+
+test("a charging point is reserved for a van", async ({ page, baseURL }) => {
+  const token = await newPerson("Mira Kowalski", newAddress("mira"));
+  const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
+  const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name: "Depot Süd", address: "Kiel" }, token);
+  const added = await call<{ id: string; password: string }>("POST", `/organisations/${id}/sites/${site.id}/stations`, { name: "Bay 1", identity: "CW-1" }, token);
+  const van = await call<{ id: string }>("POST", `/organisations/${id}/vehicles`, { name: "Van 1" }, token);
+  await call("POST", `/organisations/${id}/cards`, { number: "04A1B2C3", label: "Key ring", vehicle_id: van.id }, token);
+  await call("POST", `/organisations/${id}/cards`, { number: "0000", label: "Lost", blocked: true }, token);
+  await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
+  const charger = await Charger.connect(id, "CW-1", added.password);
+  await charger.status(1, "Available");
+  const main = page.getByRole("main");
+
+  await page.goto(`/en/organisations/${id}/stations/${added.id}`);
+  const reserve = async () => {
+    await main.getByRole("button", { name: "Reserve", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Reserve charging point 1" });
+    await expect(dialog.getByRole("option")).toHaveText(["Key ring"]);
+    await dialog.getByRole("button", { name: "Reserve" }).click();
+    await expect(dialog.getByText("This doesn't look right.")).toBeVisible();
+    // A minute ago, so it is tomorrow.
+    const time = new Date(Date.now() - 60_000);
+    await dialog.getByLabel("Until").fill([time.getHours(), time.getMinutes()].map((part) => String(part).padStart(2, "0")).join(":"));
+    await dialog.getByRole("button", { name: "Reserve" }).click();
+    await expect(dialog).toBeHidden();
+  };
+
+  // What the station says decides.
+  charger.answer = () => ({ status: "Occupied" });
+  await reserve();
+  await expect(main.getByText("Refused: the charging point is in use or reserved already.")).toBeVisible();
+  await expect(main.getByText("Kept for")).toHaveCount(0);
+
+  const asked: [string, Record<string, unknown>][] = [];
+  charger.answer = (action, payload) => {
+    asked.push([action, payload]);
+    return { status: "Accepted" };
+  };
+  await reserve();
+  await expect(main.getByText("Kept for Van 1")).toBeVisible();
+  expect(asked).toEqual([["ReserveNow", expect.objectContaining({ connectorId: 1, idTag: "04A1B2C3" })]]);
+  await charger.status(1, "Reserved");
+  await expect(main.getByText("Reserved", { exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Reserve", exact: true })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: "Start charging" })).toHaveCount(0);
+
+  await page.goto(`/en/organisations/${id}/vehicles/${van.id}`);
+  await main.getByRole("link", { name: "Bay 1, charging point 1" }).click();
+  await main.getByRole("button", { name: "Cancel the reservation" }).click();
+  await expect(main.getByText("Everyone can charge there again.")).toBeVisible();
+  await expect(main.getByText("Kept for Van 1")).toHaveCount(0);
+  expect(asked[1]).toEqual(["CancelReservation", { reservationId: asked[0][1].reservationId }]);
+  charger.close();
+});

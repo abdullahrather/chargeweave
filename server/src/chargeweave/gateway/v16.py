@@ -1,6 +1,7 @@
 """OCPP 1.6: what it calls things, turned into the gateway's events."""
 
 from collections.abc import Sequence
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 from uuid import UUID
@@ -131,10 +132,16 @@ class Link16(Link, ChargePoint):
 
     @on(Action.start_transaction)
     async def start_session(
-        self, connector_id: int, id_tag: str, meter_start: int, timestamp: str, **_: Any
+        self,
+        connector_id: int,
+        id_tag: str,
+        meter_start: int,
+        timestamp: str,
+        reservation_id: int | None = None,
+        **_: Any,
     ) -> call_result.StartTransaction:
         number = await self.station.start_numbered_session(
-            connector_id, 1, parse_time(timestamp), meter_start, id_tag
+            connector_id, 1, parse_time(timestamp), meter_start, id_tag, reservation_id
         )
         return call_result.StartTransaction(
             transaction_id=number, id_tag_info=await self._verdict(id_tag)
@@ -248,6 +255,19 @@ class Link16(Link, ChargePoint):
 
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RemoteStopTransaction(transaction_id=int(transaction_id)))
+
+    async def reserve(self, number: int, evse: int, card_number: str, until: datetime) -> str:
+        return await self._ask(
+            call.ReserveNow(
+                connector_id=evse,
+                expiry_date=format_time(until),
+                id_tag=card_number,
+                reservation_id=number,
+            )
+        )
+
+    async def cancel_reservation(self, number: int) -> str:
+        return await self._ask(call.CancelReservation(reservation_id=number))
 
     async def set_limit(self, limit: Limit, phases: int) -> str:
         in_watts, most = await self._limit(limit.amps, phases)

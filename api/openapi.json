@@ -5682,6 +5682,323 @@
         }
       }
     },
+    "/organisations/{organisation_id}/stations/{station_id}/reservations": {
+      "post": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "Keep a charging point for a card, from now on (owners and operators)",
+        "description": "What the station says to it is in the command. It keeps nothing that is in use.",
+        "operationId": "reserve",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/reservations/{reservation_id}/cancel": {
+      "post": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "Let everyone charge there again (owners and operators)",
+        "operationId": "cancelReservation",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "reservation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Reservation Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/reservations": {
+      "get": {
+        "tags": [
+          "Commands"
+        ],
+        "summary": "What is kept right now, by when it ends",
+        "operationId": "listReservations",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those of this station.",
+              "title": "Station Id"
+            },
+            "description": "Only those of this station."
+          },
+          {
+            "name": "vehicle_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those for this vehicle.",
+              "title": "Vehicle Id"
+            },
+            "description": "Only those for this vehicle."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReservationOut"
+                  },
+                  "title": "Response Listreservations"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations/{station_id}/messages": {
       "get": {
         "tags": [
@@ -7402,6 +7719,43 @@
         ],
         "title": "AnswerOut"
       },
+      "AnyCommand": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/StartCharging"
+          },
+          {
+            "$ref": "#/components/schemas/StopCharging"
+          },
+          {
+            "$ref": "#/components/schemas/Unlock"
+          },
+          {
+            "$ref": "#/components/schemas/Restart"
+          },
+          {
+            "$ref": "#/components/schemas/SetAvailability"
+          },
+          {
+            "$ref": "#/components/schemas/Reserve"
+          },
+          {
+            "$ref": "#/components/schemas/CancelReservation"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "cancel_reservation": "#/components/schemas/CancelReservation",
+            "reserve": "#/components/schemas/Reserve",
+            "restart": "#/components/schemas/Restart",
+            "set_availability": "#/components/schemas/SetAvailability",
+            "start": "#/components/schemas/StartCharging",
+            "stop": "#/components/schemas/StopCharging",
+            "unlock": "#/components/schemas/Unlock"
+          }
+        }
+      },
       "AuditEntryOut": {
         "properties": {
           "id": {
@@ -7741,6 +8095,26 @@
           "answer"
         ],
         "title": "BulkStation"
+      },
+      "CancelReservation": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "cancel_reservation",
+            "title": "Kind"
+          },
+          "reservation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Reservation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "reservation_id"
+        ],
+        "title": "CancelReservation"
       },
       "CardChange": {
         "properties": {
@@ -8324,35 +8698,6 @@
         ],
         "title": "CircuitPower"
       },
-      "Command": {
-        "oneOf": [
-          {
-            "$ref": "#/components/schemas/StartCharging"
-          },
-          {
-            "$ref": "#/components/schemas/StopCharging"
-          },
-          {
-            "$ref": "#/components/schemas/Unlock"
-          },
-          {
-            "$ref": "#/components/schemas/Restart"
-          },
-          {
-            "$ref": "#/components/schemas/SetAvailability"
-          }
-        ],
-        "discriminator": {
-          "propertyName": "kind",
-          "mapping": {
-            "restart": "#/components/schemas/Restart",
-            "set_availability": "#/components/schemas/SetAvailability",
-            "start": "#/components/schemas/StartCharging",
-            "stop": "#/components/schemas/StopCharging",
-            "unlock": "#/components/schemas/Unlock"
-          }
-        }
-      },
       "CommandOut": {
         "properties": {
           "id": {
@@ -8361,7 +8706,7 @@
             "title": "Id"
           },
           "command": {
-            "$ref": "#/components/schemas/Command"
+            "$ref": "#/components/schemas/AnyCommand"
           },
           "status": {
             "$ref": "#/components/schemas/CommandStatus"
@@ -9589,6 +9934,148 @@
           "watts"
         ],
         "title": "ReportIn"
+      },
+      "ReservationIn": {
+        "properties": {
+          "evse": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Evse"
+          },
+          "card_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Card Id"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evse",
+          "card_id",
+          "until"
+        ],
+        "title": "ReservationIn"
+      },
+      "ReservationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ReservationState",
+            "description": "waiting: the station hasn't answered yet. active: it keeps the charging point. unsure: it never answered, so it may or may not."
+          },
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          },
+          "station": {
+            "type": "string",
+            "title": "Station"
+          },
+          "evse": {
+            "type": "integer",
+            "title": "Evse"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          },
+          "card": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card",
+            "description": "Its label. Null if it was deleted since."
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          },
+          "vehicle": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "station_id",
+          "station",
+          "evse",
+          "until",
+          "card",
+          "vehicle_id",
+          "vehicle"
+        ],
+        "title": "ReservationOut"
+      },
+      "ReservationState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "active",
+          "unsure"
+        ]
+      },
+      "Reserve": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "reserve",
+            "title": "Kind"
+          },
+          "evse": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Evse"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "evse",
+          "until"
+        ],
+        "title": "Reserve",
+        "description": "Has a charging point kept for a card. See reservations.py."
       },
       "ResetPassword": {
         "properties": {
