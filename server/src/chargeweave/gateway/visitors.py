@@ -6,7 +6,7 @@ from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from urllib.parse import quote
 from uuid import UUID
 
@@ -25,17 +25,18 @@ from chargeweave.models import (
     Site,
     Station,
 )
-from chargeweave.prices import MARKET
 from chargeweave.roaming import shown
 from chargeweave.roaming.handshake import Roaming, endpoint_of, route
 from chargeweave.roaming.outside import PartnerError, Refused
+from chargeweave.roaming.places import IS_SHARED, place_of
 
 log = logging.getLogger(__name__)
 
 # The driver stands in front of the station, and the station waits as well.
 PATIENCE = 8
-# A yes is good for so long, for the driver to plug in.
-LIFETIME = timedelta(minutes=10)
+# A yes is good for so long, for the driver to plug in. OCPI wants it after a partner has started
+# it from an app and the driver uses the card after all.
+LIFETIME = timedelta(minutes=15)
 # A station that was offline tells us of starts later. The yes from then still counts, up to this.
 LATE = timedelta(days=1)
 
@@ -120,12 +121,7 @@ class Visitors:
         shared = (
             select(Station.id)
             .join(Site, Site.id == Station.site_id)
-            .where(
-                Station.id == self._station_id,
-                Station.plug.is_not(None),
-                Site.roaming_address.is_not(None),
-                Site.latitude.is_not(None),
-            )
+            .where(Station.id == self._station_id, IS_SHARED)
         )
         found: PartnerToken | None = await db.scalar(
             select(PartnerToken)
@@ -183,6 +179,7 @@ class Visitors:
                 PartnerPermission.partner_id == token.partner_id,
                 PartnerPermission.country_code == token.country_code,
                 PartnerPermission.party_id == token.party_id,
+                PartnerPermission.type == token.type,
                 PartnerPermission.uid == token.uid,
                 # Every session needs a yes of its own.
                 fresh if session else or_(fresh, goes_on),
@@ -221,7 +218,7 @@ class Visitors:
             contract_id=token.body["contract_id"],
             method=method,
             reference=reference,
-            place=await self._place(db),
+            place=await place_of(db, await db.get_one(Station, self._station_id)),
         )
         db.add(given)
         await db.flush()
@@ -233,21 +230,6 @@ class Visitors:
                 .where(ChargingSession.id == session.id)
                 .values(partner_permission_id=given.id)
             )
-
-    async def _place(self, db: AsyncSession) -> dict[str, Any]:
-        station = await db.get_one(Station, self._station_id)
-        site = await db.get_one(Site, station.site_id)
-        organisation = await db.get_one(Organisation, self._organisation_id)
-        address = shown.RoamingAddress.model_validate(site.roaming_address)
-        assert site.latitude is not None  # noqa: S101  # no site is shared without
-        assert site.longitude is not None  # noqa: S101
-        assert station.plug is not None  # noqa: S101  # see _token
-        assert station.kilowatts is not None  # noqa: S101
-        number = shown.station_number(
-            organisation.roaming_country, organisation.roaming_party, station.guest_code
-        )
-        location = shown.location(site.name, address, site.latitude, site.longitude, MARKET.key)
-        return shown.place(site.id, location, number, station.plug, station.kilowatts)
 
     async def _question(
         self, db: AsyncSession, token: PartnerToken, session: ChargingSession | None

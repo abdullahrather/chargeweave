@@ -236,7 +236,7 @@ def test_every_session_has_a_yes_of_its_own(friend: Friend, version: str) -> Non
 def test_a_yes_is_not_good_for_ever(friend: Friend) -> None:
     friend.card("NEVER")
     friend.holds_it_there()
-    friend.sql("UPDATE partner_permissions SET given_at = now() - interval '11 minutes'")
+    friend.sql("UPDATE partner_permissions SET given_at = now() - interval '16 minutes'")
     friend.says = {"allowed": "NO_CREDIT"}
     assert friend.holds_it_there() == "Unknown"
     # What nobody used goes away with the next yes.

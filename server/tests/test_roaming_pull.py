@@ -204,6 +204,7 @@ def test_only_registered_partners_may_look(api: Api, one: Network, reader: Reade
         "tariffs",
         "sessions",
         "cdrs",
+        "commands",
         "tokens",
     }
 

@@ -89,7 +89,7 @@ def evse(
     described: dict[str, Any] = {
         "evse_id": evse_id,
         "status": status,
-        "capabilities": ["RFID_READER"],
+        "capabilities": ["REMOTE_START_STOP_CAPABLE", "RFID_READER", "UNLOCK_CAPABLE"],
         "connectors": [
             {"id": str(number), **_connector(plug, kilowatts), "tariff_ids": [*map(str, tariffs)]}
             for number in connectors

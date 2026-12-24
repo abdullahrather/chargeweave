@@ -8,10 +8,17 @@ from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.models import Card, Organisation, Payment, StationCommand
+from chargeweave.models import (
+    Card,
+    ChargingSession,
+    Organisation,
+    PartnerPermission,
+    Payment,
+    StationCommand,
+)
 
 # After someone pressed start, the driver has this long to plug in.
 START_LIFETIME = timedelta(hours=1)
@@ -42,6 +49,28 @@ async def permission(
     )
     if card is not None:
         return judge(card)
+    command = await db.scalar(
+        select(StationCommand.id).where(
+            StationCommand.station_id == station_id, StationCommand.card_number == number
+        )
+    )
+    if command is None:
+        return None
+    given = await db.scalar(
+        select(PartnerPermission.id).where(PartnerPermission.command_id == command)
+    )
+    if given:
+        # A partner told us to start, and its driver has plugged in.
+        await db.execute(
+            update(ChargingSession)
+            .where(
+                ChargingSession.station_id == station_id,
+                ChargingSession.card_number == number,
+                ChargingSession.ended_at.is_(None),
+                ChargingSession.partner_permission_id.is_(None),
+            )
+            .values(partner_permission_id=given)
+        )
     # For a guest only as long as the money is reserved.
     given_up = select(Payment.id).where(
         Payment.organisation_id == organisation_id,
@@ -49,8 +78,7 @@ async def permission(
         (Payment.state != "reserved") | Payment.stop_wanted,
     )
     pressed = select(StationCommand.id).where(
-        StationCommand.station_id == station_id,
-        StationCommand.card_number == number,
+        StationCommand.id == command,
         StationCommand.created_at > func.now() - START_LIFETIME,
         ~given_up.exists(),
     )
