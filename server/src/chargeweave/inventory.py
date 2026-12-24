@@ -271,7 +271,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Sites and s
     responses=problems(401, 404, 422),
 )
 async def list_sites(tenant: InOrganisation) -> list[SiteWithCounts]:
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         rows = await db.execute(_COUNT, {"organisation": tenant.id, "silence": SILENCE})
         counts = {row.site_id: row for row in rows}
         sites = await db.scalars(
@@ -313,7 +313,7 @@ async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
     responses=problems(401, 404, 422),
 )
 async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         site = await find_site(db, tenant.id, site_id)
         return _describe_site(site)
 
@@ -463,7 +463,7 @@ async def list_stations(
     )
     if site_id:
         query = query.where(Station.site_id.in_(site_id))
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         return await describe_stations(db, tenant.id, list(await db.scalars(query)))
 
 
@@ -506,7 +506,7 @@ async def create_station(tenant: InOrganisation, site_id: UUID, body: StationIn)
     responses=problems(401, 404, 422),
 )
 async def get_station(tenant: InOrganisation, station_id: UUID) -> StationOut:
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         station = await find_station(db, tenant.id, station_id)
         [described] = await describe_stations(db, tenant.id, [station])
         return described

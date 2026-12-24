@@ -8781,7 +8781,7 @@
         "tags": [
           "Commands"
         ],
-        "summary": "Tell a station to do something (owners and operators)",
+        "summary": "Tell a station to do something (everyone but viewers)",
         "operationId": "commandStation",
         "security": [
           {
@@ -9340,7 +9340,7 @@
         "tags": [
           "Stations"
         ],
-        "summary": "What a station and the gateway said in the last 30 days, newest first (owners and operators)",
+        "summary": "What a station and the gateway said in the last 30 days, newest first (everyone but viewers)",
         "description": "Each message comes with its answer. Signs of life are not kept.",
         "operationId": "listMessages",
         "security": [
@@ -9772,7 +9772,7 @@
         "tags": [
           "Alarms"
         ],
-        "summary": "Take care of an alarm (owners and operators)",
+        "summary": "Take care of an alarm (everyone but viewers)",
         "description": "Then it isn't emailed any more. The first to take it has it.",
         "operationId": "takeAlarm",
         "security": [
@@ -10001,7 +10001,7 @@
         "tags": [
           "Alarms"
         ],
-        "summary": "Choose whether to get emails about alarms (owners and operators)",
+        "summary": "Choose whether to get emails about alarms (everyone but viewers)",
         "operationId": "emailMeAlarms",
         "security": [
           {
@@ -10232,7 +10232,7 @@
         "tags": [
           "Tickets"
         ],
-        "summary": "Make a ticket (owners and operators)",
+        "summary": "Make a ticket (everyone but viewers)",
         "operationId": "addTicket",
         "security": [
           {
@@ -10406,7 +10406,7 @@
         "tags": [
           "Tickets"
         ],
-        "summary": "Change a ticket or say something about it (owners and operators)",
+        "summary": "Change a ticket or say something about it (everyone but viewers)",
         "operationId": "changeTicket",
         "security": [
           {
@@ -10987,8 +10987,8 @@
         "tags": [
           "Search"
         ],
-        "summary": "Stations, sites, vehicles and cards that have all the words",
-        "description": "Looks at names, identities, serial numbers, addresses, plates and card numbers. Viewers don't get cards.",
+        "summary": "Stations, sites, tickets, vehicles and cards that have all the words",
+        "description": "Looks at names, identities, serial numbers, addresses, plates and card numbers. Viewers don't get cards, technicians neither those nor vehicles.",
         "operationId": "search",
         "security": [
           {
@@ -13630,6 +13630,7 @@
             "enum": [
               "station",
               "site",
+              "ticket",
               "vehicle",
               "card"
             ],
@@ -13647,7 +13648,7 @@
           "about": {
             "type": "string",
             "title": "About",
-            "description": "The station's site and identity, an address, a plate, or a card number."
+            "description": "The station's site and identity, an address, a ticket's number and place, a plate, or a card number."
           }
         },
         "type": "object",
@@ -15903,6 +15904,7 @@
         "enum": [
           "owner",
           "operator",
+          "technician",
           "viewer"
         ]
       },

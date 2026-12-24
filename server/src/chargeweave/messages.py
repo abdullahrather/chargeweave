@@ -83,7 +83,7 @@ def _made_at(uuid7: UUID) -> datetime:
     "",
     operation_id="listMessages",
     summary="What a station and the gateway said in the last 30 days, newest first "
-    "(owners and operators)",
+    "(everyone but viewers)",
     description="Each message comes with its answer. Signs of life are not kept.",
     responses=problems(401, 403, 404, 422),
 )
@@ -103,7 +103,7 @@ async def list_messages(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[MessageOut]:
     # Messages hold card numbers, which viewers must not see.
-    async with tenant.as_operator() as db:
+    async with tenant.as_worker() as db:
         await find_station(db, tenant.id, station_id)
         session = None
         if session_id:

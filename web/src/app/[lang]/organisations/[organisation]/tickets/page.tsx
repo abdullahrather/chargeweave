@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/i18n/dictionaries";
 import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { mayWork } from "@/lib/stations";
 import { listTickets, TICKETS_PAGE } from "@/lib/tickets";
 import { Live } from "../../../live";
 import { localeOf, queryValue } from "../../../locale";
@@ -23,7 +23,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
   const show = await queryValue(searchParams, "show");
   const skip = Math.min(100_000, Number(/^\d+$/.exec((await queryValue(searchParams, "skip")) ?? "")?.[0] ?? 0));
   const [done, mine] = [show === "done", show === "mine"];
-  const [tickets, operator] = await Promise.all([listTickets(lang, id, { done, mine, skip }), mayOperate(lang, id)]);
+  const [tickets, worker] = await Promise.all([listTickets(lang, id, { done, mine, skip }), mayWork(lang, id)]);
   const path = organisationPath(lang, id, "tickets");
   const view = done || mine ? `${path}?show=${show}` : path;
   const more = new URLSearchParams({ ...((done || mine) && { show: show! }), skip: String(skip + TICKETS_PAGE) });
@@ -48,7 +48,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
             </Link>
           ))}
         </nav>
-        {operator && (
+        {worker && (
           <Link href={`${path}/new`} className={`${buttonClass("primary", "sm")} sm:ml-auto`}>
             {w.add}
           </Link>
@@ -60,7 +60,7 @@ export default async function TicketsPage({ params, searchParams }: Props) {
       ) : (
         <section className={`${cardClass} flex flex-col gap-1 p-8`}>
           <h2 className="text-lg font-semibold tracking-tight">{done || skip ? w.noneDone : mine ? w.noneMine : w.none}</h2>
-          {!done && !mine && !skip && operator && <p className="text-muted">{w.noneText}</p>}
+          {!done && !mine && !skip && worker && <p className="text-muted">{w.noneText}</p>}
         </section>
       )}
       <div className="flex flex-wrap gap-3 empty:hidden">

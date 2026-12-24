@@ -170,7 +170,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Stations"])
     responses={200: {"content": {"text/event-stream": {}}}} | problems(401, 404, 422),
 )
 async def follow_changes(tenant: InOrganisation, request: Request) -> StreamingResponse:
-    async with tenant.as_member():
+    async with tenant.as_anyone():
         pass
     return StreamingResponse(
         _events(request.app.state.changes, tenant.id),

@@ -136,7 +136,7 @@ async def create_organisation(
     responses=problems(401, 404, 422),
 )
 async def get_organisation(tenant: InOrganisation) -> OrganisationOut:
-    async with tenant.as_member() as (db, role):
+    async with tenant.as_anyone() as (db, role):
         organisation = await db.get_one(Organisation, tenant.id)
         return _out(organisation, role)
 
@@ -167,7 +167,7 @@ async def change_organisation(tenant: InOrganisation, body: OrganisationChange) 
     responses=problems(401, 404, 422),
 )
 async def list_members(tenant: InOrganisation) -> list[MemberOut]:
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         rows = await db.execute(
             select(Membership.user_id, User.name, User.email, Membership.role)
             .join(User, User.id == Membership.user_id)
@@ -204,7 +204,7 @@ async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleOnly)
 )
 async def remove_member(tenant: InOrganisation, user_id: UUID) -> None:
     if user_id == tenant.user.id:
-        async with tenant.as_member(alone=True) as (db, _):
+        async with tenant.as_anyone(alone=True) as (db, _):
             await _remove(db, tenant, user_id)
     else:
         async with tenant.as_owner() as db:

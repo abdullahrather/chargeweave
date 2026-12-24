@@ -194,6 +194,39 @@ MEMBERS_MAY = {
     "getPriceList",
     "workOutPrice",
 }
+# Of what members may. The rest is none of their business.
+TECHNICIANS_SEE = {
+    "listBatteries",
+    "getOrganisation",
+    "listMembers",
+    "listAlarms",
+    "countAlarms",
+    "getAlarmSettings",
+    "listChargingSessions",
+    "getChargingSession",
+    "listReadings",
+    "listPowerReasons",
+    "getSitePower",
+    "listReservations",
+    "listSites",
+    "getSite",
+    "listStations",
+    "getStation",
+    "listCircuits",
+    "getStationCommand",
+    "listTickets",
+    "getTicket",
+    "search",
+    "followChanges",
+}
+WORKERS_MAY = {
+    "takeAlarm",
+    "emailMeAlarms",
+    "addTicket",
+    "changeTicket",
+    "commandStation",
+    "listMessages",
+}
 OPERATORS_MAY = {
     "createSite",
     "changeSite",
@@ -216,8 +249,6 @@ OPERATORS_MAY = {
     "setOutlet",
     "replaceStationPassword",
     "deleteStation",
-    "commandStation",
-    "listMessages",
     "listCards",
     "addCard",
     "reserve",
@@ -236,10 +267,6 @@ OPERATORS_MAY = {
     "setUsualPriceList",
     "setPriceListOfSite",
     "setPriceListOfStation",
-    "takeAlarm",
-    "addTicket",
-    "changeTicket",
-    "emailMeAlarms",
     "commandStations",
     "listBulkCommands",
     "getBulkCommand",
@@ -476,20 +503,23 @@ def test_everyone_can_do_what_their_role_allows(
     api: Api, owner: Engine, mira: str, base: str
 ) -> None:
     people = {
-        role: join(api, mira, base, f"{role}@example.com", role) for role in ("viewer", "operator")
+        role: join(api, mira, base, f"{role}@example.com", role)
+        for role in ("viewer", "technician", "operator")
     }
     ids = things(api, owner, mira, base, MIRA)
     before = members(api, mira, base)
     for role, token in people.items():
         for name, method, url in routes(api, base.split("/")[-1], ids):
-            known = MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY | METERS_MAY
+            known = MEMBERS_MAY | WORKERS_MAY | OPERATORS_MAY | OWNERS_MAY | METERS_MAY
             assert name in known, f"say who may use {name}"
             status = api.call(method, url, body_for(name, ids), token)[0]
             if name in METERS_MAY:
                 assert status == 401, name
-            elif name in MEMBERS_MAY:
+            elif name in MEMBERS_MAY and (role != "technician" or name in TECHNICIANS_SEE):
                 assert status == 200, name
-            elif name in OPERATORS_MAY and role == "operator":
+            elif (name in WORKERS_MAY and role != "viewer") or (
+                name in OPERATORS_MAY and role == "operator"
+            ):
                 assert status in {200, 201, 202, 204, 409}, name
             else:
                 assert status == 403, name
@@ -509,7 +539,7 @@ def test_outsiders_reach_nothing_of_an_organisation(
         no = 401 if name in METERS_MAY else 404
         assert api.call(method, url, body_for(name, ids), outsider)[0] == no, name
         checked += 1
-    assert checked >= len(MEMBERS_MAY | OPERATORS_MAY | OWNERS_MAY)
+    assert checked >= len(MEMBERS_MAY | WORKERS_MAY | OPERATORS_MAY | OWNERS_MAY)
     # Their own organisation in the address, with something of the other one.
     for name, method, url in routes(api, own, ids):
         if any(thing in url for thing in ids.values()):

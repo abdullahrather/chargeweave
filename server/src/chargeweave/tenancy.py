@@ -24,7 +24,7 @@ from chargeweave.problems import Problem, not_found
 
 log = logging.getLogger(__name__)
 
-type Role = Literal["owner", "operator", "viewer"]
+type Role = Literal["owner", "operator", "technician", "viewer"]
 type Action = Literal[
     "organisation.created",
     "organisation.renamed",
@@ -115,7 +115,18 @@ class Tenant:
         self._sessions = sessions
 
     @contextlib.asynccontextmanager
-    async def as_member(self, *, alone: bool = False) -> AsyncIterator[tuple[AsyncSession, str]]:
+    async def as_member(self) -> AsyncIterator[tuple[AsyncSession, str]]:
+        """A transaction for those who may see how the business goes: everyone but technicians.
+
+        What technicians need as well says so by using `as_anyone`.
+        """
+        async with self.as_anyone() as (db, role):
+            if role == "technician":
+                raise Problem(403, "forbidden", "Technicians can't see this.")
+            yield db, role
+
+    @contextlib.asynccontextmanager
+    async def as_anyone(self, *, alone: bool = False) -> AsyncIterator[tuple[AsyncSession, str]]:
         """A transaction in the organisation, and the person's role. 404 for everyone else.
 
         With `alone`, one at a time per organisation: two owners who remove each other or leave at
@@ -130,7 +141,7 @@ class Tenant:
     @contextlib.asynccontextmanager
     async def as_owner(self) -> AsyncIterator[AsyncSession]:
         """The same for owners only, one at a time per organisation."""
-        async with self.as_member(alone=True) as (db, role):
+        async with self.as_anyone(alone=True) as (db, role):
             if role != "owner":
                 raise Problem(403, "forbidden", "Only owners can do this.")
             yield db
@@ -138,9 +149,17 @@ class Tenant:
     @contextlib.asynccontextmanager
     async def as_operator(self) -> AsyncIterator[AsyncSession]:
         """A transaction for those who run the network: operators and owners."""
-        async with self.as_member() as (db, role):
-            if role == "viewer":
+        async with self.as_anyone() as (db, role):
+            if role not in {"owner", "operator"}:
                 raise Problem(403, "forbidden", "Only owners and operators can do this.")
+            yield db
+
+    @contextlib.asynccontextmanager
+    async def as_worker(self) -> AsyncIterator[AsyncSession]:
+        """The same for technicians too: work at the stations."""
+        async with self.as_anyone() as (db, role):
+            if role == "viewer":
+                raise Problem(403, "forbidden", "Viewers can't do this.")
             yield db
 
     async def _enter(self, db: AsyncSession) -> str:

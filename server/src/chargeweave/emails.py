@@ -197,6 +197,26 @@ def alarms(user: User, organisation: str, found: Sequence[tuple[str, str]], link
     )
 
 
+def ticket(user: User, giver: str, organisation: str, number: int, title: str, link: str) -> Mail:
+    if user.locale == "de":
+        return _compose(
+            user.email,
+            "de",
+            f"Ticket #{number}: {title}",
+            f"Hallo {user.name},",
+            f"{giver} hat Ihnen bei {organisation} ein Ticket gegeben: {title}",
+            Button("Ticket ansehen", link),
+        )
+    return _compose(
+        user.email,
+        "en",
+        f"Ticket #{number}: {title}",
+        f"Hi {user.name},",
+        f"{giver} gave you a ticket at {organisation}: {title}",
+        Button("View the ticket", link),
+    )
+
+
 def _compose(to: str, locale: str, subject: str, *parts: str | Button) -> Mail:
     text = "\n\n".join(
         part if isinstance(part, str) else f"{part.label}:\n{part.url}" for part in parts

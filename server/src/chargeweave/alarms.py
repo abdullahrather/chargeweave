@@ -351,7 +351,7 @@ async def list_alarms(
         query = query.where(Alarm.closed_at.is_(None) == is_open)
     if before:
         query = query.where(Alarm.id < before)
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         return [
             AlarmOut.model_validate(
                 {
@@ -374,7 +374,7 @@ async def list_alarms(
     responses=problems(401, 404, 422),
 )
 async def count_alarms(tenant: InOrganisation) -> AlarmCount:
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         row = (
             await db.execute(
                 select(
@@ -390,12 +390,12 @@ async def count_alarms(tenant: InOrganisation) -> AlarmCount:
     "/alarms/{alarm_id}/take",
     status_code=204,
     operation_id="takeAlarm",
-    summary="Take care of an alarm (owners and operators)",
+    summary="Take care of an alarm (everyone but viewers)",
     description="Then it isn't emailed any more. The first to take it has it.",
     responses=problems(401, 403, 404, 422),
 )
 async def take_alarm(tenant: InOrganisation, alarm_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.as_worker() as db:
         await take(db, tenant, await find_alarm(db, tenant.id, alarm_id))
 
 
@@ -435,7 +435,7 @@ async def announce_at(
     responses=problems(401, 404, 422),
 )
 async def get_alarm_settings(tenant: InOrganisation) -> AlarmSettings:
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         organisation = await db.get_one(Organisation, tenant.id)
         member = await db.get_one(Membership, (tenant.id, tenant.user.id))
         return AlarmSettings(
@@ -464,10 +464,10 @@ async def set_alarm_rules(tenant: InOrganisation, body: AlarmRules) -> None:
     "/alarm-emails",
     status_code=204,
     operation_id="emailMeAlarms",
-    summary="Choose whether to get emails about alarms (owners and operators)",
+    summary="Choose whether to get emails about alarms (everyone but viewers)",
     responses=problems(401, 403, 404, 422),
 )
 async def email_me_alarms(tenant: InOrganisation, body: EmailMe) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.as_worker() as db:
         member = await db.get_one(Membership, (tenant.id, tenant.user.id))
         member.alarm_emails = body.email_me

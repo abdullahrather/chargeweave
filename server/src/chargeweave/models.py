@@ -99,7 +99,7 @@ class RateLimit(Base):
 # The tables from here on belong to an organisation. Row-level security in the database shows the
 # server only the rows of the organisation that tenancy.py entered.
 
-ROLES = "role IN ('owner', 'operator', 'viewer')"
+ROLES = "role IN ('owner', 'operator', 'technician', 'viewer')"
 
 
 class Organisation(Base):

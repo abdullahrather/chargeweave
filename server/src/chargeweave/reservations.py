@@ -159,7 +159,7 @@ async def list_reservations(
         query = query.where(Reservation.station_id == station_id)
     if vehicle_id:
         query = query.where(Vehicle.id == vehicle_id)
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         return [
             ReservationOut(
                 id=reservation.id,
