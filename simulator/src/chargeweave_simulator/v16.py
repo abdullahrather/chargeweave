@@ -15,6 +15,7 @@ from ocpp.v16.enums import (
     ChargingProfileStatus,
     ClearChargingProfileStatus,
     ConfigurationStatus,
+    FirmwareStatus,
     Reason,
     RemoteStartStopStatus,
     ReservationStatus,
@@ -51,7 +52,7 @@ class Talk16(Talk, ChargePoint):
                 charge_point_vendor=self.station.settings.vendor,
                 charge_point_model=self.station.settings.model,
                 charge_point_serial_number=self.station.identity[:25],
-                firmware_version="1.0",
+                firmware_version=self.station.firmware,
             )
         )
         self.station.clock.set(answer.current_time)
@@ -247,6 +248,14 @@ class Talk16(Talk, ChargePoint):
     @on(Action.reset)
     def reset(self, type: str) -> call_result.Reset:
         return call_result.Reset(ResetStatus(self.station.restart(at_once=type == "Hard")))
+
+    @on(Action.update_firmware)
+    def update_firmware(self, location: str, **_: Any) -> call_result.UpdateFirmware:
+        self.station.update(location)
+        return call_result.UpdateFirmware()
+
+    async def updating(self, status: str, number: int | None) -> None:
+        await self.ask(call.FirmwareStatusNotification(status=FirmwareStatus(status)))
 
     @on(Action.change_availability)
     def change_availability(self, connector_id: int, type: str) -> call_result.ChangeAvailability:

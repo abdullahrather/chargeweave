@@ -25,6 +25,7 @@ from ocpp.v201.enums import (
     ChargingStateEnumType,
     ClearChargingProfileStatusEnumType,
     ConnectorStatusEnumType,
+    FirmwareStatusEnumType,
     GetVariableStatusEnumType,
     IdTokenEnumType,
     MeasurandEnumType,
@@ -39,6 +40,7 @@ from ocpp.v201.enums import (
     TransactionEventEnumType,
     TriggerReasonEnumType,
     UnlockStatusEnumType,
+    UpdateFirmwareStatusEnumType,
 )
 from websockets.typing import Subprotocol
 
@@ -81,7 +83,7 @@ class Talk201(Talk, ChargePoint):
                     vendor_name=self.station.settings.vendor,
                     model=self.station.settings.model,
                     serial_number=self.station.identity[:25],
-                    firmware_version="1.0",
+                    firmware_version=self.station.firmware,
                 ),
                 reason=BootReasonEnumType.power_up,
             )
@@ -333,6 +335,20 @@ class Talk201(Talk, ChargePoint):
     def reset(self, type: str, **_: Any) -> call_result.Reset:
         return call_result.Reset(
             ResetStatusEnumType(self.station.restart(at_once=type == "Immediate"))
+        )
+
+    @on(Action.update_firmware)
+    def update_firmware(
+        self, request_id: int, firmware: dict[str, Any], **_: Any
+    ) -> call_result.UpdateFirmware:
+        answer = self.station.update(firmware["location"], request_id)
+        return call_result.UpdateFirmware(UpdateFirmwareStatusEnumType(answer))
+
+    async def updating(self, status: str, number: int | None) -> None:
+        await self.ask(
+            call.FirmwareStatusNotification(
+                status=FirmwareStatusEnumType(status), request_id=number
+            )
         )
 
     @on(Action.change_availability)

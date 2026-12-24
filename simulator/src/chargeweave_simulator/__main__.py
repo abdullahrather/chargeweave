@@ -15,6 +15,7 @@ from chargeweave_simulator.check import check
 from chargeweave_simulator.city import SCENARIO, read
 from chargeweave_simulator.guest import Phones
 from chargeweave_simulator.load import load
+from chargeweave_simulator.rollout import rollout
 from chargeweave_simulator.station import Settings, Span, Station, Talk
 from chargeweave_simulator.town import Town, run
 from chargeweave_simulator.v16 import Talk16
@@ -132,6 +133,19 @@ def _parser() -> argparse.ArgumentParser:
     test.add_argument("--stations", type=int, default=10, help="%(default)s")
     test.add_argument("--seconds", type=float, default=60, help="cars come (%(default)s)")
     test.add_argument("--seed", type=int, help="the same number brings the same cars and trouble")
+
+    update = commands.add_parser(
+        "update",
+        help="have the server give stations new firmware, and compare what became of them",
+        description="Adds stations to an organisation, some of which can't take new firmware, and "
+        "starts a campaign for them. Then compares each station with what the server says, and "
+        "removes the stations. Signs in like load does. Exits with 1 if something differs, and "
+        "then leaves the stations where they are.",
+    )
+    update.set_defaults(do=_update)
+    _add_server(update)
+    update.add_argument("--stations", type=int, default=30, help="%(default)s")
+    update.add_argument("--bad", type=int, default=3, help="can't take it (%(default)s)")
     return parser
 
 
@@ -264,6 +278,30 @@ def _check(arguments: argparse.Namespace) -> None:
     print(result.report)
     if result.differences:
         sys.exit("\n".join(result.differences))
+    api.remove()
+
+
+def _update(arguments: argparse.Namespace) -> None:
+    logging.getLogger("chargeweave_simulator").setLevel(logging.ERROR)
+    api = _sign_in(arguments)
+    stations = api.add("Update", arguments.stations, cards=0)
+    try:
+        report, differences = asyncio.run(
+            rollout(
+                f"{arguments.gateway}/ocpp/{arguments.organisation}",
+                api,
+                stations,
+                list(VERSIONS.values()),
+                bad=arguments.bad,
+            )
+        )
+    except BaseException:
+        api.remove()
+        raise
+    print(report)
+    if differences:
+        sys.exit("\n".join(differences))
+    print("The server says the same of every station.")
     api.remove()
 
 

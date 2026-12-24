@@ -1,0 +1,77 @@
+from typing import Any
+
+import pytest
+
+from chargeweave_simulator.rollout import compare
+from chargeweave_simulator.station import BadUpdate, Settings, Station, Talk
+from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v201 import Talk201
+from tests.server import Server
+from tests.test_station import play
+
+ADDRESS = "https://files.example.com/simulator-1.1.bin"
+
+
+async def update(server: Server) -> Any:
+    if server.protocol == "ocpp1.6":
+        return await server.tell(
+            "UpdateFirmware", location=ADDRESS, retrieveDate="2027-01-01T10:00:00Z"
+        )
+    firmware = {"location": ADDRESS, "retrieveDateTime": "2027-01-01T10:00:00Z"}
+    return await server.tell("UpdateFirmware", requestId=7, firmware=firmware)
+
+
+async def booted(server: Server) -> str:
+    said = await server.heard("BootNotification")
+    return str(said.get("chargingStation", said)["firmwareVersion"])
+
+
+@pytest.mark.parametrize("version", [Talk16, Talk201])
+@pytest.mark.parametrize(
+    ("bad", "last", "then"),
+    [
+        (None, "Installed", "1.1"),
+        ("old", "Installed", "1.0"),
+        ("download", "DownloadFailed", None),
+        ("install", "InstallationFailed", None),
+    ],
+)
+def test_new_firmware(
+    version: type[Talk], bad: BadUpdate | None, last: str, then: str | None
+) -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        station.settings.bad_update = bad
+        station.settings.update_seconds = 0.01
+        assert await update(server) == ({} if version is Talk16 else {"status": "Accepted"})
+        said = await server.heard("FirmwareStatusNotification", lambda one: one["status"] == last)
+        assert said.get("requestId") == (None if version is Talk16 else 7)
+        if then:
+            assert await booted(server) == then
+        assert station.firmware == (then or "1.0")
+
+    play(version, scenario)
+
+
+def test_a_newer_station_can_refuse_it() -> None:
+    async def scenario(server: Server, station: Station) -> None:
+        station.settings.bad_update = "refused"
+        assert await update(server) == {"status": "Rejected"}
+
+    play(Talk201, scenario)
+
+
+def test_what_the_server_says_is_compared() -> None:
+    good, bad = (Station(name, Settings(), Talk16) for name in ("A", "B"))
+    good.firmware = "2.0"
+    bad.settings.bad_update = "install"
+    added = [{"id": "1"}, {"id": "2"}]
+    fine = {"station_id": "1", "status": "done", "failure": None, "firmware_version": "2.0"}
+    failed = {
+        "station_id": "2",
+        "status": "failed",
+        "failure": "install",
+        "firmware_version": "1.0",
+    }
+    assert compare([good, bad], added, [fine, failed]) == []
+    assert len(compare([good, bad], added, [fine, failed | {"failure": "download"}])) == 1
+    assert len(compare([good, bad], added, [failed])) == 1

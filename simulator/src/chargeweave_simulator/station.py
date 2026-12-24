@@ -36,6 +36,10 @@ READ_EVERY = timedelta(minutes=15)
 # How many seconds a guest who has paid waits for the station.
 GUEST_WAITS = 60
 
+# What can go wrong with new firmware: it is refused (only from OCPP 2.0.1 on), it doesn't arrive,
+# it can't be installed, or the station starts with the old one again.
+type BadUpdate = Literal["refused", "download", "install", "old"]
+
 type Status = Literal[
     "available",
     "preparing",
@@ -53,6 +57,10 @@ type Status = Literal[
 class Settings:
     vendor: str = "Chargeweave"
     model: str = "Simulator"
+    firmware: str = "1.0"
+    bad_update: BadUpdate | None = None
+    # How long each step of a firmware update takes.
+    update_seconds: float = 5
     points: int = 2
     # What each charging point can give. Above 43 kW it is a fast charger, with direct current.
     power_w: float = 22_000
@@ -293,6 +301,10 @@ class Talk(ChargePoint, ABC):
     @abstractmethod
     async def reservation_expired(self, number: int) -> None: ...
 
+    @abstractmethod
+    async def updating(self, status: str, number: int | None) -> None:
+        """Says how far it is with new firmware."""
+
 
 class Station:
     def __init__(
@@ -330,6 +342,7 @@ class Station:
         self.card_list: dict[str, datetime | None] = {}
         self.card_list_number = 0
         self.card_list_on = False
+        self.firmware = settings.firmware
         self.sessions: list[Session] = []
         self.troubles: Counter[str] = Counter()
         # What the server has to know, in order. It stays here until the server has answered.
@@ -866,6 +879,35 @@ class Station:
                 self.stop(point.evse, "HardReset" if self.is_16 else "ImmediateReset")
         self._do(self._restart())
         return "Accepted"
+
+    def update(self, address: str, number: int | None = None) -> str:
+        """Pretends to get new firmware from there and installs it. Its version is what comes after
+        the last hyphen of the file's name, such as 1.1 in simulator-1.1.bin."""
+        if self.settings.bad_update == "refused" and not self.is_16:
+            return "Rejected"
+        self._do(self._update(address, number))
+        return "Accepted"
+
+    async def _update(self, address: str, number: int | None) -> None:
+        def say(status: str) -> None:
+            self._tell(lambda talk: talk.updating(status, number))
+
+        bad = self.settings.bad_update
+        for status in ("Downloading", "Downloaded", "Installing"):
+            await asyncio.sleep(self.settings.update_seconds)
+            if (bad, status) == ("download", "Downloaded"):
+                return say("DownloadFailed")
+            say(status)
+        await asyncio.sleep(self.settings.update_seconds)
+        if bad == "install":
+            return say("InstallationFailed")
+        say("Installed")
+        # Nobody's charging is cut short.
+        while any(point.session for point in self.points):  # noqa: ASYNC110
+            await asyncio.sleep(0.2)
+        if bad != "old":
+            self.firmware = address.rsplit("/", 1)[-1].rsplit(".", 1)[0].rsplit("-", 1)[-1]
+        await self._restart()
 
     def _do(self, work: Coroutine[Any, Any, None]) -> None:
         task = asyncio.create_task(work)

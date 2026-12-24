@@ -169,9 +169,9 @@ async def check(
         for station, one in zip(stations, added, strict=True)
     ]
     try:
-        await _unless_one_fails(asyncio.sleep(seconds), running)
+        await unless_one_fails(asyncio.sleep(seconds), running)
         async with asyncio.timeout(PATIENCE):
-            await _unless_one_fails(
+            await unless_one_fails(
                 asyncio.gather(*(station.come_to_rest() for station in stations)), running
             )
     finally:
@@ -182,11 +182,14 @@ async def check(
     return await asyncio.to_thread(compare_all, api, stations, known)
 
 
-async def _unless_one_fails(work: Awaitable[Any], running: list[asyncio.Task[None]]) -> None:
+async def unless_one_fails[Result](
+    work: Awaitable[Result], running: list[asyncio.Task[None]]
+) -> Result:
     waiting = asyncio.ensure_future(work)
     done, _ = await asyncio.wait([waiting, *running], return_when=asyncio.FIRST_COMPLETED)
     for task in done:
         task.result()
+    return waiting.result()
 
 
 def compare_all(api: Api, stations: list[Station], known: list[Known]) -> Result:
