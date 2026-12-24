@@ -160,7 +160,7 @@ function stationPath(lang: string, organisation: string, station: string): strin
 }
 
 export type Target = { lang: string; organisation: string; station: string };
-export type Told = { id: string; status: CommandStatus; answer: string | null } | { error: string };
+export type Told = { id: string; status: CommandStatus; answer: string | null; message?: string | null } | { error: string };
 
 /** Gives a station a command. What becomes of it is asked for with commandResult. */
 export async function tellStation(target: Target, command: Command): Promise<Told> {

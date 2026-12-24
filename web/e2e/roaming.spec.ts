@@ -1,5 +1,7 @@
 import { randomInt } from "node:crypto";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { Charger } from "./charger";
 import { call, newAddress, newPerson } from "./people";
 
 const some = (letters: string, count: number) => Array.from({ length: count }, () => letters[randomInt(letters.length)]).join("");
@@ -102,4 +104,71 @@ test("a card may charge at partners' stations", async ({ page, baseURL }) => {
   await expect(page.getByText("Also at partners")).toBeVisible();
   await page.getByRole("button", { name: "Not at partners any more: Van 7" }).click();
   await expect(page.getByRole("button", { name: "Allow at partners: Van 7" })).toBeVisible();
+});
+
+test("a card charges at a partner's station, and the bill comes", async ({ page, baseURL }) => {
+  test.slow();
+  // One has the station, the other the card.
+  const [there, here] = await Promise.all(
+    ["Südwind Laden", "Nordlicht Laden"].map(async (name) => {
+      const token = await newPerson("Mira Kowalski", newAddress("mira"));
+      const { id } = await call<{ id: string }>("POST", "/organisations", { name }, token);
+      await call("PUT", `/organisations/${id}/roaming`, { country: some(LETTERS, 2), party: some(LETTERS, 3) }, token);
+      return { base: `/organisations/${id}`, id, token };
+    }),
+  );
+  const position = { latitude: 52.38, longitude: 9.73 };
+  const site = await call<{ id: string }>("POST", `${there.base}/sites`, { name: "Harbour", address: "Hannover", position }, there.token);
+  const station = await call<{ id: string; password: string }>("POST", `${there.base}/sites/${site.id}/stations`, { name: "Quay", identity: "CW-1" }, there.token);
+  await call("PUT", `${there.base}/stations/${station.id}/outlet`, { outlet: { plug: "type_2", kilowatts: 22 } }, there.token);
+  const prices = { currency: "EUR", tax_percent: 19, idle_free_minutes: 0, parts: [{ kind: "energy", price: 0.595 }] };
+  const list = await call<{ id: string }>("POST", `${there.base}/price-lists`, { name: "Usual", prices }, there.token);
+  await call("PUT", `${there.base}/usual-price-list`, { price_list_id: list.id }, there.token);
+  const address = { street: "Lange Laube 7", postal_code: "30159", city: "Hannover", country: "DEU" };
+  await call("PUT", `${there.base}/sites/${site.id}/roaming`, { address }, there.token);
+  const charger = await Charger.connect(there.id, "CW-1", station.password);
+  let idTag: unknown;
+  charger.answer = (action, payload) => {
+    if (action === "RemoteStartTransaction") idTag = payload.idTag;
+    return { status: "Accepted" };
+  };
+  await charger.status(1, "Available");
+  await call("POST", `${here.base}/cards`, { number: "04A1B2C3", label: "Van 7", at_partners: true }, here.token);
+  const invited = await call<{ url: string; token: string }>("POST", `${here.base}/partners`, { name: "Südwind" }, here.token);
+  await call("POST", `${there.base}/partners/join`, { name: "Nordlicht", url: invited.url, token: invited.token }, there.token);
+
+  await page.context().addCookies([{ name: "chargeweave_session", value: here.token, url: baseURL! }]);
+  const fine = async () => expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expect(async () => {
+    await page.goto(`/en/organisations/${here.id}/sessions/partners/sites?search=hannover`);
+    await expect(page.getByText("1 of 1 free")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  await page.getByRole("link", { name: "Harbour" }).click();
+  await expect(page.getByText("€0.50 without tax")).toBeVisible();
+  await expect(page.getByLabel("Charging point")).toContainText("Type 2 · 22 kW");
+  await fine();
+  await page.getByRole("button", { name: "Start charging" }).click();
+  await expect(page.getByText("The station starts charging.")).toBeVisible({ timeout: 20_000 });
+
+  const since = new Date();
+  const { transactionId } = await charger.call("StartTransaction", { connectorId: 1, idTag, meterStart: 1000, timestamp: since.toISOString() });
+  await charger.status(1, "Charging");
+  await page.goto(`/en/organisations/${here.id}/sessions`);
+  await page.getByRole("link", { name: "At partners" }).click();
+  // The page reads itself again until the partner has told of it.
+  await expect(page.getByText("Charging now")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Südwind · Van 7")).toBeVisible();
+  await fine();
+  await page.getByRole("button", { name: "Stop charging" }).click();
+  await expect(page.getByText("The station stops charging.")).toBeVisible({ timeout: 20_000 });
+
+  await charger.stop(transactionId as number, 10_000);
+  await charger.status(1, "Available");
+  await expect(page.getByText("€5.95")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("€5.00 without tax")).toBeVisible();
+  await expect(page.getByText("There is no session without a bill.")).toBeVisible();
+  await fine();
+  await page.getByRole("link", { name: "Only those with a problem" }).click();
+  await expect(page.getByText(/Nothing is wrong with any bill/)).toBeVisible();
+  charger.close();
 });
