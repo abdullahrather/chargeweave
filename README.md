@@ -73,6 +73,8 @@ A simulated city of 5,000 stations, while it runs.
 | ![Exchange prices of a day as bars: almost nothing until seven in the morning, up to 15 cents in the evening](docs/screenshots/14-prices.webp) | ![The cost of a charging session: 26 kWh at the night price and 27.5 kWh at the day price, with the times and the tax](docs/screenshots/19-cost.webp) |
 | **A guest pays at the station** | **What guests paid, compared with Stripe** |
 | ![Three phones: the prices at a charging point, the running session with its amount in dark colours, and the receipt](docs/screenshots/20-guest.webp) | ![Card payments: Stripe's own list and the ledger agree, and below it each payment with its invoice](docs/screenshots/21-payments.webp) |
+| **The app for drivers** | **The public map** |
+| ![Three phones: the map with free charging points, the car while it charges with energy and amount, and the receipt in German and in dark colours](docs/screenshots/22-app.webp) | ![Sites around Hanover where drivers can pay by card: rings show what is free, beside a list with plugs and power](docs/screenshots/23-public-map.webp) |
 | **The start page** | **On a phone, in German** |
 | ![The start page: what Chargeweave is for, beside a weave of cables with one lit up](docs/screenshots/1-start.webp) | ![The same station in German on a phone](docs/screenshots/4-phone.webp) |
 

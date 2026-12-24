@@ -26,6 +26,10 @@ A phone or emulator has a `localhost` of its own. `adb reverse tcp:8400 tcp:8400
 
 The map is empty until a site lets guests pay and has a position. The [simulated city](../simulator/README.md#a-whole-city) brings some around Hannover.
 
+## What it was tried on
+
+GitHub Actions goes through a whole visit on an Android emulator whenever the app changes: find the site, pay at the stand-in for Stripe, plug in, close the app and open it again, stop, and look at the receipt ([the steps](../interop/app/visit.yaml)). The iOS app is made from the same code, but nobody has built it yet. Neither the real Stripe nor messages through a real Firebase project have been tried.
+
 ## Messages when the car is full
 
 If the guest wants, the phone says when the car takes nothing any more, when charging is over, and when the station won't wait much longer for the car. That works on Android and needs a Firebase project of your own, which costs nothing:
