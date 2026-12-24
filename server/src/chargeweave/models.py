@@ -2011,7 +2011,8 @@ class PartnerPermission(Base):
         ),
         _of_station(),
         CheckConstraint(
-            "method IN ('AUTH_REQUEST', 'WHITELIST')", name="partner_permissions_method_check"
+            "method IN ('AUTH_REQUEST', 'COMMAND', 'WHITELIST')",
+            name="partner_permissions_method_check",
         ),
         Index(
             "partner_permissions_station_idx", "organisation_id", "station_id", "uid", "given_at"
@@ -2035,8 +2036,11 @@ class PartnerPermission(Base):
     type: Mapped[str]
     uid: Mapped[str]
     contract_id: Mapped[str]
-    # Whether the partner was asked, or its saved token was enough.
+    # Whether the partner was asked, its saved token was enough, or it told us to start.
     method: Mapped[str]
+    command_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("station_commands.id", ondelete="SET NULL"), unique=True
+    )
     # What the partner calls its yes.
     reference: Mapped[str | None]
     # The site and the station as they were then, see roaming/shown.py. The bill says it so.
@@ -2044,6 +2048,36 @@ class PartnerPermission(Base):
     # Whether its session is over and the partner has the bill, as far as is known.
     settled: Mapped[bool] = mapped_column(server_default=text("false"))
     given_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PartnerCommand(Base):
+    """A command that a partner gave, with the id of the one for the station."""
+
+    __tablename__ = "partner_commands"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "partner_id"],
+            ["partners.organisation_id", "partners.id"],
+            ondelete="CASCADE",
+        ),
+        Index("partner_commands_partner_idx", "organisation_id", "partner_id"),
+        Index("partner_commands_open_idx", "answer_at", postgresql_where=text("NOT answered")),
+    )
+
+    id: Mapped[UUID] = mapped_column(
+        ForeignKey("station_commands.id", ondelete="CASCADE"), primary_key=True
+    )
+    organisation_id: Mapped[UUID]
+    partner_id: Mapped[UUID]
+    # Whose driver it is about.
+    country_code: Mapped[str]
+    party_id: Mapped[str]
+    # Where the partner wants to hear what the station said.
+    response_url: Mapped[str]
+    answer_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    failures: Mapped[int] = mapped_column(server_default=text("0"))
+    # Or given up.
+    answered: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
 class RoamingObject(Base):

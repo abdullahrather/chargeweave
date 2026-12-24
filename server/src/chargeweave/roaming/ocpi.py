@@ -146,6 +146,7 @@ async def details(request: Request) -> Response:
             ("tariffs", "SENDER"),
             ("sessions", "SENDER"),
             ("cdrs", "SENDER"),
+            ("commands", "RECEIVER"),
             ("tokens", "RECEIVER"),
         )
     ]

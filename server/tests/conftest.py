@@ -22,7 +22,7 @@ from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
 from chargeweave.mail import Mail
 from chargeweave.migrate import migrate
-from chargeweave.roaming import pushing, tokens
+from chargeweave.roaming import pushing, remote, tokens
 from chargeweave.roaming.outside import NONE, _data_of, numbered
 
 # The PostgreSQL that `docker compose up -d postgres` starts, unless CI names another. The tests
@@ -157,6 +157,7 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
     # Partners are told when a test wants it.
     monkeypatch.setattr(pushing.Pusher, "run", AsyncMock())
     monkeypatch.setattr(tokens.Reader, "run", AsyncMock())
+    monkeypatch.setattr(remote.Answerer, "run", AsyncMock())
 
     outbox = Outbox()
     settings = Settings(

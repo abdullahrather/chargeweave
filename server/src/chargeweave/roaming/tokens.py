@@ -84,7 +84,7 @@ async def put_token(
     sessions: Sessions = request.app.state.sessions
     async with sessions.begin() as db:
         await enter(db, asking.organisation_id)
-        if (token.country_code, token.party_id) not in await _parties(db, asking.partner_id):
+        if (token.country_code, token.party_id) not in await parties_of(db, asking.partner_id):
             raise OcpiError(404, 2001, "You didn't say that you speak for this party.")
         await _save(db, asking.organisation_id, asking.partner_id, [token])
     return answer()
@@ -125,7 +125,7 @@ def _key_of(organisation_id: UUID, partner_id: UUID, token: Token) -> Key:
     return (organisation_id, partner_id, *names)
 
 
-async def _parties(db: AsyncSession, partner_id: UUID) -> set[tuple[str, str]]:
+async def parties_of(db: AsyncSession, partner_id: UUID) -> set[tuple[str, str]]:
     partner = await db.get_one(Partner, partner_id)
     return {(role["country_code"], role["party_id"]) for role in partner.roles}
 
@@ -204,7 +204,7 @@ class Reader:
             if partner is None:  # another server was quicker
                 return
             began = await db.scalar(select(func.now()))
-            parties = await _parties(db, partner_id)
+            parties = await parties_of(db, partner_id)
         try:
             await self._fetch(partner, parties)
         except PartnerError as error:

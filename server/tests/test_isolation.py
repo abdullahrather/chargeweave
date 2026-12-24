@@ -137,6 +137,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " party_id, type, uid, contract_id, method, place)"
                 " VALUES (:organisation, :station, 'DE', 'ABC', 'RFID', 'X', 'X', 'WHITELIST',"
                 " '{}')",
+                "INSERT INTO partner_commands (id, organisation_id, partner_id, country_code,"
+                " party_id, response_url) SELECT commands.id, organisation_id, partners.id, 'DE',"
+                " 'ABC', 'x' FROM partners JOIN station_commands AS commands"
+                " USING (organisation_id) WHERE organisation_id = :organisation LIMIT 1",
                 "INSERT INTO price_lists (organisation_id, name) VALUES (:organisation, 'Usual')",
                 "INSERT INTO price_list_versions"
                 " (organisation_id, price_list_id, valid_from, prices)"
@@ -281,6 +285,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO partner_permissions (organisation_id, station_id, country_code, party_id,"
         " type, uid, contract_id, method, place)"
         " VALUES (:theirs, uuidv7(), 'DE', 'ABC', 'RFID', 'X', 'X', 'WHITELIST', '{}')",
+        "INSERT INTO partner_commands (id, organisation_id, partner_id, country_code, party_id,"
+        " response_url) VALUES (uuidv7(), :theirs, uuidv7(), 'DE', 'ABC', 'x')",
         "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
         "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
         " VALUES (:theirs, uuidv7(), now(), '{}')",
