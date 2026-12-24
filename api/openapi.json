@@ -13229,6 +13229,602 @@
         }
       }
     },
+    "/organisations/{organisation_id}/firmware": {
+      "get": {
+        "tags": [
+          "Firmware"
+        ],
+        "summary": "Which models there are, and which firmware their stations have (owners and operators)",
+        "description": "Only stations that have been connected once.",
+        "operationId": "listFirmware",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ModelOut"
+                  },
+                  "title": "Response Listfirmware"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/firmware-campaigns": {
+      "post": {
+        "tags": [
+          "Firmware"
+        ],
+        "summary": "Give all stations of a model a new firmware (owners and operators)",
+        "description": "In waves, and to each station only while nobody charges there. Stations that have this version already are left out.",
+        "operationId": "startFirmwareCampaign",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Firmware"
+        ],
+        "summary": "The last 20 firmware campaigns (owners and operators)",
+        "operationId": "listFirmwareCampaigns",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CampaignOut"
+                  },
+                  "title": "Response Listfirmwarecampaigns"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/firmware-campaigns/{campaign_id}": {
+      "get": {
+        "tags": [
+          "Firmware"
+        ],
+        "summary": "How far a firmware campaign is (owners and operators)",
+        "operationId": "getFirmwareCampaign",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/firmware-campaigns/{campaign_id}/stations": {
+      "get": {
+        "tags": [
+          "Firmware"
+        ],
+        "summary": "What became of a firmware campaign at each station (owners and operators)",
+        "operationId": "listFirmwareUpdates",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UpdateStatus"
+                  },
+                  "maxItems": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those that are so far.",
+              "title": "Status"
+            },
+            "description": "Only those that are so far."
+          },
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UpdateOut"
+                  },
+                  "title": "Response Listfirmwareupdates"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/firmware-campaigns/{campaign_id}/changes": {
+      "post": {
+        "tags": [
+          "Firmware"
+        ],
+        "summary": "Pause a firmware campaign, let it go on, or stop it (owners and operators)",
+        "operationId": "changeFirmwareCampaign",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Campaign Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampaignChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampaignOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/search": {
       "get": {
         "tags": [
@@ -13385,6 +13981,10 @@
           "battery.removed",
           "battery.key_replaced",
           "stations.commanded",
+          "firmware.started",
+          "firmware.paused",
+          "firmware.went_on",
+          "firmware.stopped",
           "card.added",
           "card.changed",
           "card.blocked",
@@ -13924,6 +14524,9 @@
           },
           {
             "$ref": "#/components/schemas/CancelReservation"
+          },
+          {
+            "$ref": "#/components/schemas/UpdateFirmware"
           }
         ],
         "discriminator": {
@@ -13935,7 +14538,8 @@
             "set_availability": "#/components/schemas/SetAvailability",
             "start": "#/components/schemas/StartCharging",
             "stop": "#/components/schemas/StopCharging",
-            "unlock": "#/components/schemas/Unlock"
+            "unlock": "#/components/schemas/Unlock",
+            "update_firmware": "#/components/schemas/UpdateFirmware"
           }
         }
       },
@@ -14326,6 +14930,258 @@
           "answer"
         ],
         "title": "BulkStation"
+      },
+      "CampaignChange": {
+        "properties": {
+          "do": {
+            "type": "string",
+            "enum": [
+              "pause",
+              "go_on",
+              "try_again",
+              "stop"
+            ],
+            "title": "Do",
+            "description": "`try_again` goes on too, and gives those that failed another turn. After `stop` it can't go on. Stations that were asked already finish in any case."
+          }
+        },
+        "type": "object",
+        "required": [
+          "do"
+        ],
+        "title": "CampaignChange"
+      },
+      "CampaignIn": {
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Vendor",
+            "description": "As its stations say it."
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Model"
+          },
+          "version": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Version",
+            "description": "What a station says once it has the new firmware, to the letter."
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 1,
+            "format": "uri",
+            "title": "Address",
+            "description": "Where the stations get the file. They have to reach it themselves."
+          },
+          "waves": {
+            "items": {
+              "type": "integer",
+              "maximum": 100.0,
+              "minimum": 1.0
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Waves",
+            "description": "How many percent of the stations have had their turn after each wave.",
+            "default": [
+              1,
+              10,
+              50,
+              100
+            ]
+          },
+          "wait_hours": {
+            "type": "integer",
+            "maximum": 720.0,
+            "minimum": 0.0,
+            "title": "Wait Hours",
+            "description": "Between two waves, to see whether the stations work well.",
+            "default": 24
+          },
+          "most_failures": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Most Failures",
+            "description": "With so many failures it pauses by itself.",
+            "default": 3
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "model",
+          "version",
+          "address"
+        ],
+        "title": "CampaignIn"
+      },
+      "CampaignOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "vendor": {
+            "type": "string",
+            "title": "Vendor"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "waves": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Waves"
+          },
+          "wait_hours": {
+            "type": "integer",
+            "title": "Wait Hours"
+          },
+          "most_failures": {
+            "type": "integer",
+            "title": "Most Failures"
+          },
+          "wave": {
+            "type": "integer",
+            "title": "Wave",
+            "description": "The wave that is going on. The first one is 0."
+          },
+          "next_wave_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Wave At",
+            "description": "If it waits for the next wave."
+          },
+          "started_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started By",
+            "description": "Null once their account is deleted."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "paused_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused At"
+          },
+          "paused_for": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "failures"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused For"
+          },
+          "stopped_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/UpdateStatus"
+            },
+            "type": "object",
+            "title": "Counts",
+            "description": "How many stations are how far."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "vendor",
+          "model",
+          "version",
+          "address",
+          "waves",
+          "wait_hours",
+          "most_failures",
+          "wave",
+          "next_wave_at",
+          "started_by",
+          "created_at",
+          "paused_at",
+          "paused_for",
+          "stopped_at",
+          "finished_at",
+          "counts"
+        ],
+        "title": "CampaignOut"
       },
       "CancelReservation": {
         "properties": {
@@ -15450,6 +16306,19 @@
         ],
         "title": "ExceptionalDay"
       },
+      "Failure": {
+        "type": "string",
+        "enum": [
+          "refused",
+          "not_supported",
+          "unanswered",
+          "download",
+          "install",
+          "signature",
+          "gone",
+          "old_version"
+        ]
+      },
       "FieldProblem": {
         "type": "string",
         "enum": [
@@ -16440,6 +17309,32 @@
           "key"
         ],
         "title": "MeterKey"
+      },
+      "ModelOut": {
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "title": "Vendor"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/VersionCount"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vendor",
+          "model",
+          "versions"
+        ],
+        "title": "ModelOut"
       },
       "Money": {
         "properties": {
@@ -20686,6 +21581,129 @@
         "title": "Unlock",
         "description": "Lets go of a stuck cable."
       },
+      "UpdateFirmware": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "update_firmware",
+            "title": "Kind"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "address"
+        ],
+        "title": "UpdateFirmware",
+        "description": "Has the station get and install a new firmware. See firmware.py."
+      },
+      "UpdateOut": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site"
+          },
+          "firmware_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firmware Version",
+            "description": "What it says it has now."
+          },
+          "status": {
+            "$ref": "#/components/schemas/UpdateStatus"
+          },
+          "failure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Failure"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "The station's own word for it."
+          },
+          "asked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "name",
+          "site",
+          "firmware_version",
+          "status",
+          "failure",
+          "answer",
+          "asked_at",
+          "ended_at"
+        ],
+        "title": "UpdateOut"
+      },
+      "UpdateStatus": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "asked",
+          "downloading",
+          "installing",
+          "done",
+          "failed",
+          "cancelled"
+        ]
+      },
       "UsedAt": {
         "properties": {
           "id": {
@@ -20946,6 +21964,32 @@
           "charging"
         ],
         "title": "VehicleOut"
+      },
+      "VersionCount": {
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Null if the stations don't say."
+          },
+          "stations": {
+            "type": "integer",
+            "title": "Stations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "stations"
+        ],
+        "title": "VersionCount"
       },
       "VersionIn": {
         "properties": {

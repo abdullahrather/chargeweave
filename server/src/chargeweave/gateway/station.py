@@ -13,12 +13,14 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave.commands import firmware_number
 from chargeweave.database import Sessions
 from chargeweave.gateway.events import (
     OCCUPIED,
     Booted,
     ConnectorStatus,
     Event,
+    FirmwareNews,
     ReservationEnded,
     SessionReport,
     StationStatus,
@@ -27,7 +29,7 @@ from chargeweave.gateway.events import (
 from chargeweave.gateway.journal import Entry, Journal
 from chargeweave.gateway.permission import Permission, permission
 from chargeweave.gateway.recorder import Recorder
-from chargeweave.models import Connector, Station
+from chargeweave.models import Connector, FirmwareCampaign, FirmwareUpdate, Station
 from chargeweave.security import hash_token
 from chargeweave.tenancy import enter
 
@@ -119,6 +121,7 @@ class ConnectedStation:
                         serial_number=event.serial_number,
                         firmware_version=event.firmware_version,
                     )
+                    await self._firmware_works(db, event.firmware_version)
                 case StationStatus():
                     same = Station.status == event.status
                     await self._change(
@@ -133,6 +136,8 @@ class ConnectedStation:
                     await self._recorder(db).report(event)
                 case ReservationEnded():
                     await self._recorder(db).end_reservation(event.number)
+                case FirmwareNews():
+                    await self._firmware_goes_on(db, event)
 
     async def start_numbered_session(
         self,
@@ -153,6 +158,39 @@ class ConnectedStation:
     async def permission(self, card_number: str) -> Permission:
         async with self._begin() as db:
             return await permission(db, self.organisation_id, self.id, card_number)
+
+    async def _firmware_works(self, db: AsyncSession, version: str | None) -> None:
+        """The station has started. If it is what a campaign wanted, that is done, even if it took
+        longer than anybody waited."""
+        await db.execute(
+            update(FirmwareUpdate)
+            .where(
+                FirmwareUpdate.station_id == self.id,
+                FirmwareUpdate.status.in_(("asked", "downloading", "installing", "failed")),
+                FirmwareUpdate.campaign_id == FirmwareCampaign.id,
+                FirmwareCampaign.finished_at.is_(None),
+                FirmwareCampaign.version == version,
+            )
+            .values(status="done", failure=None, ended_at=func.now())
+            .execution_options(synchronize_session=False)
+        )
+
+    async def _firmware_goes_on(self, db: AsyncSession, news: FirmwareNews) -> None:
+        going_on = await db.scalar(
+            select(FirmwareUpdate)
+            .where(
+                FirmwareUpdate.station_id == self.id,
+                FirmwareUpdate.status.in_(("asked", "downloading", "installing")),
+            )
+            .with_for_update()
+        )
+        if going_on is None or going_on.command_id is None:
+            return
+        if news.number is not None and news.number != firmware_number(going_on.command_id):
+            return
+        going_on.status, going_on.answer, going_on.failure = news.status, news.answer, news.failure
+        if news.failure:
+            going_on.ended_at = func.now()
 
     def _recorder(self, db: AsyncSession) -> Recorder:
         return Recorder(db, self.organisation_id, self.id)

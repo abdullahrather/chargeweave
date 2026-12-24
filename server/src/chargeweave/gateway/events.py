@@ -91,4 +91,42 @@ class ReservationEnded:
     number: int
 
 
-type Event = Booted | StationStatus | ConnectorStatus | SessionReport | ReservationEnded
+@dataclass(frozen=True)
+class FirmwareNews:
+    """How far the station is with a new firmware. That it works is only known once it has booted
+    with it."""
+
+    status: Literal["downloading", "installing", "failed"]
+    # The station's own word for it.
+    answer: str
+    failure: Literal["download", "install", "signature"] | None = None
+    # Which update it is about, from OCPP 2.0.1 on.
+    number: int | None = None
+
+
+type Event = (
+    Booted | StationStatus | ConnectorStatus | SessionReport | ReservationEnded | FirmwareNews
+)
+
+
+def firmware_news(answer: str, number: int | None = None) -> FirmwareNews | None:
+    """The words are the same in every version of OCPP. The newer ones have a few more."""
+    match answer:
+        case "DownloadScheduled" | "Downloading" | "DownloadPaused" | "Downloaded":
+            return FirmwareNews("downloading", answer, None, number)
+        case (
+            "SignatureVerified"
+            | "InstallScheduled"
+            | "Installing"
+            | "InstallRebooting"
+            | "Installed"
+        ):
+            return FirmwareNews("installing", answer, None, number)
+        case "DownloadFailed":
+            return FirmwareNews("failed", answer, "download", number)
+        case "InvalidSignature":
+            return FirmwareNews("failed", answer, "signature", number)
+        case "InstallationFailed" | "InstallVerificationFailed":
+            return FirmwareNews("failed", answer, "install", number)
+        case _:  # nothing is going on
+            return None

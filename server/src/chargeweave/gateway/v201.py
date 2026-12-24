@@ -15,6 +15,7 @@ from ocpp.v201.datatypes import (
     ChargingScheduleType,
     ComponentType,
     EVSEType,
+    FirmwareType,
     GetVariableDataType,
     IdTokenInfoType,
     IdTokenType,
@@ -42,7 +43,9 @@ from chargeweave.commands import (
     SetAvailability,
     StartCharging,
     Unlock,
+    UpdateFirmware,
     card_number,
+    firmware_number,
 )
 from chargeweave.gateway.events import (
     HEARTBEAT_SECONDS,
@@ -51,6 +54,7 @@ from chargeweave.gateway.events import (
     ReservationEnded,
     SessionReport,
     Status,
+    firmware_news,
 )
 from chargeweave.gateway.link import (
     LEVELS,
@@ -203,7 +207,11 @@ class Link201(Link, ChargePoint):
         return call_result.DataTransfer(status=DataTransferStatusEnumType.unknown_vendor_id)
 
     @on(Action.firmware_status_notification)
-    def firmware(self, **_: Any) -> call_result.FirmwareStatusNotification:
+    async def firmware(
+        self, status: str, request_id: int | None = None, **_: Any
+    ) -> call_result.FirmwareStatusNotification:
+        if news := firmware_news(status, request_id):
+            await self.station.apply(news)
         return call_result.FirmwareStatusNotification()
 
     @on(Action.log_status_notification)
@@ -222,7 +230,7 @@ class Link201(Link, ChargePoint):
     def report(self, **_: Any) -> call_result.NotifyReport:
         return call_result.NotifyReport()
 
-    async def command(self, command_id: UUID, command: Command) -> str:
+    async def command(self, command_id: UUID, command: Command | UpdateFirmware) -> str:
         match command:
             case StartCharging():
                 return await self._ask(
@@ -249,6 +257,13 @@ class Link201(Link, ChargePoint):
                     call.ChangeAvailability(
                         operational_status=on if command.available else off,
                         evse=EVSEType(id=command.evse) if command.evse else None,
+                    )
+                )
+            case UpdateFirmware():
+                return await self._ask(
+                    call.UpdateFirmware(
+                        request_id=firmware_number(command_id),
+                        firmware=FirmwareType(location=command.address, retrieve_date_time=now()),
                     )
                 )
             case _:

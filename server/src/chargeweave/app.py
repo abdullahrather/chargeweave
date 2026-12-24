@@ -21,6 +21,7 @@ from chargeweave import (
     circuits,
     commands,
     costs,
+    firmware,
     gateways,
     guests,
     health,
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
                 asyncio.create_task(clean_up_hourly(sessions)),
                 asyncio.create_task(watch.run()),
                 asyncio.create_task(bulk.Runner(sessions).run()),
+                asyncio.create_task(firmware.Runner(sessions).run()),
                 asyncio.create_task(gateways.Lookout(sessions).run()),
                 asyncio.create_task(prices.Keeper(sessions).run()),
                 asyncio.create_task(costs.Biller(sessions).run()),
@@ -144,5 +146,6 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(parts.router)
     app.include_router(tickets.router)
     app.include_router(bulk.router)
+    app.include_router(firmware.router)
     app.include_router(search.router)
     return app
