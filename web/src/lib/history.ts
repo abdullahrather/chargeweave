@@ -5,6 +5,7 @@ const ROLE_FIELDS: Partial<Record<AuditEntry["action"], string[]>> = {
   "member.invited": ["role"],
   "member.joined": ["role"],
   "member.role_changed": ["before", "after"],
+  "sso.changed": ["role"],
 };
 
 /** An entry of the audit log as a sentence. Only roles and commands are translated: a name can be "owner" too. */
@@ -21,6 +22,7 @@ export function describeEntry(t: Dictionary, entry: AuditEntry): string {
   if (entry.action === "station.commanded" || entry.action === "stations.commanded") {
     details.command = t.history.commands[details.command as keyof typeof t.history.commands] ?? details.command;
   }
+  if (entry.action === "sso.changed" && details.role === "none") details.role = t.history.uninvited;
   if (entry.action === "webhook.given_up") details.why = t.webhooks.why[details.why as keyof typeof t.webhooks.why] ?? details.why;
   return fill(t.history.actions[entry.action], { ...details, actor: entry.by_key ? fill(t.history.key, { name: entry.actor ?? "" }) : (entry.actor ?? t.history.someone) });
 }

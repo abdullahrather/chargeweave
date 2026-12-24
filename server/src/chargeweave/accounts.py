@@ -103,10 +103,12 @@ class SignedIn(BaseModel):
     user: Me
 
 
-def new_session(user_id: UUID, device_name: str) -> tuple[str, Session]:
+def new_session(
+    user_id: UUID, device_name: str, lifetime: timedelta = SESSION_LIFETIME
+) -> tuple[str, Session]:
     """The token for the person, and what to save."""
     token, token_hash = new_token()
-    expires_at = (datetime.now(UTC) + SESSION_LIFETIME).replace(microsecond=0)
+    expires_at = (datetime.now(UTC) + lifetime).replace(microsecond=0)
     return token, Session(
         token_hash=token_hash, user_id=user_id, device_name=device_name, expires_at=expires_at
     )
@@ -209,9 +211,15 @@ AccountMails = Annotated[AccountMail, Depends(_account_mail)]
 limited = [Depends(_count_try)]
 
 
-class CurrentSession(BaseModel):
+class Asking(BaseModel):
     """Who sent the request."""
 
+    user: Caller
+    # Of the organisation whose single sign-on they came with.
+    sso_organisation_id: UUID | None = None
+
+
+class CurrentSession(Asking):
     token_hash: bytes
     user: Me
 
@@ -229,13 +237,16 @@ async def _signed_in(
     if credentials:
         token_hash = hash_token(credentials.credentials)
         async with sessions() as db:
-            user = await db.scalar(
-                select(User)
-                .join(Session)
-                .where(Session.token_hash == token_hash, Session.expires_at > func.now())
-            )
-        if user:
-            return CurrentSession(token_hash=token_hash, user=Me.of(user))
+            found = (
+                await db.execute(
+                    select(User, Session.sso_organisation_id)
+                    .join(Session)
+                    .where(Session.token_hash == token_hash, Session.expires_at > func.now())
+                )
+            ).one_or_none()
+        if found:
+            user, sso = found
+            return CurrentSession(token_hash=token_hash, user=Me.of(user), sso_organisation_id=sso)
     raise Problem(401, "unauthenticated", "Sign in first.")
 
 
@@ -245,9 +256,9 @@ RequireSignIn = Annotated[CurrentSession, Depends(_signed_in)]
 async def _asking(
     sessions: Database,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> Caller:
+) -> Asking:
     if credentials is None or not credentials.credentials.startswith(KEY_PREFIX):
-        return (await _signed_in(sessions, credentials)).user
+        return await _signed_in(sessions, credentials)
     token_hash = hash_token(credentials.credentials)
     async with sessions.begin() as db:
         # The database shows a key to whoever has it.
@@ -262,11 +273,11 @@ async def _asking(
             .where(*this, or_(ApiKey.last_used_at.is_(None), ApiKey.last_used_at < a_minute_ago))
             .values(last_used_at=func.now())
         )
-        return Caller.model_validate(user, from_attributes=True)
+        return Asking(user=Caller.model_validate(user, from_attributes=True))
 
 
 # A person or an API key.
-RequireCaller = Annotated[Caller, Depends(_asking)]
+RequireCaller = Annotated[Asking, Depends(_asking)]
 
 router = APIRouter(tags=["Accounts"])
 

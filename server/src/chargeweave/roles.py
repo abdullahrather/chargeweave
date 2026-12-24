@@ -129,7 +129,7 @@ async def delete_role(tenant: InOrganisation, role_id: UUID) -> None:
             await db.flush()
         except IntegrityError as error:
             raise Problem(
-                409, "role_in_use", "A member, an invitation or an API key has it."
+                409, "role_in_use", "A member, an invitation, an API key or single sign-on has it."
             ) from error
         tenant.record(db, "role.deleted", name=role.name)
 

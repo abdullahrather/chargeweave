@@ -45,6 +45,7 @@ async def clean_up(sessions: Sessions) -> None:
         await db.execute(delete(PasskeyChallenge).where(PasskeyChallenge.expires_at <= func.now()))
         await db.execute(delete(RateLimit).where(RateLimit.window_ends_at <= func.now()))
         await db.execute(select(func.delete_expired_invitations()))
+        await db.execute(select(func.delete_expired_sso_sign_ins()))
         await db.execute(select(func.delete_old_station_messages()))
         await db.execute(select(func.delete_old_webhook_deliveries()))
 

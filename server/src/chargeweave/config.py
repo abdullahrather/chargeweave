@@ -25,7 +25,8 @@ class Settings(BaseSettings):
     # The file with a Firebase service account's key. Without it, phones aren't told anything.
     firebase_credentials: str = ""
     # Encrypts what the server has to keep but nobody may read: the tokens that roaming partners
-    # gave us, and what webhooks are signed with. Without it, there is neither.
+    # gave us, what webhooks are signed with, and our secrets at the providers of single sign-on.
+    # Without it, there is none of them.
     # Make one with Fernet.generate_key() of cryptography.fernet.
     # It was called ROAMING_KEY until v0.13, and servers that still say so must not lose roaming.
     secrets_key: SecretStr = Field(
@@ -35,3 +36,6 @@ class Settings(BaseSettings):
     roaming_url: str = "http://localhost:8400/ocpi"
     # Only for trying it out: partners may then be on this machine or network, without TLS.
     roaming_private_partners: bool = False
+    # Identity providers for single sign-on may then be on this machine or network, without TLS.
+    # Whoever owns an organisation can make the server ask there, so not where strangers sign up.
+    sso_private_providers: bool = False

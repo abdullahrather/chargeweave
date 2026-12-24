@@ -1419,6 +1419,7 @@ export type Dictionary = {
   history: {
     title: string;
     intro: string;
+    uninvited: string;
     someone: string;
     key: string;
     older: string;
@@ -3133,6 +3134,7 @@ export const en: Dictionary = {
   history: {
     title: "History",
     intro: "Who did what in this organisation. Entries can't be changed.",
+    uninvited: "only with an invitation",
     someone: "A deleted account",
     key: "{name} (API key)",
     older: "Older entries",
@@ -3153,6 +3155,13 @@ export const en: Dictionary = {
       "role.deleted": "{actor} deleted the role {name}",
       "key.added": "{actor} made the API key {name} ({begins}…)",
       "key.deleted": "{actor} deleted the API key {name} ({begins}…)",
+      "domain.added": "{actor} said that {domain} is the organisation's",
+      "domain.proven": "{actor} showed that {domain} is the organisation's",
+      "domain.deleted": "{actor} took the domain {domain} away",
+      "sso.changed": "{actor} set up single sign-on with {issuer}. New people: {role}",
+      "sso.removed": "{actor} ended single sign-on with {issuer}",
+      "sso.required": "{actor} lets members in only with single sign-on",
+      "sso.optional": "{actor} lets members in with a password again",
       "webhook.added": "{actor} added a webhook to {host} ({events})",
       "webhook.changed": "{actor} changed the webhook to {before} ({events_before}). Now: {after} ({events_after})",
       "webhook.paused": "{actor} paused the webhook to {host}",

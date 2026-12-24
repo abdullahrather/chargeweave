@@ -17,9 +17,9 @@ from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
-from chargeweave.accounts import Caller, Me, RequireCaller
+from chargeweave.accounts import Asking, Me, RequireCaller
 from chargeweave.database import Database, Sessions
-from chargeweave.models import AuditEntry, Membership, OwnRole
+from chargeweave.models import AuditEntry, Membership, Organisation, OwnRole
 from chargeweave.permissions import ROLES, Permission, Permissions, permissions_of
 from chargeweave.problems import Problem, not_found
 
@@ -34,6 +34,13 @@ type Action = Literal[
     "member.removed",
     "member.left",
     "invitation.revoked",
+    "domain.added",
+    "domain.proven",
+    "domain.deleted",
+    "sso.changed",
+    "sso.removed",
+    "sso.required",
+    "sso.optional",
     "role.added",
     "role.renamed",
     "role.changed",
@@ -147,13 +154,26 @@ async def show_invitation(db: AsyncSession, token_hash: bytes) -> None:
     await _set(db, "invitation", token_hash.hex())
 
 
+async def alone_in(db: AsyncSession, organisation_id: UUID) -> None:
+    """Until the end of the transaction, no other that asks for this goes on."""
+    key = func.hashtextextended(str(organisation_id), 0)
+    await db.execute(select(func.pg_advisory_xact_lock(key)))
+
+
+def needs_sso(organisation_id: UUID, asking: Asking, role: str, *, required: bool) -> bool:
+    """Owners can always get in with their password, or a provider that fails would shut everybody
+    out."""
+    return required and role != "owner" and asking.sso_organisation_id != organisation_id
+
+
 class Tenant:
     """The organisation in the address of a request, and who is asking."""
 
-    def __init__(self, organisation_id: UUID, user: Caller, sessions: Sessions) -> None:
+    def __init__(self, organisation_id: UUID, asking: Asking, sessions: Sessions) -> None:
         self.id = organisation_id
-        self.user = user
-        self.is_key = not isinstance(user, Me)
+        self.user = asking.user
+        self.is_key = not isinstance(asking.user, Me)
+        self._asking = asking
         # Known in a transaction.
         self.role = ""
         self.own_role: OwnRole | None = None
@@ -169,8 +189,7 @@ class Tenant:
         """
         async with self._sessions.begin() as db:
             if alone:
-                key = func.hashtextextended(str(self.id), 0)
-                await db.execute(select(func.pg_advisory_xact_lock(key)))
+                await alone_in(db, self.id)
             await self._enter(db)
             yield db
 
@@ -197,7 +216,8 @@ class Tenant:
         await ask_as(db, self.user.id)
         found = (
             await db.execute(
-                select(Membership.role, OwnRole)
+                select(Membership.role, OwnRole, Organisation.sso_required)
+                .join(Organisation, Organisation.id == Membership.organisation_id)
                 .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
                 .where(Membership.organisation_id == self.id, Membership.user_id == self.user.id)
             )
@@ -205,7 +225,9 @@ class Tenant:
         if found is None:
             raise not_found()
         await enter(db, self.id)
-        self.role, self.own_role = found
+        self.role, self.own_role, required = found
+        if not self.is_key and needs_sso(self.id, self._asking, self.role, required=required):
+            raise Problem(403, "sso_required", "Sign in with the organisation's single sign-on.")
         self.permissions = permissions_of(
             self.role, self.own_role.permissions if self.own_role else None, is_key=self.is_key
         )

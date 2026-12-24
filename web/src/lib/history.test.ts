@@ -39,3 +39,11 @@ it("says why the server gave a webhook up", () => {
   const given = entry("webhook.given_up", { host: "erp.example", why: "gone" }, null);
   expect(describeEntry(getDictionary("en"), given)).toBe("Webhook to erp.example: The address said that it is gone (410), so nothing is sent there any more.");
 });
+
+it("says who gets in with single sign-on", () => {
+  const issuer = "https://login.example";
+  const invited = entry("sso.changed", { issuer, role: "none" });
+  expect(describeEntry(getDictionary("en"), invited)).toBe("Mira set up single sign-on with https://login.example. New people: only with an invitation");
+  const everybody = entry("sso.changed", { issuer, role: "viewer" });
+  expect(describeEntry(getDictionary("de"), everybody)).toMatch(/Neue Personen: (?!viewer)/);
+});

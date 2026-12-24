@@ -360,6 +360,13 @@ OWNERS_MAY = {
     "listDeliveries",
     "testWebhook",
     "sendDeliveryAgain",
+    "getSso",
+    "addDomain",
+    "checkDomain",
+    "deleteDomain",
+    "setIdentityProvider",
+    "deleteIdentityProvider",
+    "requireSso",
     "listRoles",
     "addRole",
     "changeRole",
@@ -404,6 +411,13 @@ BODIES: dict[str, Any] = {
     "setMemberRole": {"role": "owner"},
     "addRole": {"name": "Another one", "permissions": []},
     "addApiKey": {"name": "Another one", "role": "viewer", "days": 1},
+    "addDomain": {"domain": "two.example"},
+    "setIdentityProvider": {
+        "issuer": "https://login.example",
+        "client_id": "x",
+        "client_secret": "x",
+    },
+    "requireSso": {"required": False},
     "addWebhook": {"url": "https://two.example/hook", "events": ["alarm.raised"]},
     "changeWebhook": {"events": ["alarm.closed"]},
     "changeRole": {"name": "Taken over", "permissions": []},
@@ -680,6 +694,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             "id"
         ],
         "webhook_id": hook,
+        "domain_id": api.post(f"{base}/sso/domains", 201, owner, domain="one.example")["id"],
         "delivery_id": delivery["id"],
         "role_id": api.post(f"{base}/roles", 201, owner, name="Night shift", permissions=[])[
             "own_role"
