@@ -310,6 +310,9 @@ def _of_version() -> ForeignKeyConstraint:
     return ForeignKeyConstraint(
         ["organisation_id", "price_version_id"],
         ["price_list_versions.organisation_id", "price_list_versions.id"],
+        # An organisation is deleted with both of them, in any order.
+        deferrable=True,
+        initially="DEFERRED",
     )
 
 

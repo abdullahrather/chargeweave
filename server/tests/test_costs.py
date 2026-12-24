@@ -289,6 +289,8 @@ def test_an_organisation_with_costs_can_be_deleted(bench: Bench) -> None:
     bench.report(start(), end(30, 11_000, 1))
     bill(bench)
     with bench.owner.begin() as db:
+        # A database that has grown over time may begin with the prices.
+        db.execute(text("DELETE FROM price_lists"))
         db.execute(text("DELETE FROM organisations"))
         assert db.scalar(text("SELECT count(*) FROM session_costs")) == 0
 
