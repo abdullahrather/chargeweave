@@ -48,11 +48,11 @@ WORDS = {
     "de": {
         "test": "Testzahlung, kein echtes Geld",
         "reserve": "Reservieren",
-        "explain": "Berechnet wird nur, was du verbrauchst. Der Rest wird freigegeben.",
+        "explain": "Berechnet wird nur, was Sie verbrauchen. Der Rest wird freigegeben.",
         "works": "Mit einer Karte zahlen, die funktioniert",
         "refused": "Mit einer Karte zahlen, die abgelehnt wird",
         "back": "Zurück",
-        "declined": "Die Karte wurde abgelehnt. Versuch eine andere.",
+        "declined": "Die Karte wurde abgelehnt. Bitte versuchen Sie eine andere.",
         "over": "Diese Seite ist abgelaufen.",
     },
 }
