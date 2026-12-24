@@ -45,6 +45,7 @@ This brings an organisation to life at real speed: 100 stations at 33 sites in a
 - Homes, offices and depots tell the server how long cars usually stay and what they need, so with the planner running they wait for cheap electricity.
 - Homes and offices have solar panels. They follow the sun over Hannover and clouds that are made up, so try `--at` a day in June. The building's meter goes below zero when more comes from the roof than it takes.
 - Depots have a van for each charging point, with a card, a timetable and a route of its own. It comes back with what the route has left in its battery. The vans are added as vehicles, and the stations are put on the site's plan. `--at 2027-01-07T21:30` shows a depot in the evening, whatever time it is: the timetables are moved along.
+- Drivers pay by two price lists: one with a cheaper price at night, and one for fast charging with a price for standing there too long. They count from the moment they are added, so cars that came before cost nothing.
 - Offices and depots have a battery. Its controller reports every ten seconds and does what the server says, unless that would feed the grid.
 - Things go wrong now and then: a charging point breaks down and is repaired some hours later, all stations of an area lose their signal for a while, answers get lost. The scenario says how often.
 - Each site has a limit for what it takes from the grid, well below what all its cars could use at once, and its stations are wired to a circuit with that limit. The run adds up what the cars really take on each phase, every second. At homes, offices and shops the building takes power too, now more, now less, and its meter reports that every ten seconds.
@@ -67,7 +68,7 @@ This adds stations to one of your organisations, half of them with each version 
 uv run chargeweave-simulator check <organisation id> --stations 10 --seconds 60
 ```
 
-This runs stations with trouble and writes down what really happened at each of them. When all reports have arrived, it asks Chargeweave for every session and every meter reading and compares: start, end, energy, card, reason, and the whole curve. It prints what differs and exits with 1, or removes the stations again. Restart the gateway while it runs to make it harder. `--seed` brings the same cars and trouble again, though the network's timing still varies. A driver with a card nobody added is always among them and must not get to charge.
+This runs stations with trouble and writes down what really happened at each of them. When all reports have arrived, it asks Chargeweave for every session and every meter reading and compares: start, end, energy, card, reason, and the whole curve. For sessions with a price it also works out its own bill from its own meter, with code of its own, and compares every line with the server's to the cent, and the total with the ledger. It prints what differs and exits with 1, or removes the stations again. Restart the gateway while it runs to make it harder. `--seed` brings the same cars and trouble again, though the network's timing still varies. A driver with a card nobody added is always among them and must not get to charge.
 
 It signs in like the load test does, and the organisation has to refuse unknown cards.
 

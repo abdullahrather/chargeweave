@@ -1,0 +1,39 @@
+# What a charging session costs
+
+## Which prices count
+
+Those of the station's price list, else those of its site's list, else those of the usual one. The version that counted when the session **began** stays until its end, so a driver pays what was on display then. That is also so if the station reports the session hours later.
+
+Prices for certain times still change during a session: a list with a night price from 22:00 has both prices in it. The clock in Germany counts, and prices change only at full quarters of an hour.
+
+## From readings to amounts
+
+1. The meter readings cut the session into pieces. Between two readings, energy counts as evenly spread. That matters only if the price changes in between.
+2. A piece counts as **charging** if the car took 100 W or more on average, and as **standing** otherwise. Less than five minutes without charging count as charging if the car charges after it.
+3. While load management lets the car have nothing, the time counts as neither. Nobody pays for waiting that isn't their fault.
+4. Of several prices of a kind, the first that fits counts. Free minutes are used up by the first minutes of standing.
+5. Each line is rounded once, half up, to the hundredth. The total is the sum of the lines. Prices contain the tax, and the tax is worked out from the total.
+
+An example: 40 kWh from 21:00 to 23:00 with 0.49 € and 0.39 € from 22:00 on. 20 kWh × 0.49 € = 9.80 €, and 20 kWh × 0.39 € = 7.80 €. Together 17.60 €, of which 2.81 € are tax at 19 %.
+
+## When more is reported
+
+Stations report late when they had no connection. The cost is then worked out again with all readings. The new result comes beside the old one, and the newest counts.
+
+In the ledger the first booking is taken back by its opposite, and the new amount is booked. Nothing is changed or deleted, and a month that is over stays as it is: a correction belongs to the month in which it was made.
+
+## The ledger
+
+| Account | A session of 17.60 € | Taking it back |
+|---|---|---|
+| `drivers`: what they owe | +17.60 € | −17.60 € |
+| `revenue`: without tax | −14.79 € | +14.79 € |
+| `tax` | −2.81 € | +2.81 € |
+
+Every booking adds up to zero. PostgreSQL checks that itself at the end of each transaction. It also refuses changes, entries added later, and a second booking of the same result. The server's login can only read and add.
+
+## Limits
+
+- When a station itself pauses a car, and not load management, that counts as standing.
+- Sessions that began before the first price list cost nothing.
+- A price list has one currency. There are no payments and no invoices yet.

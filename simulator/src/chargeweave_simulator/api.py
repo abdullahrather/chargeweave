@@ -138,6 +138,14 @@ class Api:
             ]
             added = dict(pool.map(add_station, wanted))
             list(pool.map(connect_to_grid, [site for site in sites if site.grid_amps]))
+            lists = self._price_lists(city)
+
+            def choose_prices(site: Site) -> None:
+                if site.price_list:
+                    path = f"{self._base}/sites/{there[site.name]}/price-list"
+                    self._call("PUT", path, {"price_list_id": lists[site.price_list]})
+
+            list(pool.map(choose_prices, sites))
             known = self._call("GET", f"{self._base}/vehicles")
             vehicles = {one["name"]: one["id"] for one in known}
 
@@ -179,6 +187,16 @@ class Api:
             list(pool.map(arrange, [site for site in sites if site.vans]))
             return added, keys
 
+    def _price_lists(self, city: City) -> dict[str, str]:
+        """Adds those that aren't there. The others stay as they are."""
+        there = {one["name"]: one["id"] for one in self._call("GET", f"{self._base}/price-lists")}
+        for one in city.price_lists:
+            if one["name"] not in there:
+                name, prices = one["name"], {key: one[key] for key in one if key != "name"}
+                body = {"name": name, "prices": prices}
+                there[name] = self._call("POST", f"{self._base}/price-lists", body)["id"]
+        return there
+
     def clear(self, city: City, sites: list[Site]) -> None:
         """Takes the city away again, with every session at its stations."""
         stations = self._stations()
@@ -209,6 +227,13 @@ class Api:
                 if one["name"] in van_names
             ]
             list(pool.map(self._delete, gone))
+        # A list that somebody else uses stays, and so does the usual one if there are others.
+        lists = self._call("GET", f"{self._base}/price-lists")
+        named = {one["name"] for one in city.price_lists}
+        free = [one for one in lists if one["name"] in named and not one["sites"] + one["stations"]]
+        for one in sorted(free, key=lambda one: bool(one["usual"])):
+            if not one["usual"] or len(free) == len(lists):
+                self._delete(f"/price-lists/{one['id']}")
 
     def _stations(self) -> dict[str, str]:
         """The IDs of the organisation's stations, by what they call themselves."""
@@ -250,6 +275,26 @@ class Api:
 
     def readings(self, session: str) -> list[dict[str, Any]]:
         return list(self._call("GET", f"{self._base}/charging-sessions/{session}/readings"))
+
+    def costs(self, session: str) -> dict[str, Any] | None:
+        """Once they are written down, which takes a moment. None without a price list."""
+        path = f"{self._base}/charging-sessions/{session}/costs"
+        for _ in range(30):
+            costs = self._call("GET", path)
+            if costs["price_list"] is None:
+                return None
+            if costs["results"]:
+                return dict(costs)
+            time.sleep(1)
+        raise TimeoutError(f"the cost of session {session} was not written down")
+
+    def booked(self, session: str) -> list[dict[str, Any]]:
+        return list(self._call("GET", f"{self._base}/ledger?limit=100&session_id={session}"))
+
+    def was_held(self, session: str) -> bool:
+        """Whether load management let the car have nothing for some time."""
+        reasons = self._call("GET", f"{self._base}/charging-sessions/{session}/reasons")
+        return any(reason["least_amps"] == 0 for reason in reasons)
 
     def _call(self, method: str, path: str, body: Any = None) -> Any:
         request = urllib.request.Request(  # noqa: S310  # the address is the user's own

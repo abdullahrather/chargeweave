@@ -169,6 +169,8 @@ def test_the_scenario() -> None:
         ("grid = 0.35\n", "", "Van depot needs grid"),
         ("stay_kwh = 60\n", "stay_kwh = 60\nsolar_kw = 9\n", "Van depot needs grid and building"),
         ('kind = "depot"', 'kind = "work"', "Van depot has to be a depot"),
+        ('name = "Fast charging"', 'name = "Everyone"', "a name of its own"),
+        ('name = "Fast charging"', 'name = "Fast"', "Market has a price_list"),
     ],
 )
 def test_a_wrong_scenario_says_what_is_wrong(
@@ -222,12 +224,16 @@ def test_cars_that_were_there_before_are_reported_late(known_for: timedelta | No
 
 
 def test_what_was_added_is_taken_away_again(monkeypatch: pytest.MonkeyPatch) -> None:
-    there = {
+    there: dict[str, list[dict[str, Any]]] = {
         "/stations": [{"id": "1", "identity": "han-1-1-1", "site_id": "2"}],
         "/sites": [{"id": "2", "name": "Lindenhof 1"}, {"id": "3", "name": "Somebody's"}],
         # As the server writes them.
         "/cards?limit=100": [{"id": "4", "number": "HAN-CARD-1"}, {"id": "5", "number": "04A1"}],
         "/vehicles": [{"id": "6", "name": "Van 5-1-1"}, {"id": "7", "name": "Van 1"}],
+        "/price-lists": [
+            {"id": "8", "name": "Everyone", "usual": True, "sites": [], "stations": []},
+            {"id": "9", "name": "Fast charging", "usual": False, "sites": [], "stations": []},
+        ],
     }
     gone = set()
 
@@ -243,4 +249,4 @@ def test_what_was_added_is_taken_away_again(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(Api, "_call", call)
     city = replace(CITY, prefix="han")
     Api("http://test", "mira@example.com", "secret", "7").clear(city, city.sites())
-    assert gone == {"1", "2", "4", "6"}
+    assert gone == {"1", "2", "4", "6", "8", "9"}

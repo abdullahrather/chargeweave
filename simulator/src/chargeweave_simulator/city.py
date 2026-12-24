@@ -124,6 +124,8 @@ class Place:
     stay_kwh: int | None = None
     # Each charging point has a van of its own, that goes on the same route every day.
     vans: bool = False
+    # The name of one of the city's price lists. Without it, the first one counts.
+    price_list: str | None = None
 
 
 @dataclass(frozen=True)
@@ -190,6 +192,7 @@ class Site:
     stay: tuple[int, int] | None = None
     # By the station and the charging point.
     vans: Mapping[tuple[str, int], Van] = field(default_factory=dict)
+    price_list: str | None = None
 
     @property
     def station_amps(self) -> int:
@@ -209,6 +212,8 @@ class City:
     # In cents for a kWh: what a site pays besides the exchange price, and gets for solar power.
     on_top: float = 0
     fed_in: float = 0
+    # What drivers pay, in the words of the server.
+    price_lists: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def cards(self) -> list[str]:
@@ -252,6 +257,7 @@ class City:
                         if place.stay_hours and place.stay_kwh
                         else None,
                         self._vans(identities, place.points) if place.vans else {},
+                        place.price_list,
                     )
                 )
         return found
@@ -411,6 +417,7 @@ def read(path: Path) -> City:
             told: dict[str, Any] = tomllib.load(file)
         places = [Place(**place) for place in told.pop("place", [])]
         told["trouble"] = Trouble(**told.get("trouble", {}))
+        told["price_lists"] = told.pop("price_list", [])
         told |= {"places": places, "timezone": ZoneInfo(told["timezone"])}
         city = City(**told)
     except OSError as error:
@@ -428,6 +435,9 @@ def read(path: Path) -> City:
         raise ValueError(f"{path} has no [[place]]")
     if city.drivers < 1:
         raise ValueError(f"{path}: drivers has to be 1 or more")
+    names = [one.get("name") for one in city.price_lists]
+    if None in names or len(set(names)) < len(names):
+        raise ValueError(f"{path}: every price_list needs a name of its own")
     for place in places:
         if place.kind not in KINDS:
             raise ValueError(f"{path}: kind of {place.name} has to be one of {', '.join(KINDS)}")
@@ -441,6 +451,8 @@ def read(path: Path) -> City:
             raise ValueError(f"{path}: {place.name} has to be a depot to have vans")
         if place.solar_kw and not (place.grid and place.building):
             raise ValueError(f"{path}: {place.name} needs grid and building to have solar_kw")
+        if place.price_list and place.price_list not in names:
+            raise ValueError(f"{path}: {place.name} has a price_list that isn't there")
     if len({place.name for place in places}) < len(places):
         raise ValueError(f"{path}: two places have the same name")
     return city
