@@ -1015,6 +1015,9 @@ class Payment(Base):
     # What Stripe calls the page on which the guest pays.
     reference: Mapped[str | None]
     session_id: Mapped[UUID | None]
+    # Firebase's name for the app on the guest's phone, and what the phone was told, see push.py.
+    phone: Mapped[str | None]
+    phone_told: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     captured: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     refunded: Mapped[int] = mapped_column(BigInteger, server_default=text("0"))
     # What Stripe keeps for itself.

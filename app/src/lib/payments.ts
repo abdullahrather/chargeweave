@@ -9,6 +9,8 @@ export type Kept = {
   token: string;
   /** Where to pay, as long as that hasn't happened. */
   url: string;
+  /** The server tells this phone about it. */
+  heard?: boolean;
   /** What the server said last, for when there is no connection. */
   seen?: { at: string; payment: Payment };
 };
@@ -50,6 +52,14 @@ export async function sawPayment(number: number, payment: Payment): Promise<void
   payments.set(known.map((one) => (one.number === number ? { ...one, seen } : one)));
   // Not worth a message if it fails: it is only for later, without a connection.
   await SecureStore.setItemAsync(`${key(number)}.seen`, JSON.stringify(seen)).catch(() => undefined);
+}
+
+/** Remembers that the server tells this phone about it. */
+export async function heardPayment(number: number): Promise<void> {
+  const known = await payments.load();
+  payments.set(known.map((one) => (one.number === number ? { ...one, heard: true } : one)));
+  const found = known.find((one) => one.number === number);
+  if (found) await SecureStore.setItemAsync(key(number), JSON.stringify({ token: found.token, url: found.url, heard: true })).catch(() => undefined);
 }
 
 export async function removePayment(number: number): Promise<void> {

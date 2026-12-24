@@ -49,7 +49,8 @@ export function SiteMap({ camera, sites, located, moved, failed, open }: Props) 
       touchPitch={false}
       compass={false}
       logo={false}
-      attributionPosition={{ top: 8, right: 8 }}
+      // Below the filters: who made the map has to be readable.
+      attributionPosition={{ top: 60, right: 12 }}
       onDidFinishLoadingStyle={() => failed(false)}
       onDidFailLoadingMap={() => failed(true)}
       onDidFinishLoadingMap={async () => {

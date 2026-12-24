@@ -11,7 +11,8 @@ import { Button, Dot, Field, Text } from '@/components/ui';
 import { fill, useText } from '@/i18n';
 import { api, invoiceUrl, webUrl, type Cost, type Payment } from '@/lib/api/client';
 import { clock, dayAndTime, duration, energy, money, percent, power, quantity, unitPrice } from '@/lib/format';
-import { goesOn, removePayment, sawPayment } from '@/lib/payments';
+import { goesOn, heardPayment, removePayment, sawPayment, type Kept } from '@/lib/payments';
+import { canHear, hearAbout } from '@/lib/push';
 import { stepColor } from '@/lib/steps';
 import { usePayment } from '@/lib/use-payment';
 import { themedStyles, useColors } from '@/theme';
@@ -44,6 +45,7 @@ export default function PaymentScreen() {
           <Head payment={seen.payment} />
           {paying && <Button kind="primary" label={t.payment.toPaying} onPress={() => void WebBrowser.openBrowserAsync(kept.url)} />}
           <Live payment={seen.payment} />
+          {canHear() && seen.payment.can_tell_phone && !paying && <Tell kept={kept} />}
           <Receipt payment={seen.payment} />
           <Invoices payment={seen.payment} token={kept.token} />
           <Next payment={seen.payment} token={kept.token} number={number} />
@@ -130,6 +132,27 @@ function Live({ payment: { step, session, currency, reserved, plug_in_until } }:
         <Fact label={t.payment.since}>{clock(lang, session.started_at)}</Fact>
       </View>
     </Card>
+  );
+}
+
+/** Whoever wants may leave: the phone says when it is time to come back. */
+function Tell({ kept: { number, token, heard } }: { kept: Kept }) {
+  const { t } = useText();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<'tellForbidden' | 'tellFailed'>();
+  if (heard) return <Text tone="muted">{t.payment.telling}</Text>;
+  const tell = async () => {
+    setBusy(true);
+    const result = await hearAbout(token, t.payment.channel);
+    if (result === 'on') await heardPayment(number);
+    setProblem(result === 'on' ? undefined : result === 'forbidden' ? 'tellForbidden' : 'tellFailed');
+    setBusy(false);
+  };
+  return (
+    <>
+      <Button label={t.payment.tell} onPress={tell} disabled={busy} />
+      {problem && <Text accessibilityRole="alert">{t.payment[problem]}</Text>}
+    </>
   );
 }
 

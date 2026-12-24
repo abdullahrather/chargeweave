@@ -4,7 +4,8 @@ It asks again until Stripe has answered, and books what happened in the same dat
 that says it is done. Each order happens once at Stripe, see stripe.py.
 
 When a guest has paid, it has the station start. While the car charges, it watches that the cost
-stays within what is reserved, and has the station stop in time.
+stays within what is reserved, and has the station stop in time. If the guest wants, it tells their
+phone what becomes of the car, see push.py.
 """
 
 import asyncio
@@ -12,12 +13,12 @@ import logging
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.charging import GOES_ON
 from chargeweave.commands import StartCharging, StopCharging, send, status_of
-from chargeweave.costs import work_out
+from chargeweave.costs import has_stopped, work_out
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
 from chargeweave.invoices import keep_invoices
@@ -33,6 +34,7 @@ from chargeweave.models import (
 )
 from chargeweave.payments import order, order_of, settle
 from chargeweave.pricing import Prices
+from chargeweave.push import LAST, News, Phones, words
 from chargeweave.stripe import Known, NotNow, Refused, Stripe
 from chargeweave.tenancy import enter
 
@@ -55,15 +57,18 @@ PLUG_IN = timedelta(minutes=10)
 # they say of the car may be a minute old.
 AHEAD = timedelta(minutes=2)
 STOP_AGAIN = timedelta(seconds=30)
+# How long before that ends the guest's phone is told to hurry.
+REMIND = timedelta(minutes=3)
 
 # With these a car is there or may come.
 READY = ("available", "preparing", "occupied", "finishing")
 
 
 class Cashier:
-    def __init__(self, sessions: Sessions, stripe: Stripe) -> None:
+    def __init__(self, sessions: Sessions, stripe: Stripe, phones: Phones | None = None) -> None:
         self._sessions = sessions
         self._stripe = stripe
+        self._phones = phones
 
     async def run(self) -> None:
         while True:
@@ -93,6 +98,38 @@ class Cashier:
             log.error("payment %s has to wait: %r", payment_id, error)
         except Exception:  # one payment must not stop the others
             log.exception("payment %s has to wait", payment_id)
+        if self._phones:
+            try:
+                await self._tell(self._phones, organisation_id, payment_id)
+            except Exception:  # the money doesn't wait for a phone
+                log.exception("the phone of payment %s was not told", payment_id)
+
+    async def _tell(self, phones: Phones, organisation_id: UUID, payment_id: UUID) -> None:
+        async with self._sessions.begin() as db:
+            await enter(db, organisation_id)
+            payment = await db.scalar(
+                select(Payment)
+                .where(Payment.id == payment_id, Payment.phone.is_not(None))
+                .with_for_update(skip_locked=True)
+            )
+            if payment is None or payment.phone is None:
+                return
+            session = await find_session(db, payment)
+            news = await _news(db, payment, session)
+            if news is None or news in payment.phone_told:
+                return
+            # Written down first, so that nobody is told twice.
+            payment.phone_told = [*payment.phone_told, news]
+            phone = payment.phone
+            if news in LAST:
+                payment.phone = None
+            wh = (session.meter_wh or 0) - (session.meter_start_wh or 0) if session else 0
+            title, text = words(payment, news, float(max(wh, 0)) / 1000)
+        if not await phones.tell(phone, title, text):
+            async with self._sessions.begin() as db:
+                await enter(db, organisation_id)
+                gone = update(Payment).where(Payment.id == payment_id, Payment.phone == phone)
+                await db.execute(gone.values(phone=None))
 
     async def _do(self, organisation_id: UUID, payment_id: UUID) -> None:
         async with self._sessions.begin() as db:
@@ -271,6 +308,20 @@ async def find_session(db: AsyncSession, payment: Payment) -> ChargingSession | 
         payment.session_id = session.id
         await db.flush()
     return session
+
+
+async def _news(db: AsyncSession, payment: Payment, session: ChargingSession | None) -> News | None:
+    """What the guest would want to know now."""
+    if payment.state in ("captured", "released", "expired", "failed"):
+        return "over" if session else "not_begun"
+    if payment.state != "reserved" or payment.stop_wanted:
+        return None
+    if session is None:
+        late = payment.reserved_at and payment.reserved_at + PLUG_IN - REMIND <= await _now(db)
+        return "plug_in" if late else None
+    if session.ended_at or session.abandoned:
+        return None
+    return "full" if await has_stopped(db, session) else None
 
 
 async def _is_used_up(db: AsyncSession, payment: Payment, session: ChargingSession) -> bool:

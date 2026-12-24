@@ -5,6 +5,8 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { useColorScheme } from 'react-native';
 
+import { Messages } from '@/components/messages';
+import { canHear } from '@/lib/push';
 import { useColors } from '@/theme';
 
 export default function RootLayout() {
@@ -14,8 +16,11 @@ export default function RootLayout() {
   const dark = useColorScheme() === 'dark';
   if (!loaded && !failed) return null;
   return (
-    <Stack
-      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, statusBarStyle: dark ? 'light' : 'dark' }}
-    />
+    <>
+      <Stack
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, statusBarStyle: dark ? 'light' : 'dark' }}
+      />
+      {canHear() && <Messages />}
+    </>
   );
 }

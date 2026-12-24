@@ -9,7 +9,7 @@ export function startServer(answers: Record<string, Answer>) {
   globalThis.fetch = jest.fn(async (request: Request) => {
     const url = new URL(request.url);
     const { method } = request;
-    server.asked.push({ method, url, body: method === 'POST' ? JSON.parse((await request.text()) || 'null') : undefined });
+    server.asked.push({ method, url, body: method !== 'GET' ? JSON.parse((await request.text()) || 'null') : undefined });
     const answer = server.answers[method === 'GET' ? url.pathname : `${method} ${url.pathname}`] ?? [500, {}];
     if (answer === 'no connection') throw new TypeError('Network request failed');
     return new Response(answer[0] === 204 ? null : JSON.stringify(answer[1] ?? {}), { status: answer[0], headers: { 'Content-Type': 'application/json' } });

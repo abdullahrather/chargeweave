@@ -49,6 +49,7 @@ const receipt = (over: Partial<Payment>): Payment => ({
   captured: 235,
   refunded: 0,
   plug_in_until: null,
+  can_tell_phone: false,
   session: { started_at: '2027-01-08T17:05:00Z', ended_at: '2027-01-08T18:10:00Z', kwh: 4.7, power_w: null, soc: null, cost: null },
   invoices: [
     { id: 'i1', number: 'NL/00001', cancels: null },
@@ -102,7 +103,7 @@ test('lists where somebody charged, and removes a receipt', async () => {
   keep(3, receipt({ site: 'Markthalle', captured: 1000, refunded: 250 }));
   server.answers['/guests/payments/token-3'] = [200, receipt({ site: 'Markthalle', captured: 1000, refunded: 250 })];
   await renderRouter('./src/app');
-  await fireEvent.press(await screen.findByRole('button', { name: 'Yours' }));
+  await fireEvent.press(await screen.findByRole('button', { name: 'Your charging' }));
   const rows = await screen.findAllByRole('link');
   expect(rows[0]).toHaveTextContent(/Markthalle.*4.70\skWh.*€7.50/);
   expect(rows[1]).toHaveTextContent(/Hafen West.*€2.35/);
@@ -112,7 +113,7 @@ test('lists where somebody charged, and removes a receipt', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   await fireEvent.press(await screen.findByRole('button', { name: 'Remove from this phone' }));
   await act(async () => alert.mock.calls[0][2]![1].onPress!());
-  expect(await screen.findByRole('header', { name: 'Yours' })).toBeOnTheScreen();
+  expect(await screen.findByRole('header', { name: 'Your charging' })).toBeOnTheScreen();
   expect(screen.queryByText('Markthalle')).toBeNull();
   expect([...mockStore.keys()].some((key) => key.startsWith('payments.3'))).toBe(false);
   // The next payment doesn't take its number.

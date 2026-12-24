@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
-from itertools import pairwise
+from itertools import pairwise, takewhile
 from typing import cast
 from uuid import UUID
 
@@ -140,6 +140,22 @@ async def work_out(
     db: AsyncSession, session: ChargingSession, prices: Prices, *, ahead: timedelta | None = None
 ) -> CostOut:
     """With `ahead`, what it will cost by then if the car goes on as it does now."""
+    found = await _pieces_of(db, session, ahead)
+    return shown(cost(prices, session.started_at, found, MARKET))
+
+
+async def has_stopped(db: AsyncSession, session: ChargingSession) -> bool:
+    """Whether the car has charged, and now takes nothing although it could: it is full."""
+    found = await _pieces_of(db, session)
+    if not any(piece.doing == "charging" and piece.kwh > 0 for piece in found):
+        return False
+    idle = list(takewhile(lambda piece: piece.doing == "idle", reversed(found)))
+    return bool(idle) and idle[0].ends - idle[-1].begins >= SHORT
+
+
+async def _pieces_of(
+    db: AsyncSession, session: ChargingSession, ahead: timedelta | None = None
+) -> list[Piece]:
     ended_at = await db.scalar(select(ENDED_AT).where(ChargingSession.id == session.id))
     start_wh = session.meter_start_wh or Decimal()
     whole_wh = max((session.meter_wh or start_wh) - start_wh, Decimal())
@@ -158,7 +174,7 @@ async def work_out(
     )
     if ahead is not None and ended_at is None:
         found.append(_going_on(session, until, max(datetime.now(UTC), until) + ahead, whole_wh))
-    return shown(cost(prices, session.started_at, found, MARKET))
+    return found
 
 
 def _going_on(

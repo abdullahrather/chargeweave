@@ -235,6 +235,7 @@ PUBLIC = {
     "stopAsGuest",
     "getGuestInvoice",
     "emailGuestInvoices",
+    "tellGuestPhone",
 }
 
 

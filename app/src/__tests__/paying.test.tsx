@@ -1,7 +1,7 @@
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { openBrowserAsync } from 'expo-web-browser';
 import { act } from 'react';
-import { Alert, type AlertButton } from 'react-native';
+import { Alert, Platform, type AlertButton } from 'react-native';
 
 import type { Cost, Payment } from '@/lib/api/client';
 import { pointOf } from '@/lib/code';
@@ -24,6 +24,17 @@ jest.mock('expo-secure-store', () => ({
 }));
 jest.mock('expo-file-system', () => jest.requireActual('../test/fake-files'));
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
+jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { extra: { push: true } } } }));
+let mockAllowed = true;
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { HIGH: 4 },
+  setNotificationHandler: jest.fn(),
+  setNotificationChannelAsync: jest.fn(),
+  requestPermissionsAsync: async () => ({ granted: mockAllowed }),
+  getDevicePushTokenAsync: async () => ({ type: 'android', data: 'phone-1' }),
+  useLastNotificationResponse: () => mockTapped,
+}));
+let mockTapped: unknown = null;
 jest.mock('expo-camera', () => ({
   useCameraPermissions: () => [mockCamera, jest.fn()],
   CameraView: ({ onBarcodeScanned }: { onBarcodeScanned: typeof mockScan }) => {
@@ -51,6 +62,7 @@ const unpaid: Payment = {
   captured: 0,
   refunded: 0,
   plug_in_until: null,
+  can_tell_phone: false,
   session: null,
   invoices: [],
 };
@@ -79,6 +91,9 @@ let alert: jest.SpyInstance;
 beforeEach(() => {
   mockStore.clear();
   mockStoreWorks = true;
+  mockAllowed = true;
+  mockTapped = null;
+  jest.replaceProperty(Platform, 'OS', 'ios');
   mockCamera = { granted: true, canAskAgain: true };
   payments.forget();
   jest.clearAllMocks();
@@ -141,6 +156,36 @@ test('goes on after the app was closed, also without a signal', async () => {
   server.answers[`POST ${ASK}/stop`] = 'no connection';
   await act(async () => onPress());
   expect(await screen.findByText('That didn’t work. Please check your connection and try again.')).toBeOnTheScreen();
+});
+
+test('has the phone told when the car is full', async () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  paidBefore(charging);
+  server.answers[ASK] = [200, { ...charging, can_tell_phone: true }];
+  server.answers[`PUT ${ASK}/phone`] = [204];
+  mockAllowed = false;
+  await renderRouter('./src/app', { initialUrl: '/payments/1' });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Tell me when the car is full' }));
+  expect(await screen.findByText(/Notifications are turned off/)).toBeOnTheScreen();
+  expect(server.asked.some(({ method }) => method === 'PUT')).toBe(false);
+  mockAllowed = true;
+  await fireEvent.press(screen.getByRole('button', { name: 'Tell me when the car is full' }));
+  expect(await screen.findByText(/This phone hears when the car is full/)).toBeOnTheScreen();
+  expect(server.asked.find(({ method }) => method === 'PUT')?.body).toEqual({ phone: 'phone-1' });
+  expect(JSON.parse(mockStore.get('payments.1')!)).toMatchObject({ token: 'secret-token', heard: true });
+
+  // Somebody taps the message.
+  mockTapped = { notification: { request: { identifier: 'n1' } } };
+  await renderRouter('./src/app');
+  expect(await screen.findByRole('header', { name: 'Your car is charging' })).toBeOnTheScreen();
+});
+
+test('offers no messages if the server or the app can’t send them', async () => {
+  paidBefore(charging);
+  server.answers[ASK] = [200, { ...charging, can_tell_phone: true }];
+  await renderRouter('./src/app', { initialUrl: '/payments/1' });
+  await waitFor(() => expect(server.asked.some(({ url }) => url.pathname === ASK)).toBe(true));
+  expect(screen.queryByRole('button', { name: /Tell me/ })).toBeNull();
 });
 
 test('comes back from paying by link', async () => {

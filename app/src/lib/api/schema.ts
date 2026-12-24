@@ -1406,6 +1406,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guests/payments/{token}/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Tell a phone what becomes of the car
+         * @description When to hurry, when the car takes nothing any more, and when it is over. The phone is forgotten after the last message.
+         */
+        put: operations["tellGuestPhone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guests/payments/{token}/invoices/{invoice_id}": {
         parameters: {
             query?: never;
@@ -2626,6 +2646,11 @@ export interface components {
             plug_in_until: string | null;
             session: components["schemas"]["GuestSession"] | null;
             /**
+             * Can Tell Phone
+             * @description Whether this server can send messages to the app about this payment.
+             */
+            can_tell_phone: boolean;
+            /**
              * Invoices
              * @description The oldest first.
              */
@@ -3284,6 +3309,14 @@ export interface components {
         PaymentState: "open" | "expired" | "reserved" | "released" | "captured" | "failed";
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
+        /** PhoneIn */
+        PhoneIn: {
+            /**
+             * Phone
+             * @description Firebase's name for the app on that phone. Null: tell it nothing.
+             */
+            phone: string | null;
+        };
         /** Placed */
         Placed: {
             /** Column */
@@ -10060,6 +10093,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GuestPayment"];
                 };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    tellGuestPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
