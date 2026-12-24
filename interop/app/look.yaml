@@ -1,0 +1,23 @@
+# What the phone remembers, in German and in the dark.
+appId: com.abdullahrather.chargeweave
+---
+- launchApp:
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible: "Hafen West"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 11-map-dark
+- tapOn: "Ihre Übersicht"
+- assertVisible: "Favoriten"
+- extendedWaitUntil:
+    visible: "2 von 2 frei"
+    timeout: 30000
+- takeScreenshot: 12-yours-dark
+- tapOn:
+    text: "Hafen West"
+    index: 1
+- assertVisible: "Danke und gute Fahrt"
+- takeScreenshot: 13-receipt-dark

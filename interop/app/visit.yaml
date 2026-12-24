@@ -1,0 +1,72 @@
+# A driver finds a site, pays, charges, closes the app in between, stops and gets a receipt.
+appId: com.abdullahrather.chargeweave
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible: "Hafen West"
+    timeout: 90000
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 01-map
+- tapOn: "Scan the code"
+- assertVisible: "Allow the camera"
+- takeScreenshot: 02-scan
+- tapOn: "‹ Back"
+- tapOn: "Hafen West"
+- assertVisible: "€0.50 / kWh"
+- tapOn: "Add to favourites"
+- assertVisible: "Remove from favourites"
+- takeScreenshot: 03-site
+- scrollUntilVisible:
+    element: "Charging point 1"
+- tapOn: "Charging point 1"
+- scrollUntilVisible:
+    element: "Reserve €50.00 and charge"
+- takeScreenshot: 04-pay
+- tapOn: "Reserve €50.00 and charge"
+- extendedWaitUntil:
+    visible: "Pay with a card that works"
+    timeout: 60000
+- takeScreenshot: 05-card
+- tapOn: "Pay with a card that works"
+- extendedWaitUntil:
+    visible: "Back to the app"
+    timeout: 30000
+- tapOn: "Back to the app"
+- extendedWaitUntil:
+    visible: "Plug in now|Your car is charging"
+    timeout: 30000
+- takeScreenshot: 06-plug-in
+- extendedWaitUntil:
+    visible: "Your car is charging"
+    timeout: 60000
+- stopApp
+# The map leads back to the car.
+- launchApp:
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible: "Your car is charging"
+    timeout: 60000
+- takeScreenshot: 07-map-while-charging
+- tapOn: "Your car is charging"
+- extendedWaitUntil:
+    visible: "Battery"
+    timeout: 30000
+- takeScreenshot: 08-charging
+- tapOn: "Stop charging"
+- assertVisible: "Stop charging\\?"
+- tapOn:
+    text: "(?i)stop charging"
+    index: 0
+- extendedWaitUntil:
+    visible: "Thank you and have a good trip"
+    timeout: 60000
+- assertVisible: "Receipt"
+- takeScreenshot: 09-receipt
+- scrollUntilVisible:
+    element: "Share the invoice"
+- takeScreenshot: 10-invoice
