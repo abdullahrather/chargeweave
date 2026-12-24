@@ -22,6 +22,9 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             <Link href={`/${lang}/sign-up`} className={buttonClass()}>
               {t.nav.signUp}
             </Link>
+            <Link href={`/${lang}/map`} className={buttonClass("secondary")}>
+              {t.home.map}
+            </Link>
             <a href="https://github.com/abdullahrather/chargeweave" className={buttonClass("secondary")}>
               {t.home.source}
             </a>

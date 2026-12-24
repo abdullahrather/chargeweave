@@ -18,7 +18,7 @@ import { Commands, type CommandButton } from "../../../commands";
 import { WiringForm } from "../../../circuit-forms";
 import { Copy } from "../../../copy";
 import { Reserving, type CardChoice } from "../../../reservation-forms";
-import { NewPasswordButton, RemoveStationButton, RenameStationForm } from "../../../station-forms";
+import { NewPasswordButton, OutletForm, RemoveStationButton, RenameStationForm } from "../../../station-forms";
 import { Back, Battery, Online, Rows, Sessions, State } from "../../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/stations/[station]">;
@@ -129,6 +129,14 @@ export default async function StationPage({ params }: Props) {
               <Link href={organisationPath(lang, id, `sites/${station.site_id}/circuits`)} className={`${linkClass} self-start text-sm`}>
                 {t.circuits.title}
               </Link>
+            </section>
+          )}
+          {operator && (
+            <section className="flex flex-col gap-4">
+              <h2 className={heading}>{t.publicMap.outlet}</h2>
+              <Fresh>
+                <OutletForm t={t} lang={lang} organisation={id} station={station} />
+              </Fresh>
             </section>
           )}
           {operator && (

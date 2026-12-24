@@ -5,7 +5,7 @@ type Schemas = components["schemas"];
 export type Dictionary = {
   meta: { title: string; description: string };
   nav: { skip: string; main: string; signIn: string; signUp: string; loading: string };
-  home: { status: string; title: string; text: string; source: string };
+  home: { status: string; title: string; text: string; map: string; source: string };
   notFound: { title: string; home: string };
   error: { title: string; text: string; retry: string };
   fields: { name: string; email: string; password: string; newPassword: string; role: string };
@@ -310,6 +310,35 @@ export type Dictionary = {
     nothing: string;
     end: string;
     older: string;
+  };
+  publicMap: {
+    title: string;
+    text: string;
+    plug: string;
+    anyPlug: string;
+    plugs: Record<Schemas["GuestSite"]["plugs"][number], string>;
+    power: string;
+    anyPower: string;
+    atLeast: string;
+    upTo: string;
+    near: string;
+    unknown: string;
+    inView: string;
+    free: string;
+    open: string;
+    nothing: string;
+    more: string;
+    failed: string;
+    back: string;
+    directions: string;
+    reserve: string;
+    points: string;
+    noPoints: string;
+    outlet: string;
+    outletHint: string;
+    notStated: string;
+    kilowatts: string;
+    saveOutlet: string;
   };
   guests: {
     settings: string;
@@ -879,6 +908,7 @@ export const en: Dictionary = {
     status: "In early development",
     title: "Run a charging network, from the plug to the invoice",
     text: "Chargeweave will connect chargers from any maker, share the available power between cars, and handle tariffs, payments and roaming. It is open source.",
+    map: "Find a charging point",
     source: "Follow the work on GitHub",
   },
   notFound: { title: "This page doesn't exist", home: "Go to the start page" },
@@ -1265,11 +1295,40 @@ export const en: Dictionary = {
     end: "There are no older bookings.",
     older: "Older bookings",
   },
+  publicMap: {
+    title: "Find a charging point",
+    text: "Stations where you can pay by card. You need no account.",
+    plug: "Plug",
+    anyPlug: "Any plug",
+    plugs: { type_2: "Type 2", ccs: "CCS", chademo: "CHAdeMO" },
+    power: "Power",
+    anyPower: "Any power",
+    atLeast: "{power} or more",
+    upTo: "up to {power}",
+    near: "Near me",
+    unknown: "Your position couldn't be found. You can move the map yourself.",
+    inView: "In this section of the map",
+    free: "{free} of {points} free",
+    open: "Prices and charging points",
+    nothing: "Nothing here fits. Move the map or change what you are looking for.",
+    more: "There are more here than the map can show. Zoom in to see them.",
+    failed: "The sites can't be loaded right now.",
+    back: "Map",
+    directions: "Directions on OpenStreetMap",
+    reserve: "{amount} are reserved on your card. You pay only what it costs.",
+    points: "Charging points",
+    noPoints: "No station has connected here yet.",
+    outlet: "Plug and power",
+    outletHint: "Drivers see it on the public map if guests can pay at the site.",
+    notStated: "Not stated",
+    kilowatts: "Power of each charging point, in kW",
+    saveOutlet: "Save plug and power",
+  },
   guests: {
     settings: "Guests who pay by card",
     settingsText: "Drivers without an account scan the code at the charging point, pay with a bank card and charge by the price list that counts there.",
     reserve: "Amount to reserve",
-    reserveHint: "In whole euros, or whatever the prices are in, from 20 to 5000. Only what the session costs is taken. Empty: guests can't charge here.",
+    reserveHint: "In whole euros, or whatever the prices are in, from 20 to 5000. Only what the session costs is taken. The site then appears on the public map. Empty: guests can't charge here.",
     codes: "QR codes for guests",
     codesText: "One for each charging point. It leads to the prices and lets guests pay there. The addresses stay the same.",
     codesOff: "Guests can't pay at {site} yet. The page shows only the prices until you set an amount to reserve for the site.",
@@ -1899,6 +1958,7 @@ export const en: Dictionary = {
       "site.deleted": "{actor} deleted the site {name}",
       "station.created": "{actor} added the station {name}",
       "station.renamed": "{actor} renamed the station from {before} to {after}",
+      "station.outlet_changed": "{actor} changed the plug and power of the station {name}",
       "station.password_replaced": "{actor} gave the station {name} a new password",
       "station.deleted": "{actor} removed the station {name}",
       "station.commanded": "{actor} told the station {name}: {command}",

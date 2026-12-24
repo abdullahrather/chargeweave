@@ -61,7 +61,7 @@ So once an hour the server reads what Stripe has booked and compares it with the
 
 ## Guests at the charging point
 
-Someone without an account scans the code on the station, sees the price and pays by card. An operator allows this for each site and sets how much is reserved (20 € to 5,000 €). The station's page then has the codes to print, one for each connector.
+Someone without an account scans the code on the station, sees the price and pays by card. An operator allows this for each site and sets how much is reserved (20 € to 5,000 €). The station's page then has the codes to print, one for each connector. The site also appears on the public map, with its name, address, prices and what is free. Stations don't say themselves which plug they have and how much power they give, so operators enter that on the station's page.
 
 - Once the amount is reserved, the station is told to start. If no car is plugged in within 10 minutes, the whole amount is let go.
 - The guest's page shows the energy and the amount so far, and has a button to stop.

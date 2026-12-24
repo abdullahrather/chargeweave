@@ -19,7 +19,7 @@ const LOOKS: Look[] = [
 ];
 const CLOSEST = 18;
 // Milliseconds. Left to itself, the map takes longer the further it goes.
-const FLIGHT = 1200;
+export const FLIGHT = 1200;
 
 /** The sites on a map, and the same as a list beside it. */
 export function SiteMap({ t, places, stations, children }: { t: Dictionary; places: Place[]; stations: string; children?: ReactNode }) {
@@ -40,31 +40,16 @@ export function SiteMap({ t, places, stations, children }: { t: Dictionary; plac
           {(now) => <Groups t={t} shown={now} ready={setShown} places={places} selected={selected} select={setSelected} />}
         </BaseMap>
         {chosen.length > 0 && (
-          <section
-            aria-label={chosen.length === 1 ? chosen[0].name : fill(t.map.group, { count: String(chosen.length) })}
-            className="absolute inset-x-3 bottom-9 max-h-60 animate-enter overflow-y-auto rounded-xl border border-line bg-surface shadow-lg sm:right-auto sm:w-80"
-          >
-            <button
-              type="button"
-              onClick={() => setSelected([])}
-              aria-label={t.map.close}
-              className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-foreground"
-            >
-              <svg aria-hidden viewBox="0 0 20 20" className="size-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="m5 5 10 10M15 5 5 15" />
-              </svg>
-            </button>
-            <ul className="divide-y divide-line">
-              {chosen.map((place) => (
-                <li key={place.id} className="flex flex-col items-start gap-2 p-4 pr-12">
-                  <About t={t} place={place} />
-                  <Link href={atSite(stations, place.id)} aria-label={`${t.map.here}: ${place.name}`} className={`${linkClass} text-sm`}>
-                    {t.map.here}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <ChosenPlaces t={t} places={chosen} close={() => setSelected([])}>
+            {(place) => (
+              <>
+                <About t={t} place={place} />
+                <Link href={atSite(stations, place.id)} aria-label={`${t.map.here}: ${place.name}`} className={`${linkClass} text-sm`}>
+                  {t.map.here}
+                </Link>
+              </>
+            )}
+          </ChosenPlaces>
         )}
       </div>
       <div className="flex flex-col gap-6">
@@ -90,6 +75,44 @@ export function SiteMap({ t, places, stations, children }: { t: Dictionary; plac
         {children}
       </div>
     </div>
+  );
+}
+
+/** About the sites behind a marker, in a corner of the map. */
+export function ChosenPlaces<T extends { id: string; name: string }>({
+  t,
+  places,
+  close,
+  children,
+}: {
+  t: Dictionary;
+  places: T[];
+  close: () => void;
+  children: (place: T) => ReactNode;
+}) {
+  return (
+    <section
+      aria-label={places.length === 1 ? places[0].name : fill(t.map.group, { count: String(places.length) })}
+      className="absolute inset-x-3 bottom-9 max-h-60 animate-enter overflow-y-auto rounded-xl border border-line bg-surface shadow-lg sm:right-auto sm:w-80"
+    >
+      <button
+        type="button"
+        onClick={close}
+        aria-label={t.map.close}
+        className="absolute top-2 right-2 grid size-8 place-items-center rounded-lg text-muted hover:bg-hover hover:text-foreground"
+      >
+        <svg aria-hidden viewBox="0 0 20 20" className="size-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <path d="m5 5 10 10M15 5 5 15" />
+        </svg>
+      </button>
+      <ul className="divide-y divide-line">
+        {places.map((place) => (
+          <li key={place.id} className="flex flex-col items-start gap-2 p-4 pr-12">
+            {children(place)}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -121,7 +144,7 @@ function About({ t, place }: { t: Dictionary; place: Place }) {
   );
 }
 
-function Groups({
+export function Groups({
   t,
   shown,
   ready,

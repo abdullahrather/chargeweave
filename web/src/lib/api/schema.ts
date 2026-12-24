@@ -458,6 +458,26 @@ export interface paths {
         patch: operations["renameStation"];
         trace?: never;
     };
+    "/organisations/{organisation_id}/stations/{station_id}/outlet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say how much its charging points give, and with which plug (owners and operators)
+         * @description Drivers see it on the map.
+         */
+        put: operations["setOutlet"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations/{station_id}/password": {
         parameters: {
             query?: never;
@@ -1284,6 +1304,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/guests/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where guests can pay, in a section of the map */
+        get: operations["findGuestSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/guests/sites/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A site where guests can pay, with its stations and prices */
+        get: operations["getGuestSite"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/guests/points/{code}/{evse}": {
         parameters: {
             query?: never;
@@ -1710,7 +1764,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AgreementIn */
         AgreementIn: {
             /**
@@ -2628,6 +2682,97 @@ export interface components {
             /** @description So far, while it goes on. Null without prices. */
             cost: components["schemas"]["CostOut"] | null;
         };
+        /**
+         * GuestSite
+         * @description A site on the map, where guests can pay.
+         */
+        GuestSite: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            position: components["schemas"]["Position"];
+            /**
+             * Points
+             * @description How many cars can charge there at once.
+             */
+            points: number;
+            /**
+             * Free
+             * @description How many of the points are free now.
+             */
+            free: number;
+            /**
+             * Kilowatts
+             * @description Of its fastest point. Null if nobody said so.
+             */
+            kilowatts: number | null;
+            /** Plugs */
+            plugs: components["schemas"]["Plug"][];
+        };
+        /** GuestSiteDetails */
+        GuestSiteDetails: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Organisation
+             * @description Who runs it.
+             */
+            organisation: string;
+            /** Name */
+            name: string;
+            /** Address */
+            address: string;
+            position: components["schemas"]["Position"] | null;
+            /**
+             * Reserve
+             * @description What has to be reserved on the card, in hundredths.
+             */
+            reserve: number;
+            /** Stations */
+            stations: components["schemas"]["GuestStation"][];
+        };
+        /** GuestSites */
+        GuestSites: {
+            /**
+             * Sites
+             * @description Those nearest to the middle first.
+             */
+            sites: components["schemas"]["GuestSite"][];
+            /**
+             * More
+             * @description Whether there are others in this section of the map.
+             */
+            more: boolean;
+        };
+        /** GuestStation */
+        GuestStation: {
+            /**
+             * Code
+             * @description Of its pages, with which a guest pays.
+             */
+            code: string;
+            /** Name */
+            name: string;
+            /**
+             * Kilowatts
+             * @description Of each point. Null if nobody said so.
+             */
+            kilowatts: number | null;
+            plug: components["schemas"]["Plug"] | null;
+            /** @description Null if there are none. Guests can't pay then. */
+            prices: components["schemas"]["Prices-Output"] | null;
+            /** Points */
+            points: components["schemas"]["PointInList"][];
+        };
         /** @enum {string} */
         GuestStep: "paying" | "expired" | "starting" | "charging" | "stopping" | "settling" | "paid" | "not_charged" | "failed";
         /** GuestsIn */
@@ -2942,6 +3087,8 @@ export interface components {
             wiring: components["schemas"]["Wiring"] | null;
             /** @description Where it is on the plan of the site, if it is there. */
             spot: components["schemas"]["Spot"] | null;
+            /** @description Null as long as nobody has said so. */
+            outlet: components["schemas"]["Outlet"] | null;
             /**
              * Guest Code
              * @description What the addresses of its pages for guests contain.
@@ -2994,6 +3141,26 @@ export interface components {
             accept_unknown_cards: boolean;
             /** @description The role of the person asking. */
             role: components["schemas"]["Role"];
+        };
+        /**
+         * Outlet
+         * @description What the charging points of a station have for cars.
+         */
+        Outlet: {
+            /**
+             * Kilowatts
+             * @description The most that each gives, to one decimal.
+             */
+            kilowatts: number;
+            /**
+             * Plug
+             * @enum {string}
+             */
+            plug: "type_2" | "ccs" | "chademo";
+        };
+        /** OutletIn */
+        OutletIn: {
+            outlet: components["schemas"]["Outlet"] | null;
         };
         /**
          * Part
@@ -3118,6 +3285,14 @@ export interface components {
              * Format: uuid
              */
             station_id: string;
+        };
+        /** @enum {string} */
+        Plug: "type_2" | "ccs" | "chademo";
+        /** PointInList */
+        PointInList: {
+            /** Evse */
+            evse: number;
+            state: components["schemas"]["PointState"];
         };
         /** PointPower */
         PointPower: {
@@ -3923,6 +4098,8 @@ export interface components {
             wiring: components["schemas"]["Wiring"] | null;
             /** @description Where it is on the plan of the site, if it is there. */
             spot: components["schemas"]["Spot"] | null;
+            /** @description Null as long as nobody has said so. */
+            outlet: components["schemas"]["Outlet"] | null;
             /**
              * Guest Code
              * @description What the addresses of its pages for guests contain.
@@ -6165,6 +6342,69 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StationName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setOutlet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                station_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutletIn"];
             };
         };
         responses: {
@@ -9542,6 +9782,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    findGuestSites: {
+        parameters: {
+            query: {
+                south: number;
+                west: number;
+                north: number;
+                east: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestSites"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getGuestSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestSiteDetails"];
                 };
             };
             /** @description It does not exist, or not for the person asking. */

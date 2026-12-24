@@ -6,8 +6,10 @@ import { api, type Command, type CommandStatus } from "./api/client";
 import { localeOfForm, text, type FormState } from "./form-state";
 import { getDictionary } from "@/i18n/dictionaries";
 import { defaultLocale, hasLocale } from "@/i18n/locales";
+import { PLUGS } from "./guest-map";
 import { readPosition } from "./map";
 import { organisationPath } from "./organisations";
+import { readNumber } from "./price-drafts";
 import { send } from "./send";
 import type { Plan } from "./site-plan";
 
@@ -103,6 +105,28 @@ export async function renameStation(_: FormState, form: FormData): Promise<FormS
   if (refused) return refused;
   refresh();
   return { done: true, values: body };
+}
+
+/** What the charging points have for cars. Without a plug: nothing is said about it. */
+export async function setOutlet(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const { back, path } = stationOf(form);
+  const values = { plug: text(form, "plug"), kilowatts: text(form, "kilowatts") };
+  const plug = PLUGS.find((plug) => plug === values.plug);
+  const { refused } = await send(
+    lang,
+    back,
+    (headers) =>
+      api.PUT("/organisations/{organisation_id}/stations/{station_id}/outlet", {
+        headers,
+        params: { path },
+        body: { outlet: plug ? { plug, kilowatts: readNumber(values.kilowatts) ?? 0 } : null },
+      }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
 }
 
 export async function replacePassword(_: PasswordForm, form: FormData): Promise<PasswordForm> {

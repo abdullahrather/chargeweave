@@ -2679,6 +2679,105 @@
         }
       }
     },
+    "/organisations/{organisation_id}/stations/{station_id}/outlet": {
+      "put": {
+        "tags": [
+          "Sites and stations"
+        ],
+        "summary": "Say how much its charging points give, and with which plug (owners and operators)",
+        "description": "Drivers see it on the map.",
+        "operationId": "setOutlet",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutletIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations/{station_id}/password": {
       "post": {
         "tags": [
@@ -8050,6 +8149,136 @@
         }
       }
     },
+    "/guests/sites": {
+      "get": {
+        "tags": [
+          "Guests"
+        ],
+        "summary": "Where guests can pay, in a section of the map",
+        "operationId": "findGuestSites",
+        "parameters": [
+          {
+            "name": "south",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "South"
+            }
+          },
+          {
+            "name": "west",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "West"
+            }
+          },
+          {
+            "name": "north",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 90,
+              "minimum": -90,
+              "title": "North"
+            }
+          },
+          {
+            "name": "east",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "maximum": 180,
+              "minimum": -180,
+              "title": "East"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestSites"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/guests/sites/{site_id}": {
+      "get": {
+        "tags": [
+          "Guests"
+        ],
+        "summary": "A site where guests can pay, with its stations and prices",
+        "operationId": "getGuestSite",
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuestSiteDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/guests/points/{code}/{evse}": {
       "get": {
         "tags": [
@@ -10404,6 +10633,7 @@
           "agreement.removed",
           "station.created",
           "station.renamed",
+          "station.outlet_changed",
           "station.password_replaced",
           "station.deleted",
           "station.commanded",
@@ -12623,6 +12853,209 @@
         ],
         "title": "GuestSession"
       },
+      "GuestSite": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "description": "How many cars can charge there at once."
+          },
+          "free": {
+            "type": "integer",
+            "title": "Free",
+            "description": "How many of the points are free now."
+          },
+          "kilowatts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kilowatts",
+            "description": "Of its fastest point. Null if nobody said so."
+          },
+          "plugs": {
+            "items": {
+              "$ref": "#/components/schemas/Plug"
+            },
+            "type": "array",
+            "title": "Plugs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "address",
+          "position",
+          "points",
+          "free",
+          "kilowatts",
+          "plugs"
+        ],
+        "title": "GuestSite",
+        "description": "A site on the map, where guests can pay."
+      },
+      "GuestSiteDetails": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "organisation": {
+            "type": "string",
+            "title": "Organisation",
+            "description": "Who runs it."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reserve": {
+            "type": "integer",
+            "title": "Reserve",
+            "description": "What has to be reserved on the card, in hundredths."
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/GuestStation"
+            },
+            "type": "array",
+            "title": "Stations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "organisation",
+          "name",
+          "address",
+          "position",
+          "reserve",
+          "stations"
+        ],
+        "title": "GuestSiteDetails"
+      },
+      "GuestSites": {
+        "properties": {
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/GuestSite"
+            },
+            "type": "array",
+            "title": "Sites",
+            "description": "Those nearest to the middle first."
+          },
+          "more": {
+            "type": "boolean",
+            "title": "More",
+            "description": "Whether there are others in this section of the map."
+          }
+        },
+        "type": "object",
+        "required": [
+          "sites",
+          "more"
+        ],
+        "title": "GuestSites"
+      },
+      "GuestStation": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "Of its pages, with which a guest pays."
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kilowatts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kilowatts",
+            "description": "Of each point. Null if nobody said so."
+          },
+          "plug": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Plug"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Prices-Output"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if there are none. Guests can't pay then."
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PointInList"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "kilowatts",
+          "plug",
+          "prices",
+          "points"
+        ],
+        "title": "GuestStation"
+      },
       "GuestStep": {
         "type": "string",
         "enum": [
@@ -13297,6 +13730,17 @@
             ],
             "description": "Where it is on the plan of the site, if it is there."
           },
+          "outlet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outlet"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null as long as nobody has said so."
+          },
           "guest_code": {
             "type": "string",
             "title": "Guest Code",
@@ -13329,6 +13773,7 @@
           "keeps_cards",
           "wiring",
           "spot",
+          "outlet",
           "guest_code",
           "connectors"
         ],
@@ -13431,6 +13876,52 @@
           "role"
         ],
         "title": "OrganisationOut"
+      },
+      "Outlet": {
+        "properties": {
+          "kilowatts": {
+            "type": "number",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Kilowatts",
+            "description": "The most that each gives, to one decimal."
+          },
+          "plug": {
+            "type": "string",
+            "enum": [
+              "type_2",
+              "ccs",
+              "chademo"
+            ],
+            "title": "Plug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kilowatts",
+          "plug"
+        ],
+        "title": "Outlet",
+        "description": "What the charging points of a station have for cars."
+      },
+      "OutletIn": {
+        "properties": {
+          "outlet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outlet"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "outlet"
+        ],
+        "title": "OutletIn"
       },
       "Part-Input": {
         "properties": {
@@ -13700,6 +14191,31 @@
           "station_id"
         ],
         "title": "Placed"
+      },
+      "Plug": {
+        "type": "string",
+        "enum": [
+          "type_2",
+          "ccs",
+          "chademo"
+        ]
+      },
+      "PointInList": {
+        "properties": {
+          "evse": {
+            "type": "integer",
+            "title": "Evse"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PointState"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evse",
+          "state"
+        ],
+        "title": "PointInList"
       },
       "PointPower": {
         "properties": {
@@ -15476,6 +15992,17 @@
             ],
             "description": "Where it is on the plan of the site, if it is there."
           },
+          "outlet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Outlet"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null as long as nobody has said so."
+          },
           "guest_code": {
             "type": "string",
             "title": "Guest Code",
@@ -15507,6 +16034,7 @@
           "keeps_cards",
           "wiring",
           "spot",
+          "outlet",
           "guest_code",
           "connectors"
         ],

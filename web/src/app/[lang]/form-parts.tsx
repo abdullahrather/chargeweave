@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ComponentProps, type ReactNode } from "react";
 import type { FormState } from "@/lib/form-state";
 import { buttonClass, inputClass } from "./styles";
 
@@ -71,12 +71,19 @@ export function Field({
 
 export function Choice({ name, label, hint, children, ...props }: { name: string; label: string; hint?: string; children: ReactNode } & ComponentProps<"select">) {
   const id = useId();
+  const select = useRef<HTMLSelectElement>(null);
+  const { value } = props;
+  // React resets a form after each try. A choice that the page itself remembers has to survive that.
+  useLayoutEffect(() => {
+    if (value === undefined) return;
+    for (const option of select.current?.options ?? []) option.defaultSelected = option.value === String(value);
+  });
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <select id={id} name={name} aria-describedby={hint ? `${id}-hint` : undefined} className={inputClass} {...props}>
+      <select ref={select} id={id} name={name} aria-describedby={hint ? `${id}-hint` : undefined} className={inputClass} {...props}>
         {children}
       </select>
       {hint && (

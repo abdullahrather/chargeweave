@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { Site } from "@/lib/api/client";
+import type { Site, Station } from "@/lib/api/client";
+import { PLUGS } from "@/lib/guest-map";
 import type { Position } from "@/lib/map";
-import { addStation, deleteSite, deleteStation, renameStation, replacePassword, saveSite } from "@/lib/station-actions";
+import { addStation, deleteSite, deleteStation, renameStation, replacePassword, saveSite, setOutlet } from "@/lib/station-actions";
 import { Confirm } from "../confirm";
-import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
+import { Choice, Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 import { buttonClass } from "../styles";
 import { Copy } from "./copy";
 import { PositionField } from "./position-field";
@@ -89,6 +90,32 @@ export function RenameStationForm({ t, lang, organisation, station, name }: OfSt
         {t.stations.rename}
       </Submit>
       {state.done && !pending && <Done>{t.stations.renamed}</Done>}
+    </form>
+  );
+}
+
+/** What drivers see on the public map. */
+export function OutletForm({ t, lang, organisation, station }: Props & { station: Station }) {
+  const [state, action, pending] = useActionState(setOutlet, {});
+  const [plug, setPlug] = useState<string>(station.outlet?.plug ?? "");
+  const m = t.publicMap;
+  return (
+    <form action={action} className={formClass} noValidate>
+      <Hidden lang={lang} organisation={organisation} station={station.id} />
+      <Choice name="plug" label={m.plug} hint={m.outletHint} value={plug} onChange={(event) => setPlug(event.target.value)}>
+        <option value="">{m.notStated}</option>
+        {PLUGS.map((plug) => (
+          <option key={plug} value={plug}>
+            {m.plugs[plug]}
+          </option>
+        ))}
+      </Choice>
+      {plug && <Field name="kilowatts" label={m.kilowatts} inputMode="decimal" initial={station.outlet ? String(station.outlet.kilowatts).replace(".", lang === "de" ? "," : ".") : ""} state={state} />}
+      <ErrorMessage state={state} />
+      <Submit pending={pending} variant="secondary">
+        {m.saveOutlet}
+      </Submit>
+      {state.done && !pending && <Done>{t.sites.saved}</Done>}
     </form>
   );
 }

@@ -30,6 +30,7 @@ export function BaseMap({
   start,
   className,
   scrollsWithPage,
+  inAddress,
   children,
 }: {
   t: Dictionary;
@@ -37,15 +38,17 @@ export function BaseMap({
   className: string;
   /** Leaves the wheel to the page, unless Ctrl is held. */
   scrollsWithPage?: boolean;
+  /** Keeps what it shows in the page's address, so that going back or a link leads to the same place. */
+  inAddress?: boolean;
   children: (shown: Shown) => ReactNode;
 }) {
   const container = useRef<HTMLDivElement>(null);
-  const first = useRef({ t, start, scrollsWithPage });
+  const first = useRef({ t, start, scrollsWithPage, inAddress });
   const [shown, setShown] = useState<Shown>();
   const [problem, setProblem] = useState<"failed" | "noBackground">();
 
   useEffect(() => {
-    const { t, start, scrollsWithPage } = first.current;
+    const { t, start, scrollsWithPage, inAddress } = first.current;
     const dark = matchMedia("(prefers-color-scheme: dark)");
     const style = () => `${mapUrl}/styles/${dark.matches ? "dark" : "positron"}`;
     let map: MapLibre.Map | undefined;
@@ -62,6 +65,7 @@ export function BaseMap({
           bounds: boundsOf(start),
           fitBoundsOptions: { padding: 64, maxZoom: 14 },
           maxZoom: 18,
+          hash: inAddress,
           dragRotate: false,
           pitchWithRotate: false,
           touchPitch: false,

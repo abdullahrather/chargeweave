@@ -225,6 +225,9 @@ PUBLIC = {
     "signIn",
     "forgotPassword",
     "resetPassword",
+    # Anyone may look for a place to charge.
+    "findGuestSites",
+    "getGuestSite",
     # Guests know a code or a token.
     "getGuestPoint",
     "payAsGuest",

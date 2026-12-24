@@ -31,6 +31,10 @@ test("the circuits of a site and what hangs on them", async ({ page, baseURL }) 
 
   await page.getByRole("link", { name: "Deck 1" }).click();
   await field("Circuit").selectOption({ label: "\u2003Row A" });
+  await field("Amps per charging point").fill("lots");
+  await button("Save the changes").click();
+  await expect(page.getByText("This doesn't look right.")).toBeVisible();
+  await field("Amps per charging point").fill("32");
   await field("Phases").selectOption({ label: "L2 L3 L1" });
   await button("Save the changes").click();
   await expect(page.getByText("The changes are saved.")).toBeVisible();
