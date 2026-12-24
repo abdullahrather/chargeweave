@@ -17,7 +17,7 @@ from chargeweave.inventory import find_site, find_station
 from chargeweave.models import PriceList, PriceListVersion, Site, Station, sorted_as_read
 from chargeweave.organisations import Name
 from chargeweave.prices import MARKET
-from chargeweave.pricing import Currency, PartKind, Piece, Prices, cost
+from chargeweave.pricing import Cost, Currency, PartKind, Piece, Prices, cost
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation, Tenant
 
@@ -72,12 +72,19 @@ class Example(BaseModel):
     idle_minutes: Annotated[int, Field(ge=0, le=10_080)] = 0
 
 
+class CostSpan(BaseModel):
+    begins: datetime
+    ends: datetime
+    quantity: float
+
+
 class CostLine(BaseModel):
     part: int = Field(description="Which of the prices, counted from 0.")
     kind: PartKind
     price: float
     quantity: float = Field(description="Kilowatt-hours, hours, or 1 for the start.")
     amount: int = Field(description="In hundredths of the currency, with the tax.")
+    spans: list[CostSpan] = Field(description="When how much of the quantity came together.")
 
 
 class CostOut(BaseModel):
@@ -164,11 +171,22 @@ async def rename_price_list(
 async def delete_price_list(tenant: InOrganisation, price_list_id: UUID) -> None:
     async with tenant.as_operator() as db:
         price_list = await _find(db, tenant.id, price_list_id)
-        lists = await db.scalar(select(func.count()).where(PriceList.organisation_id == tenant.id))
+        lists = await db.scalar(
+            select(func.count()).where(
+                PriceList.organisation_id == tenant.id, PriceList.deleted_at.is_(None)
+            )
+        )
         if price_list.usual and lists != 1:
             raise Problem(409, "price_list_usual", "Make another one the usual one first.")
         tenant.record(db, "price_list.deleted", name=price_list.name)
-        await db.delete(price_list)
+        # Only hidden, because sessions point at the prices they were charged by.
+        price_list.usual, price_list.deleted_at = False, datetime.now(UTC)
+        for where in (Site, Station):
+            await db.execute(
+                update(where)
+                .where(where.organisation_id == tenant.id, where.price_list_id == price_list_id)
+                .values(price_list_id=None)
+            )
 
 
 @router.post(
@@ -277,9 +295,12 @@ async def work_out_price(tenant: InOrganisation, body: Example) -> CostOut:
     full = begins + timedelta(minutes=body.charging_minutes)
     pieces = [
         Piece(begins, full, Fraction(str(body.kwh))),
-        Piece(full, full + timedelta(minutes=body.idle_minutes), charging=False),
+        Piece(full, full + timedelta(minutes=body.idle_minutes), doing="idle"),
     ]
-    found = cost(body.prices, begins, pieces, MARKET)
+    return shown(cost(body.prices, begins, pieces, MARKET))
+
+
+def shown(found: Cost) -> CostOut:
     return CostOut(
         currency=found.currency,
         lines=[
@@ -287,14 +308,22 @@ async def work_out_price(tenant: InOrganisation, body: Example) -> CostOut:
                 part=line.part,
                 kind=line.kind,
                 price=float(line.price),
-                quantity=float(line.quantity),
+                quantity=_about(line.quantity),
                 amount=line.amount,
+                spans=[
+                    CostSpan(begins=one.begins, ends=one.ends, quantity=_about(one.quantity))
+                    for one in line.spans
+                ],
             )
             for line in found.lines
         ],
         total=found.total,
         tax=found.tax,
     )
+
+
+def _about(quantity: Fraction) -> float:
+    return round(float(quantity), 6)
 
 
 def _version(
@@ -317,17 +346,17 @@ async def _choose(db: AsyncSession, tenant: Tenant, where: Site | Station, body:
     else:
         tenant.record(db, "price_list.unchosen", where=where.name)
     where.price_list_id = body.price_list_id
-    try:
-        await db.flush()
-    except IntegrityError as error:  # it was deleted just now
-        raise not_found() from error
 
 
 async def _find(db: AsyncSession, organisation_id: UUID, price_list_id: UUID) -> PriceList:
     """Locked, so that two changes come one after the other."""
     found = await db.scalar(
         select(PriceList)
-        .where(PriceList.organisation_id == organisation_id, PriceList.id == price_list_id)
+        .where(
+            PriceList.organisation_id == organisation_id,
+            PriceList.id == price_list_id,
+            PriceList.deleted_at.is_(None),
+        )
         .with_for_update()
     )
     if found is None:
@@ -352,7 +381,9 @@ async def _one(db: AsyncSession, organisation_id: UUID, price_list_id: UUID) -> 
 async def _describe(
     db: AsyncSession, organisation_id: UUID, only: UUID | None = None
 ) -> list[PriceListOut]:
-    query = select(PriceList).where(PriceList.organisation_id == organisation_id)
+    query = select(PriceList).where(
+        PriceList.organisation_id == organisation_id, PriceList.deleted_at.is_(None)
+    )
     if only:
         query = query.where(PriceList.id == only)
     lists = (await db.scalars(query.order_by(sorted_as_read(PriceList.name)))).all()

@@ -17,6 +17,7 @@ from chargeweave.models import (
     ChargingSession,
     MeterReading,
     PowerReason,
+    SessionCost,
     Site,
     Station,
     StationCommand,
@@ -24,6 +25,7 @@ from chargeweave.models import (
     Vehicle,
 )
 from chargeweave.prices import QUARTER
+from chargeweave.pricing import Currency
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.reasons import Reason
 from chargeweave.tenancy import InOrganisation
@@ -71,6 +73,11 @@ class WishOut(BaseModel):
     )
 
 
+class Money(BaseModel):
+    currency: Currency
+    amount: int = Field(description="In hundredths of the currency, with the tax.")
+
+
 class ChargingSessionOut(BaseModel):
     id: UUID
     station_id: UUID
@@ -93,6 +100,9 @@ class ChargingSessionOut(BaseModel):
     doubt: Literal["end_unknown", "reports_missing"] | None = Field(
         description="end_unknown: the next car came, but the station never reported the end."
         " reports_missing: not all of the station's reports have arrived."
+    )
+    cost: Money | None = Field(
+        description="Null while it goes on, for a moment after its end, and without prices."
     )
     wish: WishOut | None = Field(
         description="Null when it is over, or when the car doesn't wait for cheap electricity."
@@ -141,7 +151,7 @@ MOST_READINGS = 300
 # Whatever happened there, the car is gone when the next one charges.
 GOES_ON = ChargingSession.ended_at.is_(None) & ~ChargingSession.abandoned
 
-_ENDED_AT = case(
+ENDED_AT = case(
     (
         ChargingSession.abandoned,
         func.coalesce(
@@ -163,6 +173,16 @@ _DOUBT = case(
 
 
 def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
+    newest = (
+        select(SessionCost.currency, SessionCost.total)
+        .where(
+            SessionCost.organisation_id == organisation_id,
+            SessionCost.session_id == ChargingSession.id,
+        )
+        .order_by(SessionCost.id.desc())
+        .limit(1)
+        .lateral()
+    )
     return (
         select(
             ChargingSession.id,
@@ -180,7 +200,7 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
                 (Card.id.is_(None) & StationCommand.id.is_(None), ChargingSession.card_number)
             ).label("card_number"),
             ChargingSession.started_at,
-            _ENDED_AT.label("ended_at"),
+            ENDED_AT.label("ended_at"),
             ChargingSession.stop_reason,
             (ChargingSession.meter_wh - ChargingSession.meter_start_wh).label("energy_wh"),
             case((GOES_ON, ChargingSession.power_w)).label("power_w"),
@@ -195,6 +215,8 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             ChargingPlan.amps.label("planned_amps"),
             ChargingPlan.starts_at.label("plan_starts_at"),
             ChargingPlan.quarters,
+            newest.c.currency,
+            newest.c.total,
         )
         .join(Station, Station.id == ChargingSession.station_id)
         .join(Site, Site.id == Station.site_id)
@@ -208,6 +230,7 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             & (Card.number == ChargingSession.card_number),
         )
         .outerjoin(Vehicle, Vehicle.id == ChargingSession.vehicle_id)
+        .outerjoin(newest, GOES_ON.is_(False))
         .outerjoin(
             StationCommand,
             (StationCommand.station_id == ChargingSession.station_id)
@@ -251,7 +274,8 @@ def _waits_until(row: Any) -> datetime | None:
 
 
 def _shown(row: Any, role: str) -> ChargingSessionOut:
-    more = {"wish": _wish(row), "waits_until": _waits_until(row)}
+    cost = row.total is not None and Money(currency=row.currency, amount=row.total)
+    more = {"cost": cost or None, "wish": _wish(row), "waits_until": _waits_until(row)}
     session = ChargingSessionOut.model_validate({**row._mapping, **more})
     if role == "viewer":
         session.card_number = None

@@ -191,6 +191,8 @@ class Recorder:
         ongoing = ongoing and not session.abandoned
         if session.ended_at is not None:
             session.abandoned = False
+        if session.ended_at is not None or session.abandoned:
+            session.cost_due = True
         # A session from the past says nothing about the connector now.
         if not ongoing or report.offline:
             return
@@ -231,7 +233,7 @@ class Recorder:
             update(ChargingSession)
             .where(same_place, ChargingSession.id < session.id)
             .where(ChargingSession.ended_at.is_(None))
-            .values(abandoned=True)
+            .values(abandoned=True, cost_due=True)
         )
         session.abandoned = bool(
             await self._db.scalar(

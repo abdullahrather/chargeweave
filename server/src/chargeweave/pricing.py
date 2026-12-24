@@ -20,6 +20,8 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 QUARTER = timedelta(minutes=15)
 
 type PartKind = Literal["start", "energy", "charging", "idle"]
+# `waiting`: load management let the car have nothing. No driver pays for that time.
+type Doing = Literal["charging", "idle", "waiting"]
 # Those with a hundredth as their smallest unit.
 type Currency = Literal["EUR", "CHF", "CZK", "DKK", "GBP", "NOK", "PLN", "SEK", "USD"]
 
@@ -129,7 +131,16 @@ class Piece:
     begins: datetime
     ends: datetime
     kwh: Fraction = Fraction()
-    charging: bool = True
+    doing: Doing = "charging"
+
+
+@dataclass(frozen=True)
+class Span:
+    """When a part of a quantity came together. It has no length if it was all at one moment."""
+
+    begins: datetime
+    ends: datetime
+    quantity: Fraction
 
 
 @dataclass(frozen=True)
@@ -142,6 +153,7 @@ class Line:
     quantity: Fraction
     # In hundredths, with the tax.
     amount: int
+    spans: list[Span]
 
 
 @dataclass(frozen=True)
@@ -161,39 +173,55 @@ class Cost:
 
 def cost(prices: Prices, started_at: datetime, pieces: Sequence[Piece], zone: ZoneInfo) -> Cost:
     """The pieces are in order and don't overlap. Between two of them nothing is charged."""
-    quantities: dict[int, Fraction] = {}
+    spans: dict[int, list[Span]] = {}
 
-    def count(kind: PartKind, at: datetime, quantity: Fraction) -> None:
-        here = at.astimezone(zone)
+    def count(kind: PartKind, begins: datetime, ends: datetime, quantity: Fraction) -> None:
+        if not quantity:
+            return
+        here = begins.astimezone(zone)
         for number, part in enumerate(prices.parts):
             if part.kind == kind and part.times.include(here):
-                quantities[number] = quantities.get(number, Fraction()) + quantity
+                _add(spans.setdefault(number, []), Span(begins, ends, quantity))
                 return
 
-    count("start", started_at, Fraction(1))
+    count("start", started_at, started_at, Fraction(1))
     free = timedelta(minutes=prices.idle_free_minutes)
     for piece in pieces:
         whole = piece.ends - piece.begins
         if not whole:
             # All of it at one moment.
-            count("energy", piece.begins, piece.kwh)
+            count("energy", piece.begins, piece.begins, piece.kwh)
         for begins, ends in _quarters(piece.begins, piece.ends):
             length = ends - begins
-            count("energy", begins, piece.kwh * _ratio(length, whole))
-            if piece.charging:
-                count("charging", begins, _ratio(length, _HOUR))
-                continue
-            unpaid = min(free, length)
-            free -= unpaid
-            count("idle", begins, _ratio(length - unpaid, _HOUR))
+            count("energy", begins, ends, piece.kwh * _ratio(length, whole))
+            if piece.doing == "charging":
+                count("charging", begins, ends, _ratio(length, _HOUR))
+            elif piece.doing == "idle":
+                unpaid = min(free, length)
+                free -= unpaid
+                count("idle", begins + unpaid, ends, _ratio(length - unpaid, _HOUR))
     lines = [
-        Line(number, part.kind, part.price, quantity, _round(quantity * Fraction(part.price) * 100))
+        _line(number, part, spans[number])
         for number, part in enumerate(prices.parts)
-        if (quantity := quantities.get(number))
+        if number in spans
     ]
     total = sum(line.amount for line in lines)
     percent = Fraction(prices.tax_percent)
     return Cost(prices.currency, lines, _round(total * percent / (100 + percent)))
+
+
+def _add(spans: list[Span], new: Span) -> None:
+    """One that goes on where the last one ended makes that one longer."""
+    if spans and spans[-1].begins < spans[-1].ends == new.begins:
+        last = spans.pop()
+        new = Span(last.begins, new.ends, last.quantity + new.quantity)
+    spans.append(new)
+
+
+def _line(number: int, part: Part, spans: list[Span]) -> Line:
+    quantity = sum((span.quantity for span in spans), Fraction())
+    amount = _round(quantity * Fraction(part.price) * 100)
+    return Line(number, part.kind, part.price, quantity, amount, spans)
 
 
 _HOUR = timedelta(hours=1)

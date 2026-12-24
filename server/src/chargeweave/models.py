@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -251,7 +252,13 @@ class PriceList(Base):
     __tablename__ = "price_lists"
     __table_args__ = (
         UniqueConstraint("organisation_id", "id"),
-        UniqueConstraint("organisation_id", "name"),
+        Index(
+            "price_lists_name_idx",
+            "organisation_id",
+            "name",
+            unique=True,
+            postgresql_where=text("deleted_at IS NULL"),
+        ),
         Index(
             "price_lists_usual_idx",
             "organisation_id",
@@ -268,6 +275,8 @@ class PriceList(Base):
     # It counts wherever no other one is chosen.
     usual: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Sessions still point at its versions.
+    deleted_at: Mapped[datetime | None]
 
 
 def _of_price_list(ondelete: str) -> ForeignKeyConstraint:
@@ -284,6 +293,7 @@ class PriceListVersion(Base):
     __tablename__ = "price_list_versions"
     __table_args__ = (
         _of_price_list("CASCADE"),
+        UniqueConstraint("organisation_id", "id"),
         UniqueConstraint("organisation_id", "price_list_id", "valid_from"),
     )
 
@@ -294,6 +304,13 @@ class PriceListVersion(Base):
     # As in pricing.Prices.
     prices: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def _of_version() -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["organisation_id", "price_version_id"],
+        ["price_list_versions.organisation_id", "price_list_versions.id"],
+    )
 
 
 class Site(Base):
@@ -617,6 +634,7 @@ class ChargingSession(Base):
     __table_args__ = (
         _of_station(),
         _of_vehicle(),
+        _of_version(),
         UniqueConstraint("station_id", "transaction_id"),
         UniqueConstraint("organisation_id", "id"),
         CheckConstraint(
@@ -647,6 +665,13 @@ class ChargingSession(Base):
             "id",
             postgresql_where=text("vehicle_id IS NOT NULL"),
         ),
+        Index(
+            "charging_sessions_price_version_id_idx",
+            "organisation_id",
+            "price_version_id",
+            postgresql_where=text("price_version_id IS NOT NULL"),
+        ),
+        Index("charging_sessions_cost_due_idx", "id", postgresql_where=text("cost_due")),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -686,6 +711,46 @@ class ChargingSession(Base):
     # When this driver leaves, and what the car should have got by then. Else as usual at the site.
     leaves_at: Mapped[datetime | None]
     wanted_kwh: Mapped[int | None]
+    # The prices that counted there when it began. A trigger sets it.
+    price_version_id: Mapped[UUID | None]
+    # It is over, and something was reported since its cost was worked out.
+    cost_due: Mapped[bool] = mapped_column(server_default=text("false"))
+
+
+class SessionCost(Base):
+    """What a session cost, as far as was known then. The newest counts, and none is changed."""
+
+    __tablename__ = "session_costs"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "session_id"],
+            ["charging_sessions.organisation_id", "charging_sessions.id"],
+            ondelete="CASCADE",
+        ),
+        _of_version(),
+        CheckConstraint("total >= 0", name="session_costs_total_check"),
+        CheckConstraint("tax BETWEEN 0 AND total", name="session_costs_check"),
+        Index(
+            "session_costs_organisation_id_session_id_id_idx", "organisation_id", "session_id", "id"
+        ),
+        Index(
+            "session_costs_organisation_id_price_version_id_idx",
+            "organisation_id",
+            "price_version_id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    session_id: Mapped[UUID]
+    worked_out_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    price_version_id: Mapped[UUID]
+    currency: Mapped[str]
+    # In hundredths of the currency. The total contains the tax.
+    total: Mapped[int] = mapped_column(BigInteger)
+    tax: Mapped[int] = mapped_column(BigInteger)
+    # As in price_lists.CostLine.
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
 
 
 class ChargingPlan(Base):

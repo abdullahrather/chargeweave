@@ -6562,6 +6562,84 @@
         }
       }
     },
+    "/organisations/{organisation_id}/charging-sessions/{session_id}/costs": {
+      "get": {
+        "tags": [
+          "Charging"
+        ],
+        "summary": "What a charging session costs, and how that comes about",
+        "operationId": "getSessionCosts",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionCosts"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
       "post": {
         "tags": [
@@ -9625,6 +9703,17 @@
             "title": "Doubt",
             "description": "end_unknown: the next car came, but the station never reported the end. reports_missing: not all of the station's reports have arrived."
           },
+          "cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it goes on, for a moment after its end, and without prices."
+          },
           "wish": {
             "anyOf": [
               {
@@ -9669,6 +9758,7 @@
           "power_w",
           "soc",
           "doubt",
+          "cost",
           "wish",
           "waits_until"
         ],
@@ -9977,6 +10067,14 @@
             "type": "integer",
             "title": "Amount",
             "description": "In hundredths of the currency, with the tax."
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/CostSpan"
+            },
+            "type": "array",
+            "title": "Spans",
+            "description": "When how much of the quantity came together."
           }
         },
         "type": "object",
@@ -9985,7 +10083,8 @@
           "kind",
           "price",
           "quantity",
-          "amount"
+          "amount",
+          "spans"
         ],
         "title": "CostLine"
       },
@@ -10020,6 +10119,31 @@
           "tax"
         ],
         "title": "CostOut"
+      },
+      "CostSpan": {
+        "properties": {
+          "begins": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Begins"
+          },
+          "ends": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "begins",
+          "ends",
+          "quantity"
+        ],
+        "title": "CostSpan"
       },
       "Currency": {
         "type": "string",
@@ -10463,6 +10587,24 @@
           "key"
         ],
         "title": "MeterKey"
+      },
+      "Money": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "In hundredths of the currency, with the tax."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "amount"
+        ],
+        "title": "Money"
       },
       "NewStation": {
         "properties": {
@@ -11718,6 +11860,49 @@
         ],
         "title": "Restart"
       },
+      "ResultOut": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CostLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "In hundredths of the currency, with the tax."
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax",
+            "description": "What of that is tax."
+          },
+          "worked_out_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Worked Out At"
+          },
+          "prices": {
+            "$ref": "#/components/schemas/Prices-Output",
+            "description": "All the prices that counted, as they were then."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "lines",
+          "total",
+          "tax",
+          "worked_out_at",
+          "prices"
+        ],
+        "title": "ResultOut"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -11737,6 +11922,58 @@
           "role"
         ],
         "title": "RoleOnly"
+      },
+      "SessionCosts": {
+        "properties": {
+          "price_list": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsedAt"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What counted at the station when the session began. Null if nothing did."
+          },
+          "prices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Prices-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "so_far": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CostOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Up to the last report, while it goes on. Null once there are results, or without prices."
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ResultOut"
+            },
+            "type": "array",
+            "title": "Results",
+            "description": "The newest first, and that one counts. There are several if the station reported something later."
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_list",
+          "prices",
+          "so_far",
+          "results"
+        ],
+        "title": "SessionCosts"
       },
       "SetAvailability": {
         "properties": {

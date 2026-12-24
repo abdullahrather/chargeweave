@@ -112,6 +112,12 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " (organisation_id, price_list_id, valid_from, prices)"
                 " SELECT organisation_id, id, now() + interval '1 day', '{}' FROM price_lists"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO session_costs (organisation_id, session_id, price_version_id,"
+                " currency, total, tax, lines)"
+                " SELECT sessions.organisation_id, sessions.id, versions.id, 'EUR', 0, 0, '[]'"
+                " FROM charging_sessions AS sessions"
+                " JOIN price_list_versions AS versions USING (organisation_id)"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO circuits (organisation_id, site_id, name, amps)"
                 " SELECT organisation_id, id, 'Main', 63 FROM sites"
                 " WHERE organisation_id = :organisation",
@@ -179,6 +185,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
         "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
         " VALUES (:theirs, uuidv7(), now(), '{}')",
+        "INSERT INTO session_costs (organisation_id, session_id, price_version_id, currency,"
+        " total, tax, lines) VALUES (:theirs, uuidv7(), uuidv7(), 'EUR', 0, 0, '[]')",
         "INSERT INTO circuits (organisation_id, site_id, name, amps)"
         " VALUES (:theirs, uuidv7(), 'x', 1)",
         "INSERT INTO building_readings (organisation_id, circuit_id, amps)"
