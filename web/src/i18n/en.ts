@@ -969,6 +969,11 @@ export type Dictionary = {
     number: string;
     numberHint: string;
     expires: string;
+    atPartners: string;
+    atPartnersText: string;
+    alsoAtPartners: string;
+    allowAtPartners: string;
+    onlyHere: string;
     vehicleOptional: string;
     vehicleOf: string;
     noVehicle: string;
@@ -2396,6 +2401,11 @@ export const en: Dictionary = {
     number: "Card number",
     numberHint: "As the station reads it. Hold the card to a station: its number then shows up in the charging sessions if every card can charge.",
     expires: "Valid until (optional)",
+    atPartners: "Charge at roaming partners too",
+    atPartnersText: "Your partners are told the number of the card, but not its label.",
+    alsoAtPartners: "Also at partners",
+    allowAtPartners: "Allow at partners",
+    onlyHere: "Not at partners any more",
     vehicleOptional: "Vehicle (optional)",
     vehicleOf: "Vehicle of the card {label}",
     noVehicle: "No vehicle",

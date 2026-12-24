@@ -4,6 +4,7 @@ Plain functions without a database. What OCPI wants to know and nobody has told 
 says so here. https://github.com/ocpi/ocpi
 """
 
+from base64 import b32encode
 from collections.abc import Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -221,6 +222,32 @@ def _on(day: Day, year: int, *, after: bool = False) -> date:
     except ValueError:
         # 29 February in another year.
         return date(year, 3, 1)
+
+
+def card_id(organisation_id: UUID, number: str) -> UUID:
+    """The same again if a card is deleted and added once more: partners only know the number."""
+    return uuid5(organisation_id, number)
+
+
+def card(
+    organisation_id: UUID,
+    party: tuple[str | None, str | None],
+    issuer: str,
+    number: str,
+    *,
+    valid: bool,
+) -> dict[str, Any]:
+    """One of our cards. Its label isn't theirs to know."""
+    contract = b32encode(card_id(organisation_id, number).bytes)[:8].decode()
+    return {
+        "uid": number,
+        "type": "RFID",
+        "contract_id": f"{party[0]}-{party[1]}-C{contract}",
+        "issuer": issuer[:64],
+        "valid": valid,
+        # They ask us each time, so that a card that is blocked here is blocked there at once.
+        "whitelist": "ALLOWED_OFFLINE",
+    }
 
 
 def moment(at: datetime) -> str:

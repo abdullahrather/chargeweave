@@ -2987,6 +2987,12 @@ export interface components {
              * @description The vehicle it belongs to, if any.
              */
             vehicle_id?: string | null;
+            /**
+             * At Partners
+             * @description Whether it may also charge at the stations of roaming partners, who are told its number for that.
+             * @default false
+             */
+            at_partners: boolean;
         };
         /** CardIn */
         CardIn: {
@@ -3010,6 +3016,12 @@ export interface components {
              * @description The vehicle it belongs to, if any.
              */
             vehicle_id?: string | null;
+            /**
+             * At Partners
+             * @description Whether it may also charge at the stations of roaming partners, who are told its number for that.
+             * @default false
+             */
+            at_partners: boolean;
             /**
              * Number
              * @description As the station reads it from the card.
@@ -3040,6 +3052,8 @@ export interface components {
              * @description The vehicle's name.
              */
             vehicle: string | null;
+            /** At Partners */
+            at_partners: boolean;
             /**
              * Created At
              * Format: date-time
@@ -4292,6 +4306,11 @@ export interface components {
              * @description Whether every card may charge, or only those that were added.
              */
             accept_unknown_cards: boolean;
+            /**
+             * Roaming
+             * @description Whether it has said who it is to roaming partners.
+             */
+            roaming: boolean;
             /** @description The role of the person asking. */
             role: components["schemas"]["Role"];
         };

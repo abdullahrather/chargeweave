@@ -9,7 +9,7 @@ import { send } from "./send";
 export async function addCard(_: FormState, form: FormData): Promise<FormState> {
   const lang = localeOfForm(form);
   const id = text(form, "organisation");
-  const values = { number: text(form, "number"), label: text(form, "label"), expires_at: text(form, "expires_at"), vehicle_id: text(form, "vehicle_id") };
+  const values = { number: text(form, "number"), label: text(form, "label"), expires_at: text(form, "expires_at"), vehicle_id: text(form, "vehicle_id"), at_partners: text(form, "at_partners") };
   const { refused } = await send(
     lang,
     organisationPath(lang, id, "cards"),
@@ -18,7 +18,7 @@ export async function addCard(_: FormState, form: FormData): Promise<FormState> 
         headers,
         params: { path: { organisation_id: id } },
         // The day chosen is the last one.
-        body: { ...values, blocked: false, vehicle_id: values.vehicle_id || null, expires_at: values.expires_at ? `${values.expires_at}T23:59:59Z` : null },
+        body: { ...values, at_partners: values.at_partners === "yes", blocked: false, vehicle_id: values.vehicle_id || null, expires_at: values.expires_at ? `${values.expires_at}T23:59:59Z` : null },
       }),
     values,
   );
@@ -27,10 +27,16 @@ export async function addCard(_: FormState, form: FormData): Promise<FormState> 
   return { done: true, values: { label: values.label } };
 }
 
-/** Blocks or unblocks a card, or gives it to a vehicle. The rest comes along as it is. */
+/** Blocks or unblocks a card, gives it to a vehicle, or lets it charge at partners' stations. The rest comes along as it is. */
 export async function changeCard(_: FormState, form: FormData): Promise<FormState> {
   const { lang, back, path } = cardOf(form);
-  const body = { label: text(form, "label"), blocked: text(form, "blocked") === "yes", expires_at: text(form, "expires_at") || null, vehicle_id: text(form, "vehicle_id") || null };
+  const body = {
+    label: text(form, "label"),
+    blocked: text(form, "blocked") === "yes",
+    expires_at: text(form, "expires_at") || null,
+    vehicle_id: text(form, "vehicle_id") || null,
+    at_partners: text(form, "at_partners") === "yes",
+  };
   const { refused } = await send(lang, back, (headers) =>
     api.PUT("/organisations/{organisation_id}/cards/{card_id}", { headers, params: { path }, body }),
   );

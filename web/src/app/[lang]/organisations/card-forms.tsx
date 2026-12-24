@@ -11,7 +11,7 @@ import { inputClass } from "../styles";
 
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 
-export function AddCardForm({ t, lang, organisation, vehicles, number, vehicle }: Props & { vehicles: Vehicle[]; number?: string; vehicle?: string }) {
+export function AddCardForm({ t, lang, organisation, vehicles, roaming, number, vehicle }: Props & { vehicles: Vehicle[]; roaming: boolean; number?: string; vehicle?: string }) {
   const [state, action, pending] = useActionState(addCard, {});
   // An added card empties the form for the next one.
   const shown = state.done ? {} : state;
@@ -28,11 +28,32 @@ export function AddCardForm({ t, lang, organisation, vehicles, number, vehicle }
         </Choice>
       )}
       <Field name="expires_at" label={c.expires} type="date" optional state={shown} />
+      {roaming && (
+        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-checked:border-primary">
+          <input key={shown.values?.at_partners} type="checkbox" name="at_partners" value="yes" defaultChecked={shown.values?.at_partners === "yes"} className="mt-1 accent-primary" />
+          <span>
+            <span className="block font-medium">{c.atPartners}</span>
+            <span className="block text-sm text-muted">{c.atPartnersText}</span>
+          </span>
+        </label>
+      )}
       <ErrorMessage state={state} />
       <Submit pending={pending}>{c.submit}</Submit>
       {state.done && !pending && <Done>{fill(c.added, { label: state.values?.label ?? "" })}</Done>}
     </form>
   );
+}
+
+/** A change sends all of the card, so here is what stays as it is. */
+function kept(card: Card) {
+  return {
+    card: card.id,
+    label: card.label,
+    expires_at: card.expires_at ?? "",
+    vehicle_id: card.vehicle_id ?? "",
+    blocked: card.blocked ? "yes" : "",
+    at_partners: card.at_partners ? "yes" : "",
+  };
 }
 
 function VehicleOptions({ vehicles }: { vehicles: Vehicle[] }) {
@@ -46,12 +67,12 @@ function VehicleOptions({ vehicles }: { vehicles: Vehicle[] }) {
 /** Choosing a vehicle doesn't change it yet: a button to save it appears. */
 export function CardVehicleForm({ t, lang, organisation, card, vehicles }: Props & { card: Card; vehicles: Vehicle[] }) {
   const [state, action, pending] = useActionState(changeCard, {});
-  const now = card.vehicle_id ?? "";
+  const { vehicle_id: now, ...rest } = kept(card);
   const [chosen, setChosen] = useState(now);
   const c = t.cards;
   return (
     <form action={action} className="flex min-w-0 flex-wrap items-center gap-2">
-      <Hidden lang={lang} organisation={organisation} card={card.id} label={card.label} expires_at={card.expires_at ?? ""} blocked={card.blocked ? "yes" : ""} />
+      <Hidden lang={lang} organisation={organisation} {...rest} />
       <select
         name="vehicle_id"
         aria-label={fill(c.vehicleOf, { label: card.label })}
@@ -80,15 +101,21 @@ export function BlockCardButton({ t, lang, organisation, card }: Props & { card:
   const word = card.blocked ? t.cards.unblock : t.cards.block;
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
-      <Hidden
-        lang={lang}
-        organisation={organisation}
-        card={card.id}
-        label={card.label}
-        expires_at={card.expires_at ?? ""}
-        vehicle_id={card.vehicle_id ?? ""}
-        blocked={card.blocked ? "" : "yes"}
-      />
+      <Hidden lang={lang} organisation={organisation} {...kept(card)} blocked={card.blocked ? "" : "yes"} />
+      <Submit pending={pending} variant="secondary" size="sm" label={`${word}: ${card.label}`}>
+        {word}
+      </Submit>
+      <ErrorMessage state={state} />
+    </form>
+  );
+}
+
+export function CardAtPartnersButton({ t, lang, organisation, card }: Props & { card: Card }) {
+  const [state, action, pending] = useActionState(changeCard, {});
+  const word = card.at_partners ? t.cards.onlyHere : t.cards.allowAtPartners;
+  return (
+    <form action={action} className="flex flex-wrap items-center gap-2">
+      <Hidden lang={lang} organisation={organisation} {...kept(card)} at_partners={card.at_partners ? "" : "yes"} />
       <Submit pending={pending} variant="secondary" size="sm" label={`${word}: ${card.label}`}>
         {word}
       </Submit>

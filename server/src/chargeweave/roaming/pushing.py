@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 from sqlalchemy import func, select, text, update
@@ -19,7 +20,7 @@ from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.models import Organisation, Partner, RoamingObject
 from chargeweave.roaming.handshake import Roaming, endpoint_of, route
 from chargeweave.roaming.outside import PartnerError, Refused
-from chargeweave.roaming.shared import Json, evse_of, locations_of, plain, refresh
+from chargeweave.roaming.shared import Json, card_of, evse_of, locations_of, plain, refresh
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -161,13 +162,13 @@ class Pusher:
         base = endpoint_of(partner, one.module, "RECEIVER")
         if base:
             url = f"{base.rstrip('/')}/{one.path}" if one.path else base
-            headers = route(organisation, *(one.to or _drivers_of(partner)))
+            headers = route(organisation, *(one.to or party_of(partner, "EMSP")))
             await self._roaming.ask(one.method, url, token, one.body, headers)
 
 
-def _drivers_of(partner: Partner) -> tuple[str, str]:
-    """Of several parties of a partner, the one that has the drivers."""
-    to = min(partner.roles, key=lambda role: role["role"] != "EMSP")
+def party_of(partner: Partner, role: str) -> tuple[str, str]:
+    """Of several parties of a partner, the one that has the drivers (EMSP) or stations (CPO)."""
+    to = min(partner.roles, key=lambda one: one["role"] != role)
     return to["country_code"], to["party_id"]
 
 
@@ -205,7 +206,11 @@ async def _news(db: AsyncSession, organisation: Organisation, partner: Partner) 
     news = []
     for one in found:
         at, path = one.updated_at, f"{base}/{one.id}"
-        if one.kind == "tariff" and one.removed:
+        if one.kind == "token":
+            path = f"{base}/{quote(one.body['uid'], safe='')}?type=RFID"
+            to = party_of(partner, "CPO")
+            news.append(News(at, "PUT", "tokens", path, card_of(one, ours), to=to))
+        elif one.kind == "tariff" and one.removed:
             news.append(News(at, "DELETE", "tariffs", path, None))
         elif one.kind == "tariff":
             news.append(News(at, "PUT", "tariffs", path, plain(one, ours)))

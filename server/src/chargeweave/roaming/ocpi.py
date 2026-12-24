@@ -148,6 +148,7 @@ async def details(request: Request) -> Response:
             ("cdrs", "SENDER"),
             ("commands", "RECEIVER"),
             ("tokens", "RECEIVER"),
+            ("tokens", "SENDER"),
         )
     ]
     return answer({"version": VERSION, "endpoints": endpoints})
@@ -221,12 +222,14 @@ async def unregister(request: Request) -> Response:
     return answer()
 
 
-async def read_json(request: Request) -> Any:
+async def read_json(request: Request, *, optional: bool = False) -> Any:
     content = bytearray()
     async for part in request.stream():
         content += part
         if len(content) > MOST_BYTES:
             raise OcpiError(413, 2000, "Too long.")
+    if optional and not content:
+        return None
     try:
         return json.loads(content)
     except ValueError as error:
