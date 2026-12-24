@@ -1,6 +1,7 @@
 """What partners see of the sessions of their drivers, and the bills that they get."""
 
 import base64
+from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
@@ -191,6 +192,16 @@ def test_a_session_is_shown_while_it_goes_on(bench: Bench, partner: Partner) -> 
     assert partner.get("cdrs") == []
     # Nobody else sees it.
     assert partner.get("sessions", "Three") == []
+
+
+def test_we_see_whose_driver_it_is(bench: Bench, partner: Partner) -> None:
+    card = replace(start(), card_number="CAFE")
+    bench.report(card)
+    [session] = bench.sessions()
+    assert (session["partner"], session["card_number"]) == (None, "CAFE")
+    partner.drives()
+    [session] = bench.sessions()
+    assert (session["partner"], session["card_number"]) == ("Two", None)
 
 
 def test_the_bill_says_what_it_cost(bench: Bench, partner: Partner) -> None:
