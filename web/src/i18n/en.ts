@@ -1,3 +1,4 @@
+import type { SettingState } from "@/lib/setting-state";
 import type { components } from "@/lib/api/schema";
 
 type Schemas = components["schemas"];
@@ -14,6 +15,8 @@ export type Dictionary = {
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
     nothing_to_update: string;
+    nothing_to_set_back: string;
+    unknown_model: string;
     campaign_running: string;
     campaign_over: string;
     ticket_known: string;
@@ -778,6 +781,42 @@ export type Dictionary = {
     statuses: Record<Schemas["UpdateOut"]["status"], string>;
     failures: Record<NonNullable<Schemas["UpdateOut"]["failure"]>, string>;
   };
+  stationSettings: {
+    title: string;
+    intro: string;
+    none: string;
+    of: string;
+    open: string;
+    setUp: string;
+    change: string;
+    editText: string;
+    names201: string;
+    name: string;
+    value: string;
+    ofRow: string;
+    remove: string;
+    addRow: string;
+    save: string;
+    nameless: string;
+    invalid: string;
+    empty: string;
+    shouldBe: string;
+    other: string;
+    right: string;
+    different: string;
+    missing: string;
+    unread: string;
+    stations: string;
+    noneDifferent: string;
+    noneYet: string;
+    setBack: string;
+    setAllBack: string;
+    setAllBackTitle: string;
+    setAllBackText: string;
+    previous: string;
+    next: string;
+    states: Record<SettingState, string>;
+  };
   vehicles: {
     title: string;
     intro: string;
@@ -1143,6 +1182,8 @@ export const en: Dictionary = {
     gone: "This has changed in the meantime. Please reload the page.",
   },
   conflicts: {
+    nothing_to_set_back: "Everything is as it should be already.",
+    unknown_model: "No station is of this model any more.",
     nothing_to_update: "All stations of this model have this version already.",
     campaign_running: "This model is being updated already. Wait for that update, or stop it first.",
     campaign_over: "This update is over already. Start a new one if you need to.",
@@ -2050,6 +2091,53 @@ export const en: Dictionary = {
       signature: "The station doesn't trust the file's signature.",
       gone: "Nothing was heard of it for too long.",
       old_version: "The station came back with another version.",
+    },
+  },
+  stationSettings: {
+    title: "Station settings",
+    intro: "Say what a setting should be at all stations of a model, and see which stations are different. Updates and repairs are when stations lose their settings.",
+    none: "No station has been connected yet. Its model shows up here once it has.",
+    of: "Settings of {model}",
+    open: "Look at them",
+    setUp: "Set up",
+    change: "Change the list",
+    editText: "Stations are asked for these settings only, whenever they connect and every six hours. Nothing is changed at a station until you say so. The manufacturer's manual says what each setting does.",
+    names201: "Stations with OCPP 2.0.1 name a setting by component and variable, such as OCPPCommCtrlr.HeartbeatInterval.",
+    name: "Name",
+    value: "Value",
+    ofRow: "{label}, setting {number}",
+    remove: "Remove",
+    addRow: "Add a setting",
+    save: "Save the list",
+    nameless: "Each value needs the name of its setting.",
+    invalid: "A name has no spaces and is there only once. Passwords can't be on the list, and neither can the settings for the card list, because Chargeweave sees to those itself.",
+    empty: "(empty)",
+    shouldBe: "Should be {value}",
+    other: "Instead: {value} ({count}×)",
+    right: "as it should be",
+    different: "different",
+    missing: "without this setting",
+    unread: "not asked yet",
+    stations: "Stations that are different",
+    noneDifferent: "All stations are as they should be.",
+    noneYet: "None so far. Some stations haven't been asked yet, for example because they aren't connected.",
+    setBack: "Set back",
+    setAllBack: "Set all back",
+    setAllBackTitle: "Set back all stations of this model?",
+    setAllBackText: "Every station gets the values on the list where it has others. Try it with one station first. Stations that aren't connected get them once they are back.",
+    previous: "Back",
+    next: "More",
+    states: {
+      right: "As it should be",
+      restart: "Needs a restart",
+      asked: "Being set back",
+      later: "Once it is connected",
+      refused: "The station refused",
+      still: "Said yes, but is still different",
+      different: "Different",
+      missing: "Doesn't have it",
+      untold: "Doesn't tell",
+      unread: "Not asked yet",
     },
   },
   vehicles: {

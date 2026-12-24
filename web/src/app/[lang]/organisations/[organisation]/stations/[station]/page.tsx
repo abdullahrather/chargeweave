@@ -7,6 +7,7 @@ import { listCards } from "@/lib/cards";
 import { getOrganisation, organisationPath } from "@/lib/organisations";
 import type { Target } from "@/lib/station-actions";
 import { isClosed, pointsOf, toneOf, type Point } from "@/lib/station-state";
+import { listStationSettings } from "@/lib/station-settings";
 import { gatewayAddress, getStation, listCircuits, listReservations, listSessions, listSites, mayOperate, mayWork } from "@/lib/stations";
 import { listTickets } from "@/lib/tickets";
 import { energy, power } from "@/lib/units";
@@ -19,6 +20,8 @@ import { Commands, type CommandButton } from "../../../commands";
 import { WiringForm } from "../../../circuit-forms";
 import { Copy } from "../../../copy";
 import { Reserving, type CardChoice } from "../../../reservation-forms";
+import { SetBackButton } from "../../../setting-forms";
+import { Settings } from "../../../setting-parts";
 import { NewPasswordButton, OutletForm, RemoveStationButton, RenameStationForm } from "../../../station-forms";
 import { Back, Battery, Online, Rows, Sessions, State } from "../../../station-parts";
 import { Tickets } from "../../../ticket-parts";
@@ -34,7 +37,7 @@ export default async function StationPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id, station: stationId } = await params;
-  const [station, sites, ongoing, latest, operator, reservations, tickets, worker, { role }] = await Promise.all([
+  const [station, sites, ongoing, latest, operator, reservations, tickets, worker, { role }, settings] = await Promise.all([
     getStation(lang, id, stationId),
     listSites(lang, id),
     listSessions(lang, id, { station_id: stationId, ongoing: true, limit: 100 }),
@@ -44,6 +47,7 @@ export default async function StationPage({ params }: Props) {
     listTickets(lang, id, { station_id: stationId }),
     mayWork(lang, id),
     getOrganisation(lang, id),
+    listStationSettings(lang, id, stationId),
   ]);
   const [circuits, allCards] = operator ? await Promise.all([listCircuits(lang, id, station.site_id), listCards(lang, id, { limit: 100 })]) : [[], []];
   const cards = allCards.filter((card) => !card.blocked && !card.expired).map(({ id, label }) => ({ id, label }));
@@ -109,6 +113,19 @@ export default async function StationPage({ params }: Props) {
             <section className="flex flex-col gap-3">
               <h2 className={heading}>{t.tickets.title}</h2>
               <Tickets t={t} lang={lang} organisation={id} tickets={tickets} />
+            </section>
+          )}
+          {settings.length > 0 && (
+            <section className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <h2 className={heading}>{t.stationSettings.title}</h2>
+                {operator && station.vendor && station.model && settings.some(({ same }) => same === false) && (
+                  <SetBackButton t={t} lang={lang} organisation={id} vendor={station.vendor} model={station.model} station={station.id} name={station.name} />
+                )}
+              </div>
+              <div className={`${cardClass} p-5`}>
+                <Settings t={t} settings={settings} online={station.online} />
+              </div>
             </section>
           )}
           {latest.length > 0 && (
