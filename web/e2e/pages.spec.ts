@@ -86,10 +86,12 @@ for (const look of [
 
 test("the icons and the picture for shared links are there", async ({ page, request }) => {
   await page.goto("/en");
-  const found = await page.locator('link[rel*="icon"], meta[property="og:image"]').evaluateAll((tags) =>
+  const tags = page.locator('link[rel*="icon"], meta[property="og:image"]');
+  // While the page arrives, some are there twice for a moment.
+  await expect(tags).toHaveCount(4);
+  const found = await tags.evaluateAll((tags) =>
     tags.map((tag) => new URL(tag.getAttribute("href") ?? tag.getAttribute("content")!, location.href)).map((url) => url.pathname + url.search),
   );
-  expect(found).toHaveLength(4);
   for (const path of found) {
     const response = await request.get(path);
     expect(response.status(), path).toBe(200);

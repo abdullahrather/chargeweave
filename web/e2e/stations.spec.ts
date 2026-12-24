@@ -181,6 +181,27 @@ test("a page changes when something happens, without asking again and again", as
   elsewhere.close();
 });
 
+test("a page doesn't miss what happens before it hears of changes", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name: "Hafenparkhaus", address: "Kiel" }, token);
+  const station = await call<{ id: string; password: string }>("POST", `/organisations/${id}/sites/${site.id}/stations`, { name: "Deck 1", identity: "CW-1" }, token);
+  let connect = () => {};
+  const connected = new Promise<void>((resolve) => (connect = resolve));
+  await page.route(/\/changes$/, async (route) => {
+    await connected;
+    await route.continue();
+  });
+  await page.goto(`/en/organisations/${id}/stations/${station.id}`);
+  await expect(page.getByText("Never connected")).toBeVisible();
+  const charger = await Charger.connect(id, "CW-1", station.password);
+  await charger.status(1, "Faulted", "GroundFailure");
+  // By now it was announced, and only then the page listens.
+  await page.waitForTimeout(1500);
+  connect();
+  await expect(page.getByText("The station reports: GroundFailure")).toBeVisible({ timeout: 10_000 });
+  charger.close();
+});
+
 test("cards decide who charges", async ({ page, baseURL }) => {
   const { token, id } = await newOrganisation(page, baseURL!);
   const base = `/organisations/${id}`;
