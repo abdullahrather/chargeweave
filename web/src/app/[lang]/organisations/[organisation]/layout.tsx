@@ -22,6 +22,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
     { href: page("vehicles"), label: t.vehicles.title, also: page("departures") },
     { href: page("prices"), label: t.prices.title },
     { href: page("price-lists"), label: t.priceLists.title },
+    { href: page("revenue"), label: t.revenue.title },
     ...(organisation.role === "viewer" ? [] : [{ href: page("cards"), label: t.cards.title }]),
     { href: page("members"), label: t.members.title },
     ...(organisation.role === "owner"

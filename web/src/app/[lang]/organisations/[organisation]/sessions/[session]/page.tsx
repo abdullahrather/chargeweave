@@ -5,8 +5,8 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Reading } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
-import { getSession, listPowerReasons, listReadings, mayOperate } from "@/lib/stations";
-import { duration, energy, percent, power } from "@/lib/units";
+import { getSession, getSessionCosts, listPowerReasons, listReadings, mayOperate } from "@/lib/stations";
+import { duration, energy, money, percent, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
 import { LocalTime } from "../../../../local-time";
@@ -14,6 +14,7 @@ import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
 import { Curve } from "../../../curve";
 import { WishForm } from "../../../stay-forms";
+import { SessionCost } from "../../../session-cost";
 import { Back, Rows, StartedBy, State } from "../../../station-parts";
 import { WhyPower } from "../../../why-power";
 
@@ -31,22 +32,25 @@ export default async function SessionPage({ params }: Props) {
   const t = getDictionary(lang);
   const s = t.sessions;
   const { organisation: id, session: sessionId } = await params;
-  const [session, readings, reasons, operator] = await Promise.all([
+  const [session, readings, reasons, costs, operator] = await Promise.all([
     getSession(lang, id, sessionId),
     listReadings(lang, id, sessionId),
     listPowerReasons(lang, id, sessionId),
+    getSessionCosts(lang, id, sessionId),
     mayOperate(lang, id),
   ]);
   const going = !session.ended_at;
   const until = session.ended_at ?? readings.at(-1)?.at ?? session.started_at;
   const hours = (Date.parse(until) - Date.parse(session.started_at)) / 3_600_000;
   const reason = session.stop_reason && ((s.reasons as Record<string, string>)[session.stop_reason] ?? session.stop_reason);
+  const cost = costs.results[0] ?? costs.so_far;
   const numbers: [string, string | null][] = [
     [s.energy, session.energy_wh === null ? "–" : energy(lang, session.energy_wh)],
     [s.duration, duration(session.started_at, until)],
     going
       ? [s.power, session.power_w === null ? null : power(lang, session.power_w)]
       : [s.averagePower, session.energy_wh !== null && hours > 0 ? power(lang, session.energy_wh / hours) : null],
+    [t.costs.title, cost && money(lang, cost.total, cost.currency)],
     [s.battery, session.soc === null ? null : percent(lang, session.soc)],
   ];
   return (
@@ -81,6 +85,7 @@ export default async function SessionPage({ params }: Props) {
       </dl>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-8">
+          <SessionCost t={t} lang={lang} organisation={id} costs={costs} />
           <WhyPower t={t} lang={lang} reasons={reasons} />
           <Curves t={t} lang={lang} startedAt={session.started_at} readings={readings} />
         </div>

@@ -265,6 +265,43 @@ export type Dictionary = {
     taken: string;
     save: string;
   };
+  costs: {
+    title: string;
+    soFar: string;
+    by: string;
+    older: string;
+    olderText: string;
+  };
+  revenue: {
+    title: string;
+    intro: string;
+    ledger: string;
+    year: string;
+    none: string;
+    net: string;
+    tax: string;
+    owed: string;
+    byMonth: string;
+    bySite: string;
+    site: string;
+    months: string;
+    ledgerText: string;
+    search: string;
+    month: string;
+    anyMonth: string;
+    show: string;
+    export: string;
+    what: string;
+    booked: string;
+    amount: string;
+    charged: string;
+    takesBack: string;
+    takenBack: string;
+    split: string;
+    nothing: string;
+    end: string;
+    older: string;
+  };
   priceLists: {
     title: string;
     intro: string;
@@ -1063,6 +1100,43 @@ export const en: Dictionary = {
     isOff: "{name} is off the plan.",
     taken: "There is another station already.",
     save: "Save the plan",
+  },
+  costs: {
+    title: "Cost",
+    soFar: "So far",
+    by: "By the price list",
+    older: "Earlier results: {count}",
+    olderText: "The station reported something later, so the cost was worked out again. The newest result counts.",
+  },
+  revenue: {
+    title: "Revenue",
+    intro: "What the sites earned, as it was booked in the ledger.",
+    ledger: "All bookings",
+    year: "Year",
+    none: "Nothing was booked in {year}. What charging costs is in the",
+    net: "Without tax",
+    tax: "Tax",
+    owed: "Owed by drivers, all years",
+    byMonth: "Without tax, by month",
+    bySite: "By site and month, without tax",
+    site: "Site",
+    months: "Months are those in which something was booked, by the clock in Germany. A correction belongs to the month in which it was made, so a month that is over never changes.",
+    ledgerText: "Every charging session with a price is booked once, when it is over. If a station reports something later that changes the price, the first booking is taken back and the new one is added. Nothing is ever changed or deleted.",
+    search: "Site or station",
+    month: "Booked in",
+    anyMonth: "All months",
+    show: "Show",
+    export: "Download {month} as CSV",
+    what: "For",
+    booked: "Booked",
+    amount: "Amount",
+    charged: "Charged",
+    takesBack: "Taken back: charged",
+    takenBack: "Taken back later",
+    split: "{net} and {tax} tax",
+    nothing: "There are no such bookings.",
+    end: "There are no older bookings.",
+    older: "Older bookings",
   },
   priceLists: {
     title: "Price lists",

@@ -49,6 +49,11 @@ export function money(lang: Locale, hundredths: number, currency: string): strin
   return new Intl.NumberFormat(tags[lang], { style: "currency", currency }).format(hundredths / 100);
 }
 
+/** Such as "12.35 kWh". */
+export function quantity(lang: Locale, value: number, unit: string): string {
+  return `${new Intl.NumberFormat(tags[lang], { maximumFractionDigits: 3 }).format(value)}\u00a0${unit}`;
+}
+
 /** A price for one of something, with up to four decimals. */
 export function unitPrice(lang: Locale, value: number, currency: string): string {
   return new Intl.NumberFormat(tags[lang], { style: "currency", currency, maximumFractionDigits: 4 }).format(value);

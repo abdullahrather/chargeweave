@@ -4,7 +4,7 @@ import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { ChargingSession, Station } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
-import { duration, energy, percent, power } from "@/lib/units";
+import { duration, energy, money, percent, power } from "@/lib/units";
 import { LocalTime } from "../local-time";
 import { cardClass, linkClass } from "../styles";
 import { State } from "./state";
@@ -150,6 +150,7 @@ export function Sessions({
                   {!session.ended_at && session.power_w !== null && (
                     <span className="block text-sm text-muted">{power(lang, session.power_w)}</span>
                   )}
+                  {session.cost && <span className="block text-sm text-muted">{money(lang, session.cost.amount, session.cost.currency)}</span>}
                 </td>
               </tr>
             );
