@@ -1,4 +1,4 @@
-"""Finds stations, sites, vehicles and cards by what people remember of them."""
+"""Finds stations, sites, tickets, vehicles and cards by what people remember of them."""
 
 from typing import Annotated, Literal
 from uuid import UUID
@@ -18,7 +18,7 @@ from sqlalchemy import (
 )
 
 from chargeweave.accounts import Line
-from chargeweave.models import Card, Site, Station, Vehicle, sorted_as_read
+from chargeweave.models import Card, Site, Station, Ticket, Vehicle, sorted_as_read
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 
@@ -27,11 +27,12 @@ MOST = 6
 
 
 class Hit(BaseModel):
-    kind: Literal["station", "site", "vehicle", "card"]
+    kind: Literal["station", "site", "ticket", "vehicle", "card"]
     id: UUID
     name: str
     about: str = Field(
-        description="The station's site and identity, an address, a plate, or a card number."
+        description="The station's site and identity, an address, a ticket's number and place, a"
+        " plate, or a card number."
     )
 
 
@@ -41,9 +42,9 @@ router = APIRouter(prefix="/organisations/{organisation_id}/search", tags=["Sear
 @router.get(
     "",
     operation_id="search",
-    summary="Stations, sites, vehicles and cards that have all the words",
+    summary="Stations, sites, tickets, vehicles and cards that have all the words",
     description="Looks at names, identities, serial numbers, addresses, plates and card"
-    " numbers. Viewers don't get cards.",
+    " numbers. Viewers don't get cards, technicians neither those nor vehicles.",
     responses=problems(401, 404, 422),
 )
 async def search(
@@ -51,6 +52,13 @@ async def search(
 ) -> list[Hit]:
     words = q.split()
     station_about = Site.name + " · " + Station.identity
+    ticket_about = (
+        "#"
+        + cast(Ticket.number, String)
+        + " · "
+        + func.coalesce(Station.name + ", ", "")
+        + Site.name
+    )
     kinds = [
         _find(
             "station",
@@ -68,6 +76,16 @@ async def search(
             ),
             Site.name,
             Site.address,
+            words,
+        ),
+        _find(
+            "ticket",
+            select(Ticket.id, Ticket.title.label("name"), ticket_about.label("about"))
+            .join(Site, Site.id == Ticket.site_id)
+            .outerjoin(Station, Station.id == Ticket.station_id)
+            .where(Ticket.organisation_id == tenant.id),
+            Ticket.title,
+            ticket_about,
             words,
         ),
         _find(
@@ -89,10 +107,10 @@ async def search(
             words,
         ),
     ]
-    async with tenant.as_member() as (db, role):
+    async with tenant.as_anyone() as (db, role):
         return [
             Hit.model_validate(row, from_attributes=True)
-            for query in (kinds[:-1] if role == "viewer" else kinds)
+            for query in kinds[: {"technician": -2, "viewer": -1}.get(role)]
             for row in await db.execute(query)
         ]
 

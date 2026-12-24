@@ -8781,7 +8781,7 @@
         "tags": [
           "Commands"
         ],
-        "summary": "Tell a station to do something (owners and operators)",
+        "summary": "Tell a station to do something (everyone but viewers)",
         "operationId": "commandStation",
         "security": [
           {
@@ -9340,7 +9340,7 @@
         "tags": [
           "Stations"
         ],
-        "summary": "What a station and the gateway said in the last 30 days, newest first (owners and operators)",
+        "summary": "What a station and the gateway said in the last 30 days, newest first (everyone but viewers)",
         "description": "Each message comes with its answer. Signs of life are not kept.",
         "operationId": "listMessages",
         "security": [
@@ -9772,7 +9772,7 @@
         "tags": [
           "Alarms"
         ],
-        "summary": "Take care of an alarm (owners and operators)",
+        "summary": "Take care of an alarm (everyone but viewers)",
         "description": "Then it isn't emailed any more. The first to take it has it.",
         "operationId": "takeAlarm",
         "security": [
@@ -10001,7 +10001,7 @@
         "tags": [
           "Alarms"
         ],
-        "summary": "Choose whether to get emails about alarms (owners and operators)",
+        "summary": "Choose whether to get emails about alarms (everyone but viewers)",
         "operationId": "emailMeAlarms",
         "security": [
           {
@@ -10232,7 +10232,7 @@
         "tags": [
           "Tickets"
         ],
-        "summary": "Make a ticket (owners and operators)",
+        "summary": "Make a ticket (everyone but viewers)",
         "operationId": "addTicket",
         "security": [
           {
@@ -10406,7 +10406,7 @@
         "tags": [
           "Tickets"
         ],
-        "summary": "Change a ticket or say something about it (owners and operators)",
+        "summary": "Change a ticket or say something about it (everyone but viewers)",
         "operationId": "changeTicket",
         "security": [
           {
@@ -10987,8 +10987,8 @@
         "tags": [
           "Search"
         ],
-        "summary": "Stations, sites, vehicles and cards that have all the words",
-        "description": "Looks at names, identities, serial numbers, addresses, plates and card numbers. Viewers don't get cards.",
+        "summary": "Stations, sites, tickets, vehicles and cards that have all the words",
+        "description": "Looks at names, identities, serial numbers, addresses, plates and card numbers. Viewers don't get cards, technicians neither those nor vehicles.",
         "operationId": "search",
         "security": [
           {
@@ -11326,7 +11326,7 @@
               }
             ],
             "title": "Detail",
-            "description": "What the station calls the fault, or the name of the vehicle."
+            "description": "What the station calls the fault, or the name of the vehicle, which technicians don't see."
           },
           "since": {
             "type": "string",
@@ -13630,6 +13630,7 @@
             "enum": [
               "station",
               "site",
+              "ticket",
               "vehicle",
               "card"
             ],
@@ -13647,7 +13648,7 @@
           "about": {
             "type": "string",
             "title": "About",
-            "description": "The station's site and identity, an address, a plate, or a card number."
+            "description": "The station's site and identity, an address, a ticket's number and place, a plate, or a card number."
           }
         },
         "type": "object",
@@ -14044,7 +14045,7 @@
           "content": {
             "type": "string",
             "title": "Content",
-            "description": "Exactly as it was sent."
+            "description": "Exactly as it was sent, but with *** for card numbers if a technician asks."
           },
           "answer": {
             "anyOf": [
@@ -15690,7 +15691,7 @@
               }
             ],
             "title": "Card",
-            "description": "Its label. Null if it was deleted since."
+            "description": "Its label. Null if it was deleted since. Technicians see no cards or vehicles."
           },
           "vehicle_id": {
             "anyOf": [
@@ -15903,6 +15904,7 @@
         "enum": [
           "owner",
           "operator",
+          "technician",
           "viewer"
         ]
       },
@@ -16214,8 +16216,15 @@
             "description": "Null if cars don't wait for cheap electricity."
           },
           "tariff": {
-            "$ref": "#/components/schemas/Tariff",
-            "description": "In cents for a kWh."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tariff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In cents for a kWh. Null for technicians, who see no prices."
           },
           "guest_reserve": {
             "anyOf": [
@@ -16227,7 +16236,7 @@
               }
             ],
             "title": "Guest Reserve",
-            "description": "What guests have to reserve on their card. Null if they can't pay here."
+            "description": "What guests have to reserve on their card. Null if they can't pay here, and for technicians."
           }
         },
         "type": "object",
@@ -16321,8 +16330,15 @@
             "description": "Null if cars don't wait for cheap electricity."
           },
           "tariff": {
-            "$ref": "#/components/schemas/Tariff",
-            "description": "In cents for a kWh."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tariff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In cents for a kWh. Null for technicians, who see no prices."
           },
           "guest_reserve": {
             "anyOf": [
@@ -16334,7 +16350,7 @@
               }
             ],
             "title": "Guest Reserve",
-            "description": "What guests have to reserve on their card. Null if they can't pay here."
+            "description": "What guests have to reserve on their card. Null if they can't pay here, and for technicians."
           },
           "stations": {
             "type": "integer",

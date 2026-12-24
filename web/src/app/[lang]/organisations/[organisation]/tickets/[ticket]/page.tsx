@@ -3,7 +3,7 @@ import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { organisationPath } from "@/lib/organisations";
 import { atSite } from "@/lib/site-pages";
-import { mayOperate } from "@/lib/stations";
+import { mayWork } from "@/lib/stations";
 import { describeChanges } from "@/lib/ticket-story";
 import { getTicket, listWorkers } from "@/lib/tickets";
 import { Fresh } from "../../../../fresh";
@@ -30,8 +30,8 @@ export default async function TicketPage({ params }: Props) {
   const t = getDictionary(lang);
   const w = t.tickets;
   const { organisation: id, ticket: ticketId } = await params;
-  const [ticket, operator] = await Promise.all([getTicket(lang, id, ticketId), mayOperate(lang, id)]);
-  const workers = operator ? await listWorkers(lang, id) : [];
+  const [ticket, worker] = await Promise.all([getTicket(lang, id, ticketId), mayWork(lang, id)]);
+  const workers = worker ? await listWorkers(lang, id) : [];
   const page = (name: string) => organisationPath(lang, id, name);
   const alarm = ticket.alarm;
   return (
@@ -100,7 +100,7 @@ export default async function TicketPage({ params }: Props) {
               ],
             ]}
           />
-          {operator && (
+          {worker && (
             <Fresh>
               <section className="flex flex-col gap-4">
                 <h2 className={heading}>{w.update}</h2>

@@ -16,6 +16,7 @@ export function entryOf(base: string, { kind, id, name, about }: Hit): Entry {
   const page = {
     station: `stations/${id}`,
     site: atSite("stations", id),
+    ticket: `tickets/${id}`,
     vehicle: `vehicles/${id}`,
     card: `cards?${new URLSearchParams({ search: about })}`,
   }[kind];

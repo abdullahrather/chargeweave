@@ -1051,6 +1051,7 @@ export const en: Dictionary = {
   roles: {
     owner: { name: "Owner", text: "Manages members and settings" },
     operator: { name: "Operator", text: "Runs the charging network" },
+    technician: { name: "Technician", text: "Works on tickets and tells stations what to do, but sees no prices, revenue, cards or vehicles" },
     viewer: { name: "Viewer", text: "Can look, not change" },
   },
   organisations: {
@@ -2120,7 +2121,7 @@ export const en: Dictionary = {
     placeholder: "Name, address, identity or page",
     close: "Close",
     results: "What fits",
-    kinds: { page: "Pages", station: "Stations", site: "Sites", vehicle: "Vehicles", card: "Cards" },
+    kinds: { page: "Pages", station: "Stations", site: "Sites", ticket: "Tickets", vehicle: "Vehicles", card: "Cards" },
     count: "Found: {count}",
     none: "Nothing has all these words.",
     failed: "The search doesn't work right now. Pages can still be opened.",

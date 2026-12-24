@@ -1,5 +1,6 @@
 """What a station and the gateway said to each other, for finding out what went wrong."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
@@ -25,7 +26,9 @@ class MessageOut(BaseModel):
     at: datetime = Field(description="When the gateway got or sent it, by the server's clock.")
     from_station: bool
     action: str | None = Field(description="Null if it isn't a valid OCPP message.")
-    content: str = Field(description="Exactly as it was sent.")
+    content: str = Field(
+        description="Exactly as it was sent, but with *** for card numbers if a technician asks."
+    )
     answer: AnswerOut | None = Field(description="What the other side said to it.")
 
 
@@ -75,6 +78,31 @@ router = APIRouter(
 )
 
 
+# Where OCPP has card numbers, in all versions. Also inside of a text that holds JSON itself, in
+# what is cut off, and as Python writes it, which our own answers to wrong messages have.
+_CARD = re.compile(
+    r"""((?:parentIdTag|idTag|idToken|additionalIdToken)\\*["']\s*:\s*\\*["'])([^"'\\]+)""",
+    re.IGNORECASE,
+)
+
+
+def _without_cards(asked: str, answer: str | None) -> tuple[str, str | None]:
+    """Technicians see no card numbers."""
+    numbers = {match[2] for match in _CARD.finditer(asked)}
+
+    def hide(content: str) -> str:
+        return _CARD.sub(r"\1***", content)
+
+    if answer is None:
+        return hide(asked), None
+    shown = hide(answer)
+    if answer.lstrip().startswith("[4"):
+        # What was wrong is said with the value itself.
+        for number in numbers:
+            shown = shown.replace(number, "***")
+    return hide(asked), shown
+
+
 def _made_at(uuid7: UUID) -> datetime:
     return datetime.fromtimestamp((uuid7.int >> 80) / 1000, UTC)
 
@@ -83,7 +111,7 @@ def _made_at(uuid7: UUID) -> datetime:
     "",
     operation_id="listMessages",
     summary="What a station and the gateway said in the last 30 days, newest first "
-    "(owners and operators)",
+    "(everyone but viewers)",
     description="Each message comes with its answer. Signs of life are not kept.",
     responses=problems(401, 403, 404, 422),
 )
@@ -103,7 +131,7 @@ async def list_messages(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[MessageOut]:
     # Messages hold card numbers, which viewers must not see.
-    async with tenant.as_operator() as db:
+    async with tenant.as_worker() as db:
         await find_station(db, tenant.id, station_id)
         session = None
         if session_id:
@@ -130,16 +158,21 @@ async def list_messages(
                 "limit": limit,
             },
         )
-        return [
-            MessageOut(
-                id=row.id,
-                at=row.at,
-                from_station=row.from_station,
-                action=row.action,
-                content=row.content,
-                answer=AnswerOut(at=row.answered_at, error=row.error, content=row.answer)
-                if row.answer is not None
-                else None,
+        found = []
+        for row in rows:
+            content, answer = row.content, row.answer
+            if tenant.role == "technician":
+                content, answer = _without_cards(content, answer)
+            found.append(
+                MessageOut(
+                    id=row.id,
+                    at=row.at,
+                    from_station=row.from_station,
+                    action=row.action,
+                    content=content,
+                    answer=AnswerOut(at=row.answered_at, error=row.error, content=answer)
+                    if answer is not None
+                    else None,
+                )
             )
-            for row in rows
-        ]
+        return found

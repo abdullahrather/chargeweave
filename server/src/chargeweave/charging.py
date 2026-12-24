@@ -277,8 +277,10 @@ def _shown(row: Any, role: str) -> ChargingSessionOut:
     cost = row.total is not None and Money(currency=row.currency, amount=row.total)
     more = {"cost": cost or None, "wish": _wish(row), "waits_until": _waits_until(row)}
     session = ChargingSessionOut.model_validate({**row._mapping, **more})
-    if role == "viewer":
+    if role not in {"owner", "operator"}:
         session.card_number = None
+    if role == "technician":
+        session.cost = session.card = session.vehicle_id = session.vehicle = None
     return session
 
 
@@ -313,7 +315,7 @@ async def list_charging_sessions(
         query = query.where(GOES_ON)
     if before:
         query = query.where(ChargingSession.id < before)
-    async with tenant.as_member() as (db, role):
+    async with tenant.as_anyone() as (db, role):
         return [_shown(row, role) for row in await db.execute(query)]
 
 
@@ -324,7 +326,7 @@ async def list_charging_sessions(
     responses=problems(401, 404, 422),
 )
 async def get_charging_session(tenant: InOrganisation, session_id: UUID) -> ChargingSessionOut:
-    async with tenant.as_member() as (db, role):
+    async with tenant.as_anyone() as (db, role):
         return _shown(await _one(db, tenant.id, session_id), role)
 
 
@@ -392,7 +394,7 @@ async def list_readings(tenant: InOrganisation, session_id: UUID) -> list[Readin
         .where((all_of_them.c.number == 1) | (all_of_them.c.place > all_of_them.c.place_before))
         .order_by(all_of_them.c.at)
     )
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         known = await db.scalar(
             select(ChargingSession.id).where(
                 ChargingSession.organisation_id == tenant.id, ChargingSession.id == session_id
@@ -418,7 +420,7 @@ async def list_power_reasons(tenant: InOrganisation, session_id: UUID) -> list[P
         .where(PowerReason.organisation_id == tenant.id, PowerReason.session_id == session_id)
         .order_by(PowerReason.at)
     )
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         session = await _one(db, tenant.id, session_id)
         found: list[PowerReasonOut] = []
         for one in await db.scalars(query):

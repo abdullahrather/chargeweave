@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Reading } from "@/lib/api/client";
-import { organisationPath } from "@/lib/organisations";
+import { getOrganisation, organisationPath } from "@/lib/organisations";
 import { getSession, getSessionCosts, listPowerReasons, listReadings, mayOperate } from "@/lib/stations";
 import { duration, energy, money, percent, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
@@ -32,18 +32,20 @@ export default async function SessionPage({ params }: Props) {
   const t = getDictionary(lang);
   const s = t.sessions;
   const { organisation: id, session: sessionId } = await params;
+  const { role } = await getOrganisation(lang, id);
   const [session, readings, reasons, costs, operator] = await Promise.all([
     getSession(lang, id, sessionId),
     listReadings(lang, id, sessionId),
     listPowerReasons(lang, id, sessionId),
-    getSessionCosts(lang, id, sessionId),
+    // Technicians don't see what it costs.
+    role === "technician" ? null : getSessionCosts(lang, id, sessionId),
     mayOperate(lang, id),
   ]);
   const going = !session.ended_at;
   const until = session.ended_at ?? readings.at(-1)?.at ?? session.started_at;
   const hours = (Date.parse(until) - Date.parse(session.started_at)) / 3_600_000;
   const reason = session.stop_reason && ((s.reasons as Record<string, string>)[session.stop_reason] ?? session.stop_reason);
-  const cost = costs.results[0] ?? costs.so_far;
+  const cost = costs && (costs.results[0] ?? costs.so_far);
   const numbers: [string, string | null][] = [
     [s.energy, session.energy_wh === null ? "–" : energy(lang, session.energy_wh)],
     [s.duration, duration(session.started_at, until)],
@@ -56,7 +58,7 @@ export default async function SessionPage({ params }: Props) {
   return (
     <div className="flex flex-col gap-8">
       {/* The result comes a moment after the end. */}
-      {(going || costs.so_far) && <Live station={session.station_id} />}
+      {(going || costs?.so_far) && <Live station={session.station_id} />}
       <div className="flex flex-col gap-3">
         <Back href={organisationPath(lang, id, "sessions")}>{s.title}</Back>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -86,7 +88,7 @@ export default async function SessionPage({ params }: Props) {
       </dl>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-8">
-          <SessionCost t={t} lang={lang} organisation={id} costs={costs} />
+          {costs && <SessionCost t={t} lang={lang} organisation={id} costs={costs} />}
           <WhyPower t={t} lang={lang} reasons={reasons} />
           <Curves t={t} lang={lang} startedAt={session.started_at} readings={readings} />
         </div>
@@ -136,7 +138,7 @@ export default async function SessionPage({ params }: Props) {
               <WishForm t={t} lang={lang} organisation={id} session={session.id} wish={session.wish} />
             </Fresh>
           )}
-          {operator && (
+          {role !== "viewer" && (
             <Link href={`${organisationPath(lang, id, `stations/${session.station_id}/messages`)}?session=${session.id}`} className={`${linkClass} self-start text-sm`}>
               {t.messages.ofSession}
             </Link>

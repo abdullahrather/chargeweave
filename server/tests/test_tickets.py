@@ -157,3 +157,88 @@ def test_two_at_once_get_two_numbers(network: Network) -> None:
     with ThreadPoolExecutor(8) as people:
         made = list(people.map(lambda _: add(network)["number"], range(16)))
     assert sorted(made) == list(range(1, 17))
+
+
+def test_a_technician_gets_a_ticket_by_email(network: Network) -> None:
+    api = network.api
+    organisation = network.base.split("/")[-1]
+    tilda = api.join(network.token, organisation, "tilda@example.com", "technician")
+    ticket = add(network, assigned_to=user(network, tilda))
+    api.call("GET", "/healthz")  # by now the email is out
+    [mail] = [mail for mail in api.outbox.sent if "/tickets/" in mail.body]
+    assert (mail.to, mail.subject) == ("tilda@example.com", "Ticket #1: Broken plug")
+    assert f"/en/organisations/{organisation}/tickets/{ticket['id']}" in mail.body
+
+    # Not again for other changes, and not for what they do themselves.
+    change(network, ticket, priority="high")
+    change(network, ticket, tilda, assigned_to=None)
+    change(network, ticket, tilda, assigned_to=user(network, tilda), state="in_progress")
+    assert len([mail for mail in api.outbox.sent if "/tickets/" in mail.body]) == 1
+
+
+def test_searching_for_tickets(network: Network) -> None:
+    api = network.api
+    api.post(f"{network.base}/vehicles", 201, network.token, name="Broken van")
+    api.post(f"{network.base}/cards", 201, network.token, number="04A1", label="Broken card")
+    add(network)
+    add(network, title="Paint", site_id=network.sites["Harbour"])
+    organisation = network.base.split("/")[-1]
+
+    def found(words: str, token: str = network.token) -> list[tuple[str, str]]:
+        path = f"{network.base}/search?q={words}"
+        return [(hit["kind"], hit["about"]) for hit in api.call("GET", path, token=token)[1]]
+
+    assert found("%232") == [("ticket", "#2 · Harbour")]
+    everything = [("ticket", "#1 · One, Harbour"), ("vehicle", ""), ("card", "04A1")]
+    assert found("broken") == everything
+    viewer = api.join(network.token, organisation, "vera@example.com", "viewer")
+    technician = api.join(network.token, organisation, "tilda@example.com", "technician")
+    assert found("broken", viewer) == everything[:2]
+    assert found("broken", technician) == everything[:1]
+
+
+def test_a_technician_sees_no_costs(network: Network) -> None:
+    api = network.api
+    organisation = network.base.split("/")[-1]
+    prices = {"currency": "EUR", "tax_percent": 19, "parts": [{"kind": "energy", "price": 0.49}]}
+    made = api.post(f"{network.base}/price-lists", 201, network.token, name="x", prices=prices)
+    network.sql(
+        "INSERT INTO charging_sessions"
+        " (organisation_id, station_id, transaction_id, started_at, ended_at, card_number)"
+        " SELECT organisation_id, id, '1', now(), now(), '04A1' FROM stations"
+    )
+    network.sql(
+        "INSERT INTO session_costs"
+        " (organisation_id, session_id, price_version_id, currency, total, tax, lines)"
+        " SELECT organisation_id, id, :version, 'EUR', 100, 16, '[]' FROM charging_sessions",
+        version=made["versions"][0]["id"],
+    )
+    tilda = api.join(network.token, organisation, "tilda@example.com", "technician")
+    path = f"{network.base}/charging-sessions"
+    [seen] = api.call("GET", path, token=network.token)[1]
+    [seen_by_tilda] = api.call("GET", path, token=tilda)[1]
+    assert (seen["cost"], seen_by_tilda["cost"]) == ({"currency": "EUR", "amount": 100}, None)
+    assert (seen["card_number"], seen_by_tilda["card_number"]) == ("04A1", None)
+    van = api.post(f"{network.base}/vehicles", 201, network.token, name="Van 1")["id"]
+    known = {"number": "04A1", "label": "Van key", "vehicle_id": van}
+    api.post(f"{network.base}/cards", 201, network.token, **known)
+    assert api.call("GET", path, token=network.token)[1][0]["card"] == "Van key"
+    assert api.call("GET", path, token=tilda)[1][0]["card"] is None
+
+
+def test_a_technician_sees_no_prices_of_a_site(network: Network) -> None:
+    api = network.api
+    organisation = network.base.split("/")[-1]
+    network.sql("UPDATE sites SET on_top = 18.5, fed_in = 7, guest_reserve = 50")
+    tilda = api.join(network.token, organisation, "tilda@example.com", "technician")
+    [site] = api.call("GET", f"{network.base}/sites", token=network.token)[1]
+    path = f"{network.base}/sites/{site['id']}"
+    for token, shown in [
+        (network.token, ({"on_top": 18.5, "fed_in": 7.0}, 50)),
+        (tilda, (None, None)),
+    ]:
+        for seen in (
+            api.call("GET", f"{network.base}/sites", token=token)[1][0],
+            api.call("GET", path, token=token)[1],
+        ):
+            assert (seen["name"], seen["tariff"], seen["guest_reserve"]) == (site["name"], *shown)

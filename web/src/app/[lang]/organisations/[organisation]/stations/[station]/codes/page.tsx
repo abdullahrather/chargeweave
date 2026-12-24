@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { renderSVG } from "uqr";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { guestAddress } from "@/lib/guests";
-import { organisationPath } from "@/lib/organisations";
+import { getOrganisation, organisationPath } from "@/lib/organisations";
 import { getStation, listSites } from "@/lib/stations";
 import { localeOf } from "../../../../../locale";
 import { cardClass, linkClass } from "../../../../../styles";
@@ -21,8 +21,10 @@ export default async function CodesPage({ params }: Props) {
   const t = getDictionary(lang);
   const g = t.guests;
   const { organisation: id, station: stationId } = await params;
-  const [station, sites] = await Promise.all([getStation(lang, id, stationId), listSites(lang, id)]);
+  const [station, sites, { role }] = await Promise.all([getStation(lang, id, stationId), listSites(lang, id), getOrganisation(lang, id)]);
   const site = sites.find(({ id }) => id === station.site_id);
+  // Technicians aren't told what guests reserve, so nothing is known here.
+  const off = role !== "technician" && site?.guest_reserve === null;
   const points = [...new Set(station.connectors.map(({ evse }) => evse))];
   return (
     <section className="flex flex-col gap-6">
@@ -33,7 +35,7 @@ export default async function CodesPage({ params }: Props) {
           {points.length > 0 && <Print>{g.print}</Print>}
         </div>
         <p className="max-w-2xl text-muted">{g.codesText}</p>
-        {site && site.guest_reserve === null && <p className="max-w-2xl rounded-xl border border-dashed border-line px-5 py-4 text-muted">{fill(g.codesOff, { site: site.name })}</p>}
+        {site && off && <p className="max-w-2xl rounded-xl border border-dashed border-line px-5 py-4 text-muted">{fill(g.codesOff, { site: site.name })}</p>}
       </div>
       {points.length === 0 && <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{t.stations.noPoints}</p>}
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 print:block">

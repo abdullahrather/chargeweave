@@ -11,6 +11,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
   const { organisation: id } = await params;
   const [organisation, all, alarms] = await Promise.all([getOrganisation(lang, id), listOrganisations(lang), countAlarms(lang, id)]);
   const page = (name: string) => organisationPath(lang, organisation.id, name);
+  const operator = organisation.role === "owner" || organisation.role === "operator";
   const tabs = [
     { href: page("stations"), label: t.stations.title, also: page("sites") },
     {
@@ -20,11 +21,15 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
     },
     { href: page("tickets"), label: t.tickets.title },
     { href: page("sessions"), label: t.sessions.title },
-    { href: page("vehicles"), label: t.vehicles.title, also: page("departures") },
-    { href: page("prices"), label: t.prices.title },
-    { href: page("price-lists"), label: t.priceLists.title },
-    { href: page("revenue"), label: t.revenue.title },
-    ...(organisation.role === "viewer" ? [] : [{ href: page("cards"), label: t.cards.title }]),
+    ...(organisation.role === "technician"
+      ? []
+      : [
+          { href: page("vehicles"), label: t.vehicles.title, also: page("departures") },
+          { href: page("prices"), label: t.prices.title },
+          { href: page("price-lists"), label: t.priceLists.title },
+          { href: page("revenue"), label: t.revenue.title },
+        ]),
+    ...(!operator ? [] : [{ href: page("cards"), label: t.cards.title }]),
     { href: page("members"), label: t.members.title },
     ...(organisation.role === "owner"
       ? [
@@ -35,11 +40,11 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
   ];
   const more = [
     { href: page("stations/map"), label: t.map.title },
-    ...(organisation.role === "viewer"
+    ...(organisation.role === "viewer" ? [] : [{ href: page("tickets/new"), label: t.tickets.add }]),
+    ...(!operator
       ? []
       : [
           { href: page("stations/bulk"), label: t.bulk.title },
-          { href: page("tickets/new"), label: t.tickets.add },
           { href: page("sites/new"), label: t.sites.add },
         ]),
     { href: `/${lang}/organisations`, label: t.organisations.all },

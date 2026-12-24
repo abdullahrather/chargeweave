@@ -30,7 +30,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
     listAlarms(lang, id, { open: !over, before: before || undefined }),
     getAlarmSettings(lang, id),
   ]);
-  const operator = organisation.role !== "viewer";
+  const worker = organisation.role !== "viewer";
   const path = organisationPath(lang, id, "alarms");
   const older = new URLSearchParams({ ...(over && { show }), before: alarms.at(-1)?.id ?? "" });
   const a = t.alarms;
@@ -58,7 +58,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
       {alarms.length > 0 ? (
         <ul className={`${cardClass} divide-y divide-line`}>
           {alarms.map((alarm) => (
-            <AlarmRow key={alarm.id} {...{ t, lang, alarm, operator }} organisation={organisation.id} />
+            <AlarmRow key={alarm.id} {...{ t, lang, alarm, worker }} organisation={organisation.id} />
           ))}
         </ul>
       ) : (
@@ -79,7 +79,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
           </Link>
         )}
       </div>
-      {operator && (
+      {worker && (
         <section className="flex max-w-prose flex-col gap-2 border-t border-line pt-6">
           <h2 className="font-semibold tracking-tight">{a.emails}</h2>
           {settings.email_minutes === null ? (
@@ -98,7 +98,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
   );
 }
 
-function AlarmRow({ t, lang, organisation, alarm, operator }: { t: Dictionary; lang: Locale; organisation: string; alarm: Alarm; operator: boolean }) {
+function AlarmRow({ t, lang, organisation, alarm, worker }: { t: Dictionary; lang: Locale; organisation: string; alarm: Alarm; worker: boolean }) {
   const a = t.alarms;
   const page = (name: string) => organisationPath(lang, organisation, name);
   const name = alarm.station ?? alarm.site;
@@ -130,7 +130,7 @@ function AlarmRow({ t, lang, organisation, alarm, operator }: { t: Dictionary; l
           <span className="text-muted wrap-anywhere">{fill(a.takenBy, { name: alarm.taken_by ?? t.history.someone })}</span>
         ) : alarm.closed_at ? (
           <span className="text-muted">{a.notTaken}</span>
-        ) : operator ? (
+        ) : worker ? (
           <TakeAlarmButton t={t} lang={lang} organisation={organisation} alarm={alarm.id} name={name} />
         ) : (
           <span className="text-muted">{a.notTaken}</span>
@@ -140,7 +140,7 @@ function AlarmRow({ t, lang, organisation, alarm, operator }: { t: Dictionary; l
             {fill(t.tickets.one, { number: String(alarm.ticket_number) })}
           </Link>
         ) : (
-          operator && (
+          worker && (
             <Link href={page(`tickets/new?alarm=${alarm.id}&for=${encodeURIComponent(name)}`)} aria-label={fill(t.tickets.addFor, { name })} className={linkClass}>
               {t.tickets.add}
             </Link>

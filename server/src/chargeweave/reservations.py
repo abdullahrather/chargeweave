@@ -61,7 +61,9 @@ class ReservationOut(BaseModel):
     station: str
     evse: int
     until: datetime
-    card: str | None = Field(description="Its label. Null if it was deleted since.")
+    card: str | None = Field(
+        description="Its label. Null if it was deleted since. Technicians see no cards or vehicles."
+    )
     vehicle_id: UUID | None
     vehicle: str | None
 
@@ -159,7 +161,8 @@ async def list_reservations(
         query = query.where(Reservation.station_id == station_id)
     if vehicle_id:
         query = query.where(Vehicle.id == vehicle_id)
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, role):
+        hidden = role == "technician"
         return [
             ReservationOut(
                 id=reservation.id,
@@ -168,9 +171,9 @@ async def list_reservations(
                 station=station,
                 evse=reservation.evse,
                 until=reservation.until,
-                card=card,
-                vehicle_id=vehicle_id,
-                vehicle=vehicle,
+                card=None if hidden else card,
+                vehicle_id=None if hidden else vehicle_id,
+                vehicle=None if hidden else vehicle,
             )
             for reservation, command, station, card, vehicle_id, vehicle in await db.execute(query)
         ]

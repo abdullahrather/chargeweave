@@ -26,7 +26,7 @@ export default async function CardsPage({ params, searchParams }: Props) {
     ["search", "before", "number", "vehicle"].map((name) => queryValue(searchParams, name)),
   );
   const organisation = await getOrganisation(lang, id);
-  if (organisation.role === "viewer") notFound();
+  if (organisation.role !== "owner" && organisation.role !== "operator") notFound();
   const [cards, vehicles] = await Promise.all([
     listCards(lang, id, { search: search || undefined, before: before || undefined }),
     listVehicles(lang, id),

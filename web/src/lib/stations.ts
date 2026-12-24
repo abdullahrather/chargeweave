@@ -15,6 +15,11 @@ export function gatewayAddress(organisation: string): string {
 
 /** Whether the signed-in person may change sites and stations. */
 export async function mayOperate(lang: Locale, organisation: string): Promise<boolean> {
+  return ["owner", "operator"].includes((await getOrganisation(lang, organisation)).role);
+}
+
+/** Technicians too: tickets, commands and what the stations say. */
+export async function mayWork(lang: Locale, organisation: string): Promise<boolean> {
   return (await getOrganisation(lang, organisation)).role !== "viewer";
 }
 

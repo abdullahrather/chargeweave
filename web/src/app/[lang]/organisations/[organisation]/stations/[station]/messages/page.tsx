@@ -6,7 +6,7 @@ import type { Locale } from "@/i18n/locales";
 import type { Message } from "@/lib/api/client";
 import { pretty } from "@/lib/messages";
 import { organisationPath } from "@/lib/organisations";
-import { getStation, listMessages, mayOperate, MESSAGES_PAGE } from "@/lib/stations";
+import { getStation, listMessages, mayWork, MESSAGES_PAGE } from "@/lib/stations";
 import { Live } from "../../../../../live";
 import { LocalTime } from "../../../../../local-time";
 import { localeOf, queryValue } from "../../../../../locale";
@@ -32,7 +32,7 @@ export default async function MessagesPage({ params, searchParams }: Props) {
   const t = getDictionary(lang);
   const m = t.messages;
   const { organisation: id, station: stationId } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await mayWork(lang, id))) notFound();
   const [action, from, session, before] = await Promise.all(
     ["action", "from", "session", "before"].map((name) => queryValue(searchParams, name)),
   );

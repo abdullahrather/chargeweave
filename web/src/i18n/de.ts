@@ -106,6 +106,7 @@ export const de: Dictionary = {
   roles: {
     owner: { name: "Inhaber", text: "Verwaltet Mitglieder und Einstellungen" },
     operator: { name: "Betrieb", text: "Betreibt das Ladenetz" },
+    technician: { name: "Technik", text: "Bearbeitet Tickets und gibt Stationen Befehle, sieht aber keine Preise, Umsätze, Karten oder Fahrzeuge" },
     viewer: { name: "Einsicht", text: "Kann ansehen, nicht ändern" },
   },
   organisations: {
@@ -1175,7 +1176,7 @@ export const de: Dictionary = {
     placeholder: "Name, Adresse, Kennung oder Seite",
     close: "Schließen",
     results: "Was passt",
-    kinds: { page: "Seiten", station: "Ladestationen", site: "Standorte", vehicle: "Fahrzeuge", card: "Karten" },
+    kinds: { page: "Seiten", station: "Ladestationen", site: "Standorte", ticket: "Tickets", vehicle: "Fahrzeuge", card: "Karten" },
     count: "Gefunden: {count}",
     none: "Nichts enthält alle diese Wörter.",
     failed: "Die Suche geht gerade nicht. Seiten lassen sich trotzdem öffnen.",

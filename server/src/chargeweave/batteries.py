@@ -96,7 +96,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Circuits"])
     responses=problems(401, 404, 422),
 )
 async def list_batteries(tenant: InOrganisation, site_id: UUID) -> list[BatteryOut]:
-    async with tenant.as_member() as (db, _):
+    async with tenant.as_anyone() as (db, _):
         await find_site(db, tenant.id, site_id)
         return [_describe(battery) for battery in await batteries_at(db, tenant.id, site_id)]
 

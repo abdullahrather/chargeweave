@@ -1472,7 +1472,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Tell a station to do something (owners and operators) */
+        /** Tell a station to do something (everyone but viewers) */
         post: operations["commandStation"];
         delete?: never;
         options?: never;
@@ -1559,7 +1559,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What a station and the gateway said in the last 30 days, newest first (owners and operators)
+         * What a station and the gateway said in the last 30 days, newest first (everyone but viewers)
          * @description Each message comes with its answer. Signs of life are not kept.
          */
         get: operations["listMessages"];
@@ -1635,7 +1635,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Take care of an alarm (owners and operators)
+         * Take care of an alarm (everyone but viewers)
          * @description Then it isn't emailed any more. The first to take it has it.
          */
         post: operations["takeAlarm"];
@@ -1671,7 +1671,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Choose whether to get emails about alarms (owners and operators) */
+        /** Choose whether to get emails about alarms (everyone but viewers) */
         put: operations["emailMeAlarms"];
         post?: never;
         delete?: never;
@@ -1690,7 +1690,7 @@ export interface paths {
         /** Tickets that are not done, the most urgent first, or those that are, newest first */
         get: operations["listTickets"];
         put?: never;
-        /** Make a ticket (owners and operators) */
+        /** Make a ticket (everyone but viewers) */
         post: operations["addTicket"];
         delete?: never;
         options?: never;
@@ -1712,7 +1712,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change a ticket or say something about it (owners and operators) */
+        /** Change a ticket or say something about it (everyone but viewers) */
         patch: operations["changeTicket"];
         trace?: never;
     };
@@ -1796,8 +1796,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stations, sites, vehicles and cards that have all the words
-         * @description Looks at names, identities, serial numbers, addresses, plates and card numbers. Viewers don't get cards.
+         * Stations, sites, tickets, vehicles and cards that have all the words
+         * @description Looks at names, identities, serial numbers, addresses, plates and card numbers. Viewers don't get cards, technicians neither those nor vehicles.
          */
         get: operations["search"];
         put?: never;
@@ -1892,7 +1892,7 @@ export interface components {
             station: string | null;
             /**
              * Detail
-             * @description What the station calls the fault, or the name of the vehicle.
+             * @description What the station calls the fault, or the name of the vehicle, which technicians don't see.
              */
             detail: string | null;
             /**
@@ -2864,7 +2864,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "station" | "site" | "vehicle" | "card";
+            kind: "station" | "site" | "ticket" | "vehicle" | "card";
             /**
              * Id
              * Format: uuid
@@ -2874,7 +2874,7 @@ export interface components {
             name: string;
             /**
              * About
-             * @description The station's site and identity, an address, a plate, or a card number.
+             * @description The station's site and identity, an address, a ticket's number and place, a plate, or a card number.
              */
             about: string;
         };
@@ -3083,7 +3083,7 @@ export interface components {
             action: string | null;
             /**
              * Content
-             * @description Exactly as it was sent.
+             * @description Exactly as it was sent, but with *** for card numbers if a technician asks.
              */
             content: string;
             /** @description What the other side said to it. */
@@ -3813,7 +3813,7 @@ export interface components {
             until: string;
             /**
              * Card
-             * @description Its label. Null if it was deleted since.
+             * @description Its label. Null if it was deleted since. Technicians see no cards or vehicles.
              */
             card: string | null;
             /** Vehicle Id */
@@ -3917,7 +3917,7 @@ export interface components {
             tax: number;
         };
         /** @enum {string} */
-        Role: "owner" | "operator" | "viewer";
+        Role: "owner" | "operator" | "technician" | "viewer";
         /** RoleOnly */
         RoleOnly: {
             role: components["schemas"]["Role"];
@@ -4046,11 +4046,11 @@ export interface components {
             position: components["schemas"]["Position"] | null;
             /** @description Null if cars don't wait for cheap electricity. */
             stay: components["schemas"]["Stay"] | null;
-            /** @description In cents for a kWh. */
-            tariff: components["schemas"]["Tariff"];
+            /** @description In cents for a kWh. Null for technicians, who see no prices. */
+            tariff: components["schemas"]["Tariff"] | null;
             /**
              * Guest Reserve
-             * @description What guests have to reserve on their card. Null if they can't pay here.
+             * @description What guests have to reserve on their card. Null if they can't pay here, and for technicians.
              */
             guest_reserve: number | null;
         };
@@ -4083,11 +4083,11 @@ export interface components {
             position: components["schemas"]["Position"] | null;
             /** @description Null if cars don't wait for cheap electricity. */
             stay: components["schemas"]["Stay"] | null;
-            /** @description In cents for a kWh. */
-            tariff: components["schemas"]["Tariff"];
+            /** @description In cents for a kWh. Null for technicians, who see no prices. */
+            tariff: components["schemas"]["Tariff"] | null;
             /**
              * Guest Reserve
-             * @description What guests have to reserve on their card. Null if they can't pay here.
+             * @description What guests have to reserve on their card. Null if they can't pay here, and for technicians.
              */
             guest_reserve: number | null;
             /**
