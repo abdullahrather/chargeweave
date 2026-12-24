@@ -1,4 +1,6 @@
-"""Where our drivers can charge at partners' stations, and what it costs there. Partners tell us."""
+"""Where our drivers can charge at partners' stations, what it costs there, and what they do there.
+
+Partners tell us."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -15,7 +17,7 @@ from chargeweave.models import PartnerObject
 from chargeweave.roaming.handshake import VERSION
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, check, read_json
 from chargeweave.roaming.pull import Partner as Connected
-from chargeweave.roaming.theirs import Connector, Evse, Location, Owned, Tariff
+from chargeweave.roaming.theirs import Connector, Evse, Location, Owned, Session, Tariff
 from chargeweave.roaming.tokens import parties_of
 from chargeweave.tenancy import enter
 
@@ -61,6 +63,10 @@ At = Annotated[Address, Depends(_address)]
 
 PLACE = f"/{VERSION}/yours/locations/{{country}}/{{party}}/{{id}}"
 TARIFF = f"/{VERSION}/yours/tariffs/{{country}}/{{party}}/{{id}}"
+SESSION = f"/{VERSION}/yours/sessions/{{country}}/{{party}}/{{id}}"
+
+KINDS: dict[type[Owned], str] = {Location: "location", Session: "session", Tariff: "tariff"}
+UNKNOWN_SESSION = OcpiError(404, 2003, "There is no such session.")
 
 
 @router.get(PLACE)
@@ -136,8 +142,53 @@ async def delete_tariff(request: Request, asking: Connected, at: At) -> Response
     return answer()
 
 
+@router.get(SESSION)
+async def get_session(request: Request, asking: Connected, at: At) -> Response:
+    sessions: Sessions = request.app.state.sessions
+    async with sessions.begin() as db:
+        await enter(db, asking.organisation_id)
+        found = await db.get(PartnerObject, at.key(asking, "session"))
+    if found is None:
+        raise UNKNOWN_SESSION
+    return answer(found.body)
+
+
+@router.put(SESSION)
+async def put_session(request: Request, asking: Connected, at: At) -> Response:
+    return await _put(request, asking, at, Session)
+
+
+@router.patch(SESSION)
+async def patch_session(request: Request, asking: Connected, at: At) -> Response:
+    changes = await read_json(request)
+    if not isinstance(changes, dict) or "last_updated" not in changes:
+        raise OcpiError(200, 2001, "last_updated is missing.")
+    sessions: Sessions = request.app.state.sessions
+    async with sessions.begin() as db:
+        await enter(db, asking.organisation_id)
+        found = await db.get(PartnerObject, at.key(asking, "session"), with_for_update=True)
+        if found is None:
+            raise UNKNOWN_SESSION
+        before = Session.model_validate(found.body)
+        now = check(Session, {**found.body, **changes})
+        if not at.is_of(now):
+            raise OTHER_ADDRESS
+        if now.last_updated < before.last_updated:
+            return answer()  # it was held up, and something newer is there
+        if "charging_periods" in changes:
+            # OCPI: these are added to the others. One that is sent again isn't another one.
+            known = before.charging_periods
+            new = [period for period in now.charging_periods if period not in known]
+            now = now.model_copy(update={"charging_periods": known + new})
+        await save(db, asking.organisation_id, asking.partner_id, [now])
+    return answer()
+
+
 async def _put(
-    request: Request, asking: Asking, at: Address, kind: type[Location] | type[Tariff]
+    request: Request,
+    asking: Asking,
+    at: Address,
+    kind: type[Location] | type[Session] | type[Tariff],
 ) -> Response:
     whole = check(kind, await read_json(request))
     if not at.is_of(whole):
@@ -230,12 +281,15 @@ def _replaced[P: (Evse, Connector)](parts: list[P], new: P) -> list[P]:
 
 
 async def save(
-    db: AsyncSession, organisation_id: UUID, partner_id: UUID, objects: Iterable[Location | Tariff]
+    db: AsyncSession,
+    organisation_id: UUID,
+    partner_id: UUID,
+    objects: Iterable[Location | Session | Tariff],
 ) -> None:
     # The last one counts if a page has it twice, which one statement couldn't save.
     rows: dict[tuple[str, ...], Json] = {}
     for one in objects:
-        kind = "location" if isinstance(one, Location) else "tariff"
+        kind = KINDS[type(one)]
         rows[kind, one.country_code, one.party_id, one.id.lower()] = {
             "organisation_id": organisation_id,
             "partner_id": partner_id,
