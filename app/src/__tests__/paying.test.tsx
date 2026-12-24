@@ -5,7 +5,7 @@ import { Alert, type AlertButton } from 'react-native';
 
 import type { Cost, Payment } from '@/lib/api/client';
 import { pointOf } from '@/lib/code';
-import { forgetPayments } from '@/lib/payments';
+import { payments } from '@/lib/payments';
 
 import { server, startServer } from '../test/server';
 
@@ -22,6 +22,8 @@ jest.mock('expo-secure-store', () => ({
   },
   setItemAsync: async (key: string, value: string) => void mockStore.set(key, value),
 }));
+jest.mock('expo-file-system', () => jest.requireActual('../test/fake-files'));
+jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 jest.mock('expo-camera', () => ({
   useCameraPermissions: () => [mockCamera, jest.fn()],
   CameraView: ({ onBarcodeScanned }: { onBarcodeScanned: typeof mockScan }) => {
@@ -78,7 +80,7 @@ beforeEach(() => {
   mockStore.clear();
   mockStoreWorks = true;
   mockCamera = { granted: true, canAskAgain: true };
-  forgetPayments();
+  payments.forget();
   jest.clearAllMocks();
   alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   startServer({

@@ -9,7 +9,7 @@ import { Button, Dot, Field, stateColor, Text } from '@/components/ui';
 import { fill, useText } from '@/i18n';
 import { api, type Point } from '@/lib/api/client';
 import { money } from '@/lib/format';
-import { keepPayment, loadPayments } from '@/lib/payments';
+import { keepPayment, payments } from '@/lib/payments';
 import { usePoint } from '@/lib/use-sites';
 import { themedStyles, useColors } from '@/theme';
 
@@ -99,7 +99,7 @@ function Pay({ code, evse, amount, again }: { code: string; evse: number; amount
     setProblem(undefined);
     try {
       // First of all, because a payment that can't be remembered must not begin.
-      await loadPayments();
+      await payments.load();
       const { data, error, response } = await api.POST('/guests/points/{code}/{evse}/payments', {
         params: { path: { code, evse } },
         body: { language: lang, bill_to: (forCompany && billTo.trim()) || null, app: true },

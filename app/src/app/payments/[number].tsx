@@ -1,15 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { File, Paths } from 'expo-file-system';
+import * as Sharing from 'expo-sharing';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated';
 
-import { Card, Screen, Section } from '@/components/screen';
+import { Card, goBack, Screen, Section } from '@/components/screen';
 import { Button, Dot, Field, Text } from '@/components/ui';
 import { fill, useText } from '@/i18n';
-import { api, webUrl, type Cost, type Payment } from '@/lib/api/client';
+import { api, invoiceUrl, webUrl, type Cost, type Payment } from '@/lib/api/client';
 import { clock, dayAndTime, duration, energy, money, percent, power, quantity, unitPrice } from '@/lib/format';
-import { sawPayment } from '@/lib/payments';
+import { goesOn, removePayment, sawPayment } from '@/lib/payments';
 import { stepColor } from '@/lib/steps';
 import { usePayment } from '@/lib/use-payment';
 import { themedStyles, useColors } from '@/theme';
@@ -45,6 +47,7 @@ export default function PaymentScreen() {
           <Receipt payment={seen.payment} />
           <Invoices payment={seen.payment} token={kept.token} />
           <Next payment={seen.payment} token={kept.token} number={number} />
+          {!goesOn(seen.payment.step) && <Remove number={number} />}
         </>
       ) : (
         !failed && <ActivityIndicator accessibilityLabel={t.site.loading} />
@@ -215,6 +218,7 @@ function Invoices({ payment: { invoices }, token }: { payment: Payment; token: s
   const { t, lang } = useText();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [notShared, setNotShared] = useState(false);
   const [result, setResult] = useState<'sent' | 'wrongEmail' | 'notSent'>();
   if (invoices.length === 0) return null;
   const send = async () => {
@@ -228,6 +232,17 @@ function Invoices({ payment: { invoices }, token }: { payment: Payment; token: s
       setBusy(false);
     }
   };
+  const share = async ({ id, number }: Payment['invoices'][number]) => {
+    setNotShared(false);
+    try {
+      const file = new File(Paths.cache, `${number.replace(/[^\w.-]/g, '_')}.pdf`);
+      await File.downloadFileAsync(invoiceUrl(token, id), file, { idempotent: true });
+      await Sharing.shareAsync(file.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf' });
+    } catch {
+      setNotShared(true);
+    }
+  };
+  const newest = invoices[invoices.length - 1];
   return (
     <Section title={t.payment.invoices}>
       <Card>
@@ -238,6 +253,12 @@ function Invoices({ payment: { invoices }, token }: { payment: Payment; token: s
             onPress={() => void WebBrowser.openBrowserAsync(`${webUrl}/${lang}/guest/${token}/invoices/${id}`)}
           />
         ))}
+        <Button label={t.payment.share} onPress={() => void share(newest)} />
+        {notShared && (
+          <Text tone="danger" accessibilityRole="alert">
+            {t.payment.notShared}
+          </Text>
+        )}
         <Field
           label={t.payment.email}
           hint={t.payment.emailHint}
@@ -298,6 +319,20 @@ function Next({ payment: { step, code, evse }, token, number }: { payment: Payme
     return <Button label={t.payment.again} onPress={() => router.replace({ pathname: '/charge/[code]/[evse]', params: { code, evse } })} />;
   }
   return null;
+}
+
+function Remove({ number }: { number: number }) {
+  const { t } = useText();
+  const remove = async () => {
+    await removePayment(number);
+    goBack();
+  };
+  const ask = () =>
+    Alert.alert(t.payment.removeTitle, t.payment.removeText, [
+      { text: t.payment.keepIt, style: 'cancel' },
+      { text: t.payment.remove, style: 'destructive', onPress: () => void remove() },
+    ]);
+  return <Button label={t.payment.remove} onPress={ask} />;
 }
 
 const useStyles = themedStyles((c) =>

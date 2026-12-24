@@ -4,14 +4,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Dot, Text } from '@/components/ui';
 import { useText } from '@/i18n';
 import { energy, money } from '@/lib/format';
-import { goesOn, usePayments } from '@/lib/payments';
+import { goesOn, payments } from '@/lib/payments';
 import { stepColor } from '@/lib/steps';
 import { usePayment } from '@/lib/use-payment';
 import { themedStyles, useColors } from '@/theme';
 
 /** Leads from the map back to whatever was paid for and isn't over. */
 export function Running() {
-  const numbers = (usePayments() ?? []).filter(({ seen }) => goesOn(seen?.payment.step)).map(({ number }) => number);
+  const numbers = (payments.useValue() ?? []).filter(({ seen }) => goesOn(seen?.payment.step)).map(({ number }) => number);
   return numbers.map((number) => <One key={number} number={number} />);
 }
 

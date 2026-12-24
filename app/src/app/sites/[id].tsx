@@ -1,5 +1,6 @@
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { PriceList } from '@/components/prices';
@@ -7,6 +8,7 @@ import { Card, Screen, Section } from '@/components/screen';
 import { Button, Dot, stateColor, Text } from '@/components/ui';
 import { fill, useText } from '@/i18n';
 import type { Prices, SiteDetails, Station } from '@/lib/api/client';
+import { addFavourite, favourites, removeFavourite } from '@/lib/favourites';
 import { kilowatts, money } from '@/lib/format';
 import { useSite } from '@/lib/use-sites';
 import { themedStyles, useColors } from '@/theme';
@@ -15,7 +17,14 @@ import { themedStyles, useColors } from '@/theme';
 export default function SiteScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useText();
-  const { found: site, failed, read } = useSite(id);
+  const { found, failed, read } = useSite(id);
+  const saved = favourites.useValue()?.find((one) => one.id === id);
+  // Without a connection a favourite is shown as it was seen last.
+  const site = found === undefined && failed ? saved : found;
+  const known = saved !== undefined;
+  useEffect(() => {
+    if (found && known) void addFavourite(found);
+  }, [found, known]);
   return (
     <Screen>
       {failed && (
@@ -24,12 +33,12 @@ export default function SiteScreen() {
           <Button label={t.site.retry} onPress={read} />
         </Card>
       )}
-      {site ? <About site={site} /> : site === null ? <Text>{t.site.gone}</Text> : !failed && <ActivityIndicator accessibilityLabel={t.site.loading} />}
+      {site ? <About site={site} favourite={known} /> : site === null ? <Text>{t.site.gone}</Text> : !failed && <ActivityIndicator accessibilityLabel={t.site.loading} />}
     </Screen>
   );
 }
 
-function About({ site }: { site: SiteDetails }) {
+function About({ site, favourite }: { site: SiteDetails; favourite: boolean }) {
   const { t, lang } = useText();
   const styles = useStyles();
   const { position } = site;
@@ -45,7 +54,10 @@ function About({ site }: { site: SiteDetails }) {
         </Text>
         <Text tone="muted">{site.address}</Text>
       </View>
-      {position && <Button label={t.site.directions} onPress={() => Linking.openURL(directionsTo(position))} />}
+      <View style={styles.actions}>
+        {position && <Button label={t.site.directions} onPress={() => Linking.openURL(directionsTo(position))} />}
+        <Button label={favourite ? t.site.remove : t.site.add} onPress={() => void (favourite ? removeFavourite(site.id) : addFavourite(site))} />
+      </View>
       {same && (
         <Section title={t.site.prices}>
           <Card>
@@ -117,6 +129,7 @@ function directionsTo({ latitude, longitude }: { latitude: number; longitude: nu
 const useStyles = themedStyles((c) =>
   StyleSheet.create({
     head: { gap: 4 },
+    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     between: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
     grow: { flex: 1 },
     point: {
