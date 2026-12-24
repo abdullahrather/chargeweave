@@ -36,6 +36,7 @@ KEPT = {
     "station_id",
     "transaction_id",
     "vehicle_id",
+    "partner_permission_id",
     "leaves_at",
     "wanted_kwh",
     "price_version_id",
@@ -56,7 +57,7 @@ class _Rebuilt(ConnectedStation):
 
     def __init__(self, engine: AsyncEngine, db: AsyncSession, station: Station) -> None:
         super().__init__(
-            async_sessionmaker(engine), Journal(engine), station.organisation_id, station.id
+            async_sessionmaker(engine), Journal(engine), None, station.organisation_id, station.id
         )
         self._db = db
 

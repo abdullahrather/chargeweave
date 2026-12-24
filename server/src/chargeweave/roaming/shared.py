@@ -144,9 +144,11 @@ async def _now(
         price_list_id = station.price_list_id or site.price_list_id or usual
         if price_list_id:
             used.add(price_list_id)
-        party = f"{organisation.roaming_country}*{organisation.roaming_party}"
+        name = shown.station_number(
+            organisation.roaming_country, organisation.roaming_party, station.guest_code
+        )
         body = shown.evse(
-            evse_id=f"{party}*E{station.guest_code.upper()}*{evse}",
+            evse_id=f"{name}*{evse}",
             name=station.name,
             status=shown.status(
                 online=is_online(station),

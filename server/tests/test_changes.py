@@ -101,7 +101,7 @@ def follow(setup: Setup) -> str:
 
 
 def test_only_what_matters_for_power_is_told_to_load_management() -> None:
-    station = ConnectedStation(None, None, HERE, uuid4())  # type: ignore[arg-type]
+    station = ConnectedStation(None, None, None, HERE, uuid4())  # type: ignore[arg-type]
     matters = station._matters_for_power
     at = datetime(2026, 12, 23, tzinfo=UTC)
     reading = SessionReport("1", at)

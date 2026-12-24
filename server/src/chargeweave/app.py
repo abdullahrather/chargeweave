@@ -54,8 +54,8 @@ from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
 from chargeweave.push import Phones
 from chargeweave.roaming import ocpi, partners, pull, pushing, tokens
-from chargeweave.roaming.handshake import Roaming
-from chargeweave.roaming.outside import Ask, partners_over_http
+from chargeweave.roaming.handshake import make_roaming
+from chargeweave.roaming.outside import Ask
 from chargeweave.stripe import Stripe, over_http
 from chargeweave.tenancy import check_isolation
 
@@ -74,9 +74,7 @@ def create_app(
     phones = (
         Phones.from_file(settings.firebase_credentials) if settings.firebase_credentials else None
     )
-    roaming_key = settings.roaming_key.get_secret_value()
-    ask = ask or partners_over_http(private=settings.roaming_private_partners)
-    roaming = Roaming(sessions, settings.roaming_url, roaming_key, ask) if roaming_key else None
+    roaming = make_roaming(settings, sessions, ask)
     watch = alarms.Watch(sessions, mailer, str(settings.web_url))
 
     @contextlib.asynccontextmanager

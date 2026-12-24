@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.models import Organisation, Partner, RoamingObject
-from chargeweave.roaming.handshake import Roaming
+from chargeweave.roaming.handshake import Roaming, endpoint_of, route
 from chargeweave.roaming.outside import PartnerError, Refused
 from chargeweave.roaming.shared import Json, evse_of, locations_of, refresh, tariff_of
 from chargeweave.tenancy import enter
@@ -152,28 +152,16 @@ class Pusher:
             log.warning("partner %s: %s %s", partner.id, one.path, error)
 
     async def _ask(self, partner: Partner, token: str, headers: Json, one: News) -> None:
-        base = _receiver(partner, one.module)
+        base = endpoint_of(partner, one.module, "RECEIVER")
         if base:
             url = f"{base.rstrip('/')}/{one.path}"
             await self._roaming.ask(one.method, url, token, one.body, headers)
 
 
-def _receiver(partner: Partner, module: str) -> str | None:
-    for endpoint in partner.endpoints:
-        if (endpoint["identifier"], endpoint["role"]) == (module, "RECEIVER"):
-            return endpoint["url"]
-    return None
-
-
 def _route(partner: Partner, organisation: Organisation) -> dict[str, str]:
-    """From whom to whom. Of several parties of a partner, the one that has the drivers."""
+    """Of several parties of a partner, to the one that has the drivers."""
     to = min(partner.roles, key=lambda role: role["role"] != "EMSP")
-    return {
-        "OCPI-from-country-code": organisation.roaming_country or "",
-        "OCPI-from-party-id": organisation.roaming_party or "",
-        "OCPI-to-country-code": to["country_code"],
-        "OCPI-to-party-id": to["party_id"],
-    }
+    return route(organisation, to["country_code"], to["party_id"])
 
 
 async def _news(db: AsyncSession, organisation: Organisation, partner: Partner) -> list[News]:

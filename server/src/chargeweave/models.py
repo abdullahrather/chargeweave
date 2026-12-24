@@ -780,6 +780,17 @@ class ChargingSession(Base):
             postgresql_where=text("price_version_id IS NOT NULL"),
         ),
         Index("charging_sessions_cost_due_idx", "id", postgresql_where=text("cost_due")),
+        ForeignKeyConstraint(
+            ["organisation_id", "partner_permission_id"],
+            ["partner_permissions.organisation_id", "partner_permissions.id"],
+            ondelete="SET NULL (partner_permission_id)",
+        ),
+        Index(
+            "charging_sessions_partner_permission_idx",
+            "organisation_id",
+            "partner_permission_id",
+            postgresql_where=text("partner_permission_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -793,6 +804,8 @@ class ChargingSession(Base):
     card_number: Mapped[str | None]
     # The one the card belonged to then. A trigger sets it together with the card.
     vehicle_id: Mapped[UUID | None]
+    # If the driver is a partner's.
+    partner_permission_id: Mapped[UUID | None]
     # OCPP 2.0.1 may start before the car is plugged in.
     evse: Mapped[int | None]
     connector: Mapped[int | None]
@@ -1976,13 +1989,53 @@ class PartnerToken(Base):
     # What the station reads, in upper case.
     uid: Mapped[str] = mapped_column(primary_key=True)
     valid: Mapped[bool]
-    # Whether we may decide ourselves: see gateway/permission.py.
+    # Whether we may decide ourselves: see gateway/visitors.py.
     whitelist: Mapped[str]
     # All of it, as in roaming.tokens.Token.
     body: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # By the partner's clock, and by ours.
     changed_at: Mapped[datetime]
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PartnerPermission(Base):
+    """A driver of a partner was allowed to charge. The bill to the partner says how."""
+
+    __tablename__ = "partner_permissions"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        ForeignKeyConstraint(
+            ["organisation_id", "partner_id"],
+            ["partners.organisation_id", "partners.id"],
+            ondelete="SET NULL (partner_id)",
+        ),
+        _of_station(),
+        CheckConstraint(
+            "method IN ('AUTH_REQUEST', 'WHITELIST')", name="partner_permissions_method_check"
+        ),
+        Index(
+            "partner_permissions_station_idx", "organisation_id", "station_id", "uid", "given_at"
+        ),
+        Index("partner_permissions_partner_idx", "organisation_id", "partner_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    partner_id: Mapped[UUID | None]
+    station_id: Mapped[UUID]
+    # The token as it was then.
+    country_code: Mapped[str]
+    party_id: Mapped[str]
+    type: Mapped[str]
+    uid: Mapped[str]
+    contract_id: Mapped[str]
+    # Whether the partner was asked, or its saved token was enough.
+    method: Mapped[str]
+    # What the partner calls its yes.
+    reference: Mapped[str | None]
+    # The site and the station as they were then, see roaming/shown.py. The bill says it so.
+    place: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    given_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class RoamingObject(Base):

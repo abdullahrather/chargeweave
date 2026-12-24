@@ -52,6 +52,23 @@ def location(
     }
 
 
+def place(
+    site_id: UUID, location: dict[str, Any], number: str, plug: str, kilowatts: Decimal
+) -> dict[str, Any]:
+    """Where a partner's driver charges, to be kept for the bill. `number` is of the station."""
+    kept = ("name", "address", "postal_code", "city", "country", "coordinates")
+    return {
+        "location": {"id": str(site_id), **{name: location[name] for name in kept}},
+        "number": number,
+        "plug": plug,
+        "kilowatts": str(kilowatts),
+    }
+
+
+def station_number(country: str | None, party: str | None, guest_code: str) -> str:
+    return f"{country}*{party}*E{guest_code.upper()}"
+
+
 def evse_uid(station_id: UUID, site_id: UUID, evse: int) -> UUID:
     """Another one at another site: there, a station that was moved is a new one to partners."""
     return uuid5(station_id, f"{site_id}/{evse}")

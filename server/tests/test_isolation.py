@@ -133,6 +133,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " type, uid, valid, whitelist, body, changed_at) SELECT organisation_id, id, 'DE',"
                 " 'ABC', 'RFID', 'X', true, 'NEVER', '{}', now() FROM partners"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO partner_permissions (organisation_id, station_id, country_code,"
+                " party_id, type, uid, contract_id, method, place)"
+                " VALUES (:organisation, :station, 'DE', 'ABC', 'RFID', 'X', 'X', 'WHITELIST',"
+                " '{}')",
                 "INSERT INTO price_lists (organisation_id, name) VALUES (:organisation, 'Usual')",
                 "INSERT INTO price_list_versions"
                 " (organisation_id, price_list_id, valid_from, prices)"
@@ -274,6 +278,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO partner_tokens (organisation_id, partner_id, country_code, party_id, type,"
         " uid, valid, whitelist, body, changed_at)"
         " VALUES (:theirs, uuidv7(), 'DE', 'ABC', 'RFID', 'X', true, 'NEVER', '{}', now())",
+        "INSERT INTO partner_permissions (organisation_id, station_id, country_code, party_id,"
+        " type, uid, contract_id, method, place)"
+        " VALUES (:theirs, uuidv7(), 'DE', 'ABC', 'RFID', 'X', 'X', 'WHITELIST', '{}')",
         "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
         "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
         " VALUES (:theirs, uuidv7(), now(), '{}')",
