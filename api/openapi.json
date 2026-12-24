@@ -2225,6 +2225,115 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/roaming": {
+      "put": {
+        "tags": [
+          "Sites and stations"
+        ],
+        "summary": "Say whether roaming partners see the site (owners and operators)",
+        "description": "409 `no_position` if it isn't on the map. Partners see those of its stations that have connected before and whose plug and power are known.",
+        "operationId": "shareSite",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations": {
       "get": {
         "tags": [
@@ -15722,6 +15831,8 @@
           "site.changed",
           "site.deleted",
           "site.arranged",
+          "site.shared",
+          "site.unshared",
           "stay.changed",
           "stay.removed",
           "tariff.changed",
@@ -21893,6 +22004,57 @@
         ],
         "title": "Revenue"
       },
+      "RoamingAddress": {
+        "properties": {
+          "street": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Street"
+          },
+          "postal_code": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 1,
+            "title": "Postal Code"
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 45,
+            "minLength": 1,
+            "title": "City"
+          },
+          "country": {
+            "type": "string",
+            "enum": [
+              "AUT",
+              "BEL",
+              "CHE",
+              "CZE",
+              "DEU",
+              "DNK",
+              "FRA",
+              "ITA",
+              "LIE",
+              "LUX",
+              "NLD",
+              "NOR",
+              "POL",
+              "SWE"
+            ],
+            "title": "Country"
+          }
+        },
+        "type": "object",
+        "required": [
+          "street",
+          "postal_code",
+          "city",
+          "country"
+        ],
+        "title": "RoamingAddress",
+        "description": "The parts of an address that partners need one by one."
+      },
       "RoamingOut": {
         "properties": {
           "available": {
@@ -22212,6 +22374,26 @@
         "title": "Share",
         "description": "What the owner gets for a month."
       },
+      "SharedIn": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoamingAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: partners don't see the site."
+          }
+        },
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "SharedIn"
+      },
       "SignIn": {
         "properties": {
           "email": {
@@ -22389,6 +22571,17 @@
             ],
             "title": "Guest Reserve",
             "description": "What guests have to reserve on their card. Null if they can't pay here, and for technicians."
+          },
+          "roaming": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoamingAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its address for roaming partners. Null if they don't see it."
           }
         },
         "type": "object",
@@ -22399,7 +22592,8 @@
           "position",
           "stay",
           "tariff",
-          "guest_reserve"
+          "guest_reserve",
+          "roaming"
         ],
         "title": "SiteOut"
       },
@@ -22557,6 +22751,17 @@
             "title": "Guest Reserve",
             "description": "What guests have to reserve on their card. Null if they can't pay here, and for technicians."
           },
+          "roaming": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoamingAddress"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its address for roaming partners. Null if they don't see it."
+          },
           "stations": {
             "type": "integer",
             "title": "Stations",
@@ -22575,6 +22780,7 @@
           "stay",
           "tariff",
           "guest_reserve",
+          "roaming",
           "stations",
           "points"
         ],

@@ -2669,6 +2669,8 @@ export const en: Dictionary = {
       "agreement.removed": "{actor} ended the share of {owner} in {name}",
       "tariff.changed": "{actor} set that electricity at {name} costs {on_top} ct/kWh on top and solar power earns {fed_in}",
       "site.arranged": "{actor} arranged the stations of the site {name}",
+      "site.shared": "{actor} shows the site {name} to roaming partners",
+      "site.unshared": "{actor} no longer shows the site {name} to roaming partners",
       "site.deleted": "{actor} deleted the site {name}",
       "station.created": "{actor} added the station {name}",
       "station.renamed": "{actor} renamed the station from {before} to {after}",

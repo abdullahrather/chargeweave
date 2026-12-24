@@ -1438,6 +1438,8 @@ export const de: Dictionary = {
       "agreement.removed": "{actor} hat den Anteil von {owner} bei {name} beendet",
       "tariff.changed": "{actor} hat festgelegt, dass Strom bei {name} {on_top} ct/kWh zusätzlich kostet und Solarstrom {fed_in} einbringt",
       "site.arranged": "{actor} hat die Stationen des Standorts {name} angeordnet",
+      "site.shared": "{actor} zeigt den Standort {name} den Roaming-Partnern",
+      "site.unshared": "{actor} zeigt den Standort {name} den Roaming-Partnern nicht mehr",
       "site.deleted": "{actor} hat den Standort {name} gelöscht",
       "station.created": "{actor} hat die Ladestation {name} angelegt",
       "station.renamed": "{actor} hat die Ladestation von {before} in {after} umbenannt",

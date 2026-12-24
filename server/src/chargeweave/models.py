@@ -365,6 +365,8 @@ class Site(Base):
     # What guests have to reserve on their card, in whole euros or whatever the prices are in.
     # Without it only cards that are known can charge here.
     guest_reserve: Mapped[int | None]
+    # As in roaming.shown.RoamingAddress. Without it partners don't see the site.
+    roaming_address: Mapped[dict[str, str] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -1932,3 +1934,37 @@ class Partner(Base):
     roles: Mapped[list[dict[str, str]]] = mapped_column(JSONB, server_default=text("'[]'"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     connected_at: Mapped[datetime | None]
+
+
+class RoamingObject(Base):
+    """A location, charging point or tariff as partners are shown it, to notice when it changes."""
+
+    __tablename__ = "roaming_objects"
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('location', 'evse', 'tariff')", name="roaming_objects_kind_check"
+        ),
+        CheckConstraint(
+            "(kind = 'evse') = (location_id IS NOT NULL)", name="roaming_objects_location_check"
+        ),
+        Index(
+            "roaming_objects_location_idx",
+            "organisation_id",
+            "location_id",
+            postgresql_where=text("location_id IS NOT NULL"),
+        ),
+    )
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    # Where a charging point is.
+    location_id: Mapped[UUID | None]
+    # Without the ids and times, which are added when it is sent.
+    body: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # Partners who had it have to be told that it is gone.
+    removed: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(server_default=text("clock_timestamp()"))
+    updated_at: Mapped[datetime] = mapped_column(server_default=text("clock_timestamp()"))

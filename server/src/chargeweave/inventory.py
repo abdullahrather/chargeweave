@@ -27,6 +27,7 @@ from chargeweave.models import (
 )
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
+from chargeweave.roaming.shown import RoamingAddress
 from chargeweave.security import hash_token
 from chargeweave.tenancy import InOrganisation
 
@@ -103,6 +104,10 @@ class GuestsIn(BaseModel):
     )
 
 
+class SharedIn(BaseModel):
+    address: RoamingAddress | None = Field(description="Null: partners don't see the site.")
+
+
 type Cents = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2, allow_inf_nan=False)]
 
 
@@ -138,6 +143,9 @@ class SiteOut(BaseModel):
     guest_reserve: int | None = Field(
         description="What guests have to reserve on their card. Null if they can't pay here, "
         "and for technicians."
+    )
+    roaming: RoamingAddress | None = Field(
+        description="Its address for roaming partners. Null if they don't see it."
     )
 
 
@@ -432,6 +440,26 @@ async def set_guests(tenant: InOrganisation, site_id: UUID, body: GuestsIn) -> S
         return _describe_site(site)
 
 
+@router.put(
+    "/sites/{site_id}/roaming",
+    operation_id="shareSite",
+    summary="Say whether roaming partners see the site (owners and operators)",
+    description="409 `no_position` if it isn't on the map. Partners see those of its stations "
+    "that have connected before and whose plug and power are known.",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def share_site(tenant: InOrganisation, site_id: UUID, body: SharedIn) -> SiteOut:
+    async with tenant.as_operator() as db:
+        site = await find_site(db, tenant.id, site_id)
+        if body.address and (site.latitude is None or site.longitude is None):
+            raise Problem(409, "no_position", "Put the site on the map first.")
+        shared = body.address.model_dump() if body.address else None
+        if shared != site.roaming_address:
+            site.roaming_address = shared
+            tenant.record(db, "site.shared" if shared else "site.unshared", name=site.name)
+        return _describe_site(site)
+
+
 @router.delete(
     "/sites/{site_id}",
     status_code=204,
@@ -602,6 +630,9 @@ def _describe_site(site: Site, role: str = "operator") -> SiteOut:
         stay=stay,
         tariff=Tariff(on_top=float(site.on_top), fed_in=float(site.fed_in)) if prices else None,
         guest_reserve=site.guest_reserve if prices else None,
+        roaming=RoamingAddress.model_validate(site.roaming_address)
+        if site.roaming_address
+        else None,
     )
 
 
