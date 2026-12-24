@@ -9,7 +9,10 @@ export class Charger {
   /** What it answers to the gateway's requests. */
   answer: Handler = () => ({ status: "Accepted" });
 
-  private constructor(private socket: WebSocket) {
+  private socket: WebSocket;
+
+  private constructor(socket: WebSocket) {
+    this.socket = socket;
     socket.addEventListener("message", ({ data }) => {
       const [type, id, ...rest] = JSON.parse(String(data));
       if (type === 2) this.socket.send(JSON.stringify([3, id, this.answer(rest[0], rest[1])]));
