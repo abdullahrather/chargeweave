@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="{{language}}">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>{{test}}</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --background: light-dark(#f6f8fc, #0b1020);
+        --surface: light-dark(#ffffff, #121930);
+        --foreground: light-dark(#0b1020, #f2f5fc);
+        --muted: light-dark(#4a5268, #a3aec8);
+        --line: light-dark(#dfe4ee, #26304c);
+        --input: light-dark(#7c869d, #6b7796);
+        --hover: light-dark(#ebeff8, #1b2440);
+        --danger: light-dark(#b3141f, #ff9a96);
+        --danger-soft: light-dark(#fdecec, #3a1722);
+        --primary: light-dark(#2350f0, #c8f31d);
+        --primary-hover: light-dark(#1b41cc, #d9fb55);
+        --on-primary: light-dark(#ffffff, #0b1020);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        padding: 1.25rem;
+        background: var(--background);
+        color: var(--foreground);
+        font: 1rem/1.5 system-ui, sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 26rem;
+        padding: 1.75rem;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 1.25rem;
+        box-shadow: 0 1.5rem 3rem -2rem rgb(11 16 32 / 0.35);
+      }
+      .test {
+        display: inline-block;
+        margin: 0 0 1.5rem;
+        padding: 0.25rem 0.75rem;
+        border: 1px dashed var(--input);
+        border-radius: 99px;
+        color: var(--muted);
+        font-size: 0.875rem;
+      }
+      h1 {
+        margin: 0;
+        color: var(--muted);
+        font-size: 1rem;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .amount {
+        margin: 0.25rem 0 0.5rem;
+        font-size: 2.5rem;
+        font-weight: 650;
+        line-height: 1.1;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+      }
+      .explain {
+        margin: 0 0 1.5rem;
+        color: var(--muted);
+      }
+      form {
+        display: grid;
+        gap: 0.75rem;
+      }
+      button,
+      a {
+        display: block;
+        width: 100%;
+        min-height: 3rem;
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--input);
+        border-radius: 0.75rem;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: 550;
+        text-align: center;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      button:hover,
+      a:hover {
+        background: var(--hover);
+      }
+      button.primary {
+        border-color: transparent;
+        background: var(--primary);
+        color: var(--on-primary);
+      }
+      button.primary:hover {
+        background: var(--primary-hover);
+      }
+      :focus-visible {
+        outline: 3px solid var(--primary);
+        outline-offset: 2px;
+      }
+      a {
+        margin-top: 0.75rem;
+        border-color: transparent;
+        color: var(--muted);
+      }
+      .message,
+      .over {
+        margin: 0 0 1rem;
+        padding: 0.75rem 1rem;
+        border-radius: 0.75rem;
+        background: var(--danger-soft);
+        color: var(--danger);
+      }
+      .message:empty,
+      main:not(.closed) .over,
+      .closed form,
+      .closed .message {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="{{closed}}">
+      <p class="test">{{test}}</p>
+      <h1>{{name}}</h1>
+      <p class="amount">{{amount}}</p>
+      <p class="explain">{{explain}}</p>
+      <p class="over">{{over}}</p>
+      <p class="message" role="alert">{{message}}</p>
+      <form method="post">
+        <button class="primary" name="card" value="works">{{works}}</button>
+        <button name="card" value="refused">{{refused}}</button>
+      </form>
+      <a href="{{back_url}}">{{back}}</a>
+    </main>
+  </body>
+</html>
