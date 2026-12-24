@@ -25,12 +25,12 @@ from chargeweave.models import (
     Vehicle,
     sorted_as_read,
 )
-from chargeweave.optimising import VOLTS
+from chargeweave.optimising import LITTLE, VOLTS
 from chargeweave.prices import QUARTER
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 from chargeweave.timetables import Need, Timetable, need
-from chargeweave.waiting import FIRST, LITTLE
+from chargeweave.waiting import FIRST
 
 type State = Literal["ready", "on_track", "at_risk", "unknown", "away"]
 

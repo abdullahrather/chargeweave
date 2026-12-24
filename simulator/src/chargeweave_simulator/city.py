@@ -11,8 +11,9 @@ import time
 import tomllib
 from collections.abc import Callable, Coroutine, Iterator, Mapping, Sequence
 from copy import copy
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass, field
+from datetime import UTC, date, datetime, timedelta
+from datetime import time as clock
 from functools import partial
 from heapq import merge
 from operator import attrgetter
@@ -26,6 +27,8 @@ from chargeweave_simulator.station import Settings, Span, Station, Talk, Visit
 SCENARIO = Path(__file__).with_name("hannover.toml")
 # Nobody stays longer than this.
 LONGEST = timedelta(hours=16)
+# Vans come back with at least this much, in percent. Before that they charge on the way.
+LOWEST = 5
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,36 @@ class Place:
     # How long cars usually stay at least, and what they need at most. Only both together.
     stay_hours: int | None = None
     stay_kwh: int | None = None
+    # Each charging point has a van of its own, that goes on the same route every day.
+    vans: bool = False
+
+
+@dataclass(frozen=True)
+class Van:
+    """One that is out by day and charges at its own charging point at night."""
+
+    name: str
+    card: str
+    # From Monday to Sunday, or none on days when it stays.
+    leaves_at: tuple[clock | None, ...]
+    # How full it has to be then.
+    percent: int
+    # How long its route takes, and what it needs from the battery, on a usual day.
+    hours: float
+    kwh: float
+    model: Model = VAN
+
+    def timetable(self, timezone: ZoneInfo, shift: timedelta) -> list[str | None]:
+        """When it leaves by the real clock, from Monday to Sunday, if it is later here by the
+        shift."""
+        found: list[str | None] = [None] * 7
+        # Any week. This one begins on a Monday, and no clocks change near it.
+        for number, at in enumerate(self.leaves_at):
+            if at:
+                day = date(2027, 1, 11) + timedelta(days=number)
+                real = datetime.combine(day, at, timezone) - shift
+                found[real.weekday()] = real.strftime("%H:%M")
+        return found
 
 
 @dataclass(frozen=True)
@@ -155,6 +188,8 @@ class Site:
     battery: tuple[int, int] | None = None
     # Hours and kWh, as the server wants to know them.
     stay: tuple[int, int] | None = None
+    # By the station and the charging point.
+    vans: Mapping[tuple[str, int], Van] = field(default_factory=dict)
 
     @property
     def station_amps(self) -> int:
@@ -192,6 +227,10 @@ class City:
                 grid = round(place.grid * together) if place.grid else None
                 km = place.within_km * math.sqrt(chance.random())
                 direction = chance.uniform(0, 2 * math.pi)
+                identities = [
+                    f"{self.prefix}-{index}-{number}-{station}"
+                    for station in range(1, place.stations + 1)
+                ]
                 latitude = place.latitude + km * math.cos(direction) / 111.2
                 east = 111.2 * math.cos(math.radians(place.latitude))
                 found.append(
@@ -201,10 +240,7 @@ class City:
                         place.address,
                         round(latitude, 5),
                         round(place.longitude + km * math.sin(direction) / east, 5),
-                        [
-                            f"{self.prefix}-{index}-{number}-{station}"
-                            for station in range(1, place.stations + 1)
-                        ],
+                        identities,
                         place.points,
                         grid,
                         round(place.building * grid) if grid else 0,
@@ -215,9 +251,69 @@ class City:
                         (place.stay_hours, place.stay_kwh)
                         if place.stay_hours and place.stay_kwh
                         else None,
+                        self._vans(identities, place.points) if place.vans else {},
                     )
                 )
         return found
+
+    def _vans(self, stations: list[str], points: int) -> dict[tuple[str, int], Van]:
+        found: dict[tuple[str, int], Van] = {}
+        for station in stations:
+            for evse in range(1, points + 1):
+                chance = random.Random(f"{self.seed}-van-{station}-{evse}")  # noqa: S311
+                # In steps of a quarter of an hour, from 5:30 to 8:30.
+                minutes = 330 + 15 * chance.randint(0, 12)
+                leaves = clock(minutes // 60, minutes % 60)
+                saturday = leaves if chance.random() < 0.25 else None
+                found[station, evse] = Van(
+                    f"Van {station.removeprefix(self.prefix + '-')}"
+                    + (f"-{evse}" if points > 1 else ""),
+                    f"{station}-{evse}-VAN",
+                    (*[leaves] * 5, saturday, None),
+                    chance.choice((80, 90, 90, 100)),
+                    chance.uniform(8, 10.5),
+                    chance.uniform(20, 50),
+                )
+        return found
+
+    def van_visits(
+        self, van: Van, begin: datetime, shift: timedelta = timedelta()
+    ) -> Iterator[Visit]:
+        """When a van is at its charging point, without an end.
+
+        Each begins with what the last route has left in the battery. So ask for the next only when
+        the last is over.
+        """
+        # From the last departure before the beginning on, and it was ready then.
+        at = self._yesterday(begin + shift)
+        day = at.astimezone(self.timezone).date()
+        while van.leaves_at[day.weekday()] is None:
+            day -= timedelta(days=1)
+        soc = float(van.percent)
+        while True:
+            _, back, kwh = self._route(van, day)
+            day += timedelta(days=1)
+            while van.leaves_at[day.weekday()] is None:
+                day += timedelta(days=1)
+            left, _, _ = self._route(van, day)
+            soc = max(soc - kwh * 1000 / van.model.battery_wh * 100, LOWEST)
+            car = Car(van.model, round(soc, 1), van.percent, self.outside_c + 8)
+            if left - shift > begin:
+                yield Visit(back - shift, left - shift, car, van.card)
+                soc = car.soc
+            else:
+                soc = van.percent
+
+    def _route(self, van: Van, day: date) -> tuple[datetime, datetime, float]:
+        """When it leaves that day and is back, and the kWh it needs."""
+        chance = random.Random(f"{self.seed}-{van.card}-{day}")  # noqa: S311
+        at = van.leaves_at[day.weekday()]
+        assert at  # noqa: S101  # only days on which it leaves are asked for
+        leaves = datetime.combine(day, at, self.timezone).astimezone(UTC)
+        # Nobody leaves early, and some a little late.
+        leaves += timedelta(minutes=chance.uniform(0, 10))
+        back = leaves + timedelta(hours=van.hours * chance.uniform(0.9, 1.15))
+        return leaves, back, van.kwh * chance.uniform(0.8, 1.2)
 
     def visits(
         self, kind: Kind, station: str, evse: int, begin: datetime, shift: timedelta = timedelta()
@@ -293,6 +389,14 @@ class City:
         return timedelta(minutes=minutes)
 
 
+def _visits(
+    city: City, site: Site, station: str, evse: int, *, begin: datetime, shift: timedelta
+) -> Iterator[Visit]:
+    if van := site.vans.get((station, evse)):
+        return city.van_visits(van, begin, shift)
+    return city.visits(site.kind, station, evse, begin, shift)
+
+
 def _km(one: Site, other: Site) -> float:
     """Good enough within a city."""
     north = one.latitude - other.latitude
@@ -333,6 +437,8 @@ def read(path: Path) -> City:
             raise ValueError(f"{path}: {place.name} needs both battery_kwh and battery_kw")
         if place.battery_kwh and not place.grid:
             raise ValueError(f"{path}: {place.name} needs grid to have a battery")
+        if place.vans and place.kind != "depot":
+            raise ValueError(f"{path}: {place.name} has to be a depot to have vans")
         if place.solar_kw and not (place.grid and place.building):
             raise ValueError(f"{path}: {place.name} needs grid and building to have solar_kw")
     if len({place.name for place in places}) < len(places):
@@ -386,7 +492,7 @@ async def live(
             ),
             versions[number % len(versions)],
             random.Random(f"{city.seed}-{identity}"),  # noqa: S311
-            visits=partial(city.visits, site.kind, identity, begin=begin, shift=shift),
+            visits=partial(_visits, city, site, identity, begin=begin, shift=shift),
             faults=partial(city.faults, identity, begin=begin, shift=shift),
             silences=merge(
                 city.silences(site, begin, shift),

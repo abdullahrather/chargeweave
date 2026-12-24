@@ -112,3 +112,6 @@ battery_kwh = 100
 battery_kw = 50
 stay_hours = 10
 stay_kwh = 60
+# Each charging point has a van of its own, with a card, a timetable and a route. Without this line
+# any van comes, as cars do elsewhere. Only depots have vans.
+vans = true

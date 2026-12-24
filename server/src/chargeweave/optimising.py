@@ -28,6 +28,8 @@ STOPPING = 0.01
 THROUGH = 0.95
 # What a kWh from a battery costs it in years of life.
 WEAR = 0.04
+# Less than this many kWh is no reason to worry anybody.
+LITTLE = 1.0
 # Seconds. A site is planned again every few minutes, so a good plan now beats the best one later.
 TIME_LIMIT = 5.0
 
@@ -197,3 +199,14 @@ def _places(circuits: Mapping[Any, Circuit], what: Stay | Load) -> list[tuple[Ha
         places += [(circuit, phase) for phase in sorted(what.phases)]
         circuit = circuits[circuit].parent
     return places
+
+
+def comes_first(stay: Stay, amps: Sequence[float], *, before: bool) -> bool:
+    """Whether the car would leave without enough, with these amps in each quarter of an hour.
+
+    Then it stays first until the least that a car charges with is enough. Otherwise it would lose
+    its place as soon as that has helped, and get it back a little later.
+    """
+    kwh = VOLTS * len(stay.phases) / 1000
+    gets = sum(one * min(max(stay.hours - n / 4, 0), 0.25) for n, one in enumerate(amps)) * kwh
+    return stay.kwh - gets > LITTLE or (before and stay.kwh > LEAST * kwh * stay.hours)

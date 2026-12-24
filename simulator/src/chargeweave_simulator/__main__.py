@@ -208,7 +208,7 @@ def _city(arguments: argparse.Namespace) -> None:
     shift = timedelta()
     if arguments.at:
         shift = arguments.at.replace(tzinfo=city.timezone) - datetime.now(UTC)
-    added, keys = api.settle(city, sites)
+    added, keys = api.settle(city, sites, shift)
     cut = {}
     if arguments.cut:
         if not arguments.seconds:

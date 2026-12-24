@@ -36,7 +36,7 @@ from chargeweave.models import (
     Station,
     Vehicle,
 )
-from chargeweave.optimising import VOLTS, Battery, Stay, optimise
+from chargeweave.optimising import VOLTS, Battery, Stay, comes_first, optimise
 from chargeweave.prices import expected, quarter
 from chargeweave.sharing import LEAST, Load, Phase
 from chargeweave.sharing import Circuit as Fuse
@@ -64,8 +64,6 @@ BUILDING = 0.5
 MOST_QUARTERS = 2 * 96
 # A battery fills up for the hours that cost most, and those come once a day.
 BATTERY_QUARTERS = 96
-# Less than this many kWh is no reason to worry anybody.
-LITTLE = 1.0
 # Prices of so many days are enough to guess those that aren't published yet.
 KNOWN = timedelta(days=10)
 
@@ -347,20 +345,6 @@ def _stay(
     return stay, wanted.source != "site"
 
 
-def _comes_first(car: Going, amps: Sequence[float]) -> bool:
-    """Whether it would leave without enough, with what it gets by this plan.
-
-    Then it stays first until the least that a car charges with is enough. Otherwise it would lose
-    its place as soon as that has helped, and get it back a little later.
-    """
-    stay = car.stay
-    if not car.sure or stay.hours * 4 > MOST_QUARTERS:
-        return False
-    kwh = VOLTS * len(stay.phases) / 1000
-    gets = sum(one * min(max(stay.hours - n / 4, 0), 0.25) for n, one in enumerate(amps)) * kwh
-    return stay.kwh - gets > LITTLE or (car.came_first and stay.kwh > LEAST * kwh * stay.hours)
-
-
 def _at_most(circuits: Iterable[Circuit]) -> list[Load]:
     return [Load(c.id, frozenset(PHASES), c.building_amps) for c in circuits if c.building_amps]
 
@@ -397,7 +381,10 @@ async def _save(
         if id not in station_of:  # it ended meanwhile
             continue
         most = going[id].seen.amps
-        first = _comes_first(going[id], amps)
+        car = going[id]
+        # Of a car that stays longer than anybody plans, nobody knows yet.
+        near = car.stay.hours * 4 <= MOST_QUARTERS
+        first = car.sure and near and comes_first(car.stay, amps, before=car.came_first)
         # The plan leaves the others what they take now. One that comes first gets some of that.
         after[id] = None if first else _to_give(amps[0], most), first
         rows.append(

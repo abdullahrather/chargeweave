@@ -1,6 +1,6 @@
 import asyncio
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from itertools import islice, pairwise
 from pathlib import Path
 from typing import Any
@@ -59,6 +59,53 @@ def test_visits_come_one_after_the_other() -> None:
         assert visits[0].leaves > FRIDAY
         for one, following in pairwise(visits):
             assert one.arrives < one.leaves < following.arrives
+
+
+def test_a_van_is_back_every_evening_with_what_its_route_has_left() -> None:
+    depot = next(site for site in CITY.sites() if site.vans)
+    assert depot.vans.keys() == {(station, 1) for station in depot.stations}
+    assert len({van.card for site in CITY.sites() for van in site.vans.values()}) == 20
+    for van in depot.vans.values():
+        visits = CITY.van_visits(van, FRIDAY)
+        before = next(visits)
+        assert before.leaves > FRIDAY
+        for _ in range(12):
+            before.car.soc = van.percent
+            visit = next(visits)
+            here = visit.leaves.astimezone(CITY.timezone)
+            assert visit.card == van.card
+            at = van.leaves_at[here.weekday()]
+            assert at
+            late = here - datetime.combine(here.date(), at, CITY.timezone)
+            assert timedelta() <= late <= timedelta(minutes=10)
+            assert timedelta(hours=7) < visit.arrives - before.leaves < timedelta(hours=12.5)
+            used = (van.percent - visit.car.soc) / 100 * van.model.battery_wh / 1000
+            assert 0.79 * van.kwh < used < 1.21 * van.kwh
+            before = visit
+
+
+def test_timetables_are_told_by_the_real_clock() -> None:
+    van = replace(
+        next(iter(next(site for site in CITY.sites() if site.vans).vans.values())),
+        leaves_at=(*[time(6, 30)] * 5, None, None),
+    )
+    assert van.name == "Van 5-1-1"
+    assert van.timetable(CITY.timezone, timedelta()) == ["06:30"] * 5 + [None, None]
+    # In the city it is 14 hours later, so its Monday morning is a Sunday afternoon.
+    shifted = van.timetable(CITY.timezone, 14 * HOUR)
+    assert shifted == ["16:30"] * 4 + [None, None, "16:30"]
+
+
+def test_a_van_that_didnt_charge_lacks_it_the_next_day_too() -> None:
+    van = next(iter(next(site for site in CITY.sites() if site.vans).vans.values()))
+    one, other = CITY.van_visits(van, FRIDAY), CITY.van_visits(van, FRIDAY)
+    first = next(one)
+    assert first == next(other)
+    first.car.soc = van.percent
+    assert next(one).car.soc > next(other).car.soc >= 5
+    # And as if it were another day.
+    shifted = next(CITY.van_visits(van, FRIDAY - 48 * HOUR, 48 * HOUR))
+    assert shifted.leaves + 48 * HOUR == next(CITY.van_visits(van, FRIDAY)).leaves
 
 
 def test_neighbours_lose_their_signal_at_the_same_time() -> None:
@@ -121,6 +168,7 @@ def test_the_scenario() -> None:
         ("battery_kw = 50\n", "", "Van depot needs both battery"),
         ("grid = 0.35\n", "", "Van depot needs grid"),
         ("stay_kwh = 60\n", "stay_kwh = 60\nsolar_kw = 9\n", "Van depot needs grid and building"),
+        ('kind = "depot"', 'kind = "work"', "Van depot has to be a depot"),
     ],
 )
 def test_a_wrong_scenario_says_what_is_wrong(
@@ -146,7 +194,7 @@ def test_cars_that_were_there_before_are_reported_late(known_for: timedelta | No
     now = datetime.now(UTC)
     # As if it were one in the morning, when the vans have been there for hours.
     shift = FRIDAY + HOUR - now
-    [visit] = islice(CITY.visits(site.kind, site.stations[0], 1, now, shift), 1)
+    visit = next(CITY.van_visits(site.vans[site.stations[0], 1], now, shift))
 
     async def everything() -> None:
         async with running(Talk16.subprotocol) as server:
@@ -179,6 +227,7 @@ def test_what_was_added_is_taken_away_again(monkeypatch: pytest.MonkeyPatch) -> 
         "/sites": [{"id": "2", "name": "Lindenhof 1"}, {"id": "3", "name": "Somebody's"}],
         # As the server writes them.
         "/cards?limit=100": [{"id": "4", "number": "HAN-CARD-1"}, {"id": "5", "number": "04A1"}],
+        "/vehicles": [{"id": "6", "name": "Van 5-1-1"}, {"id": "7", "name": "Van 1"}],
     }
     gone = set()
 
@@ -194,4 +243,4 @@ def test_what_was_added_is_taken_away_again(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(Api, "_call", call)
     city = replace(CITY, prefix="han")
     Api("http://test", "mira@example.com", "secret", "7").clear(city, city.sites())
-    assert gone == {"1", "2", "4"}
+    assert gone == {"1", "2", "4", "6"}
