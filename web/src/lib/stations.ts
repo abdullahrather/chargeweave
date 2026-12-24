@@ -104,7 +104,7 @@ export async function listPowerReasons(lang: Locale, id: string, session: string
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions/{session_id}/reasons", options));
 }
 
-type SessionQuery = { station_id?: string; ongoing?: boolean; before?: string; limit?: number };
+type SessionQuery = { station_id?: string; vehicle_id?: string; ongoing?: boolean; before?: string; limit?: number };
 
 export async function listSessions(lang: Locale, id: string, query: SessionQuery) {
   const back = organisationPath(lang, id, "sessions");

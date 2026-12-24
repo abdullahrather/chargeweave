@@ -11,10 +11,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import Line
-from chargeweave.models import Card, Organisation
+from chargeweave.models import Card, Organisation, Vehicle
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation
+from chargeweave.vehicles import card_moved
 
 # PostgreSQL's name for the notifications: the organisation whose cards have changed.
 CHANNEL = "cards"
@@ -33,6 +34,7 @@ class CardChange(BaseModel):
     label: Name = Field(description="Whose it is, or what for.")
     blocked: bool = False
     expires_at: AwareDatetime | None = Field(None, description="Null if it doesn't.")
+    vehicle_id: UUID | None = Field(None, description="The vehicle it belongs to, if any.")
 
 
 class CardIn(CardChange):
@@ -46,6 +48,8 @@ class CardOut(BaseModel):
     blocked: bool
     expires_at: datetime | None
     expired: bool
+    vehicle_id: UUID | None
+    vehicle: str | None = Field(description="The vehicle's name.")
     created_at: datetime
 
 
@@ -68,7 +72,11 @@ async def list_cards(
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[CardOut]:
     query = (
-        select(Card).where(Card.organisation_id == tenant.id).order_by(Card.id.desc()).limit(limit)
+        select(Card, Vehicle.name)
+        .outerjoin(Vehicle, Vehicle.id == Card.vehicle_id)
+        .where(Card.organisation_id == tenant.id)
+        .order_by(Card.id.desc())
+        .limit(limit)
     )
     if search:
         query = query.where(
@@ -80,7 +88,7 @@ async def list_cards(
     if before:
         query = query.where(Card.id < before)
     async with tenant.as_operator() as db:
-        return [_out(card) for card in await db.scalars(query)]
+        return [_out(card, vehicle) for card, vehicle in await db.execute(query)]
 
 
 @router.post(
@@ -92,6 +100,7 @@ async def list_cards(
 )
 async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
     async with tenant.as_operator() as db:
+        vehicle = await _vehicle_name(db, tenant.id, body.vehicle_id)
         card = Card(organisation_id=tenant.id, **body.model_dump())
         db.add(card)
         tenant.record(db, "card.added", label=body.label)
@@ -100,7 +109,9 @@ async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
         except IntegrityError as error:
             raise Problem(409, "card_known", "A card with this number is there already.") from error
         await _tell_stations(db, tenant.id)
-        return _out(card)
+        if card.vehicle_id:
+            await card_moved(db, card)
+        return _out(card, vehicle)
 
 
 @router.put(
@@ -112,16 +123,22 @@ async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
 async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -> CardOut:
     async with tenant.as_operator() as db:
         card = await _card(db, tenant.id, card_id)
+        vehicle = await _vehicle_name(db, tenant.id, body.vehicle_id)
         if card.blocked != body.blocked:
             tenant.record(
                 db, "card.blocked" if body.blocked else "card.unblocked", label=body.label
             )
-        if (card.label, card.expires_at) != (body.label, body.expires_at):
+        changed = (body.label, body.expires_at, body.vehicle_id)
+        if (card.label, card.expires_at, card.vehicle_id) != changed:
             tenant.record(db, "card.changed", before=card.label, after=body.label)
         if (card.blocked, card.expires_at) != (body.blocked, body.expires_at):
             await _tell_stations(db, tenant.id)
         card.label, card.blocked, card.expires_at = body.label, body.blocked, body.expires_at
-        return _out(card)
+        if card.vehicle_id != body.vehicle_id:
+            card.vehicle_id = body.vehicle_id
+            await db.flush()
+            await card_moved(db, card)
+        return _out(card, vehicle)
 
 
 @router.delete(
@@ -149,7 +166,23 @@ async def _tell_stations(db: AsyncSession, organisation_id: UUID) -> None:
     await db.execute(select(func.pg_notify(CHANNEL, str(organisation_id))))
 
 
-def _out(card: Card) -> CardOut:
+async def _vehicle_name(
+    db: AsyncSession, organisation_id: UUID, vehicle_id: UUID | None
+) -> str | None:
+    if vehicle_id is None:
+        return None
+    name = await db.scalar(
+        select(Vehicle.name)
+        .where(Vehicle.organisation_id == organisation_id, Vehicle.id == vehicle_id)
+        # Nobody deletes it until the card has it.
+        .with_for_update(read=True, key_share=True)
+    )
+    if name is None:
+        raise not_found()
+    return name
+
+
+def _out(card: Card, vehicle: str | None) -> CardOut:
     return CardOut(
         id=card.id,
         number=card.number,
@@ -157,6 +190,8 @@ def _out(card: Card) -> CardOut:
         blocked=card.blocked,
         expires_at=card.expires_at,
         expired=card.expires_at is not None and card.expires_at <= datetime.now(UTC),
+        vehicle_id=card.vehicle_id,
+        vehicle=vehicle,
         created_at=card.created_at,
     )
 

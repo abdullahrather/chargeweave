@@ -703,6 +703,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All vehicles, or those of one site */
+        get: operations["listVehicles"];
+        put?: never;
+        /** Add a vehicle (owners and operators) */
+        post: operations["addVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/vehicles/{vehicle_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One vehicle */
+        get: operations["getVehicle"];
+        /** Change a vehicle (owners and operators) */
+        put: operations["changeVehicle"];
+        post?: never;
+        /**
+         * Delete a vehicle (owners and operators)
+         * @description Its cards and its charging sessions stay, without a vehicle.
+         */
+        delete: operations["deleteVehicle"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/charging-sessions": {
         parameters: {
             query?: never;
@@ -710,7 +750,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Charging sessions, newest first, of all stations or one */
+        /** Charging sessions, newest first, of all stations and vehicles or one */
         get: operations["listChargingSessions"];
         put?: never;
         post?: never;
@@ -1037,8 +1077,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Stations, sites and cards that have all the words
-         * @description Looks at names, identities, serial numbers, addresses and card numbers. Viewers don't get cards.
+         * Stations, sites, vehicles and cards that have all the words
+         * @description Looks at names, identities, serial numbers, addresses, plates and card numbers. Viewers don't get cards.
          */
         get: operations["search"];
         put?: never;
@@ -1059,7 +1099,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -1355,6 +1395,11 @@ export interface components {
              * @description Null if it doesn't.
              */
             expires_at?: string | null;
+            /**
+             * Vehicle Id
+             * @description The vehicle it belongs to, if any.
+             */
+            vehicle_id?: string | null;
         };
         /** CardIn */
         CardIn: {
@@ -1373,6 +1418,11 @@ export interface components {
              * @description Null if it doesn't.
              */
             expires_at?: string | null;
+            /**
+             * Vehicle Id
+             * @description The vehicle it belongs to, if any.
+             */
+            vehicle_id?: string | null;
             /**
              * Number
              * @description As the station reads it from the card.
@@ -1396,6 +1446,13 @@ export interface components {
             expires_at: string | null;
             /** Expired */
             expired: boolean;
+            /** Vehicle Id */
+            vehicle_id: string | null;
+            /**
+             * Vehicle
+             * @description The vehicle's name.
+             */
+            vehicle: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1434,6 +1491,16 @@ export interface components {
              * @description Its number, if the card is not known. Only for owners and operators.
              */
             card_number: string | null;
+            /**
+             * Vehicle Id
+             * @description The vehicle the card belonged to then.
+             */
+            vehicle_id: string | null;
+            /**
+             * Vehicle
+             * @description The vehicle's name.
+             */
+            vehicle: string | null;
             /**
              * Person
              * @description Who started it on the website.
@@ -1620,7 +1687,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "station" | "site" | "card";
+            kind: "station" | "site" | "vehicle" | "card";
             /**
              * Id
              * Format: uuid
@@ -1630,7 +1697,7 @@ export interface components {
             name: string;
             /**
              * About
-             * @description The station's site and identity, an address, or a card number.
+             * @description The station's site and identity, an address, a plate, or a card number.
              */
             about: string;
         };
@@ -2303,6 +2370,81 @@ export interface components {
              * @default 1
              */
             connector: number;
+        };
+        /** VehicleCard */
+        VehicleCard: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** VehicleCharging */
+        VehicleCharging: {
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /**
+             * Station
+             * @description The station's name.
+             */
+            station: string;
+            /**
+             * Soc
+             * @description How full its battery is, in percent.
+             */
+            soc: number | null;
+        };
+        /** VehicleIn */
+        VehicleIn: {
+            /** Name */
+            name: string;
+            /** Plate */
+            plate?: string | null;
+            /**
+             * Battery Kwh
+             * @description What its battery holds.
+             */
+            battery_kwh?: number | null;
+            /**
+             * Site Id
+             * @description Where it usually charges.
+             */
+            site_id?: string | null;
+        };
+        /** VehicleOut */
+        VehicleOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Plate */
+            plate: string | null;
+            /** Battery Kwh */
+            battery_kwh: number | null;
+            /** Site Id */
+            site_id: string | null;
+            /**
+             * Site
+             * @description The name of the site where it usually charges.
+             */
+            site: string | null;
+            /** Cards */
+            cards: components["schemas"]["VehicleCard"][];
+            /** @description Null while it doesn't charge. */
+            charging: components["schemas"]["VehicleCharging"] | null;
         };
         /** @enum {string} */
         Way: "was" | "at_once" | "planned";
@@ -5362,10 +5504,312 @@ export interface operations {
             };
         };
     };
+    listVehicles: {
+        parameters: {
+            query?: {
+                site_id?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    addVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    changeVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    deleteVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
     listChargingSessions: {
         parameters: {
             query?: {
                 station_id?: string | null;
+                vehicle_id?: string | null;
                 /** @description Only those that go on right now. */
                 ongoing?: boolean;
                 /** @description The last session of the page before, for the next one. */

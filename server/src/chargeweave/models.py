@@ -174,13 +174,57 @@ class AuditEntry(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Vehicle(Base):
+    """A van, bus or car of the organisation's own fleet."""
+
+    __tablename__ = "vehicles"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        UniqueConstraint("organisation_id", "name"),
+        UniqueConstraint("organisation_id", "plate"),
+        ForeignKeyConstraint(
+            ["organisation_id", "site_id"],
+            ["sites.organisation_id", "sites.id"],
+            ondelete="SET NULL (site_id)",
+        ),
+        CheckConstraint("battery_kwh > 0", name="vehicles_battery_kwh_check"),
+        Index("vehicles_organisation_id_site_id_idx", "organisation_id", "site_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    name: Mapped[str]
+    plate: Mapped[str | None]
+    battery_kwh: Mapped[int | None]
+    # Where it usually charges.
+    site_id: Mapped[UUID | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def _of_vehicle() -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["organisation_id", "vehicle_id"],
+        ["vehicles.organisation_id", "vehicles.id"],
+        ondelete="SET NULL (vehicle_id)",
+    )
+
+
 class Card(Base):
     """A card that may charge."""
 
     __tablename__ = "cards"
     __table_args__ = (
         UniqueConstraint("organisation_id", "number"),
+        _of_vehicle(),
         Index("cards_organisation_id_id_idx", "organisation_id", "id"),
+        Index(
+            "cards_organisation_id_vehicle_id_idx",
+            "organisation_id",
+            "vehicle_id",
+            postgresql_where=text("vehicle_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -191,6 +235,7 @@ class Card(Base):
     number: Mapped[str]
     label: Mapped[str]
     blocked: Mapped[bool] = mapped_column(server_default=text("false"))
+    vehicle_id: Mapped[UUID | None]
     expires_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
@@ -494,6 +539,7 @@ class ChargingSession(Base):
     __tablename__ = "charging_sessions"
     __table_args__ = (
         _of_station(),
+        _of_vehicle(),
         UniqueConstraint("station_id", "transaction_id"),
         UniqueConstraint("organisation_id", "id"),
         CheckConstraint(
@@ -511,6 +557,13 @@ class ChargingSession(Base):
             "station_id",
             "id",
         ),
+        Index(
+            "charging_sessions_organisation_id_vehicle_id_id_idx",
+            "organisation_id",
+            "vehicle_id",
+            "id",
+            postgresql_where=text("vehicle_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -522,6 +575,8 @@ class ChargingSession(Base):
     number: Mapped[int | None]
     # What it was started with: a card, or the number a command to start was given.
     card_number: Mapped[str | None]
+    # The one the card belonged to then. A trigger sets it together with the card.
+    vehicle_id: Mapped[UUID | None]
     # OCPP 2.0.1 may start before the car is plugged in.
     evse: Mapped[int | None]
     connector: Mapped[int | None]

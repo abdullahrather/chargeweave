@@ -20,6 +20,7 @@ from chargeweave.models import (
     Station,
     StationCommand,
     User,
+    Vehicle,
 )
 from chargeweave.prices import QUARTER
 from chargeweave.problems import Problem, not_found, problems
@@ -66,6 +67,8 @@ class ChargingSessionOut(BaseModel):
     card_number: str | None = Field(
         description="Its number, if the card is not known. Only for owners and operators."
     )
+    vehicle_id: UUID | None = Field(description="The vehicle the card belonged to then.")
+    vehicle: str | None = Field(description="The vehicle's name.")
     person: str | None = Field(description="Who started it on the website.")
     started_at: datetime
     ended_at: datetime | None = Field(description="Null while it goes on.")
@@ -150,6 +153,8 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             ChargingSession.evse,
             ChargingSession.connector,
             Card.label.label("card"),
+            ChargingSession.vehicle_id,
+            Vehicle.name.label("vehicle"),
             User.name.label("person"),
             case(
                 (Card.id.is_(None) & StationCommand.id.is_(None), ChargingSession.card_number)
@@ -182,6 +187,7 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             (Card.organisation_id == ChargingSession.organisation_id)
             & (Card.number == ChargingSession.card_number),
         )
+        .outerjoin(Vehicle, Vehicle.id == ChargingSession.vehicle_id)
         .outerjoin(
             StationCommand,
             (StationCommand.station_id == ChargingSession.station_id)
@@ -226,12 +232,13 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Charging"])
 @router.get(
     "/charging-sessions",
     operation_id="listChargingSessions",
-    summary="Charging sessions, newest first, of all stations or one",
+    summary="Charging sessions, newest first, of all stations and vehicles or one",
     responses=problems(401, 404, 422),
 )
 async def list_charging_sessions(
     tenant: InOrganisation,
     station_id: UUID | None = None,
+    vehicle_id: UUID | None = None,
     ongoing: Annotated[bool, Query(description="Only those that go on right now.")] = False,
     before: Annotated[
         UUID | None, Query(description="The last session of the page before, for the next one.")
@@ -241,6 +248,8 @@ async def list_charging_sessions(
     query = _sessions(tenant.id).order_by(ChargingSession.id.desc()).limit(limit)
     if station_id:
         query = query.where(ChargingSession.station_id == station_id)
+    if vehicle_id:
+        query = query.where(ChargingSession.vehicle_id == vehicle_id)
     if ongoing:
         query = query.where(GOES_ON)
     if before:

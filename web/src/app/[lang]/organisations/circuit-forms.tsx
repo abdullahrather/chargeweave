@@ -1,38 +1,18 @@
 "use client";
 
-import { useActionState, useId, useState, type ReactNode } from "react";
+import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Battery, Circuit, Station } from "@/lib/api/client";
 import { addCircuit, changeCircuit, deleteCircuit, replaceBatteryKey, replaceMeterKey, setBattery, setBuilding, wireStation } from "@/lib/circuit-actions";
 import { circuitTree, PHASES, phasesOf } from "@/lib/circuits";
 import { Confirm } from "../confirm";
-import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
-import { inputClass } from "../styles";
+import { Choice, Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 import { Copy } from "./copy";
 
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 type AtSite = Props & { site: string };
 const formClass = "flex flex-col gap-4";
-
-function Choice({ name, label, hint, children, ...props }: { name: string; label: string; hint?: string; children: ReactNode } & React.ComponentProps<"select">) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <select id={id} name={name} aria-describedby={hint ? `${id}-hint` : undefined} className={inputClass} {...props}>
-        {children}
-      </select>
-      {hint && (
-        <p id={`${id}-hint`} className="text-sm text-muted">
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
 
 /** In the order of the tree, those further down moved in. */
 function CircuitOptions({ circuits }: { circuits: Circuit[] }) {

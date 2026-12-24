@@ -10,6 +10,7 @@ let site: string;
 let station: string;
 let session: string;
 let bulk: string;
+let vehicle: string;
 let charger: Charger;
 
 // An organisation with long names and an open invitation: what a page has to cope with.
@@ -19,8 +20,11 @@ test.beforeAll(async () => {
   organisation = (await call<{ id: string }>("POST", "/organisations", { name }, token)).id;
   await call("POST", `/organisations/${organisation}/invitations`, { email: newAddress("lena"), role: "viewer" }, token);
 
+  const van = { name: "Mannschaftstransportwagen Donaudampfschifffahrt 12", plate: "PA-DD 1234E", battery_kwh: 113 };
+  vehicle = (await call<{ id: string }>("POST", `/organisations/${organisation}/vehicles`, van, token)).id;
   const card = { number: "04B7719A22C3D4E5F60718293A4B5C6D7E8F", label: "Lieferfahrzeug Schifffahrtsverwaltung 1" };
-  await call("POST", `/organisations/${organisation}/cards`, { ...card, expires_at: "2099-12-31T23:59:59Z" }, token);
+  await call("POST", `/organisations/${organisation}/cards`, { number: "04A1B2C3", label: "Schlüsselbund", vehicle_id: vehicle }, token);
+  await call("POST", `/organisations/${organisation}/cards`, { ...card, vehicle_id: vehicle, expires_at: "2099-12-31T23:59:59Z" }, token);
 
   await call("POST", `/organisations/${organisation}/sites`, { name: "Schiffsanlegestelle Donaulände", address: "Passau" }, token);
 
@@ -51,13 +55,13 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/what-if", "sites/{site}/new-station", "alarms", "alarms?show=over", "sessions", "sessions/{session}", "prices", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/what-if", "sites/{site}/new-station", "alarms", "alarms?show=over", "sessions", "sessions/{session}", "vehicles", "vehicles/{vehicle}", "prices", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];
 
 async function check(page: Page, path: string) {
-  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{bulk}", bulk));
+  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{bulk}", bulk).replace("{vehicle}", vehicle));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("status", { name: /Loading|Wird geladen/ })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).analyze();

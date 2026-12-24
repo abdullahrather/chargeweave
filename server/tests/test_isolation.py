@@ -102,6 +102,7 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " VALUES (:organisation, :station, '{}')",
                 "INSERT INTO cards (organisation_id, number, label)"
                 " VALUES (:organisation, '04A1', 'Mira')",
+                "INSERT INTO vehicles (organisation_id, name) VALUES (:organisation, 'Van 1')",
                 "INSERT INTO bulk_commands (organisation_id, command) VALUES (:organisation, '{}')",
                 "INSERT INTO circuits (organisation_id, site_id, name, amps)"
                 " SELECT organisation_id, id, 'Main', 63 FROM sites"

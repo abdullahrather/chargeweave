@@ -13,9 +13,10 @@ it.each([
 
 it("knows where things are shown", () => {
   const hit = { id: "7", name: "Van", about: "04A1&B 2" };
-  expect((["station", "site", "card"] as const).map((kind) => entryOf("/en/organisations/1", { ...hit, kind }).href)).toEqual([
+  expect((["station", "site", "vehicle", "card"] as const).map((kind) => entryOf("/en/organisations/1", { ...hit, kind }).href)).toEqual([
     "/en/organisations/1/stations/7",
     "/en/organisations/1/stations?site=7#site-7",
+    "/en/organisations/1/vehicles/7",
     "/en/organisations/1/cards?search=04A1%26B+2",
   ]);
 });

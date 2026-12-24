@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import type { FormState } from "@/lib/form-state";
 import { buttonClass, inputClass } from "./styles";
 
@@ -60,6 +60,25 @@ export function Field({
       {error && (
         <p id={`${id}-error`} className="animate-enter text-sm text-danger">
           {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function Choice({ name, label, hint, children, ...props }: { name: string; label: string; hint?: string; children: ReactNode } & ComponentProps<"select">) {
+  const id = useId();
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-sm font-medium">
+        {label}
+      </label>
+      <select id={id} name={name} aria-describedby={hint ? `${id}-hint` : undefined} className={inputClass} {...props}>
+        {children}
+      </select>
+      {hint && (
+        <p id={`${id}-hint`} className="text-sm text-muted">
+          {hint}
         </p>
       )}
     </div>

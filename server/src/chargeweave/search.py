@@ -1,4 +1,4 @@
-"""Finds stations, sites and cards by what people remember of them."""
+"""Finds stations, sites, vehicles and cards by what people remember of them."""
 
 from typing import Annotated, Literal
 from uuid import UUID
@@ -18,7 +18,7 @@ from sqlalchemy import (
 )
 
 from chargeweave.accounts import Line
-from chargeweave.models import Card, Site, Station, sorted_as_read
+from chargeweave.models import Card, Site, Station, Vehicle, sorted_as_read
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 
@@ -27,10 +27,12 @@ MOST = 6
 
 
 class Hit(BaseModel):
-    kind: Literal["station", "site", "card"]
+    kind: Literal["station", "site", "vehicle", "card"]
     id: UUID
     name: str
-    about: str = Field(description="The station's site and identity, an address, or a card number.")
+    about: str = Field(
+        description="The station's site and identity, an address, a plate, or a card number."
+    )
 
 
 router = APIRouter(prefix="/organisations/{organisation_id}/search", tags=["Search"])
@@ -39,9 +41,9 @@ router = APIRouter(prefix="/organisations/{organisation_id}/search", tags=["Sear
 @router.get(
     "",
     operation_id="search",
-    summary="Stations, sites and cards that have all the words",
-    description="Looks at names, identities, serial numbers, addresses and card numbers. Viewers"
-    " don't get cards.",
+    summary="Stations, sites, vehicles and cards that have all the words",
+    description="Looks at names, identities, serial numbers, addresses, plates and card"
+    " numbers. Viewers don't get cards.",
     responses=problems(401, 404, 422),
 )
 async def search(
@@ -69,6 +71,15 @@ async def search(
             words,
         ),
         _find(
+            "vehicle",
+            select(Vehicle.id, Vehicle.name, func.coalesce(Vehicle.plate, "").label("about")).where(
+                Vehicle.organisation_id == tenant.id
+            ),
+            Vehicle.name,
+            func.coalesce(Vehicle.plate, ""),
+            words,
+        ),
+        _find(
             "card",
             select(Card.id, Card.label.label("name"), Card.number.label("about")).where(
                 Card.organisation_id == tenant.id
@@ -81,7 +92,7 @@ async def search(
     async with tenant.as_member() as (db, role):
         return [
             Hit.model_validate(row, from_attributes=True)
-            for query in kinds[: 2 if role == "viewer" else 3]
+            for query in (kinds[:-1] if role == "viewer" else kinds)
             for row in await db.execute(query)
         ]
 
