@@ -5,7 +5,7 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Reading } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
-import { getSession, listReadings, mayOperate } from "@/lib/stations";
+import { getSession, listPowerReasons, listReadings, mayOperate } from "@/lib/stations";
 import { duration, energy, percent, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
@@ -15,6 +15,7 @@ import { cardClass, linkClass } from "../../../../styles";
 import { Curve } from "../../../curve";
 import { WishForm } from "../../../stay-forms";
 import { Back, Rows, StartedBy, State } from "../../../station-parts";
+import { WhyPower } from "../../../why-power";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/sessions/[session]">;
 
@@ -30,9 +31,10 @@ export default async function SessionPage({ params }: Props) {
   const t = getDictionary(lang);
   const s = t.sessions;
   const { organisation: id, session: sessionId } = await params;
-  const [session, readings, operator] = await Promise.all([
+  const [session, readings, reasons, operator] = await Promise.all([
     getSession(lang, id, sessionId),
     listReadings(lang, id, sessionId),
+    listPowerReasons(lang, id, sessionId),
     mayOperate(lang, id),
   ]);
   const going = !session.ended_at;
@@ -78,7 +80,10 @@ export default async function SessionPage({ params }: Props) {
           ))}
       </dl>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <Curves t={t} lang={lang} startedAt={session.started_at} readings={readings} />
+        <div className="flex min-w-0 flex-col gap-8">
+          <WhyPower t={t} lang={lang} reasons={reasons} />
+          <Curves t={t} lang={lang} startedAt={session.started_at} readings={readings} />
+        </div>
         <section className="flex min-w-0 flex-col gap-3">
           <h2 className="text-lg font-semibold tracking-tight">{s.details}</h2>
           <Rows

@@ -54,5 +54,16 @@ test("how long cars stay, and one that leaves at another time", async ({ page, b
   await expect(row("Needs until then")).toContainText("35 kWh");
   await page.getByRole("button", { name: "As usual here" }).click();
   await expect(row("Needs until then")).toContainText("20 kWh");
+
+  // Nobody limits a station that isn't on a circuit.
+  await expect(page.getByText("Why this power?")).toHaveCount(0);
+  charger.answer = (action) => (action === "GetConfiguration" ? {} : { status: "Accepted" });
+  const [station] = await call<{ id: string }[]>("GET", `/organisations/${id}/stations`, undefined, token);
+  await call("PUT", `/organisations/${id}/stations/${station.id}/wiring`, { wiring: { circuit_id: circuit.id, amps: 16, phases: "L1L2L3" } }, token);
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText("The charging station gives no more.")).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByText("Up to 11.0 kW")).toBeVisible();
   charger.close();
 });

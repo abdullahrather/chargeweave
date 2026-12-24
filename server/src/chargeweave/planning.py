@@ -213,28 +213,35 @@ def _given[Id: Hashable](
     at: float,
 ) -> dict[Id, int]:
     """What the charging points that can be relied on should get now."""
-    reliable = {
-        id: point for id, point in points.items() if point.listens and point.fallback is not None
-    }
-    rest = []
+    rest, cars = who_shares(points, at)
+    reliable = (id for id, point in points.items() if is_reliable(point))
+    return dict.fromkeys(reliable, 0) | share(circuits, [*others, *rest], cars)
+
+
+def is_reliable(point: Point) -> bool:
+    return point.listens and point.fallback is not None
+
+
+def who_shares[Id: Hashable](
+    points: Mapping[Id, Point], at: float
+) -> tuple[list[Load], dict[Id, Car]]:
+    """What the charging points that can't be relied on may take, and the cars at the others."""
+    rest, cars = [], {}
     for id, point in points.items():
-        if id not in reliable:
+        if not is_reliable(point):
             times = [at, *(time for time in point.changes() if at < time < at + HIGH + MARGIN)]
             amps = max(point.worst(time) for time in times)
             rest.append(Load(point.circuit, point.phases, amps))
-    cars = {
-        id: Car(
-            point.circuit,
-            point.phases,
-            point.most if point.want.most is None else min(point.most, point.want.most),
-            point.want.since,
-            point.want.charging,
-            point.want.priority,
-        )
-        for id, point in reliable.items()
-        if point.want
-    }
-    return dict.fromkeys(reliable, 0) | share(circuits, [*others, *rest], cars)
+        elif point.want:
+            cars[id] = Car(
+                point.circuit,
+                point.phases,
+                point.most if point.want.most is None else min(point.most, point.want.most),
+                point.want.since,
+                point.want.charging,
+                point.want.priority,
+            )
+    return rest, cars
 
 
 def _amps_now(point: Point) -> int:

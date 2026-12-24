@@ -48,6 +48,7 @@ export type ChargingSession = Schemas["ChargingSessionOut"];
 export type Message = Schemas["MessageOut"];
 export type Wish = Schemas["WishOut"];
 export type Reading = Schemas["ReadingOut"];
+export type PowerReason = Schemas["PowerReasonOut"];
 export type Price = Schemas["Price"];
 export type Card = Schemas["CardOut"];
 export type Command = Schemas["Command"];

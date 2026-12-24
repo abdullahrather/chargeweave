@@ -4566,6 +4566,89 @@
         }
       }
     },
+    "/organisations/{organisation_id}/charging-sessions/{session_id}/reasons": {
+      "get": {
+        "tags": [
+          "Charging"
+        ],
+        "summary": "Why the car got the power it got, oldest first",
+        "description": "Empty if its station was never on a circuit.",
+        "operationId": "listPowerReasons",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PowerReasonOut"
+                  },
+                  "title": "Response Listpowerreasons"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
       "post": {
         "tags": [
@@ -8172,6 +8255,96 @@
         ],
         "title": "Position"
       },
+      "PowerReasonOut": {
+        "properties": {
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "Null while it is so."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/Reason",
+            "description": "`station`: it gives no more. `car`: it takes no more. `price`: so much is enough to get what it needs while electricity is cheap, with 0 it waits. `circuit`: one is full. `turn`: other cars charge first. `uncontrolled`: the station doesn't keep limits or can't be asked. `free`: it isn't on any circuit."
+          },
+          "least_amps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Least Amps",
+            "description": "The least of what it could take from each phase in that time. Null if nobody limits it."
+          },
+          "most_amps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Amps"
+          },
+          "phases": {
+            "type": "integer",
+            "title": "Phases",
+            "description": "How many phases the car uses, as far as it has shown."
+          },
+          "circuit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Circuit",
+            "description": "The one that is full, for `circuit` and `turn`."
+          },
+          "cars": {
+            "type": "integer",
+            "title": "Cars",
+            "description": "How many cars charge on it, at the end of that time."
+          },
+          "others": {
+            "type": "integer",
+            "title": "Others",
+            "description": "The amps that everything else on it counts with."
+          }
+        },
+        "type": "object",
+        "required": [
+          "since",
+          "until",
+          "reason",
+          "least_amps",
+          "most_amps",
+          "phases",
+          "circuit",
+          "cars",
+          "others"
+        ],
+        "title": "PowerReasonOut",
+        "description": "What the car could take for some time, and what kept it from getting more."
+      },
       "Price": {
         "properties": {
           "starts_at": {
@@ -8280,6 +8453,18 @@
           "soc"
         ],
         "title": "ReadingOut"
+      },
+      "Reason": {
+        "type": "string",
+        "enum": [
+          "station",
+          "car",
+          "price",
+          "circuit",
+          "turn",
+          "uncontrolled",
+          "free"
+        ]
       },
       "ReportIn": {
         "properties": {

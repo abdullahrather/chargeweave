@@ -162,6 +162,7 @@ MEMBERS_MAY = {
     "listChargingSessions",
     "getChargingSession",
     "listReadings",
+    "listPowerReasons",
     "followChanges",
     "getStationCommand",
     "listAlarms",
