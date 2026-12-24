@@ -233,6 +233,34 @@ def test_cars_that_were_there_before_are_reported_late(known_for: timedelta | No
     asyncio.run(everything())
 
 
+def test_it_says_when_the_last_reports_took_too_long(caplog: pytest.LogCaptureFixture) -> None:
+    depot = CITY.sites()[-1]
+    site = replace(depot, stations=depot.stations[:1])
+    shift = FRIDAY + HOUR - datetime.now(UTC)
+
+    async def everything() -> None:
+        async with running(Talk16.subprotocol) as server:
+            until = asyncio.Event()
+            town = asyncio.create_task(
+                live(
+                    server.address,
+                    CITY,
+                    [site],
+                    {site.stations[0]: Added("7", "secret", None)},
+                    [Talk16],
+                    until=until,
+                    shift=shift,
+                    patience=0,
+                )
+            )
+            await server.heard("StartTransaction")
+            until.set()
+            await town
+
+    asyncio.run(everything())
+    assert "did not take every last report" in caplog.text
+
+
 def test_what_was_added_is_taken_away_again(monkeypatch: pytest.MonkeyPatch) -> None:
     there: dict[str, list[dict[str, Any]]] = {
         "/stations": [{"id": "1", "identity": "han-1-1-1", "site_id": "2"}],

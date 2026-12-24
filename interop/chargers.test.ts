@@ -134,7 +134,8 @@ async function charge(identity: string, charger: Charger) {
     });
     assert.deepEqual(others, [], "one session and no more");
     assert.equal(ended.doubt, null, "every report arrived");
-    assert.ok(ended.energy_wh! >= going.energy_wh!, "no energy is lost at the end");
+    // OCPP 1.6 ends with whole watt-hours, so 150.06 becomes 150.
+    assert.ok(ended.energy_wh! >= Math.floor(going.energy_wh!), "no energy is lost at the end");
   } catch (error) {
     try {
       const { stdout, stderr } = await run("docker", ["logs", "--tail", "60", name]);
