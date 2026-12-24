@@ -26,7 +26,7 @@ from chargeweave.inventory import (
     find_site,
     find_station,
 )
-from chargeweave.models import BuildingReading, Circuit, sorted_as_read
+from chargeweave.models import BuildingQuarter, BuildingReading, Circuit, sorted_as_read
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.security import hash_token, new_token
@@ -177,9 +177,8 @@ async def set_building(tenant: InOrganisation, circuit_id: UUID, body: BuildingI
         if db.is_modified(circuit):
             if body.amps is None:
                 circuit.meter_key_hash = None
-                await db.execute(
-                    delete(BuildingReading).where(BuildingReading.circuit_id == circuit_id)
-                )
+                for table in (BuildingReading, BuildingQuarter):
+                    await db.execute(delete(table).where(table.circuit_id == circuit_id))
                 tenant.record(db, "building.removed", name=circuit.name)
             else:
                 tenant.record(db, "building.changed", name=circuit.name, amps=str(body.amps))

@@ -118,6 +118,7 @@ def test_the_scenario() -> None:
         ('"Market"', '"Van depot"', "same name"),
         ("drivers = 400", "drivers = 0", "drivers"),
         ("stay_kwh = 60\n", "", "Van depot needs both"),
+        ("stay_kwh = 60\n", "stay_kwh = 60\nsolar_kw = 9\n", "Van depot needs grid and building"),
     ],
 )
 def test_a_wrong_scenario_says_what_is_wrong(

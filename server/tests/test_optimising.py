@@ -115,6 +115,26 @@ def test_a_charging_car_stops_when_that_saves_enough() -> None:
     assert optimise(SITE, [], {"car": car}, [0.101, 0.10, 0.3], slot=1)["car"][0] == near(LEAST)
 
 
+def test_solar_power_costs_what_it_would_have_been_sold_for() -> None:
+    """There is enough for eight amps now, and electricity costs less in an hour."""
+    car = Stay("main", ALL, 16, kwh=16 * KWH, hours=2)
+
+    def now(prices: list[float], sold: float) -> float:
+        own = [8 * KWH, 0]
+        return optimise(SITE, [], {"car": car}, prices, slot=1, own=own, sold=sold)["car"][0]
+
+    assert now([0.30, 0.10], 0.08) == near(8)
+    assert now([0.30, 0.10], 0.12) == near(0)
+    # When the grid costs even less than it is sold for.
+    assert now([0.10, 0.20], 0.12) == near(16)
+
+
+def test_solar_power_is_there_only_once() -> None:
+    stays = {name: Stay("main", ALL, 16, kwh=8 * KWH, hours=2) for name in "ab"}
+    plan = optimise(SITE, [], stays, [0.30, 0.10], slot=1, own=[8 * KWH, 0], sold=0.08)
+    assert sorted(amps[0] for amps in plan.values()) == [near(0), near(8)]
+
+
 stays_of = st.builds(
     Stay,
     st.sampled_from(["main", "garage"]),
@@ -151,13 +171,17 @@ print(optimise({"main": Circuit(40)}, [], cars, [0.3, 0.2, 0.2, 0.3] * 4))
     st.lists(stays_of, max_size=8),
     st.lists(st.floats(-0.2, 1), min_size=1, max_size=12),
     st.integers(0, 60),
+    st.lists(st.floats(0, 30), max_size=12),
+    st.floats(0, 0.3),
 )
 def test_whatever_comes_the_circuits_hold(
-    cars: list[Stay], prices: list[float], building: int
+    cars: list[Stay], prices: list[float], building: int, own: list[float], sold: float
 ) -> None:
     circuits: dict[Hashable, Circuit] = {"main": Circuit(50), "garage": Circuit(25, "main")}
     load = Load("main", ALL, building)
-    plan = optimise(circuits, [[load]] * len(prices), dict(enumerate(cars)), prices, slot=0.5)
+    others = [[load]] * len(prices)
+    stays = dict(enumerate(cars))
+    plan = optimise(circuits, others, stays, prices, slot=0.5, own=own, sold=sold)
     for number in range(len(prices)):
         # Hundredths of an amp, because `carried` counts in whole numbers.
         loads = [

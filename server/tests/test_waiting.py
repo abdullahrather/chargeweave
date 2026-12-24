@@ -222,6 +222,70 @@ def test_a_car_is_not_stopped_or_started_for_next_to_nothing(waiting: Waiting) -
     assert waiting.planned() != {"a": 0}, "it charges already"
 
 
+def solar(waiting: Waiting, amps: float, *, fed_in: float = 0, on_top: float = 0) -> None:
+    """The roof gives so much more on each phase than the building takes."""
+    site = waiting.site
+    building = f"{site.base}/circuits/{site.circuit}/building"
+    assert site.api.call("PUT", building, {"amps": 10}, site.token)[0] == 200
+    tariff = {"on_top": on_top, "fed_in": fed_in}
+    path = f"{site.base}/sites/{site.id}/tariff"
+    assert site.api.call("PUT", path, tariff, site.token)[0] == 200
+    site.sql(
+        "INSERT INTO building_readings (organisation_id, circuit_id, amps)"
+        " SELECT organisation_id, id, ARRAY[:amps, :amps, :amps]::numeric[] FROM circuits",
+        amps=-amps,
+    )
+
+
+@pytest.mark.parametrize(
+    ("amps", "tariff", "planned"),
+    [
+        (10, {}, 10),
+        (30, {}, None),
+        # A car can't charge with so little, and to add much from the grid doesn't pay.
+        (1, {}, 0),
+        # Electricity in two hours costs two cents, and what is on top of it.
+        (10, {"fed_in": 5}, 0),
+        (10, {"fed_in": 5, "on_top": 10}, 10),
+    ],
+)
+def test_cars_take_the_solar_power_that_is_left_over(
+    waiting: Waiting, amps: float, tariff: dict[str, float], planned: int | None
+) -> None:
+    waiting.site.station("a")
+    waiting.car("a")
+    solar(waiting, amps, **tariff)
+    waiting.plan()
+    assert waiting.planned() == {"a": planned}
+
+
+def test_a_car_waits_for_the_sun(waiting: Waiting) -> None:
+    waiting.site.station("a")
+    waiting.car("a")
+    solar(waiting, -5)
+    # On two of the last days something was left over from five to seven hours from now.
+    sun = quarter(waiting.now) + 5 * HOUR
+    for day in (1, 3):
+        for number in range(8):
+            waiting.site.sql(
+                "INSERT INTO building_quarters SELECT organisation_id, id, :at, -600, 10"
+                " FROM circuits",
+                at=sun - day * 24 * HOUR + number * QUARTER,
+            )
+    waiting.plan()
+    assert waiting.planned() == {"a": 0}
+    assert waiting.session()["waits_until"] == sun.isoformat().replace("+00:00", "Z")
+    # Another car takes most of it, so the cheap hours before are better.
+    waiting.site.station("b")
+    waiting.car("b", minutes=1)
+    waiting.plan()
+    [begins] = waiting.site.sql(
+        "SELECT starts_at + (array_position(quarters, (SELECT q FROM unnest(quarters) q"
+        " WHERE q > 0 LIMIT 1)) - 1) * interval '15 minutes' AS at FROM charging_plans"
+    )
+    assert begins.at == waiting.cheap
+
+
 def test_a_site_that_is_gone_is_no_problem(waiting: Waiting) -> None:
     waiting.site.id = waiting.site.circuit
     waiting.plan()

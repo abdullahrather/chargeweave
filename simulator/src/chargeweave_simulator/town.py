@@ -17,7 +17,7 @@ from multiprocessing.synchronize import Event
 from operator import add
 
 from chargeweave_simulator.api import Api
-from chargeweave_simulator.building import Meter, report_all, taken
+from chargeweave_simulator.building import Meter, measured, report_all
 from chargeweave_simulator.check import PATIENCE, Known, Result, compare_all
 from chargeweave_simulator.city import Added, City, Site, live
 from chargeweave_simulator.grid import Grid
@@ -125,7 +125,7 @@ async def _live(town: Town, sites: list[Site], parts: int, grid: Grid) -> list[S
     )
 
     def building(site: Site) -> list[float]:
-        return taken(town.city, site, datetime.now(UTC) + town.shift)
+        return measured(town.city, site, datetime.now(UTC) + town.shift)
 
     try:
         return await live(

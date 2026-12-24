@@ -111,6 +111,8 @@ class Place:
     grid: float | None = None
     # The most that the building takes, as a share of that.
     building: float = 0
+    # What the panels on its roof give at most, in kW. The building's meter counts them too.
+    solar_kw: float = 0
     # How long cars usually stay at least, and what they need at most. Only both together.
     stay_hours: int | None = None
     stay_kwh: int | None = None
@@ -144,6 +146,8 @@ class Site:
     grid_amps: int | None = None
     # How much of that everything but the charging stations takes at most.
     building_amps: int = 0
+    # The panels on its roof.
+    solar_kw: float = 0
     # Hours and kWh, as the server wants to know them.
     stay: tuple[int, int] | None = None
 
@@ -162,6 +166,9 @@ class City:
     drivers: int
     places: list[Place]
     trouble: Trouble = Trouble()
+    # In cents for a kWh: what a site pays besides the exchange price, and gets for solar power.
+    on_top: float = 0
+    fed_in: float = 0
 
     @property
     def cards(self) -> list[str]:
@@ -196,6 +203,7 @@ class City:
                         place.points,
                         grid,
                         round(place.building * grid) if grid else 0,
+                        place.solar_kw,
                         (place.stay_hours, place.stay_kwh)
                         if place.stay_hours and place.stay_kwh
                         else None,
@@ -313,6 +321,8 @@ def read(path: Path) -> City:
             raise ValueError(f"{path}: kind of {place.name} has to be one of {', '.join(KINDS)}")
         if (place.stay_hours is None) != (place.stay_kwh is None):
             raise ValueError(f"{path}: {place.name} needs both stay_hours and stay_kwh, or neither")
+        if place.solar_kw and not (place.grid and place.building):
+            raise ValueError(f"{path}: {place.name} needs grid and building to have solar_kw")
     if len({place.name for place in places}) < len(places):
         raise ValueError(f"{path}: two places have the same name")
     return city

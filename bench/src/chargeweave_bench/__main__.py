@@ -9,7 +9,7 @@ from functools import partial
 from chargeweave_simulator.city import SCENARIO, read
 
 from chargeweave_bench.prices import JUDGED, TUNING, Prices
-from chargeweave_bench.week import RULES, Result, Settings, Week
+from chargeweave_bench.week import RULES, SOLAR_RULES, Result, Settings, Week
 
 # Cars stay long enough there to wait for a better price. Fast chargers are left out: their
 # guests leave when they have enough.
@@ -18,29 +18,30 @@ PLACES = {"Lindenhof": "Homes", "Office park": "Offices", "Van depot": "Depots"}
 ON_TOP = 0.15
 
 
-def one(seed: int, settings: Settings, job: tuple[str, str, date]) -> Result:
+def one(seed: int, settings: Settings, solar: bool, job: tuple[str, str, date]) -> Result:
     rule, name, monday = job
     city = replace(read(SCENARIO), seed=seed)
     [site] = [site for site in city.sites() if site.name == name]
-    return Week(city, site, monday, Prices.read(), settings).run(RULES[rule])
+    rules = SOLAR_RULES if solar else RULES
+    return Week(city, site, monday, Prices.read(), settings, solar).run(rules[rule])
 
 
 def compare(
-    weeks: list[date], seed: int, settings: Settings
+    weeks: list[date], seed: int, settings: Settings, solar: bool
 ) -> dict[tuple[str, str, date], Result]:
-    names = [site.name for site in read(SCENARIO).sites()]
+    names = [site.name for site in read(SCENARIO).sites() if site.solar_kw or not solar]
     jobs = [
         (rule, name, monday)
         for monday in weeks
         for name in names
         if name.rpartition(" ")[0] in PLACES
-        for rule in RULES
+        for rule in (SOLAR_RULES if solar else RULES)
     ]
     with ProcessPoolExecutor() as pool:
-        return dict(zip(jobs, pool.map(partial(one, seed, settings), jobs), strict=True))
+        return dict(zip(jobs, pool.map(partial(one, seed, settings, solar), jobs), strict=True))
 
 
-def table(title: str, results: dict[str, Result]) -> list[str]:
+def table(title: str, results: dict[str, Result], on_top: float) -> list[str]:
     base = results["equal"]
     usual = base.euros / base.kwh
     lines = [f"{title}: {base.cars} cars"]
@@ -51,8 +52,13 @@ def table(title: str, results: dict[str, Result]) -> list[str]:
         lines.append(
             f"  {rule:<10}{result.kwh:>8,.0f} kWh{result.euros:>10,.2f} EUR"
             f"{cost * 100:>7.2f} ct/kWh {cost / usual - 1:>6.1%}"
-            f"  with {ON_TOP * 100:.0f} ct on top {(cost + ON_TOP) / (usual + ON_TOP) - 1:>6.1%}"
-            f"  same energy{same:>10,.2f} EUR {same / base_same - 1:>6.1%}"
+            + (
+                f"  with {on_top * 100:.0f} ct on top"
+                f" {(cost + on_top) / (usual + on_top) - 1:>6.1%}"
+                if on_top
+                else f"  from the roof {result.own / result.kwh:>4.0%}"
+            )
+            + f"  same energy{same:>10,.2f} EUR {same / base_same - 1:>6.1%}"
             f"  short {result.short:>4} ({result.lacked:,.0f} kWh)"
             f"  starts {result.starts / result.cars:>4.1f}  too much {result.too_much}"
         )
@@ -62,6 +68,7 @@ def table(title: str, results: dict[str, Result]) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="chargeweave-bench", description=__doc__)
     parser.add_argument("--judge", action="store_true", help="the weeks that weren't tuned on")
+    parser.add_argument("--solar", action="store_true", help="sites with panels on the roof")
     parser.add_argument("--optimised", type=int, help="minutes of reserve", metavar="MINUTES")
     parser.add_argument("--cheapest", type=int, help="the same", metavar="MINUTES")
     parser.add_argument("--building", type=float, help="share of its most that it will take")
@@ -74,7 +81,8 @@ def main() -> None:
     if arguments.building is not None:
         settings = replace(settings, building=arguments.building)
     weeks, seed = (JUDGED, 2) if arguments.judge else (TUNING, 1)
-    results = compare(weeks, seed, settings)
+    results = compare(weeks, seed, settings, arguments.solar)
+    on_top = 0 if arguments.solar else ON_TOP
 
     def total(place: str | None = None, week: date | None = None) -> dict[str, Result]:
         return {
@@ -88,14 +96,15 @@ def main() -> None:
                 ),
                 Result(),
             )
-            for rule in RULES
+            for rule in (SOLAR_RULES if arguments.solar else RULES)
         }
 
     for place, title in PLACES.items():
-        print(*table(title, total(place)), sep="\n")
+        if found := {rule: one for rule, one in total(place).items() if one.cars}:
+            print(*table(title, found, on_top), sep="\n")
     for week in weeks:
-        print(*table(f"Week of {week}", total(week=week)), sep="\n")
-    print(*table("Together", total()), sep="\n")
+        print(*table(f"Week of {week}", total(week=week), on_top), sep="\n")
+    print(*table("Together", total(), on_top), sep="\n")
 
 
 if __name__ == "__main__":

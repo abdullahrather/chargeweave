@@ -12,9 +12,11 @@ from functools import partial
 
 from chargeweave.balancing import needs
 from chargeweave.optimising import Stay, optimise
+from chargeweave.prices import QUARTER, quarter
 from chargeweave.sharing import LEAST, Circuit, Load, Phase, carried, overloaded, share
 from chargeweave.sharing import Car as Sharer
-from chargeweave_simulator.building import taken
+from chargeweave.solar import usual
+from chargeweave_simulator.building import measured, taken
 from chargeweave_simulator.car import CONVERTED, STORED, VOLTS, Car
 from chargeweave_simulator.city import City, Site
 from chargeweave_simulator.grid import ROTATIONS
@@ -91,6 +93,8 @@ class Result:
     # Cars that left without what they wanted, and what they lacked together.
     short: int = 0
     lacked: float = 0
+    # The kWh that came from the roof.
+    own: float = 0
     # How often cars began to charge.
     starts: int = 0
     # Plans and limits that would have been too much for a circuit.
@@ -103,6 +107,7 @@ class Result:
             self.euros + other.euros,
             self.short + other.short,
             self.lacked + other.lacked,
+            self.own + other.own,
             self.starts + other.starts,
             self.too_much + other.too_much,
         )
@@ -120,6 +125,10 @@ class Moment:
     guests: Mapping[Place, Guest]
     prices: Prices
     settings: Settings
+    # The kWh of solar power that are left over in each quarter from now on, and what each earns.
+    own: Sequence[float] = ()
+    sold: float = 0
+    on_top: float = 0
 
 
 # The most that each car should take now. Load management then says what it may.
@@ -151,7 +160,7 @@ def cheapest(moment: Moment, *, early: timedelta | None = None) -> dict[Place, i
 
 
 def optimised(moment: Moment) -> dict[Place, int]:
-    prices = moment.prices.expected(moment.now, AHEAD)
+    prices = [price + moment.on_top for price in moment.prices.expected(moment.now, AHEAD)]
     later = Load("main", frozenset(ALL), round(moment.building_most * moment.settings.building))
     stays = {
         id: Stay(
@@ -166,7 +175,7 @@ def optimised(moment: Moment) -> dict[Place, int]:
     }
     circuits: dict[Hashable, Circuit] = {"main": Circuit(moment.limit)}
     building = [moment.building, *[[later]] * (AHEAD - 1)]
-    plan = optimise(circuits, building, stays, prices)
+    plan = optimise(circuits, building, stays, prices, own=moment.own, sold=moment.sold)
     _check(circuits, building, stays, plan)
     return {id: round(amps[0]) for id, amps in plan.items()}
 
@@ -199,6 +208,13 @@ RULES: dict[str, Rule] = {
     "no reserve": partial(cheapest, early=timedelta()),
     "optimised": optimised,
 }
+# At sites with a solar roof.
+SOLAR_RULES: dict[str, Rule] = {
+    "equal": equal,
+    "cheapest": cheapest,
+    "roofless": lambda moment: optimised(replace(moment, own=())),
+    "optimised": optimised,
+}
 
 
 @dataclass
@@ -208,6 +224,10 @@ class Week:
     monday: date
     prices: Prices
     settings: Settings = field(default_factory=Settings)
+    # Whether the panels count. Then what is paid on top of the exchange price does too.
+    solar: bool = False
+    # What the building took in each quarter of the days before, on all phases.
+    _took: dict[datetime, float] = field(default_factory=dict)
 
     def run(self, rule: Rule, days: int = 7) -> Result:
         assert self.site.grid_amps  # noqa: S101  # places without a limit aren't compared
@@ -234,10 +254,14 @@ class Week:
     def _step(self, rule: Rule, now: datetime, guests: dict[Place, Guest], result: Result) -> None:
         assert self.site.grid_amps  # noqa: S101
         circuits: dict[Hashable, Circuit] = {"main": Circuit(self.site.grid_amps)}
+        building_now = (measured if self.solar else taken)(self.city, self.site, now)
         building = [
             Load("main", frozenset({phase}), math.ceil(amps))
-            for phase, amps in zip(ALL, taken(self.city, self.site, now), strict=True)
+            for phase, amps in zip(ALL, building_now, strict=True)
         ]
+        building = [replace(load, amps=max(load.amps, 0)) for load in building]
+        left = self._left(now, sum(building_now)) if self.solar else []
+        on_top, sold = (self.city.on_top, self.city.fed_in) if self.solar else (0, 0)
         most = rule(
             Moment(
                 now,
@@ -247,6 +271,9 @@ class Week:
                 guests,
                 self.prices,
                 self.settings,
+                left,
+                sold / 100,
+                on_top / 100,
             )
         )
         sharers = {
@@ -262,7 +289,8 @@ class Week:
         given = share(circuits, building, sharers)
         loads = [Load("main", guests[id].phases, amps) for id, amps in given.items()]
         result.too_much += bool(overloaded(circuits, [*building, *loads]))
-        price = self.prices.at(now)
+        price = self.prices.at(now) + on_top / 100
+        before = result.kwh
         for id, guest in guests.items():
             if (given[id] >= LEAST) != (guest.given >= LEAST):
                 guest.turned = now
@@ -277,6 +305,26 @@ class Week:
             guest.kwh += kwh
             result.kwh += kwh
             result.euros += kwh * price
+        if left:
+            # The part of this quarter that is one step.
+            own = min(left[0] * STEP / QUARTER, result.kwh - before)
+            result.own += own
+            result.euros += own * (sold / 100 - price)
+
+    def _left(self, now: datetime, building: float) -> list[float]:
+        """What the server's planner would expect to be left over."""
+        if quarter(now) not in self._took:
+            first = quarter(now) - 7 * timedelta(days=1)
+            for at in (first + number * QUARTER for number in range(7 * 96 + 1)):
+                if at not in self._took:
+                    looks = [measured(self.city, self.site, at + n * STEP) for n in range(3)]
+                    self._took[at] = sum(map(sum, looks)) / len(looks)
+        amps = [building]
+        for number in range(1, AHEAD):
+            expected = usual(self._took, quarter(now) + number * QUARTER, now)
+            assert expected is not None  # noqa: S101
+            amps.append(expected)
+        return [max(-one, 0) * VOLTS / 1000 / 4 for one in amps]
 
     def _add(self, result: Result, guest: Guest) -> None:
         result.cars += 1

@@ -47,11 +47,14 @@ def optimise[Id: Hashable](
     stays: Mapping[Id, Stay],
     prices: Sequence[float],
     slot: float = 0.25,
+    own: Sequence[float] = (),
+    sold: float = 0,
 ) -> dict[Id, list[float]]:
     """The amps per phase for each car in each slot of so many hours, from now on.
 
     `prices` are for a kWh in each slot, and `others` what else hangs on the circuits then. Later
-    than the last price nothing is planned.
+    than the last price nothing is planned. `own` are the kWh of solar power that are left over in
+    each slot. Cars that take them cost what they would have been `sold` for.
     """
     if not stays:
         return {}
@@ -67,6 +70,8 @@ def optimise[Id: Hashable](
     columns: dict[Id, list[int]] = {}
     # What each phase of each circuit carries in each slot.
     carries: defaultdict[tuple[Hashable, Phase, int], list[int]] = defaultdict(list)
+    # The kWh that cars take in each slot, by column.
+    takes: list[dict[int, float]] = [{} for _ in prices]
     for id, stay in stays.items():
         columns[id] = []
         kwh = []
@@ -78,6 +83,7 @@ def optimise[Id: Hashable](
             kwh.append(VOLTS * len(stay.phases) / 1000 * slot * there)
             column = variable((price + SOONER * number * slot) * kwh[-1], stay.most)
             columns[id].append(column)
+            takes[number][column] = kwh[-1]
             for place in _places(circuits, stay):
                 carries[*place, number].append(column)
         missing = variable(MISSING, endless)
@@ -87,9 +93,21 @@ def optimise[Id: Hashable](
             # doesn't take isn't paid for either.
             most_spare = max(LEAST * kwh[0] - stay.kwh, 0)
             spare = variable(SOONER - prices[0], most_spare)
-            row[spare] = -1.0
+            row[spare] = takes[0][spare] = -1.0
             _nothing_or_enough(solver, stay, columns[id][0], spare, most_spare)
         solver.addRow(stay.kwh, stay.kwh, len(row), list(row), list(row.values()))
+
+    for price, left, taking in zip(prices, own, takes, strict=False):
+        if left > 0 and price > sold and taking:
+            from_the_roof = variable(sold - price, left)
+            columns_here = [from_the_roof, *taking]
+            solver.addRow(
+                -endless,
+                0,
+                len(columns_here),
+                columns_here,
+                [1.0, *(-kwh for kwh in taking.values())],
+            )
 
     taken: defaultdict[tuple[Hashable, Phase, int], int] = defaultdict(int)
     for number, loads in enumerate(others):

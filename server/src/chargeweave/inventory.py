@@ -2,6 +2,7 @@
 
 import secrets
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -87,6 +88,21 @@ class StayIn(BaseModel):
     stay: Stay | None = Field(description="Null: every car charges at once.")
 
 
+type Cents = Annotated[Decimal, Field(ge=0, le=100, decimal_places=2, allow_inf_nan=False)]
+
+
+class TariffIn(BaseModel):
+    """What counts besides the exchange price when a site has solar power, in cents for a kWh."""
+
+    on_top: Cents = Field(description="Paid on top for grid, taxes and everything else.")
+    fed_in: Cents = Field(description="Earned with solar power that is fed into the grid.")
+
+
+class Tariff(BaseModel):
+    on_top: float
+    fed_in: float
+
+
 class SiteIn(BaseModel):
     name: Name
     address: Annotated[Line, Field(min_length=1)]
@@ -101,6 +117,7 @@ class SiteOut(BaseModel):
     address: str
     position: Position | None
     stay: Stay | None = Field(description="Null if cars don't wait for cheap electricity.")
+    tariff: Tariff = Field(description="In cents for a kWh.")
 
 
 class Points(BaseModel):
@@ -276,6 +293,23 @@ async def set_stay(tenant: InOrganisation, site_id: UUID, body: StayIn) -> SiteO
         return _describe_site(site)
 
 
+@router.put(
+    "/sites/{site_id}/tariff",
+    operation_id="setTariff",
+    summary="Say what electricity costs besides, and what solar power earns (owners and operators)",
+    responses=problems(401, 403, 404, 422),
+)
+async def set_tariff(tenant: InOrganisation, site_id: UUID, body: TariffIn) -> SiteOut:
+    async with tenant.as_operator() as db:
+        site = await find_site(db, tenant.id, site_id)
+        site.on_top, site.fed_in = body.on_top, body.fed_in
+        if db.is_modified(site):
+            numbers = {"on_top": f"{body.on_top:.2f}", "fed_in": f"{body.fed_in:.2f}"}
+            tenant.record(db, "tariff.changed", name=site.name, **numbers)
+            await plan_soon(db, tenant.id, site_id)
+        return _describe_site(site)
+
+
 @router.delete(
     "/sites/{site_id}",
     status_code=204,
@@ -418,7 +452,14 @@ def _describe_site(site: Site) -> SiteOut:
     stay = None
     if site.stay_hours is not None and site.stay_kwh is not None:
         stay = Stay(hours=site.stay_hours, kwh=site.stay_kwh)
-    return SiteOut(id=site.id, name=site.name, address=site.address, position=position, stay=stay)
+    return SiteOut(
+        id=site.id,
+        name=site.name,
+        address=site.address,
+        position=position,
+        stay=stay,
+        tariff=Tariff(on_top=float(site.on_top), fed_in=float(site.fed_in)),
+    )
 
 
 async def describe_stations(

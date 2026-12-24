@@ -1927,6 +1927,104 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/tariff": {
+      "put": {
+        "tags": [
+          "Sites and stations"
+        ],
+        "summary": "Say what electricity costs besides, and what solar power earns (owners and operators)",
+        "operationId": "setTariff",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TariffIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations": {
       "get": {
         "tags": [
@@ -5686,6 +5784,7 @@
           "site.deleted",
           "stay.changed",
           "stay.removed",
+          "tariff.changed",
           "station.created",
           "station.renamed",
           "station.password_replaced",
@@ -6360,6 +6459,18 @@
           "created_at"
         ],
         "title": "CardOut"
+      },
+      "Cents": {
+        "anyOf": [
+          {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0
+          },
+          {
+            "type": "string"
+          }
+        ]
       },
       "ChargingSessionOut": {
         "properties": {
@@ -7913,6 +8024,10 @@
               }
             ],
             "description": "Null if cars don't wait for cheap electricity."
+          },
+          "tariff": {
+            "$ref": "#/components/schemas/Tariff",
+            "description": "In cents for a kWh."
           }
         },
         "type": "object",
@@ -7921,7 +8036,8 @@
           "name",
           "address",
           "position",
-          "stay"
+          "stay",
+          "tariff"
         ],
         "title": "SiteOut"
       },
@@ -7985,6 +8101,10 @@
             ],
             "description": "Null if cars don't wait for cheap electricity."
           },
+          "tariff": {
+            "$ref": "#/components/schemas/Tariff",
+            "description": "In cents for a kWh."
+          },
           "stations": {
             "type": "integer",
             "title": "Stations",
@@ -8001,6 +8121,7 @@
           "address",
           "position",
           "stay",
+          "tariff",
           "stations",
           "points"
         ],
@@ -8331,6 +8452,43 @@
           "session_id"
         ],
         "title": "StopCharging"
+      },
+      "Tariff": {
+        "properties": {
+          "on_top": {
+            "type": "number",
+            "title": "On Top"
+          },
+          "fed_in": {
+            "type": "number",
+            "title": "Fed In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "on_top",
+          "fed_in"
+        ],
+        "title": "Tariff"
+      },
+      "TariffIn": {
+        "properties": {
+          "on_top": {
+            "$ref": "#/components/schemas/Cents",
+            "description": "Paid on top for grid, taxes and everything else."
+          },
+          "fed_in": {
+            "$ref": "#/components/schemas/Cents",
+            "description": "Earned with solar power that is fed into the grid."
+          }
+        },
+        "type": "object",
+        "required": [
+          "on_top",
+          "fed_in"
+        ],
+        "title": "TariffIn",
+        "description": "What counts besides the exchange price when a site has solar power, in cents for a kWh."
       },
       "TokenOnly": {
         "properties": {
