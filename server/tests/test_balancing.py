@@ -349,6 +349,23 @@ def test_what_a_car_does_not_take_goes_to_the_others(site: Site) -> None:
     assert site.settle() == {"a": 12, "b": 28}
 
 
+def test_a_station_that_only_says_its_power(site: Site) -> None:
+    for name in "ab":
+        site.station(name, amps=300)
+        site.car(name)
+    # The fallback isn't raised for one amp, so in the end each has a limit for now.
+    site.sql("UPDATE circuits SET amps = 398")
+    site.settle()
+    site.sql("UPDATE circuits SET amps = 400")
+    assert site.settle() == {"a": 200, "b": 200}
+    site.sql(
+        "UPDATE charging_sessions SET power_w = 23000, measured_at = now() + interval '3 minutes'"
+        " WHERE station_id = (SELECT id FROM stations WHERE name = 'a')"
+    )
+    # 23 kW are at most 100 A, if all of it came from one phase.
+    assert site.settle() == {"a": 102, "b": 298}
+
+
 def test_cars_get_what_the_building_leaves(site: Site) -> None:
     site.station("a")
     site.car("a")
