@@ -105,7 +105,9 @@ The [simulator](../simulator/README.md) works out a bill of its own for every se
 
 On 24 December 2026 it did that for two runs of the city with 100 stations, lost signals, repeated messages and connections that were cut: 91 sessions in 45 minutes (993.36 €) and 69 sessions in 15 minutes (891.18 €). Every line was the same to the cent. In two sessions load management had let the car have nothing for a time. What those pay for standing there was not compared, because only the server knows how long that was.
 
-For these runs the price lists were dated back in the database, so that cars that had already been there for hours had a price too.
+On the same day it did it twice more, now with drivers who have no card and pay as guests: 30 minutes with 76 sessions, 7 of them paid by guests (79.99 €), and 25 minutes with 71 sessions, 8 of them paid by guests (72.08 €). Each guest paid exactly what the session cost. In each run one more guest drove on without charging. After the first of these runs the simulator's comparison itself had to be corrected, because it didn't know yet how guests are booked and shown. The second one ran after that and found no difference.
+
+For all these runs the price lists were dated back in the database, so that cars that had already been there for hours had a price too.
 
 ## Limits
 
