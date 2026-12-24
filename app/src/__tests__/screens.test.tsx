@@ -9,6 +9,8 @@ let mockLanguage = 'en';
 let mockGranted = false;
 jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: mockLanguage }] }));
 jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null }));
+jest.mock('expo-file-system', () => jest.requireActual('../test/fake-files'));
+jest.mock('expo-sharing', () => ({}));
 jest.mock('@maplibre/maplibre-react-native', () => jest.requireActual('../test/fake-map'));
 jest.mock('expo-location', () => ({
   Accuracy: { Balanced: 3 },

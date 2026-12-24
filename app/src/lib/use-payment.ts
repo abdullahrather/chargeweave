@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { api } from './api/client';
-import { goesOn, sawPayment, usePayments } from './payments';
+import { goesOn, payments, sawPayment } from './payments';
 import { useAgain } from './use-again';
 
 /** Milliseconds between two looks. The station reports every few seconds at best. */
@@ -10,10 +10,10 @@ const WAITING = 2_000;
 
 /** One of the payments made with this phone. `null`: there is none with that number. */
 export function usePayment(number: number) {
-  const payments = usePayments();
+  const known = payments.useValue();
   const [failed, setFailed] = useState(false);
   const [gone, setGone] = useState(false);
-  const kept = payments && (payments.find((one) => one.number === number) ?? null);
+  const kept = known && (known.find((one) => one.number === number) ?? null);
   const token = kept?.token;
   const step = kept?.seen?.payment.step;
   const read = useCallback(async () => {

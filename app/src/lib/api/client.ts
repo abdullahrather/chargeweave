@@ -18,9 +18,14 @@ async function fetchInTime(request: Request): Promise<Response> {
   }
 }
 
+const apiUrl = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8400').replace(/\/+$/, '');
+
+/** Where the PDF file of an invoice is. */
+export const invoiceUrl = (token: string, invoice: string) => `${apiUrl}/guests/payments/${token}/invoices/${invoice}`;
+
 /** The Chargeweave API. For a phone, set EXPO_PUBLIC_API_URL to the computer's address. */
 export const api = createClient<paths>({
-  baseUrl: process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8400',
+  baseUrl: apiUrl,
   fetch: fetchInTime,
 });
 

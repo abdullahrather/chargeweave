@@ -102,7 +102,8 @@ export default function MapScreen() {
       <View style={styles.bottom} pointerEvents="box-none">
         <View style={styles.floating} pointerEvents="box-none">
           <Running />
-          <View style={styles.scan}>
+          <View style={styles.actions}>
+            <Button label={t.yours.title} onPress={() => router.push('/yours')} />
             <Button kind="primary" label={t.scan.open} onPress={() => router.push('/scan')} />
           </View>
         </View>
@@ -175,7 +176,7 @@ const useStyles = themedStyles((c) =>
     problem: { marginHorizontal: 12, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.line, backgroundColor: c.surface },
     bottom: { position: 'absolute', bottom: 0, width: '100%', maxWidth: contentWidth, alignSelf: 'center' },
     floating: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
-    scan: { alignSelf: 'flex-end' },
+    actions: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
     sheet: {
       backgroundColor: c.surface,
       borderTopLeftRadius: 20,
