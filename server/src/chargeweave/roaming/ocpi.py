@@ -33,6 +33,9 @@ MOST_BYTES = 1_000_000
 
 
 class OcpiError(Exception):
+    """OCPI wants HTTP errors only for what isn't there, isn't allowed or isn't JSON. Whatever is
+    wrong in a request beyond that is told with 200 and a code of OCPI's."""
+
     def __init__(self, status: int, code: int, message: str) -> None:
         self.status = status
         self.code = code

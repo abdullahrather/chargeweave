@@ -74,9 +74,9 @@ def page_of(request: Request) -> Page:
             _moment(asked[name]) if name in asked else None for name in ("date_from", "date_to")
         )
     except ValueError:  # Pydantic's too
-        raise OcpiError(400, 2001, "Not a number or not a time.") from None
+        raise OcpiError(200, 2001, "Not a number or not a time.") from None
     if not (0 <= offset < 2**63 and limit > 0):
-        raise OcpiError(400, 2001, "offset or limit is too small or too big.")
+        raise OcpiError(200, 2001, "offset or limit is too small or too big.")
     return Page(offset, min(limit, MOST), since, until)
 
 

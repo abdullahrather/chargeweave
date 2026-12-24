@@ -22,7 +22,7 @@ from chargeweave.tenancy import enter
 router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
 
 UNKNOWN_PLACE = OcpiError(404, 2003, "There is no such location.")
-OTHER_ADDRESS = OcpiError(400, 2001, "The address is of something else.")
+OTHER_ADDRESS = OcpiError(200, 2001, "The address is of something else.")
 
 type Json = dict[str, Any]
 
@@ -95,7 +95,7 @@ async def put_part(request: Request, asking: Connected, at: At) -> Response:
 async def patch_place(request: Request, asking: Connected, at: At) -> Response:
     changes = await read_json(request)
     if not isinstance(changes, dict) or "last_updated" not in changes:
-        raise OcpiError(400, 2001, "last_updated is missing.")
+        raise OcpiError(200, 2001, "last_updated is missing.")
     return await _change(request, asking, at, changes, whole=False)
 
 

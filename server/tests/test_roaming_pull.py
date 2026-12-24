@@ -29,12 +29,21 @@ class Reader:
                 {"token": self.token.encode()},
             )
 
-    def ask(self, path: str, want: int = 200) -> tuple[Any, Any]:
+    def _ask(self, path: str) -> Any:
         shown = base64.b64encode(self.token.encode()).decode()
         headers = {"Authorization": f"Token {shown}"}
-        answer = self.api._client.get(f"/ocpi/2.2.1{path}", headers=headers)
+        return self.api._client.get(f"/ocpi/2.2.1{path}", headers=headers)
+
+    def ask(self, path: str, want: int = 200) -> tuple[Any, Any]:
+        answer = self._ask(path)
         assert answer.status_code == want, answer.text
         return answer.json().get("data"), answer.headers
+
+    def refused(self, path: str) -> int:
+        """OCPI wants no HTTP error for what it understood."""
+        answer = self._ask(path)
+        assert answer.status_code == 200, answer.text
+        return int(answer.json()["status_code"])
 
     def get(self, path: str) -> Any:
         return self.ask(path)[0]
@@ -172,7 +181,7 @@ def test_page_by_page(one: Network, reader: Reader) -> None:
     assert [location["name"] for location in found] == ["Site 2"]
     assert "Link" not in headers
     for wrong in ("limit=0", "offset=-1", "offset=x", "date_from=yesterday", f"offset={2**70}"):
-        reader.ask(f"/locations?{wrong}", 400)
+        assert reader.refused(f"/locations?{wrong}") == 2001
 
 
 def test_new_prices_are_told_in_advance(one: Network, owner: Engine, reader: Reader) -> None:

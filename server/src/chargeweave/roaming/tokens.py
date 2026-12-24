@@ -62,7 +62,7 @@ async def put_token(
     key = _key(request, asking, country, party, uid)
     token = check(Token, await read_json(request))
     if key != _key_of(asking.organisation_id, asking.partner_id, token):
-        raise OcpiError(400, 2001, "The address is of another token.")
+        raise OcpiError(200, 2001, "The address is of another token.")
     sessions: Sessions = request.app.state.sessions
     async with sessions.begin() as db:
         await enter(db, asking.organisation_id)
@@ -79,7 +79,7 @@ async def patch_token(
     key = _key(request, asking, country, party, uid)
     changes = await read_json(request)
     if not isinstance(changes, dict) or "last_updated" not in changes:
-        raise OcpiError(400, 2001, "last_updated is missing.")
+        raise OcpiError(200, 2001, "last_updated is missing.")
     sessions: Sessions = request.app.state.sessions
     async with sessions.begin() as db:
         await enter(db, asking.organisation_id)
@@ -88,7 +88,7 @@ async def patch_token(
             raise UNKNOWN_TOKEN
         token = check(Token, {**found.body, **changes})
         if key != _key_of(asking.organisation_id, asking.partner_id, token):
-            raise OcpiError(400, 2001, "A token can't become another one.")
+            raise OcpiError(200, 2001, "A token can't become another one.")
         await save(db, asking.organisation_id, asking.partner_id, [token])
     return answer()
 
