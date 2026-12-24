@@ -17,7 +17,7 @@ from uuid import UUID
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import func, select
 
 from chargeweave.database import Sessions
@@ -139,8 +139,13 @@ async def details(request: Request) -> Response:
     url = f"{asking.roaming.url}/{VERSION}"
     # Which role has no meaning for the credentials, but the field has to be there.
     endpoints = [
-        {"identifier": module, "role": "SENDER", "url": f"{url}/{module}"}
-        for module in ("credentials", "locations", "tariffs")
+        {"identifier": module, "role": role, "url": f"{url}/{module}"}
+        for module, role in (
+            ("credentials", "SENDER"),
+            ("locations", "SENDER"),
+            ("tariffs", "SENDER"),
+            ("tokens", "RECEIVER"),
+        )
     ]
     return answer({"version": VERSION, "endpoints": endpoints})
 
@@ -178,7 +183,7 @@ async def _introduce(request: Request, states: tuple[str, ...]) -> Response:
     asking = await who(request)
     if asking.state not in states:
         raise OcpiError(405, 2000, "Use PUT once you are registered, and POST before that.")
-    theirs = await _body(request, Credentials)
+    theirs = check(Credentials, await read_json(request))
     try:
         ours = await asking.roaming.introduced(
             asking.organisation_id, asking.partner_id, asking.token_hash, theirs
@@ -213,16 +218,19 @@ async def unregister(request: Request) -> Response:
     return answer()
 
 
-async def _body[T: Credentials](request: Request, kind: type[T]) -> T:
+async def read_json(request: Request) -> Any:
     content = bytearray()
     async for part in request.stream():
         content += part
         if len(content) > MOST_BYTES:
             raise OcpiError(413, 2000, "Too long.")
     try:
-        data = json.loads(content)
+        return json.loads(content)
     except ValueError as error:
         raise OcpiError(400, 2000, "No JSON.") from error
+
+
+def check[T: BaseModel](kind: type[T], data: Any) -> T:
     try:
         return kind.model_validate(data)
     except ValidationError as error:

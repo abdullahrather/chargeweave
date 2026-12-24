@@ -200,6 +200,7 @@ def test_only_registered_partners_may_look(api: Api, one: Network, reader: Reade
         "credentials",
         "locations",
         "tariffs",
+        "tokens",
     }
 
 
