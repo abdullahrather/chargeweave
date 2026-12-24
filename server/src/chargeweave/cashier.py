@@ -169,7 +169,7 @@ class Cashier:
         if ordered.kind == "release":
             await self._stripe.release(payment.reference, ordered.id)
         else:
-            await self._stripe.refund(payment.reference, ordered.amount, ordered.id)
+            await self._stripe.refund(payment.reference, ordered.amount, ordered.id, payment.id)
         return None
 
     async def _finish(

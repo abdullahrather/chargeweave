@@ -33,6 +33,7 @@ from chargeweave import (
     price_lists,
     prices,
     readiness,
+    reconciliation,
     reservations,
     search,
     settlements,
@@ -78,6 +79,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
             ]
             if stripe:
                 working.append(asyncio.create_task(cashier.Cashier(sessions, stripe).run()))
+                working.append(asyncio.create_task(reconciliation.Reader(sessions, stripe).run()))
             yield
             for task in working:
                 task.cancel()
@@ -121,6 +123,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(costs.router)
     app.include_router(ledger.router)
     app.include_router(payments.router)
+    app.include_router(reconciliation.router)
     app.include_router(invoices.router)
     app.include_router(settlements.router)
     app.include_router(guests.router)

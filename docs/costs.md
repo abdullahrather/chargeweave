@@ -51,6 +51,12 @@ A guest lets an amount be reserved on a card, through [Stripe](https://stripe.co
 
 On your computer a small stand-in answers in place of Stripe, with a page at http://localhost:8402. No money moves there. With a Stripe account, set `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_URL` and let Stripe send its events to `/payments/stripe-events`.
 
+### Does Stripe say the same?
+
+The ledger knows what the server had Stripe do. Stripe keeps books of its own, and they may say something else: a refund fails days later, a driver has the bank take a payment back, or someone gives money back on Stripe's website.
+
+So once an hour the server reads what Stripe has booked and compares it with the ledger, payment by payment. The page **Card payments** says whether both agree, and lists every payment for which they don't, with both amounts. What was booked in the last few minutes, or is still under way, waits for the next hour. If Stripe has booked something for a payment that the server doesn't know, that is in the server's log as an error.
+
 ## Guests at the charging point
 
 Someone without an account scans the code on the station, sees the price and pays by card. An operator allows this for each site and sets how much is reserved (20 € to 5,000 €). The station's page then has the codes to print, one for each connector.
@@ -105,7 +111,8 @@ For these runs the price lists were dated back in the database, so that cars tha
 - Sessions that began before the first price list cost nothing.
 - A price list has one currency. Invoices are PDF files without the data of an e-invoice (ZUGFeRD or XRechnung). In Germany, invoices up to 250 € don't need that.
 - Payments have been tried with the stand-in only, not with Stripe itself.
-- A refund that Stripe accepts and that fails later on is not noticed yet.
+- Money that Stripe pays out to your bank account isn't booked. So `provider` is what Stripe has ever kept for you, less its fees.
+- Differences between Stripe and the ledger are shown, not put right.
 - Sessions that cost nothing aren't booked, so they aren't in a statement, not even their kilowatt-hours.
 - The shares are worked out before the fees of the payment provider.
 - Money for the owners of sites is transferred outside of Chargeweave, and it isn't recorded that this was done.

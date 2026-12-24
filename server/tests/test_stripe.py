@@ -189,13 +189,15 @@ async def test_each_thing_happens_once(line: Line, book: Book, cut: str, forgott
     assert count(book, "balance_transaction") == 1
 
     first, second = uuid4(), uuid4()
-    await broken_then_right("/refunds", lambda: stripe.refund(page.reference, 1000, first))
+    await broken_then_right("/refunds", lambda: stripe.refund(page.reference, 1000, first, PAYMENT))
     assert [one["amount"] for one in book.all("refund")] == [1000]
     # The same amount again, but it is another one.
-    await broken_then_right("/refunds", lambda: stripe.refund(page.reference, 1000, second))
+    await broken_then_right(
+        "/refunds", lambda: stripe.refund(page.reference, 1000, second, PAYMENT)
+    )
     assert [one["amount"] for one in book.all("refund")] == [1000, 1000]
     with pytest.raises(Refused):
-        await stripe.refund(page.reference, 1001, uuid4())
+        await stripe.refund(page.reference, 1001, uuid4(), PAYMENT)
 
 
 async def test_opening_again_gives_the_same_page(line: Line, book: Book) -> None:

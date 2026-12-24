@@ -152,6 +152,7 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "reconcilePayments",
     "getAgreement",
     "listStatements",
     "getStatement",

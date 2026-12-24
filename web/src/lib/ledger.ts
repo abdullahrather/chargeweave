@@ -31,6 +31,12 @@ export async function listPayments(lang: Locale, id: string, query: { before?: s
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/payments", options));
 }
 
+export async function reconcile(lang: Locale, id: string) {
+  const back = organisationPath(lang, id, "revenue/payments");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/payments/reconciliation", options));
+}
+
 export async function listStatements(lang: Locale, id: string, query: { before?: string }) {
   const back = organisationPath(lang, id, "revenue/statements");
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query: { ...query, limit: LEDGER_PAGE } } };
