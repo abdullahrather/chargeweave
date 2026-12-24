@@ -50,6 +50,16 @@ def test_a_car_that_has_to_wait_for_its_turn() -> None:
     }
 
 
+def test_a_car_that_comes_before_others() -> None:
+    first = replace(POINT, want=Want(since=0, priority=1))
+    assert explain({"a": first, "b": POINT, "c": POINT}, building=10) == {
+        "a": Why("circuit", 18, "main", cars=3, others=10, comes_first=True),
+        "b": Why("circuit", 6, "main", cars=3, others=10, first=1),
+        "c": Why("circuit", 6, "main", cars=3, others=10, first=1),
+    }
+    assert explain({"a": first}) == {"a": Why("station", 32, comes_first=True)}
+
+
 @pytest.mark.parametrize("change", [{"listens": False}, {"fallback": None}])
 def test_a_station_that_can_not_be_relied_on(change: dict[str, Any]) -> None:
     deaf = replace(POINT, now=Now(16, 3600), **change)

@@ -538,6 +538,7 @@ export const de: Dictionary = {
     noDeparture: "Keine Abfahrt in den nächsten Tagen",
     toPercent: "soll {percent} voll sein",
     short: "{energy} fehlen",
+    comesFirst: "Bekommt Strom vor anderen",
     readyAt: "Hat genug:",
     levelUnknown: "Stand unbekannt, gilt als leer",
     states: {
@@ -618,6 +619,8 @@ export const de: Dictionary = {
       free: "Die Station hängt an keinem Stromkreis, deshalb begrenzt sie niemand.",
     },
     cars: "{cars} Autos teilen ihn sich.",
+    first: "Wer sonst nicht genug für die Abfahrt hätte, kommt zuerst.",
+    comesFirst: "Dieses Auto kommt zuerst, weil es sonst bei der Abfahrt nicht genug hätte.",
     others: "{amps} A pro Phase bleiben dort für alles andere, zum Beispiel das Gebäude.",
     onePhase: "Das Auto nutzt nur eine Phase.",
   },

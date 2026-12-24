@@ -11,7 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, exists, func, or_, select
+from sqlalchemy import ColumnElement, exists, false, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.charging import GOES_ON
@@ -30,13 +30,11 @@ from chargeweave.prices import QUARTER
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
 from chargeweave.timetables import Need, Timetable, need
-from chargeweave.waiting import FIRST
+from chargeweave.waiting import FIRST, LITTLE
 
 type State = Literal["ready", "on_track", "at_risk", "unknown", "away"]
 
 HOUR = timedelta(hours=1)
-# Less than this many kWh is no reason to worry anybody.
-LITTLE = 1.0
 
 
 @dataclass(frozen=True)
@@ -109,6 +107,7 @@ async def look_ahead(
             Site.stay_kwh,
             ChargingPlan.starts_at.label("plan_starts_at"),
             ChargingPlan.quarters,
+            func.coalesce(ChargingPlan.comes_first, false()).label("comes_first"),
             # Whole amps from each phase.
             func.length(ChargingPlan.car_phases).label("phases"),
         )
@@ -206,6 +205,9 @@ class ReadinessOut(BaseModel):
     )
     ready_at: datetime | None = Field(description="When it has enough, for `on_track`.")
     short_kwh: float = Field(description="What it will miss when it leaves, for `at_risk`.")
+    comes_first: bool = Field(
+        description="Whether it gets power before others, or it wouldn't have enough."
+    )
     percent: int | None = Field(description="How full it should be, if its timetable says that.")
     level_unknown: bool = Field(
         description="The station doesn't say how full the battery is, so it counts as empty."
@@ -241,6 +243,7 @@ async def get_readiness(tenant: InOrganisation, site_id: UUID) -> list[Readiness
                 state=one.forecast.state,
                 ready_at=one.forecast.ready_at,
                 short_kwh=round(one.forecast.short_kwh, 1),
+                comes_first=one.row.comes_first,
                 percent=one.need.percent if one.need else None,
                 level_unknown=one.need.level_unknown if one.need else False,
                 soc=one.row.soc,

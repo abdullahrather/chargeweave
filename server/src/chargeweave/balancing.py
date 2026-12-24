@@ -260,7 +260,7 @@ async def _points(
             if session:
                 point = _with_car(point, session, known, now, done=place in done)
                 if session.id in plans:
-                    point = _as_planned(point, plans[session.id].amps)
+                    point = _as_planned(point, plans[session.id])
             points[place] = point
     return points
 
@@ -296,13 +296,15 @@ async def _remember(
         used = sum(amps > 1 for amps in session.amps or ())
         phases = used or (before.phases if before else len(own_phases(station)))
         if reason.amps and _takes_less(session, reason.amps * phases):
-            reason = Why("car", reason.amps)
+            reason = Why("car", reason.amps, comes_first=reason.comes_first)
         now_so = {
             "reason": reason.reason,
             "amps": reason.amps,
             "phases": phases,
             "circuit": names.get(cast(UUID, reason.circuit)),
             "cars": reason.cars,
+            "comes_first": reason.comes_first,
+            "first": reason.first,
         }
         if before and all(getattr(before, name) == value for name, value in now_so.items()):
             continue
@@ -471,9 +473,14 @@ def _with_car(
     return replace(point, want=Want(since, charging, most=most))
 
 
-def _as_planned(point: Point, amps: int | None) -> Point:
-    """The car gets no more than it should now. None: all that there is for it."""
-    if point.want is None or amps is None:
+def _as_planned(point: Point, plan: ChargingPlan) -> Point:
+    """The car gets no more than it should now, or comes before the others."""
+    if point.want is None:
+        return point
+    if plan.comes_first:
+        return replace(point, want=replace(point.want, priority=1))
+    amps = plan.amps
+    if amps is None:
         return point
     if amps < LEAST:
         return replace(point, want=None)

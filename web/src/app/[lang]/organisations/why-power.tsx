@@ -55,10 +55,12 @@ function amount(t: Dictionary, lang: Locale, { least_amps: least, most_amps: mos
   return fill(t.whyPower.upTo, { power: powerRange(lang, least * 230 * phases, most * 230 * phases) });
 }
 
-function sentence(t: Dictionary, { reason, most_amps, phases, circuit, cars, others }: PowerReason): string {
+function sentence(t: Dictionary, { reason, most_amps, phases, circuit, cars, others, comes_first, first }: PowerReason): string {
   const w = t.whyPower;
   const parts = [reason === "price" && most_amps === 0 ? w.reasons.waits : fill(w.reasons[reason], { circuit: circuit ?? "" })];
   if (reason === "circuit" && cars > 1) parts.push(fill(w.cars, { cars: String(cars) }));
+  if (first > 0) parts.push(w.first);
+  if (comes_first) parts.push(w.comesFirst);
   if ((reason === "circuit" || reason === "turn") && others > 0) parts.push(fill(w.others, { amps: String(others) }));
   if (phases === 1 && most_amps !== 0) parts.push(w.onePhase);
   return parts.join(" ");

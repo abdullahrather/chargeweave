@@ -2080,6 +2080,16 @@ export interface components {
              * @description The amps that everything else on it counts with.
              */
             others: number;
+            /**
+             * Comes First
+             * @description Whether it got power before others, because it would have left without enough.
+             */
+            comes_first: boolean;
+            /**
+             * First
+             * @description How many of the cars on it came before this one for that.
+             */
+            first: number;
         };
         /** Price */
         Price: {
@@ -2130,6 +2140,11 @@ export interface components {
              * @description What it will miss when it leaves, for `at_risk`.
              */
             short_kwh: number;
+            /**
+             * Comes First
+             * @description Whether it gets power before others, or it wouldn't have enough.
+             */
+            comes_first: boolean;
             /**
              * Percent
              * @description How full it should be, if its timetable says that.
