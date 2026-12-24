@@ -70,6 +70,22 @@ def test_the_data_of_an_answer(partner: Partner) -> None:
     ]
 
 
+def test_the_next_address_if_one_cannot_be_reached(
+    partner: Partner, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    look_up = socket.getaddrinfo
+
+    def find(host: str, *args: Any, **named: Any) -> Any:
+        if host != "partner.example":
+            return look_up(host, *args, **named)
+        kind = (socket.AF_INET, socket.SOCK_STREAM, 6, "")
+        return [(*kind, (ip, partner.server_port)) for ip in ("127.0.0.2", "127.0.0.1")]
+
+    monkeypatch.setattr(socket, "getaddrinfo", find)
+    partner.answer = (200, b'{"status_code": 1000, "data": "here"}', {})
+    assert ask(f"http://partner.example:{partner.server_port}/versions") == "here"
+
+
 @pytest.mark.parametrize(
     ("status", "content", "said"),
     [

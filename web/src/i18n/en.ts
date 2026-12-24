@@ -14,6 +14,12 @@ export type Dictionary = {
   reasons: Record<Schemas["FieldProblem"], string>;
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
+    no_roaming: string;
+    no_party: string;
+    has_partners: string;
+    party_taken: string;
+    partner_unreachable: string;
+    no_common_version: string;
     not_planned_ahead: string;
     ends_too_early: string;
     over: string;
@@ -784,6 +790,42 @@ export type Dictionary = {
     statuses: Record<Schemas["UpdateOut"]["status"], string>;
     failures: Record<NonNullable<Schemas["UpdateOut"]["failure"]>, string>;
   };
+  roaming: {
+    title: string;
+    intro: string;
+    open: string;
+    unavailable: string;
+    partners: string;
+    save: string;
+    who: string;
+    whoText: string;
+    country: string;
+    countryHint: string;
+    party: string;
+    partyHint: string;
+    name: string;
+    inviteTitle: string;
+    inviteText: string;
+    invite: string;
+    handOver: string;
+    url: string;
+    urlHint: string;
+    token: string;
+    tokenOnce: string;
+    joinTitle: string;
+    joinText: string;
+    join: string;
+    joined: string;
+    end: string;
+    endTitle: string;
+    endText: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    cpo: string;
+    emsp: string;
+    states: Record<"invited" | "connecting" | "connected" | "ended", string>;
+  };
   uptime: {
     title: string;
     intro: string;
@@ -1224,6 +1266,12 @@ export const en: Dictionary = {
     gone: "This has changed in the meantime. Please reload the page.",
   },
   conflicts: {
+    no_roaming: "This server isn't set up for roaming.",
+    no_party: "Say first who you are to partners.",
+    has_partners: "Your partners know you by the old party ID. End the partnerships first.",
+    party_taken: "Another organisation has this party ID.",
+    partner_unreachable: "The partner's server can't be reached or refused the token. Check the address, and ask for a new token if this one was used before.",
+    no_common_version: "The partner's server doesn't speak OCPI 2.2.1.",
     not_planned_ahead: "Maintenance can only be planned ahead. Choose a later beginning, or leave it empty for now.",
     ends_too_early: "Maintenance has to end after it begins.",
     over: "This maintenance is over already.",
@@ -2136,6 +2184,47 @@ export const en: Dictionary = {
       signature: "The station doesn't trust the file's signature.",
       gone: "Nothing was heard of it for too long.",
       old_version: "The station came back with another version.",
+    },
+  },
+  roaming: {
+    title: "Roaming",
+    intro: "Connect with other networks over OCPI, so that drivers can charge beyond one network. For now, partners only get to know each other; stations and sessions aren't shared yet.",
+    open: "Partners",
+    unavailable: "This server isn't set up for roaming. Whoever runs it has to set ROAMING_KEY.",
+    partners: "Partners",
+    save: "Save",
+    who: "Who you are to partners",
+    whoText: "National ID registration offices give out party IDs. Yours can't be changed while you have partners, because they know you by it.",
+    country: "Country",
+    countryHint: "Two letters, such as DE",
+    party: "Party ID",
+    partyHint: "Three letters or digits, such as NLD",
+    name: "Name of the partner",
+    inviteTitle: "Invite a partner",
+    inviteText: "You get an address and a token to hand over. The partner registers with them.",
+    invite: "Invite",
+    handOver: "Give these to {name}, over a channel that others can't read.",
+    url: "Address for OCPI versions",
+    urlHint: "Begins with https://",
+    token: "Token",
+    tokenOnce: "It is only shown now, and good for one registration.",
+    joinTitle: "Take up an invitation",
+    joinText: "If a partner has given you an address and a token, the connection is made at once.",
+    join: "Connect",
+    joined: "You are connected.",
+    end: "End",
+    endTitle: "End the partnership with {name}?",
+    endText: "Neither side can ask the other anything after that. To connect again, one of you has to invite the other.",
+    remove: "Remove",
+    removeTitle: "Take {name} off the list?",
+    removeText: "An invitation that hasn't been taken up isn't good any more after that.",
+    cpo: "has stations",
+    emsp: "has drivers",
+    states: {
+      invited: "Invited",
+      connecting: "Connecting",
+      connected: "Connected",
+      ended: "Ended",
     },
   },
   uptime: {

@@ -8,6 +8,7 @@ checked, so that a name can't point somewhere else a moment later.
 
 import asyncio
 import base64
+import contextlib
 import http.client
 import ipaddress
 import json
@@ -103,7 +104,11 @@ def _connect(host: str, port: int, private: bool) -> socket.socket:
     # One bad address among good ones is reason enough not to trust the name.
     if not private and not all(_is_public(address) for address in addresses):
         raise PartnerError("only addresses that everybody can reach")
-    return socket.create_connection((addresses[0], port), timeout=TIMEOUT)
+    # A name can have an IPv6 address that can't be reached from here, next to one that can.
+    for address in addresses[:-1]:
+        with contextlib.suppress(OSError):
+            return socket.create_connection((address, port), timeout=TIMEOUT)
+    return socket.create_connection((addresses[-1], port), timeout=TIMEOUT)
 
 
 def _is_public(address: str) -> bool:

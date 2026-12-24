@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { getAlarmSettings } from "@/lib/alarms";
 import { getInvoiceDetails } from "@/lib/ledger";
-import { getOrganisation } from "@/lib/organisations";
+import { getOrganisation, organisationPath } from "@/lib/organisations";
 import { localeOf } from "../../../locale";
+import { buttonClass } from "../../../styles";
 import { AlarmRulesForm } from "../../alarm-forms";
 import { InvoiceDetailsForm, RenameForm, UnknownCardsForm } from "../../forms";
 
@@ -37,6 +39,13 @@ export default async function SettingsPage({ params }: Props) {
       <section className="flex flex-col gap-4">
         <h2 className="text-lg font-semibold tracking-tight">{t.alarms.title}</h2>
         <AlarmRulesForm t={t} lang={lang} organisation={organisation.id} settings={await getAlarmSettings(lang, organisation.id)} />
+      </section>
+      <section className="flex flex-col items-start gap-4">
+        <h2 className="text-lg font-semibold tracking-tight">{t.roaming.title}</h2>
+        <p className="text-sm text-muted">{t.roaming.intro}</p>
+        <Link href={organisationPath(lang, organisation.id, "settings/roaming")} className={buttonClass("secondary")}>
+          {t.roaming.open}
+        </Link>
       </section>
     </div>
   );
