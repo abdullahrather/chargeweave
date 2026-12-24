@@ -205,6 +205,10 @@ class Roaming:
                     **self.told(theirs, offer),
                     token_hash=token_hash,
                     connected_at=func.coalesce(Partner.connected_at, func.now()),
+                    # It may be another system now, that can be reached and has other tokens.
+                    push_at=func.now(),
+                    push_failures=0,
+                    tokens_at=func.now(),
                 )
                 .returning(Partner.id)
             )
