@@ -344,11 +344,12 @@ async def move_part(tenant: InOrganisation, movement_id: UUID, body: NewMovement
 
 async def use(db: AsyncSession, ticket: Ticket, use_id: UUID, body: PartUse, by: UUID) -> bool:
     """Whether anything changed. The technician has put the part in already, so it counts even if
-    there shouldn't have been any."""
-    part = await _part(db, ticket.organisation_id, body.part_id)
+    there shouldn't have been any, or if the part or place was deleted before the phone had a
+    signal again."""
+    part = await _part(db, ticket.organisation_id, body.part_id, or_gone=True)
     if await _is_known(db, ticket.organisation_id, use_id):
         return False
-    place = await _place(db, ticket.organisation_id, body.place_id)
+    place = await _place(db, ticket.organisation_id, body.place_id, or_gone=True)
     db.add(
         PartMovement(
             organisation_id=ticket.organisation_id,
@@ -438,7 +439,7 @@ async def parts_of(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> 
 async def _stock(
     db: AsyncSession, organisation_id: UUID, part_id: UUID | None = None
 ) -> defaultdict[UUID, dict[UUID, int]]:
-    """How many of each part are at each place."""
+    """How many of each part are at each place that hasn't been deleted."""
     here = select(
         PartMovement.part_id.label("part"),
         PartMovement.place_id.label("place"),
@@ -454,6 +455,8 @@ async def _stock(
     total = func.sum(both.c.change)
     query = (
         select(both.c.part, both.c.place, total)
+        .join(PartPlace, PartPlace.id == both.c.place)
+        .where(PartPlace.gone_at.is_(None))
         .group_by(both.c.part, both.c.place)
         .having(total != 0)
         .order_by(both.c.place)
@@ -488,32 +491,34 @@ async def _is_known(db: AsyncSession, organisation_id: UUID, movement_id: UUID) 
     return await db.scalar(known) is not None
 
 
-async def _part(db: AsyncSession, organisation_id: UUID, part_id: UUID) -> Part:
+async def _part(
+    db: AsyncSession, organisation_id: UUID, part_id: UUID, or_gone: bool = False
+) -> Part:
     """The part, whose movements nobody else can add to until this is over."""
     part = await db.scalar(
         select(Part)
-        .where(Part.organisation_id == organisation_id, Part.id == part_id, Part.gone_at.is_(None))
+        .where(Part.organisation_id == organisation_id, Part.id == part_id)
         .with_for_update()
     )
-    if part is None:
+    if part is None or (part.gone_at and not or_gone):
         raise not_found()
     return part
 
 
 async def _place(
-    db: AsyncSession, organisation_id: UUID, place_id: UUID, alone: bool = False
+    db: AsyncSession,
+    organisation_id: UUID,
+    place_id: UUID,
+    alone: bool = False,
+    or_gone: bool = False,
 ) -> PartPlace:
     """The place, which can't be deleted until this is over."""
     place = await db.scalar(
         select(PartPlace)
-        .where(
-            PartPlace.organisation_id == organisation_id,
-            PartPlace.id == place_id,
-            PartPlace.gone_at.is_(None),
-        )
+        .where(PartPlace.organisation_id == organisation_id, PartPlace.id == place_id)
         .with_for_update(read=not alone)
     )
-    if place is None:
+    if place is None or (place.gone_at and not or_gone):
         raise not_found()
     return place
 

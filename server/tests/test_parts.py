@@ -155,6 +155,23 @@ def test_only_what_is_empty_can_be_deleted(network: Network) -> None:
     place(network, "Van")
 
 
+@pytest.mark.parametrize("gone", ["part", "place"])
+def test_a_use_counts_even_if_the_part_or_place_was_deleted_meanwhile(
+    network: Network, gone: str
+) -> None:
+    cable, van, ticket = part(network), place(network, "Van"), add(network)
+    path = f"/parts/{cable}" if gone == "part" else f"/part-places/{van}"
+    call(network, "DELETE", path, want=204)
+    use = f"/tickets/{ticket['id']}/parts/{uuid4()}"
+    [line] = call(network, "PUT", use, {"part_id": cable, "place_id": van, "count": 1})["parts"]
+    assert (line["part"], line["place"]) == ("Cable", "Van")
+    # A place that is gone has no stock.
+    assert [stock(there) for there in call(network, "GET", "/parts")] == (
+        [] if gone == "part" else [{}]
+    )
+    assert call(network, "DELETE", use)["parts"] == []
+
+
 def test_names_are_there_once(network: Network) -> None:
     part(network)
     place(network, "Van")
