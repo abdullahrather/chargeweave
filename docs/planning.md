@@ -1,0 +1,33 @@
+# How cars wait for cheap electricity
+
+Two parts decide what a car gets. The **planner** works out when it should charge, so that electricity costs little and everybody leaves with enough. **Load management** has the last word: it shares what the circuits carry and tells the stations. A wrong plan can cost money, but it can't overload a fuse.
+
+## What it needs to know
+
+- **Prices** for every quarter of an hour, from the German day-ahead market. Until tomorrow's are published in the early afternoon, the planner expects the mean at the same time of the last seven days.
+- **How long a car stays and what it needs.** Enter what is usual on the page with the site's circuits, or something else for one car on the page of its charging session. Without either, cars charge at once.
+- **What the car takes.** A new one charges for three minutes first, to show how much and on how many phases.
+- **What the building takes,** if [its meter](building-meter.md) reports it. Later it is expected to take the mean at the same time of the last seven days. Where nobody measures, it counts with half of its maximum.
+
+## How a plan is made
+
+Every five minutes, and when something changes, each site is planned anew for all of its cars together, in quarters of an hour until the last one leaves. The solver is [HiGHS](https://highs.dev). A plan
+
+- keeps every phase of every circuit within its limit,
+- gives each car what it needs, 45 minutes before it wants to leave, because drivers also leave early. If that doesn't fit, it comes as close as it can, whatever the price,
+- and then costs as little as possible: the exchange price and what the site pays on top, or what solar power would have earned if it had been sold.
+
+A car that is charging is only stopped if that saves at least a cent, and at the same price sooner is better.
+
+Only the part of the plan for right now is used. By the next one the cars that have come since are known too.
+
+## When something is missing
+
+A plan counts for eleven minutes. If the planner, the prices or the server are gone, cars charge as if there had never been a plan, and load management goes on without it. A car that has got what it needs isn't held back any more, and one that stays longer than expected goes on charging.
+
+## Looking back
+
+- The page of a charging session says why its car gets this power, now and before.
+- **What if?**, linked from the page with the site's circuits, goes through one of the last eight days again: as it was, with all cars charging at once, and planned. Try another grid connection or a battery.
+
+What it saves, compared with simpler rules on real prices, is in [Is the optimiser worth it?](../bench/README.md)
