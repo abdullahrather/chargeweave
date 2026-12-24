@@ -596,6 +596,75 @@ class Connector(Base):
     error: Mapped[str | None]
     # When the status last changed.
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # From here on its uptime is measured.
+    known_since: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Downtime(Base):
+    """When a station or a connector was out of use. Only the database's triggers write here."""
+
+    __tablename__ = "downtimes"
+    __table_args__ = (
+        _of_station(),
+        CheckConstraint(
+            "state IN ('faulted', 'unavailable') OR (state = 'offline' AND evse = 0)",
+            name="downtimes_state_check",
+        ),
+        CheckConstraint("ended_at >= began_at", name="downtimes_ended_check"),
+        Index(
+            "downtimes_open_idx",
+            "station_id",
+            "evse",
+            "connector",
+            text("(state = 'offline')"),
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
+        Index(
+            "downtimes_organisation_id_station_id_began_at_idx",
+            "organisation_id",
+            "station_id",
+            "began_at",
+        ),
+        Index("downtimes_organisation_id_ended_at_idx", "organisation_id", "ended_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    station_id: Mapped[UUID]
+    # Both 0 if it was the whole station.
+    evse: Mapped[int]
+    connector: Mapped[int]
+    state: Mapped[str]
+    error: Mapped[str | None]
+    began_at: Mapped[datetime]
+    ended_at: Mapped[datetime | None]
+
+
+class Maintenance(Base):
+    """When a site or a station is worked on, planned ahead."""
+
+    __tablename__ = "maintenance"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "site_id"],
+            ["sites.organisation_id", "sites.id"],
+            ondelete="CASCADE",
+        ),
+        _of_station(),
+        CheckConstraint("ends_at > begins_at", name="maintenance_ends_check"),
+        Index("maintenance_organisation_id_site_id_idx", "organisation_id", "site_id"),
+        Index("maintenance_organisation_id_station_id_idx", "organisation_id", "station_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    site_id: Mapped[UUID]
+    # Null: all of the site.
+    station_id: Mapped[UUID | None]
+    begins_at: Mapped[datetime]
+    ends_at: Mapped[datetime]
+    reason: Mapped[str]
 
 
 class ChargingLimit(Base):

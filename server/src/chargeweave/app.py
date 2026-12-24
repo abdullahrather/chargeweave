@@ -42,6 +42,7 @@ from chargeweave import (
     search,
     settlements,
     tickets,
+    uptime,
     vehicles,
     what_if,
 )
@@ -149,5 +150,6 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(bulk.router)
     app.include_router(firmware.router)
     app.include_router(configuration.router)
+    app.include_router(uptime.router)
     app.include_router(search.router)
     return app

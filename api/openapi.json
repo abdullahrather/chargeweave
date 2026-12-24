@@ -6878,7 +6878,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/Month"
+                  "$ref": "#/components/schemas/chargeweave__ledger__Month"
                 },
                 {
                   "type": "null"
@@ -14314,6 +14314,740 @@
         }
       }
     },
+    "/organisations/{organisation_id}/uptime": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "How much of a month the charging points could be used, for each site",
+        "operationId": "getUptime",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "description": "Such as 2027-01, by the clock in Germany.",
+              "title": "Month"
+            },
+            "description": "Such as 2027-01, by the clock in Germany."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UptimeOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sites/{site_id}/uptime": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "How much of a month each charging point of a site could be used",
+        "operationId": "getSiteUptime",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "description": "Such as 2027-01, by the clock in Germany.",
+              "title": "Month"
+            },
+            "description": "Such as 2027-01, by the clock in Germany."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PointUptime"
+                  },
+                  "title": "Response Getsiteuptime"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/uptime": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "How much of a month each charging point of a station could be used",
+        "operationId": "getStationUptime",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "description": "Such as 2027-01, by the clock in Germany.",
+              "title": "Month"
+            },
+            "description": "Such as 2027-01, by the clock in Germany."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PointUptime"
+                  },
+                  "title": "Response Getstationuptime"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/downtimes": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "When a station or its connectors were out of use in a month, as they reported it",
+        "description": "The latest first, 500 at most. The export has all of them.",
+        "operationId": "listDowntimes",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "description": "Such as 2027-01, by the clock in Germany.",
+              "title": "Month"
+            },
+            "description": "Such as 2027-01, by the clock in Germany."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Downtime"
+                  },
+                  "title": "Response Listdowntimes"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/uptime/export": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "The uptime of a month, as a table for other programs",
+        "description": "CSV in UTF-8.",
+        "operationId": "exportUptime",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+              "description": "Such as 2027-01, by the clock in Germany.",
+              "title": "Month"
+            },
+            "description": "Such as 2027-01, by the clock in Germany."
+          },
+          {
+            "name": "lines",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "points",
+                "downtimes"
+              ],
+              "type": "string",
+              "description": "One line for each charging point, or one for each time that a station or connector was out of use, which is what the figures are made of.",
+              "default": "points",
+              "title": "Lines"
+            },
+            "description": "One line for each charging point, or one for each time that a station or connector was out of use, which is what the figures are made of."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/maintenance": {
+      "get": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Maintenance that is planned, or was in a month",
+        "description": "Without a month: what isn't over yet, the next first.",
+        "operationId": "listMaintenance",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/chargeweave__uptime__Month"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MaintenanceOut"
+                  },
+                  "title": "Response Listmaintenance"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Plan maintenance of a site or a station (owners and operators)",
+        "description": "What is down during it doesn't count as down. That's why it can't begin in the past (409 `in_the_past`).",
+        "operationId": "planMaintenance",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMaintenance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaintenanceOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/maintenance/{maintenance_id}": {
+      "delete": {
+        "tags": [
+          "Uptime"
+        ],
+        "summary": "Call off planned maintenance, or end it now (owners and operators)",
+        "description": "What is over stays as it was (409 `over`).",
+        "operationId": "endMaintenance",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "maintenance_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Maintenance Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/search": {
       "get": {
         "tags": [
@@ -14505,7 +15239,10 @@
           "unknown_cards.refused",
           "alarms.changed",
           "settings.changed",
-          "settings.set_back"
+          "settings.set_back",
+          "maintenance.planned",
+          "maintenance.ended",
+          "maintenance.called_off"
         ]
       },
       "AgreementIn": {
@@ -16739,6 +17476,75 @@
         ],
         "title": "DifferentStation"
       },
+      "Downtime": {
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/chargeweave__uptime__State"
+          },
+          "evse": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evse",
+            "description": "Null if it was the whole station."
+          },
+          "connector": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connector"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "What the station said about it at first."
+          },
+          "began_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Began At"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "evse",
+          "connector",
+          "error",
+          "began_at",
+          "ended_at"
+        ],
+        "title": "Downtime"
+      },
       "EmailMe": {
         "properties": {
           "email_me": {
@@ -17669,6 +18475,73 @@
           "de"
         ]
       },
+      "MaintenanceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Site Id"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station"
+          },
+          "begins_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Begins At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "site_id",
+          "site",
+          "station_id",
+          "station",
+          "begins_at",
+          "ends_at",
+          "reason"
+        ],
+        "title": "MaintenanceOut"
+      },
       "Me": {
         "properties": {
           "id": {
@@ -18004,11 +18877,6 @@
         ],
         "title": "Money"
       },
-      "Month": {
-        "type": "string",
-        "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
-        "description": "In which it was booked, such as 2027-01, by the clock in Germany."
-      },
       "MovementOut": {
         "properties": {
           "id": {
@@ -18116,6 +18984,65 @@
           "note"
         ],
         "title": "MovementOut"
+      },
+      "NewMaintenance": {
+        "properties": {
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id",
+            "description": "If it is for the site as a whole."
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "begins_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Begins At",
+            "description": "Not in the past. Null: now."
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ends_at",
+          "reason"
+        ],
+        "title": "NewMaintenance"
       },
       "NewMovement": {
         "properties": {
@@ -19224,6 +20151,66 @@
           "out_of_order",
           "offline"
         ]
+      },
+      "PointUptime": {
+        "properties": {
+          "up_seconds": {
+            "type": "integer",
+            "title": "Up Seconds"
+          },
+          "down_seconds": {
+            "type": "integer",
+            "title": "Down Seconds"
+          },
+          "maintenance_seconds": {
+            "type": "integer",
+            "title": "Maintenance Seconds",
+            "description": "Down while maintenance was planned. Counts neither as up nor as down."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured."
+          },
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          },
+          "station": {
+            "type": "string",
+            "title": "Station"
+          },
+          "evse": {
+            "type": "integer",
+            "title": "Evse"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Since",
+            "description": "It is measured from here on, in this month."
+          }
+        },
+        "type": "object",
+        "required": [
+          "up_seconds",
+          "down_seconds",
+          "maintenance_seconds",
+          "percent",
+          "station_id",
+          "station",
+          "evse",
+          "since"
+        ],
+        "title": "PointUptime"
       },
       "Points": {
         "properties": {
@@ -20687,6 +21674,59 @@
           "points"
         ],
         "title": "SitePower"
+      },
+      "SiteUptime": {
+        "properties": {
+          "up_seconds": {
+            "type": "integer",
+            "title": "Up Seconds"
+          },
+          "down_seconds": {
+            "type": "integer",
+            "title": "Down Seconds"
+          },
+          "maintenance_seconds": {
+            "type": "integer",
+            "title": "Maintenance Seconds",
+            "description": "Down while maintenance was planned. Counts neither as up nor as down."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured."
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Site Id"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "up_seconds",
+          "down_seconds",
+          "maintenance_seconds",
+          "percent",
+          "site_id",
+          "site",
+          "points"
+        ],
+        "title": "SiteUptime"
       },
       "SiteWithCounts": {
         "properties": {
@@ -22560,6 +23600,62 @@
           "cancelled"
         ]
       },
+      "UptimeOut": {
+        "properties": {
+          "up_seconds": {
+            "type": "integer",
+            "title": "Up Seconds"
+          },
+          "down_seconds": {
+            "type": "integer",
+            "title": "Down Seconds"
+          },
+          "maintenance_seconds": {
+            "type": "integer",
+            "title": "Maintenance Seconds",
+            "description": "Down while maintenance was planned. Counts neither as up nor as down."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured."
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "description": "Charging points that were measured."
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteUptime"
+            },
+            "type": "array",
+            "title": "Sites"
+          }
+        },
+        "type": "object",
+        "required": [
+          "up_seconds",
+          "down_seconds",
+          "maintenance_seconds",
+          "percent",
+          "month",
+          "points",
+          "sites"
+        ],
+        "title": "UptimeOut"
+      },
       "UsedAt": {
         "properties": {
           "id": {
@@ -23111,6 +24207,11 @@
           "settlement"
         ]
       },
+      "chargeweave__ledger__Month": {
+        "type": "string",
+        "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+        "description": "In which it was booked, such as 2027-01, by the clock in Germany."
+      },
       "chargeweave__parts__Kind": {
         "type": "string",
         "enum": [
@@ -23159,6 +24260,19 @@
           "in_progress",
           "waiting",
           "done"
+        ]
+      },
+      "chargeweave__uptime__Month": {
+        "type": "string",
+        "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$",
+        "description": "Such as 2027-01, by the clock in Germany."
+      },
+      "chargeweave__uptime__State": {
+        "type": "string",
+        "enum": [
+          "offline",
+          "faulted",
+          "unavailable"
         ]
       }
     },

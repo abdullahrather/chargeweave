@@ -403,8 +403,8 @@ async def export_ledger(
                 row.booked_at.isoformat(timespec="seconds"),
                 row.charged_at.isoformat(timespec="seconds"),
                 row.session_id,
-                _harmless(row.site),
-                _harmless(row.station or ""),
+                harmless(row.site),
+                harmless(row.station or ""),
                 row.currency,
             ]
             if lines == "accounts":
@@ -425,7 +425,7 @@ async def export_ledger(
     )
 
 
-def _harmless(name: str) -> str:
+def harmless(name: str) -> str:
     """Spreadsheets would work out a name that begins like a formula."""
     return f"'{name}" if name.startswith(("=", "+", "-", "@", "\t", "\r")) else name
 
