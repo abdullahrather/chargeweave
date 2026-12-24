@@ -2,6 +2,7 @@
  * A technician with a ticket, to try the app for technicians on a device. Prints what the scripts
  * beside this one need, as settings for a shell.
  */
+import { randomUUID } from "node:crypto";
 import { call, linkFromMail, newAddress, newPerson, password } from "../../web/e2e/people.ts";
 
 type Made = { id: string };
@@ -24,6 +25,11 @@ const steps = [
   { text: "The new cable", answer: "photo" },
 ];
 const checklist = await call<Made>("POST", `/organisations/${id}/checklists`, { name: "After a repair", steps }, owner);
+const cable = await call<Made>("POST", `/organisations/${id}/parts`, { name: "Cable, 5 m", number: "AB-7" }, owner);
+await call("POST", `/organisations/${id}/part-places`, { name: "Store" }, owner);
+const van = await call<Made>("POST", `/organisations/${id}/part-places`, { name: "Van 1" }, owner);
+const arrived = { kind: "arrived", part_id: cable.id, place_id: van.id, count: 4 };
+await call("PUT", `/organisations/${id}/part-movements/${randomUUID()}`, arrived, owner);
 const ticket = await call<Made>(
   "POST",
   `/organisations/${id}/tickets`,

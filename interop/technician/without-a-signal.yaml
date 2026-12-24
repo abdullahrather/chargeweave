@@ -45,6 +45,21 @@ appId: com.abdullahrather.chargeweave.field
     timeout: 30000
 - takeScreenshot: 07-photo
 - scrollUntilVisible:
+    element: "Add a spare part"
+    centerElement: true
+- tapOn: "Add a spare part"
+- extendedWaitUntil:
+    visible: "Which part did you use?"
+    timeout: 30000
+- tapOn: "Van 1"
+- tapOn: "Cable, 5 m.*"
+- tapOn: "One more"
+- takeScreenshot: 08-part
+- tapOn: "Add 2"
+- extendedWaitUntil:
+    visible: "Put it back: Cable, 5 m"
+    timeout: 30000
+- scrollUntilVisible:
     element: "Add the note"
 - tapOn:
     text: "Note"
@@ -60,12 +75,12 @@ appId: com.abdullahrather.chargeweave.field
     centerElement: true
 - tapOn: "Done"
 - scrollUntilVisible:
-    element: "5 changes wait to be sent"
+    element: "6 changes wait to be sent"
     direction: UP
-- takeScreenshot: 08-not-sent-yet
+- takeScreenshot: 09-not-sent-yet
 - stopApp
 # It is all still there.
 - launchApp
 - extendedWaitUntil:
-    visible: "5 changes wait to be sent"
+    visible: "6 changes wait to be sent"
     timeout: 90000
