@@ -7,11 +7,13 @@ import type { Reading } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
 import { getSession, listReadings, mayOperate } from "@/lib/stations";
 import { duration, energy, percent, power } from "@/lib/units";
+import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
 import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
 import { Curve } from "../../../curve";
+import { WishForm } from "../../../stay-forms";
 import { Back, Rows, StartedBy, State } from "../../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/sessions/[session]">;
@@ -83,8 +85,23 @@ export default async function SessionPage({ params }: Props) {
               [s.startedAt, <LocalTime key="start" lang={lang} at={session.started_at} />],
               [s.endedAt, session.ended_at && <LocalTime key="end" lang={lang} at={session.ended_at} />],
               [s.reason, reason],
+              [
+                t.stays.leavesAt,
+                session.wish && (
+                  <span key="leaves" className="flex flex-col">
+                    <LocalTime lang={lang} at={session.wish.leaves_at} />
+                    {session.wish.usual && <span className="text-sm text-muted">{t.stays.usual}</span>}
+                  </span>
+                ),
+              ],
+              [t.stays.needs, session.wish && fill(t.stays.needsValue, { kwh: String(session.wish.kwh) })],
             ]}
           />
+          {operator && going && (
+            <Fresh>
+              <WishForm t={t} lang={lang} organisation={id} session={session.id} wish={session.wish} />
+            </Fresh>
+          )}
           {operator && (
             <Link href={`${organisationPath(lang, id, `stations/${session.station_id}/messages`)}?session=${session.id}`} className={`${linkClass} self-start text-sm`}>
               {t.messages.ofSession}

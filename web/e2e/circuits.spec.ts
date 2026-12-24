@@ -27,7 +27,7 @@ test("the circuits of a site and what hangs on them", async ({ page, baseURL }) 
   await field("Limit in amps").fill("63");
   await field("Fed by").selectOption({ label: "Main" });
   await button("Add a circuit").click();
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Main", "Row A", "Not on a circuit", "Add a circuit"]);
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Main", "Row A", "Not on a circuit", "Add a circuit", "Wait for cheap electricity"]);
 
   await page.getByRole("link", { name: "Deck 1" }).click();
   await field("Circuit").selectOption({ label: "\u2003Row A" });

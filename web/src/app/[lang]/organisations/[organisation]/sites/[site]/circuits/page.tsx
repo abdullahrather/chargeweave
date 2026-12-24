@@ -11,6 +11,7 @@ import { LocalTime } from "../../../../../local-time";
 import { localeOf } from "../../../../../locale";
 import { cardClass, linkClass } from "../../../../../styles";
 import { AddCircuitForm, ChangeCircuit } from "../../../../circuit-forms";
+import { StayForm } from "../../../../stay-forms";
 import { Legend, Phases, PointLimit } from "../../../../circuit-parts";
 import { Back } from "../../../../station-parts";
 
@@ -124,10 +125,21 @@ export default async function CircuitsPage({ params }: Props) {
           )}
         </div>
         {operator && (
-          <section className="flex flex-col gap-4">
-            <h2 className="text-lg font-semibold tracking-tight">{c.add}</h2>
-            <AddCircuitForm {...common} circuits={circuits} />
-          </section>
+          <div className="flex flex-col gap-10">
+            <section className="flex flex-col gap-4">
+              <h2 className="text-lg font-semibold tracking-tight">{c.add}</h2>
+              <AddCircuitForm {...common} circuits={circuits} />
+            </section>
+            {circuits.length > 0 && (
+              <section className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-lg font-semibold tracking-tight">{t.stays.title}</h2>
+                  <p className="text-sm text-muted">{t.stays.text}</p>
+                </div>
+                <StayForm {...common} stay={site.stay} />
+              </section>
+            )}
+          </div>
         )}
       </div>
     </div>

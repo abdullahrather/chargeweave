@@ -334,6 +334,23 @@ export interface paths {
         patch: operations["changeSite"];
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/stay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say how long cars usually stay and what they need (owners and operators) */
+        put: operations["setStay"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations": {
         parameters: {
             query?: never;
@@ -608,6 +625,23 @@ export interface paths {
         /** One charging session */
         get: operations["getChargingSession"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/charging-sessions/{session_id}/wish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say when a car leaves and what it needs until then (owners and operators) */
+        put: operations["setWish"];
         post?: never;
         delete?: never;
         options?: never;
@@ -900,7 +934,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -1250,6 +1284,8 @@ export interface components {
              * @description end_unknown: the next car came, but the station never reported the end. reports_missing: not all of the station's reports have arrived.
              */
             doubt: ("end_unknown" | "reports_missing") | null;
+            /** @description Null when it is over, or when the car doesn't wait for cheap electricity. */
+            wish: components["schemas"]["WishOut"] | null;
         };
         /** CircuitChange */
         CircuitChange: {
@@ -1810,6 +1846,8 @@ export interface components {
             /** Address */
             address: string;
             position: components["schemas"]["Position"] | null;
+            /** @description Null if cars don't wait for cheap electricity. */
+            stay: components["schemas"]["Stay"] | null;
         };
         /** SitePower */
         SitePower: {
@@ -1830,6 +1868,8 @@ export interface components {
             /** Address */
             address: string;
             position: components["schemas"]["Position"] | null;
+            /** @description Null if cars don't wait for cheap electricity. */
+            stay: components["schemas"]["Stay"] | null;
             /**
              * Stations
              * @description How many stations are there.
@@ -1918,6 +1958,27 @@ export interface components {
         };
         /** @enum {string} */
         Status: "available" | "preparing" | "occupied" | "charging" | "suspended_by_car" | "suspended_by_station" | "finishing" | "reserved" | "unavailable" | "faulted";
+        /**
+         * Stay
+         * @description What cars at a site have in common, so that they can wait for cheap electricity.
+         */
+        Stay: {
+            /**
+             * Hours
+             * @description How long they usually stay at least.
+             */
+            hours: number;
+            /**
+             * Kwh
+             * @description What each needs until then at most.
+             */
+            kwh: number;
+        };
+        /** StayIn */
+        StayIn: {
+            /** @description Null: every car charges at once. */
+            stay: components["schemas"]["Stay"] | null;
+        };
         /** StopCharging */
         StopCharging: {
             /**
@@ -1977,6 +2038,42 @@ export interface components {
         WiringIn: {
             /** @description Null takes the station off its circuit. */
             wiring: components["schemas"]["Wiring"] | null;
+        };
+        /** WishChange */
+        WishChange: {
+            /** @description Null: as usual at the site. */
+            wish: components["schemas"]["WishIn"] | null;
+        };
+        /** WishIn */
+        WishIn: {
+            /**
+             * Leaves At
+             * Format: date-time
+             */
+            leaves_at: string;
+            /**
+             * Kwh
+             * @description What the car should have got by then, since the session began.
+             */
+            kwh: number;
+        };
+        /** WishOut */
+        WishOut: {
+            /**
+             * Leaves At
+             * Format: date-time
+             */
+            leaves_at: string;
+            /**
+             * Kwh
+             * @description What the car should have got by then, since the session began.
+             */
+            kwh: number;
+            /**
+             * Usual
+             * @description Whether it is only what is usual at the site.
+             */
+            usual: boolean;
         };
     };
     responses: never;
@@ -3339,6 +3436,69 @@ export interface operations {
             };
         };
     };
+    setStay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
     listStations: {
         parameters: {
             query?: {
@@ -4592,6 +4752,78 @@ export interface operations {
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setWish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WishChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChargingSessionOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

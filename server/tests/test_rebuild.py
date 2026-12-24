@@ -118,6 +118,10 @@ def test_nothing_differs_when_nothing_is_wrong(charged: Setup) -> None:
 
 
 def test_wrong_and_missing_sessions_are_put_right(charged: Setup) -> None:
+    with charged.owner.begin() as db:
+        # What the driver wants is in no message, so it stays.
+        wish = "leaves_at = '2026-12-23T17:00:00Z', wanted_kwh = 20"
+        db.execute(text(f"UPDATE charging_sessions SET {wish} WHERE number = 1"))
     before = stored(charged.owner)
     with charged.owner.begin() as db:
         db.execute(text("UPDATE charging_sessions SET end_wh = 1, meter_wh = 1 WHERE number = 1"))

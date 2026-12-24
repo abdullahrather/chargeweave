@@ -10,7 +10,8 @@ import { send } from "./send";
 export type MeterKeyForm = FormState & { key?: string };
 
 /** What the API says no to when it isn't a number. */
-const amps = (form: FormData) => readLimit(text(form, "amps")) ?? 0;
+const numberIn = (form: FormData, name: string) => readLimit(text(form, name)) ?? 0;
+const amps = (form: FormData) => numberIn(form, "amps");
 
 function place(form: FormData) {
   const lang = localeOfForm(form);
@@ -112,6 +113,39 @@ export async function wireStation(_: FormState, form: FormData): Promise<FormSta
         params: { path },
         body: { wiring: values.circuit ? { circuit_id: values.circuit, amps: amps(form), phases } : null },
       }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
+}
+
+/** How long cars stay at a site and what they need. Both empty: they don't wait for cheap electricity. */
+export async function setStay(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, id, site, back } = place(form);
+  const values = { hours: text(form, "hours"), kwh: text(form, "kwh") };
+  const stay = values.hours.trim() || values.kwh.trim() ? { hours: numberIn(form, "hours"), kwh: numberIn(form, "kwh") } : null;
+  const { refused } = await send(
+    lang,
+    back,
+    (headers) => api.PUT("/organisations/{organisation_id}/sites/{site_id}/stay", { headers, params: { path: { organisation_id: id, site_id: site } }, body: { stay } }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
+}
+
+/** When the car of a session leaves and what it needs, or nothing: then it is as usual at the site. */
+export async function setWish(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const path = { organisation_id: text(form, "organisation"), session_id: text(form, "session") };
+  const values = { time: text(form, "time"), kwh: text(form, "kwh") };
+  const wish = form.has("usual") ? null : { leaves_at: text(form, "leaves_at"), kwh: numberIn(form, "kwh") };
+  const { refused } = await send(
+    lang,
+    organisationPath(lang, path.organisation_id, `sessions/${encodeURIComponent(path.session_id)}`),
+    (headers) => api.PUT("/organisations/{organisation_id}/charging-sessions/{session_id}/wish", { headers, params: { path }, body: { wish } }),
     values,
   );
   if (refused) return refused;

@@ -1,16 +1,55 @@
 """Charging sessions: who sees them, and how."""
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, Field
-from sqlalchemy import Select, case, func, select
+from pydantic import AwareDatetime, BaseModel, Field, field_validator
+from sqlalchemy import Select, case, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.models import Card, ChargingSession, MeterReading, Station, StationCommand, User
-from chargeweave.problems import not_found, problems
+from chargeweave.changes import announce
+from chargeweave.models import (
+    Card,
+    ChargingSession,
+    MeterReading,
+    Site,
+    Station,
+    StationCommand,
+    User,
+)
+from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation
+
+# Nobody knows more than a week ahead when they leave.
+FURTHEST = timedelta(days=7)
+
+
+class Wish(BaseModel):
+    """What the driver wants, so that the car can wait for cheap electricity."""
+
+    leaves_at: AwareDatetime
+    kwh: Annotated[int, Field(ge=1, le=500)] = Field(
+        description="What the car should have got by then, since the session began."
+    )
+
+
+class WishIn(Wish):
+    @field_validator("leaves_at")
+    @classmethod
+    def _soon(cls, leaves_at: datetime) -> datetime:
+        if not timedelta() < leaves_at - datetime.now(UTC) <= FURTHEST:
+            raise ValueError("not within the next days")
+        return leaves_at
+
+
+class WishChange(BaseModel):
+    wish: WishIn | None = Field(description="Null: as usual at the site.")
+
+
+class WishOut(Wish):
+    usual: bool = Field(description="Whether it is only what is usual at the site.")
 
 
 class ChargingSessionOut(BaseModel):
@@ -33,6 +72,9 @@ class ChargingSessionOut(BaseModel):
     doubt: Literal["end_unknown", "reports_missing"] | None = Field(
         description="end_unknown: the next car came, but the station never reported the end."
         " reports_missing: not all of the station's reports have arrived."
+    )
+    wish: WishOut | None = Field(
+        description="Null when it is over, or when the car doesn't wait for cheap electricity."
     )
 
 
@@ -90,8 +132,14 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             case((GOES_ON, ChargingSession.power_w)).label("power_w"),
             ChargingSession.soc,
             _DOUBT.label("doubt"),
+            GOES_ON.label("goes_on"),
+            ChargingSession.leaves_at,
+            ChargingSession.wanted_kwh,
+            Site.stay_hours,
+            Site.stay_kwh,
         )
         .join(Station, Station.id == ChargingSession.station_id)
+        .join(Site, Site.id == Station.site_id)
         .outerjoin(
             Card,
             (Card.organisation_id == ChargingSession.organisation_id)
@@ -107,8 +155,19 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
     )
 
 
+def _wish(row: Any) -> WishOut | None:
+    if not row.goes_on:
+        return None
+    if row.leaves_at:
+        return WishOut(leaves_at=row.leaves_at, kwh=row.wanted_kwh, usual=False)
+    if row.stay_hours:
+        leaves_at = row.started_at + timedelta(hours=row.stay_hours)
+        return WishOut(leaves_at=leaves_at, kwh=row.stay_kwh, usual=True)
+    return None
+
+
 def _shown(row: Any, role: str) -> ChargingSessionOut:
-    session = ChargingSessionOut.model_validate(row, from_attributes=True)
+    session = ChargingSessionOut.model_validate({**row._mapping, "wish": _wish(row)})
     if role == "viewer":
         session.card_number = None
     return session
@@ -151,11 +210,40 @@ async def list_charging_sessions(
 )
 async def get_charging_session(tenant: InOrganisation, session_id: UUID) -> ChargingSessionOut:
     async with tenant.as_member() as (db, role):
-        query = _sessions(tenant.id).where(ChargingSession.id == session_id)
-        row = (await db.execute(query)).one_or_none()
+        return _shown(await _one(db, tenant.id, session_id), role)
+
+
+async def _one(db: AsyncSession, organisation_id: UUID, session_id: UUID) -> Any:
+    query = _sessions(organisation_id).where(ChargingSession.id == session_id)
+    row = (await db.execute(query)).one_or_none()
     if row is None:
         raise not_found()
-    return _shown(row, role)
+    return row
+
+
+@router.put(
+    "/charging-sessions/{session_id}/wish",
+    operation_id="setWish",
+    summary="Say when a car leaves and what it needs until then (owners and operators)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def set_wish(
+    tenant: InOrganisation, session_id: UUID, body: WishChange
+) -> ChargingSessionOut:
+    wish = body.wish
+    async with tenant.as_operator() as db:
+        row = await _one(db, tenant.id, session_id)
+        if not row.goes_on:
+            raise Problem(409, "session_over", "This charging session is already over.")
+        await db.execute(
+            update(ChargingSession)
+            .where(ChargingSession.organisation_id == tenant.id, ChargingSession.id == session_id)
+            .values(
+                leaves_at=wish.leaves_at if wish else None, wanted_kwh=wish.kwh if wish else None
+            )
+        )
+        await announce(db, [(tenant.id, row.station_id)])
+        return _shown(await _one(db, tenant.id, session_id), "operator")
 
 
 @router.get(
