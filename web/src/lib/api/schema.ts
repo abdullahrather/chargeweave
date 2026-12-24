@@ -743,6 +743,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/vehicles/{vehicle_id}/timetable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say when a vehicle leaves and what it needs by then (owners and operators) */
+        put: operations["setTimetable"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/charging-sessions": {
         parameters: {
             query?: never;
@@ -1099,7 +1116,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -1670,6 +1687,19 @@ export interface components {
              */
             email: string;
         };
+        /** ExceptionalDay */
+        ExceptionalDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /**
+             * Leaves At
+             * @description Null: it doesn't leave that day.
+             */
+            leaves_at: string | null;
+        };
         /** @enum {string} */
         FieldProblem: "required" | "invalid" | "too_short" | "too_long";
         ForMany: components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
@@ -2216,6 +2246,8 @@ export interface components {
             stations: number;
             points: components["schemas"]["Points"];
         };
+        /** @enum {string} */
+        Source: "hand" | "timetable" | "site";
         /** StartCharging */
         StartCharging: {
             /**
@@ -2348,6 +2380,38 @@ export interface components {
             /** @description Earned with solar power that is fed into the grid. */
             fed_in: components["schemas"]["Cents"];
         };
+        /**
+         * Timetable
+         * @description When a vehicle leaves, by the clock in Germany, and what it needs each time.
+         */
+        Timetable: {
+            /**
+             * Leaves At
+             * @description From Monday to Sunday. Null: it doesn't leave that day.
+             */
+            leaves_at: (string | null)[];
+            /**
+             * Percent
+             * @description How full its battery has to be. Either this or `kwh`.
+             */
+            percent?: number | null;
+            /**
+             * Kwh
+             * @description What it has to get while it is plugged in.
+             */
+            kwh?: number | null;
+            /**
+             * Exceptions
+             * @description Days that count instead of the usual ones. Those that are over go away.
+             * @default []
+             */
+            exceptions: components["schemas"]["ExceptionalDay"][];
+        };
+        /** TimetableIn */
+        TimetableIn: {
+            /** @description Null: it has none. */
+            timetable: components["schemas"]["Timetable"] | null;
+        };
         /** TokenOnly */
         TokenOnly: {
             /** Token */
@@ -2443,6 +2507,12 @@ export interface components {
             site: string | null;
             /** Cards */
             cards: components["schemas"]["VehicleCard"][];
+            timetable: components["schemas"]["Timetable"] | null;
+            /**
+             * Leaves At
+             * @description By the timetable, within the next week.
+             */
+            leaves_at: string | null;
             /** @description Null while it doesn't charge. */
             charging: components["schemas"]["VehicleCharging"] | null;
         };
@@ -2527,7 +2597,7 @@ export interface components {
         };
         /** WishChange */
         WishChange: {
-            /** @description Null: as usual at the site. */
+            /** @description Null: by the vehicle's timetable, or as usual at the site. */
             wish: components["schemas"]["WishIn"] | null;
         };
         /** WishIn */
@@ -2555,11 +2625,18 @@ export interface components {
              * @description What the car should have got by then, since the session began.
              */
             kwh: number;
+            /** @description hand: said for this session. timetable: the vehicle's. site: as usual there. */
+            source: components["schemas"]["Source"];
             /**
-             * Usual
-             * @description Whether it is only what is usual at the site.
+             * Percent
+             * @description How full the battery should be, if the timetable says that.
              */
-            usual: boolean;
+            percent: number | null;
+            /**
+             * Level Unknown
+             * @description The station doesn't say how full the battery is, so it counts as empty.
+             */
+            level_unknown: boolean;
         };
     };
     responses: never;
@@ -5787,6 +5864,78 @@ export interface operations {
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setTimetable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimetableIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

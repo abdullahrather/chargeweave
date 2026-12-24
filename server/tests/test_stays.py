@@ -43,6 +43,10 @@ class Car:
         return self.api.call("GET", self.session, token=self.token)[1]["wish"]
 
 
+def plain(source: str) -> dict[str, Any]:
+    return {"source": source, "percent": None, "level_unknown": False}
+
+
 @pytest.fixture
 def car(api: Api, owner: Engine) -> Car:
     return Car(api, owner)
@@ -53,7 +57,7 @@ def test_cars_want_what_is_usual_at_the_site(car: Car) -> None:
     stay = {"hours": 8, "kwh": 20}
     status, site = car.put(f"{car.site}/stay", {"stay": stay})
     assert (status, site["stay"]) == (200, stay)
-    assert car.wish() == {"leaves_at": "2026-12-24T16:00:00Z", "kwh": 20, "usual": True}
+    assert car.wish() == {"leaves_at": "2026-12-24T16:00:00Z", "kwh": 20} | plain("site")
     car.put(f"{car.site}/stay", {"stay": stay})
     # Another change leaves it as it is.
     new = {"name": "Offices", "address": "Kiel"}
@@ -88,9 +92,9 @@ def test_a_driver_can_want_something_else(car: Car, owner: Engine) -> None:
     leaves_at = (datetime.now(UTC) + timedelta(hours=3)).replace(microsecond=0)
     wish = {"leaves_at": leaves_at.isoformat().replace("+00:00", "Z"), "kwh": 35}
     status, session = car.put(f"{car.session}/wish", {"wish": wish})
-    assert (status, session["wish"]) == (200, wish | {"usual": False})
-    assert car.wish() == wish | {"usual": False}
-    assert car.put(f"{car.session}/wish", {"wish": None})[1]["wish"]["usual"]
+    assert (status, session["wish"]) == (200, wish | plain("hand"))
+    assert car.wish() == wish | plain("hand")
+    assert car.put(f"{car.session}/wish", {"wish": None})[1]["wish"]["source"] == "site"
 
     car.put(f"{car.session}/wish", {"wish": wish})
     with owner.begin() as db:

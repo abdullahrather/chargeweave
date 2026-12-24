@@ -1,5 +1,6 @@
 """Charging sessions: who sees them, and how."""
 
+import math
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
@@ -26,6 +27,7 @@ from chargeweave.prices import QUARTER
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.reasons import Reason
 from chargeweave.tenancy import InOrganisation
+from chargeweave.timetables import Source, need
 
 # Nobody knows more than a week ahead when they leave.
 FURTHEST = timedelta(days=7)
@@ -50,11 +52,23 @@ class WishIn(Wish):
 
 
 class WishChange(BaseModel):
-    wish: WishIn | None = Field(description="Null: as usual at the site.")
+    wish: WishIn | None = Field(
+        description="Null: by the vehicle's timetable, or as usual at the site."
+    )
 
 
-class WishOut(Wish):
-    usual: bool = Field(description="Whether it is only what is usual at the site.")
+class WishOut(BaseModel):
+    leaves_at: datetime
+    kwh: int = Field(description="What the car should have got by then, since the session began.")
+    source: Source = Field(
+        description="hand: said for this session. timetable: the vehicle's. site: as usual there."
+    )
+    percent: int | None = Field(
+        description="How full the battery should be, if the timetable says that."
+    )
+    level_unknown: bool = Field(
+        description="The station doesn't say how full the battery is, so it counts as empty."
+    )
 
 
 class ChargingSessionOut(BaseModel):
@@ -155,6 +169,8 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             Card.label.label("card"),
             ChargingSession.vehicle_id,
             Vehicle.name.label("vehicle"),
+            Vehicle.timetable,
+            Vehicle.battery_kwh,
             User.name.label("person"),
             case(
                 (Card.id.is_(None) & StationCommand.id.is_(None), ChargingSession.card_number)
@@ -201,12 +217,24 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
 def _wish(row: Any) -> WishOut | None:
     if not row.goes_on:
         return None
-    if row.leaves_at:
-        return WishOut(leaves_at=row.leaves_at, kwh=row.wanted_kwh, usual=False)
-    if row.stay_hours:
-        leaves_at = row.started_at + timedelta(hours=row.stay_hours)
-        return WishOut(leaves_at=leaves_at, kwh=row.stay_kwh, usual=True)
-    return None
+    wanted = need(
+        row,
+        float(row.energy_wh or 0) / 1000,
+        datetime.now(UTC),
+        timetable=row.timetable,
+        battery_kwh=row.battery_kwh,
+        stay_hours=row.stay_hours,
+        stay_kwh=row.stay_kwh,
+    )
+    if wanted is None:
+        return None
+    return WishOut(
+        leaves_at=wanted.leaves_at,
+        kwh=math.ceil(wanted.kwh),
+        source=wanted.source,
+        percent=wanted.percent,
+        level_unknown=wanted.level_unknown,
+    )
 
 
 def _waits_until(row: Any) -> datetime | None:

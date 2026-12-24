@@ -112,11 +112,17 @@ export default async function SessionPage({ params }: Props) {
                 session.wish && (
                   <span key="leaves" className="flex flex-col">
                     <LocalTime lang={lang} at={session.wish.leaves_at} />
-                    {session.wish.usual && <span className="text-sm text-muted">{t.stays.usual}</span>}
+                    {session.wish.source !== "hand" && <span className="text-sm text-muted">{session.wish.source === "site" ? t.stays.usual : t.stays.byTimetable}</span>}
                   </span>
                 ),
               ],
-              [t.stays.needs, session.wish && fill(t.stays.needsValue, { kwh: String(session.wish.kwh) })],
+              [t.stays.needs, session.wish && (
+                <span key="needs" className="flex flex-col">
+                  {fill(t.stays.needsValue, { kwh: String(session.wish.kwh) })}
+                  {session.wish.percent && <span className="text-sm text-muted">{fill(t.stays.toPercent, { percent: percent(lang, session.wish.percent) })}</span>}
+                  {session.wish.level_unknown && <span className="text-sm text-muted">{t.stays.levelUnknown}</span>}
+                </span>
+              )],
             ]}
           />
           {operator && going && (

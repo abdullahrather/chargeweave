@@ -65,6 +65,8 @@ type Action = Literal[
     "vehicle.added",
     "vehicle.changed",
     "vehicle.deleted",
+    "timetable.changed",
+    "timetable.removed",
     "unknown_cards.accepted",
     "unknown_cards.refused",
     "alarms.changed",

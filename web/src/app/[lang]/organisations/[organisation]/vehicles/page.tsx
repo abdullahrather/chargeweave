@@ -5,6 +5,7 @@ import { organisationPath } from "@/lib/organisations";
 import { listSites, mayOperate } from "@/lib/stations";
 import { listVehicles } from "@/lib/vehicles";
 import { Live } from "../../../live";
+import { LocalTime } from "../../../local-time";
 import { localeOf } from "../../../locale";
 import { cardClass, linkClass } from "../../../styles";
 import { Battery } from "../../station-parts";
@@ -54,6 +55,11 @@ export default async function VehiclesPage({ params }: Props) {
                         v.away
                       )}
                     </p>
+                    {vehicle.leaves_at && (
+                      <p className="text-sm text-muted">
+                        {t.timetable.leaves} <LocalTime lang={lang} at={vehicle.leaves_at} />
+                      </p>
+                    )}
                   </div>
                 </li>
               );

@@ -202,6 +202,7 @@ OPERATORS_MAY = {
     "addVehicle",
     "changeVehicle",
     "deleteVehicle",
+    "setTimetable",
     "takeAlarm",
     "emailMeAlarms",
     "commandStations",
@@ -245,6 +246,7 @@ BODIES: dict[str, Any] = {
     "changeCard": {"label": "Taken over"},
     "addVehicle": {"name": "Another one"},
     "changeVehicle": {"name": "Taken over"},
+    "setTimetable": {"timetable": {"leaves_at": ["06:30"] * 7, "kwh": 20}},
     "emailMeAlarms": {"email_me": False},
     "setAlarmRules": {
         "offline_minutes": 1,

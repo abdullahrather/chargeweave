@@ -71,3 +71,51 @@ test("a van, its card and what it charged", async ({ page, baseURL }) => {
   await expect(main.getByRole("link", { name: "Van 2" })).toBeVisible();
   await expect(main.getByRole("link", { name: "Van 1" })).toHaveCount(0);
 });
+
+test("a van leaves by its timetable", async ({ page, baseURL }) => {
+  const token = await newPerson("Mira Kowalski", newAddress("mira"));
+  const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
+  const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name: "Depot Süd", address: "Kiel" }, token);
+  const added = await call<{ password: string }>("POST", `/organisations/${id}/sites/${site.id}/stations`, { name: "Bay 1", identity: "CW-1" }, token);
+  const van = await call<{ id: string }>("POST", `/organisations/${id}/vehicles`, { name: "Van 1" }, token);
+  await call("POST", `/organisations/${id}/cards`, { number: "04A1B2C3", label: "Key ring", vehicle_id: van.id }, token);
+  await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
+  const main = page.getByRole("main");
+
+  await page.goto(`/en/organisations/${id}/vehicles/${van.id}`);
+  await page.getByText("Add a timetable").click();
+  await page.getByLabel("Monday").fill("06:30");
+  await page.getByRole("button", { name: "Monday's time until Friday" }).click();
+  await expect(page.getByLabel("Friday")).toHaveValue("06:30");
+  await expect(page.getByLabel("Saturday")).toHaveValue("");
+  await page.getByLabel("Saturday").fill("09:00");
+  await page.getByLabel("Sunday").fill("09:00");
+  await page.getByRole("button", { name: "Save the timetable" }).click();
+  await expect(page.getByText("This doesn't look right.")).toBeVisible();
+  await page.getByLabel("What it needs by then").fill("80");
+  await page.getByRole("button", { name: "Save the timetable" }).click();
+  await expect(page.getByText("Say first how much the battery holds")).toBeVisible();
+
+  await page.getByLabel("Unit").selectOption("kWh");
+  await page.getByLabel("What it needs by then").fill("35");
+  await page.getByRole("button", { name: "Add a day" }).click();
+  await page.getByLabel("Day", { exact: true }).fill("2099-12-24");
+  await page.getByRole("button", { name: "Save the timetable" }).click();
+  await expect(page.getByText("The timetable is saved.")).toBeVisible();
+  await expect(main.getByRole("listitem").filter({ hasText: "Tue" })).toContainText("06:30");
+  await expect(main.getByText("24 Dec 2099: stays")).toBeVisible();
+  await expect(main.locator("dt", { hasText: "Next departure" })).toBeVisible();
+
+  const charger = await Charger.connect(id, "CW-1", added.password);
+  await charger.charge(1, { watts: 11_000, soc: 40 });
+  const [session] = await call<{ id: string }[]>("GET", `/organisations/${id}/charging-sessions`, undefined, token);
+  await page.goto(`/en/organisations/${id}/sessions/${session.id}`);
+  await expect(main.locator("dt", { hasText: "Leaves at" }).locator("..")).toContainText("by the timetable");
+  await expect(main.locator("dt", { hasText: "Needs until then" }).locator("..")).toContainText("35 kWh");
+  charger.close();
+
+  await page.goto(`/en/organisations/${id}/vehicles/${van.id}`);
+  await page.getByText("Change the timetable").click();
+  await page.getByRole("button", { name: "Delete the timetable" }).click();
+  await expect(page.getByText("It has none, so it charges as usual at the site.")).toBeVisible();
+});

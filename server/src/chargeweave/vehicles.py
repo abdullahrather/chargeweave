@@ -1,5 +1,7 @@
 """The vehicles of a fleet. Cards belong to them, and so sessions do."""
 
+from collections.abc import Iterable
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -10,13 +12,15 @@ from sqlalchemy import Select, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.changes import announce
+from chargeweave.changes import announce, plan_soon
 from chargeweave.charging import GOES_ON
 from chargeweave.inventory import find_site
 from chargeweave.models import Card, ChargingSession, Site, Station, Vehicle, sorted_as_read
 from chargeweave.organisations import Name
+from chargeweave.prices import MARKET
 from chargeweave.problems import Problem, not_found, problems
-from chargeweave.tenancy import InOrganisation, Tenant
+from chargeweave.tenancy import Action, InOrganisation, Tenant
+from chargeweave.timetables import Timetable
 
 Plate = Annotated[
     str,
@@ -31,6 +35,10 @@ class VehicleIn(BaseModel):
         None, description="What its battery holds."
     )
     site_id: UUID | None = Field(None, description="Where it usually charges.")
+
+
+class TimetableIn(BaseModel):
+    timetable: Timetable | None = Field(description="Null: it has none.")
 
 
 class VehicleCard(BaseModel):
@@ -53,6 +61,8 @@ class VehicleOut(BaseModel):
     site_id: UUID | None
     site: str | None = Field(description="The name of the site where it usually charges.")
     cards: list[VehicleCard]
+    timetable: Timetable | None
+    leaves_at: datetime | None = Field(description="By the timetable, within the next week.")
     charging: VehicleCharging | None = Field(description="Null while it doesn't charge.")
 
 
@@ -110,7 +120,35 @@ async def change_vehicle(tenant: InOrganisation, vehicle_id: UUID, body: Vehicle
         vehicle = await find_vehicle(db, tenant.id, vehicle_id)
         if any(getattr(vehicle, name) != value for name, value in body.model_dump().items()):
             tenant.record(db, "vehicle.changed", before=vehicle.name, after=body.name)
+        if body.battery_kwh is None and vehicle.timetable and vehicle.timetable["percent"]:
+            raise _no_battery_size()
+        await _tell(db, tenant.id, vehicle)
         return await _save(db, tenant, vehicle, body)
+
+
+@router.put(
+    "/{vehicle_id}/timetable",
+    operation_id="setTimetable",
+    summary="Say when a vehicle leaves and what it needs by then (owners and operators)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def set_timetable(tenant: InOrganisation, vehicle_id: UUID, body: TimetableIn) -> VehicleOut:
+    table = body.timetable
+    async with tenant.as_operator() as db:
+        vehicle = await find_vehicle(db, tenant.id, vehicle_id)
+        if table:
+            if table.percent and vehicle.battery_kwh is None:
+                raise _no_battery_size()
+            today = datetime.now(MARKET).date()
+            table.exceptions = [one for one in table.exceptions if one.day >= today]
+        new = table.model_dump(mode="json") if table else None
+        if new != vehicle.timetable:
+            action: Action = "timetable.changed" if new else "timetable.removed"
+            tenant.record(db, action, name=vehicle.name)
+            vehicle.timetable = new
+            await _tell(db, tenant.id, vehicle)
+        await db.flush()
+        return await _one(db, tenant.id, vehicle_id)
 
 
 @router.delete(
@@ -150,7 +188,32 @@ async def card_moved(db: AsyncSession, card: Card) -> None:
         .returning(ChargingSession.station_id)
         .execution_options(synchronize_session=False)
     )
-    await announce(db, {(card.organisation_id, station) for station in stations})
+    await _something_new_at(db, card.organisation_id, stations)
+
+
+async def _tell(db: AsyncSession, organisation_id: UUID, vehicle: Vehicle) -> None:
+    """Where it charges right now, there may be a new plan for it."""
+    stations = await db.scalars(
+        select(ChargingSession.station_id).where(
+            ChargingSession.organisation_id == organisation_id,
+            ChargingSession.vehicle_id == vehicle.id,
+            GOES_ON,
+        )
+    )
+    await _something_new_at(db, organisation_id, stations)
+
+
+async def _something_new_at(
+    db: AsyncSession, organisation_id: UUID, stations: Iterable[UUID]
+) -> None:
+    ids = set(stations)
+    await announce(db, {(organisation_id, station) for station in ids})
+    for site in await db.scalars(select(Station.site_id).where(Station.id.in_(ids)).distinct()):
+        await plan_soon(db, organisation_id, site)
+
+
+def _no_battery_size() -> Problem:
+    return Problem(409, "battery_size_unknown", "A percentage needs the size of the battery.")
 
 
 async def _save(db: AsyncSession, tenant: Tenant, vehicle: Vehicle, body: VehicleIn) -> VehicleOut:
@@ -221,6 +284,12 @@ async def _describe(
             .order_by(ChargingSession.started_at, ChargingSession.id)
         )
     }
+    now = datetime.now(UTC)
+    tables = {
+        vehicle.id: Timetable.model_validate(vehicle.timetable)
+        for vehicle, _ in rows
+        if vehicle.timetable
+    }
     return [
         VehicleOut(
             id=vehicle.id,
@@ -230,6 +299,8 @@ async def _describe(
             site_id=vehicle.site_id,
             site=site,
             cards=cards.get(vehicle.id, []),
+            timetable=(table := tables.get(vehicle.id)),
+            leaves_at=table.next_departure(now) if table else None,
             charging=charging.get(vehicle.id),
         )
         for vehicle, site in rows

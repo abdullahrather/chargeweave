@@ -3,7 +3,8 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
-import { api } from "./api/client";
+import type { Locale } from "@/i18n/locales";
+import { api, type Timetable } from "./api/client";
 import { localeOfForm, readLimit, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
 import { send } from "./send";
@@ -33,6 +34,23 @@ export async function saveVehicle(_: FormState, form: FormData): Promise<FormSta
   if (refused) return refused;
   refresh();
   return { done: true, values: { name: values.name } };
+}
+
+/** Sets the whole timetable, or takes it away. */
+export async function setTimetable(
+  _: FormState,
+  { lang, organisation, vehicle, timetable }: { lang: Locale; organisation: string; vehicle: string; timetable: Timetable | null },
+): Promise<FormState> {
+  const { refused } = await send(lang, organisationPath(lang, organisation, `vehicles/${encodeURIComponent(vehicle)}`), (headers) =>
+    api.PUT("/organisations/{organisation_id}/vehicles/{vehicle_id}/timetable", {
+      headers,
+      params: { path: { organisation_id: organisation, vehicle_id: vehicle } },
+      body: { timetable },
+    }),
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true };
 }
 
 export async function deleteVehicle(_: FormState, form: FormData): Promise<FormState> {

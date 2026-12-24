@@ -5,7 +5,8 @@ Two parts decide what a car gets. The **planner** works out when it should charg
 ## What it needs to know
 
 - **Prices** for every quarter of an hour, from the German day-ahead market. Until tomorrow's are published in the early afternoon, the planner expects the mean at the same time of the last seven days.
-- **How long a car stays and what it needs.** Enter what is usual on the page with the site's circuits, or something else for one car on the page of its charging session. Without either, cars charge at once.
+- **How long a car stays and what it needs.** What someone says about one car on the page of its charging session counts first, then the timetable of the vehicle its card belongs to, then what is usual at the site, which you enter on the page with its circuits. Without any of them, cars charge at once.
+- **Timetables** say when a vehicle leaves on each day of the week and on days that are different, by the clock in Germany. They ask for a number of kWh, or for how full the battery has to be. A percentage is worked out from the battery's size and the level the station reports, plus a tenth for what gets lost on the way into the battery. Many stations don't report the level, above all with AC. Then the battery counts as empty: the vehicle leaves with enough, but may charge more, and in dearer hours, than it needed to. A vehicle that is still there two hours after its time is planned for its next departure.
 - **What the car takes.** A new one charges for three minutes first, to show how much and on how many phases.
 - **What the building takes,** if [its meter](building-meter.md) reports it. Later it is expected to take the mean at the same time of the last seven days. Where nobody measures, it counts with half of its maximum.
 

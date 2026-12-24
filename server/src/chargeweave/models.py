@@ -200,6 +200,8 @@ class Vehicle(Base):
     battery_kwh: Mapped[int | None]
     # Where it usually charges.
     site_id: Mapped[UUID | None]
+    # As timetables.py describes it.
+    timetable: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

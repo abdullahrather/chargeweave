@@ -51,6 +51,7 @@ export type Reading = Schemas["ReadingOut"];
 export type PowerReason = Schemas["PowerReasonOut"];
 export type WhatIfResult = Schemas["WhatIfResult"];
 export type Price = Schemas["Price"];
+export type Timetable = Schemas["Timetable"];
 export type Vehicle = Schemas["VehicleOut"];
 export type Card = Schemas["CardOut"];
 export type Command = Schemas["Command"];
