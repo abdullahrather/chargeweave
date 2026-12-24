@@ -1,0 +1,56 @@
+name: Android
+
+# Builds the driver app. A pull request does so only if it changes how the app is built, main whenever
+# the app changes. The APK gets a debug key, stays for three days and is for trying it out.
+on:
+  pull_request:
+    paths:
+      - app/package.json
+      - app/package-lock.json
+      - app/app.json
+      - app/app.config.js
+      - .github/workflows/android.yml
+  push:
+    branches: [main]
+    paths:
+      - app/**
+      - .github/workflows/android.yml
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      # Keeps Gradle's downloads and build cache between runs.
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      # 64-bit phones and emulators. The 32-bit kinds are for devices from before 2019.
+      - run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+        working-directory: app/android
+      - uses: actions/upload-artifact@v7
+        with:
+          name: chargeweave-android
+          path: app/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 3

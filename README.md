@@ -35,6 +35,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Guests who pay by card:** scan the code on the station, see the price, pay with [Stripe](https://stripe.com) and plug in. An amount is reserved first and only what the session costs is taken. The guest sees the energy and the amount while the car charges and can stop it there. No account and no app needed. On your computer a stand-in answers in place of Stripe, so you can try all of it without money ([how that works](docs/costs.md#guests-at-the-charging-point)).
 - **Public map:** drivers find the sites where they can pay by card, without an account: what is free right now, which plugs there are and how fast they are, and what it costs. They can look for a plug or a power, or for what is near them.
 - **Compared with Stripe:** once an hour the server reads what Stripe itself has booked and compares it with the ledger, payment by payment. A refund that failed later or a payment that was disputed shows up as a difference ([how that works](docs/costs.md#does-stripe-say-the-same)).
+- **App for drivers**, for Android and iOS: the public map with its filters, and each site with its prices and free charging points. It needs no account and asks for the position only when you want to see what is near you. Paying still happens on the website ([how to run it](app/README.md)).
 - **Invoices:** each payment has its invoice as a PDF, for download or by email, with numbers that have no gaps. If something is given back, the invoice is cancelled and replaced, never changed ([how that works](docs/costs.md#invoices)).
 - **Shares for site owners:** a hotel or a landlord gets a part of the revenue, an amount for each kWh, or both. Once a month is over, the statement is written, booked and ready as a PDF ([how that works](docs/costs.md#shares-of-site-owners)).
 - **Waiting for cheap electricity:** say how long cars usually stay at a site and what they need, or when one car leaves, and they charge when electricity costs least, all together within what the circuits allow. An optimiser ([HiGHS](https://highs.dev)) plans every site again every five minutes, and load management still decides what is safe ([how a plan is made](docs/planning.md)). A new car charges for a few minutes first, to show what it takes. If the planner or the prices are gone, cars charge at once. In four simulated weeks with real prices, a kWh cost 26.6 % less at the exchange than when all charge at once ([how that was measured, and what it doesn't show](bench/README.md)).
@@ -100,10 +101,11 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 
 | Folder | What |
 |---|---|
-| `brand/` | the logo; `npm run brand` in `web/` draws the icons, the picture for shared links and the logo in emails from it |
+| `brand/` | the logo; `npm run brand` in `web/` draws the icons of the website and the app, the picture for shared links and the logo in emails from it |
 | `api/` | the API contract (OpenAPI 3.1), generated from the server's code |
 | `server/` | the API server, the gateway for charging stations, load management and the planner, each a process of its own, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
+| `app/` | [the app for drivers](app/README.md), for Android and iOS, in Expo and TypeScript |
 | `simulator/` | charging stations and cars to try it with, in Python |
 | `interop/` | charging sessions with charger software written by others |
 | `bench/` | [what the optimiser saves](bench/README.md), compared with simpler rules on real prices |
@@ -134,6 +136,7 @@ docker compose up -d postgres   # the server's tests use it
 (cd server && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 (cd simulator && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 (cd bench && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
+(cd app && npm run lint && npm run typecheck && npm test)
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 

@@ -62,4 +62,12 @@ await writeFile(
   ),
 );
 await writeFile(file("web/src/app/opengraph-image.alt.txt"), "Chargeweave");
+
+// The driver app. Phones cut their icons to different shapes, so the logo keeps away from the edges.
+const app = (name) => file(`app/assets/images/${name}.png`);
+await writeFile(app("icon"), await draw(1024, 1024, `<style>body{background:#0B1020}</style>${sized(onDark, 640)}`));
+await writeFile(app("android-icon-foreground"), await draw(1024, 1024, sized(onDark, 440)));
+await writeFile(app("android-icon-monochrome"), await draw(1024, 1024, sized(onDark.replaceAll("#C8F31D", "#FFFFFF"), 440)));
+await writeFile(app("splash-icon"), await draw(512, 512, sized(onDark, 512)));
+await writeFile(file("app/assets/expo.icon/Assets/chargeweave.svg"), sized(onDark, 640));
 await browser.close();
