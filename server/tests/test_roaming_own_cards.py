@@ -80,6 +80,16 @@ def test_partners_see_only_the_cards_that_are_for_them(one: Network, reader: Rea
     assert (gone["uid"], gone["valid"]) == ("04A1B2C3", False)
 
 
+def test_the_list_of_cards_for_partners(one: Network) -> None:
+    card(one)
+    card(one, "OTHER", at_partners=False)
+    card(one, "OLD", expires_at="2020-01-01T00:00:00Z")
+    card(one, "LATER", expires_at="2099-01-01T00:00:00Z")
+    change(one, card(one, "LOST"), blocked=True)
+    found = one.call("GET", "/cards?at_partners=true", 200)
+    assert [one["number"] for one in found] == ["LATER", "04A1B2C3"]
+
+
 def test_who_has_no_stations_gets_no_numbers(one: Network, reader: Reader, owner: Engine) -> None:
     card(one)
     with owner.begin() as db:

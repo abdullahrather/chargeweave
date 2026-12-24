@@ -54,6 +54,7 @@ from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
 from chargeweave.push import Phones
 from chargeweave.roaming import (
+    abroad,
     elsewhere,
     fetching,
     ocpi,
@@ -176,6 +177,7 @@ def create_app(
     app.include_router(uptime.router)
     app.include_router(partners.router)
     app.include_router(orders.router)
+    app.include_router(abroad.router)
     app.include_router(ocpi.router)
     app.include_router(pull.router)
     app.include_router(tokens.router)

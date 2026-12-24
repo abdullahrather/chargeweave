@@ -153,6 +153,10 @@ def test_two_owners_can_not_leave_at_once(
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
     "getPartnerCommand",
+    "getPartnerSite",
+    "listPartnerBills",
+    "listPartnerSessions",
+    "listPartnerSites",
     "getUptime",
     "getSiteUptime",
     "getStationUptime",
@@ -424,6 +428,7 @@ BODIES: dict[str, Any] = {
 
 
 QUERIES = {
+    "getPartnerSite": "?country_code=DE&party_id=ABC&id=x",
     "listDifferentStations": "?vendor=x&model=x",
     "search": "?q=one",
     "whatIf": f"?day={date.today() - timedelta(days=2)}",
@@ -463,6 +468,19 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     return BODIES.get(name)
 
 
+PLACE = {
+    "country_code": "DE",
+    "party_id": "ABC",
+    "id": "x",
+    "last_updated": "2027-01-01T10:00:00Z",
+    "publish": True,
+    "address": "x",
+    "city": "x",
+    "country": "DEU",
+    "coordinates": {"latitude": "54", "longitude": "10"},
+    "time_zone": "Europe/Berlin",
+    "evses": [],
+}
 AGREEMENT = BODIES["setAgreement"]
 INVOICE: dict[str, Any] = {
     "seller": BODIES["setInvoiceDetails"],
@@ -590,6 +608,21 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
                 "partner": partner,
                 "command": json.dumps(body_for("commandPartner", {"partner_id": partner})),
             },
+        )
+        db.execute(
+            text(
+                "UPDATE partners SET state = 'connected', their_token = 'x', versions_url = 'x',"
+                " version = '2.2.1', connected_at = now() WHERE id = :id"
+            ),
+            {"id": partner},
+        )
+        db.execute(
+            text(
+                "INSERT INTO partner_objects (organisation_id, partner_id, kind, country_code,"
+                " party_id, id, body, changed_at) SELECT organisation_id, id, 'location', 'DE',"
+                " 'ABC', 'x', CAST(:body AS jsonb), now() FROM partners WHERE id = :id"
+            ),
+            {"id": partner, "body": json.dumps(PLACE)},
         )
     assert order
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
