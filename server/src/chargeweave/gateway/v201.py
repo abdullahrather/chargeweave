@@ -170,6 +170,8 @@ class Link201(Link, ChargePoint):
             read[0] = replace(read[0], moment="begin")
         if ended and read and not any(reading.moment == "end" for reading in read):
             read[-1] = replace(read[-1], moment="end")
+        # Before the end is written down: the card is still that of a session which goes on.
+        stopped = await self._verdict(id_token) if id_token and ended else None
         await self.station.apply(
             SessionReport(
                 transaction_info["transaction_id"],
@@ -189,7 +191,7 @@ class Link201(Link, ChargePoint):
             )
         )
         return call_result.TransactionEvent(
-            id_token_info=await self._verdict(id_token) if id_token else None
+            id_token_info=await self._verdict(id_token) if id_token and not ended else stopped
         )
 
     async def _verdict(self, id_token: dict[str, Any]) -> IdTokenInfoType:

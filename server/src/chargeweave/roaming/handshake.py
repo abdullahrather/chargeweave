@@ -17,9 +17,10 @@ from cryptography.fernet import Fernet, InvalidToken
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter, ValidationError
 from sqlalchemy import func, select, update
 
+from chargeweave.config import Settings
 from chargeweave.database import Sessions
 from chargeweave.models import Organisation, Partner
-from chargeweave.roaming.outside import Ask, PartnerError
+from chargeweave.roaming.outside import Ask, PartnerError, partners_over_http
 from chargeweave.security import new_token
 from chargeweave.tenancy import enter
 
@@ -90,6 +91,23 @@ def _read[T](kind: type[T], data: Any) -> T:
         # Without what was wrong in it: a token could be.
         wrong = ", ".join(".".join(map(str, one["loc"])) for one in error.errors()[:5])
         raise PartnerError(f"not as OCPI wants it: {wrong or 'no data'}") from None
+
+
+def endpoint_of(partner: Partner, module: str, role: str) -> str | None:
+    for endpoint in partner.endpoints:
+        if (endpoint["identifier"], endpoint["role"]) == (module, role):
+            return endpoint["url"]
+    return None
+
+
+def route(organisation: Organisation, country: str, party: str) -> dict[str, str]:
+    """From us to one of the partner's parties."""
+    return {
+        "OCPI-from-country-code": organisation.roaming_country or "",
+        "OCPI-from-party-id": organisation.roaming_party or "",
+        "OCPI-to-country-code": country,
+        "OCPI-to-party-id": party,
+    }
 
 
 class Roaming:
@@ -228,3 +246,10 @@ class Roaming:
                 await self.ask("DELETE", urls[0], self.open(partner.their_token), None)
             except PartnerError as error:
                 log.warning("partner %s wasn't told that it is over: %s", partner.id, error)
+
+
+def make_roaming(settings: Settings, sessions: Sessions, ask: Ask | None = None) -> Roaming | None:
+    """Nothing without a key."""
+    key = settings.roaming_key.get_secret_value()
+    ask = ask or partners_over_http(private=settings.roaming_private_partners)
+    return Roaming(sessions, settings.roaming_url, key, ask) if key else None

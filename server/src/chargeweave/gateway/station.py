@@ -27,9 +27,11 @@ from chargeweave.gateway.events import (
     Status,
 )
 from chargeweave.gateway.journal import Entry, Journal
-from chargeweave.gateway.permission import Permission, permission
+from chargeweave.gateway.permission import Permission, everybody_may, permission
 from chargeweave.gateway.recorder import Recorder
+from chargeweave.gateway.visitors import Visitors
 from chargeweave.models import Connector, FirmwareCampaign, FirmwareUpdate, Station
+from chargeweave.roaming.handshake import Roaming
 from chargeweave.security import hash_token
 from chargeweave.tenancy import enter
 
@@ -42,13 +44,19 @@ class ConnectionEndedError(Exception):
 
 class ConnectedStation:
     def __init__(
-        self, sessions: Sessions, journal: Journal, organisation_id: UUID, station_id: UUID
+        self,
+        sessions: Sessions,
+        journal: Journal,
+        roaming: Roaming | None,
+        organisation_id: UUID,
+        station_id: UUID,
     ) -> None:
         self._sessions = sessions
         self._journal = journal
         self.organisation_id = organisation_id
         self.id = station_id
         self.connection_id = uuid7()
+        self._visitors = Visitors(self._begin, roaming, organisation_id, station_id)
         # The number of the next session in OCPP 1.6, if it was given out before.
         self.next_number: int | None = None
         # Whether something happened that matters for sharing power, until it is announced.
@@ -157,7 +165,17 @@ class ConnectedStation:
 
     async def permission(self, card_number: str) -> Permission:
         async with self._begin() as db:
-            return await permission(db, self.organisation_id, self.id, card_number)
+            known = await permission(db, self.organisation_id, self.id, card_number)
+        if known:
+            return known
+        # Also where everybody may charge: a partner pays for its drivers.
+        visiting = await self._visitors.permission(card_number)
+        if visiting and visiting.verdict == "accepted":
+            return visiting
+        async with self._begin() as db:
+            if await everybody_may(db, self.organisation_id):
+                return Permission("accepted")
+        return visiting or Permission("unknown")
 
     async def _firmware_works(self, db: AsyncSession, version: str | None) -> None:
         """The station has started. If it is what a campaign wanted, that is done, even if it took
@@ -226,7 +244,12 @@ class ConnectedStation:
 
 
 async def sign_in(
-    sessions: Sessions, journal: Journal, organisation_id: UUID, identity: str, password: str
+    sessions: Sessions,
+    journal: Journal,
+    roaming: Roaming | None,
+    organisation_id: UUID,
+    identity: str,
+    password: str,
 ) -> ConnectedStation | None:
     """The station with this identity in the organisation, if the password is right."""
     async with sessions.begin() as db:
@@ -242,4 +265,4 @@ async def sign_in(
     # would hold up everyone when thousands of stations reconnect at once.
     if found is None or not hmac.compare_digest(found.password_hash, hash_token(password)):
         return None
-    return ConnectedStation(sessions, journal, organisation_id, found.id)
+    return ConnectedStation(sessions, journal, roaming, organisation_id, found.id)

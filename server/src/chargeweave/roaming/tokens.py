@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.models import Partner, PartnerToken
-from chargeweave.roaming.handshake import VERSION, Country, Party, Roaming
+from chargeweave.roaming.handshake import VERSION, Country, Party, Roaming, endpoint_of
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, check, read_json
 from chargeweave.roaming.outside import PartnerError
 from chargeweave.roaming.pull import Partner as Connected
@@ -225,11 +225,7 @@ class Reader:
             )
 
     async def _fetch(self, partner: Partner, parties: set[tuple[str, str]]) -> None:
-        base = next(
-            endpoint["url"]
-            for endpoint in partner.endpoints
-            if (endpoint["identifier"], endpoint["role"]) == ("tokens", "SENDER")
-        )
+        base = endpoint_of(partner, "tokens", "SENDER") or ""
         their_token = self._roaming.open(partner.their_token or b"")
         offset, before = 0, None
         while offset < MOST:

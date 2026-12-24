@@ -32,6 +32,8 @@ from chargeweave.gateway.station import ConnectedStation, ConnectionEndedError, 
 from chargeweave.gateway.v16 import Link16
 from chargeweave.gateway.v201 import Link201
 from chargeweave.gateways import give_sign, give_signs, say_goodbye
+from chargeweave.roaming.handshake import Roaming, make_roaming
+from chargeweave.roaming.outside import Ask
 from chargeweave.tenancy import check_isolation
 
 log = logging.getLogger(__name__)
@@ -84,10 +86,13 @@ class Arrivals:
 
 
 @contextlib.asynccontextmanager
-async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Server]:
+async def gateway(
+    settings: Settings, host: str, port: int, ask: Ask | None = None
+) -> AsyncIterator[Server]:
     # Without the check: when the database was restarted, the stations send their messages again.
     engine = connect(str(settings.database_url), check=False)
     sessions = async_sessionmaker(engine, expire_on_commit=False)
+    roaming = make_roaming(settings, sessions, ask)
     # With a connection of its own, the sign of life doesn't wait behind thousands of reports. If
     # it did, a busy gateway would count as gone, and all its stations would have to come again.
     signs_engine = connect(str(settings.database_url))
@@ -110,7 +115,7 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
 
         async def let_in(connection: ServerConnection, request: Request) -> Response | None:
             assert isinstance(connection, Charger)  # noqa: S101  # what create_connection makes
-            return await _let_in(sessions, journal, arrivals, connection, request)
+            return await _let_in(sessions, journal, roaming, arrivals, connection, request)
 
         async def talk(connection: ServerConnection) -> None:
             assert isinstance(connection, Charger)  # noqa: S101
@@ -147,6 +152,7 @@ async def gateway(settings: Settings, host: str, port: int) -> AsyncIterator[Ser
 async def _let_in(
     sessions: Sessions,
     journal: Journal,
+    roaming: Roaming | None,
     arrivals: Arrivals,
     connection: Charger,
     request: Request,
@@ -169,7 +175,9 @@ async def _let_in(
     station = None
     if credentials and credentials[0] == identity:
         try:
-            station = await sign_in(sessions, journal, organisation_id, identity, credentials[1])
+            station = await sign_in(
+                sessions, journal, roaming, organisation_id, identity, credentials[1]
+            )
         except UNREACHABLE:
             log.exception("database unreachable, a station has to wait")
             arrivals.settled(connection)

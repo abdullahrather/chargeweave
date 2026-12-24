@@ -1,4 +1,7 @@
-"""Who may charge: cards the organisation knows, and people who press start on the website."""
+"""Who may charge: cards the organisation knows, and people who press start on the website.
+
+Drivers of roaming partners are in visitors.py.
+"""
 
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -31,7 +34,8 @@ def judge(card: Card) -> Permission:
 
 async def permission(
     db: AsyncSession, organisation_id: UUID, station_id: UUID, number: str
-) -> Permission:
+) -> Permission | None:
+    """Nothing if nobody here knows the card."""
     number = number.upper()
     card = await db.scalar(
         select(Card).where(Card.organisation_id == organisation_id, Card.number == number)
@@ -50,8 +54,12 @@ async def permission(
         StationCommand.created_at > func.now() - START_LIFETIME,
         ~given_up.exists(),
     )
-    if await db.scalar(pressed) or await db.scalar(
-        select(Organisation.accept_unknown_cards).where(Organisation.id == organisation_id)
-    ):
-        return Permission("accepted")
-    return Permission("unknown")
+    return Permission("accepted") if await db.scalar(pressed) else None
+
+
+async def everybody_may(db: AsyncSession, organisation_id: UUID) -> bool:
+    return bool(
+        await db.scalar(
+            select(Organisation.accept_unknown_cards).where(Organisation.id == organisation_id)
+        )
+    )

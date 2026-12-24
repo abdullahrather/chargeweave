@@ -137,7 +137,7 @@ The server reads its settings from the environment.
 | `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET` | the Stripe account that guests pay to | none, so no payments |
 | `FIREBASE_CREDENTIALS` | the key file of a Firebase service account, for [messages to drivers' phones](app/README.md#messages-when-the-car-is-full) | none, so no messages |
 | `STRIPE_URL` | where Stripe answers, or the stand-in for it | `https://api.stripe.com` |
-| `ROAMING_KEY` | encrypts the tokens of roaming partners; make one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` | none, so no roaming |
+| `ROAMING_KEY` | encrypts the tokens of roaming partners, the same for the API and the gateway; make one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"` | none, so no roaming |
 | `ROAMING_URL` | where partners reach the server's `/ocpi` | `http://localhost:8400/ocpi` |
 | `ROAMING_PRIVATE_PARTNERS` | `true` lets partners be on this machine or network and without TLS, only for trying it out | `false` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | sign-in for the mail server; with them, the connection has to be encrypted | none |

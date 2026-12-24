@@ -146,7 +146,7 @@ class Visit:
                 organisation = self.ask("SELECT id FROM organisations")
                 await enter(db, organisation)
                 verdict = await permission(db, organisation, station, card_number(starts[-1]))
-                found.append(verdict.verdict)
+                found.append(verdict.verdict if verdict else "unknown")
 
         self.api.in_server(ask)
         return found[0]
