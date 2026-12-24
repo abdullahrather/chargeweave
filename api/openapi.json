@@ -4767,6 +4767,114 @@
         }
       }
     },
+    "/organisations/{organisation_id}/vehicles/{vehicle_id}/timetable": {
+      "put": {
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Say when a vehicle leaves and what it needs by then (owners and operators)",
+        "operationId": "setTimetable",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Vehicle Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimetableIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/charging-sessions": {
       "get": {
         "tags": [
@@ -6861,6 +6969,8 @@
           "vehicle.added",
           "vehicle.changed",
           "vehicle.deleted",
+          "timetable.changed",
+          "timetable.removed",
           "unknown_cards.accepted",
           "unknown_cards.refused",
           "alarms.changed"
@@ -8256,6 +8366,34 @@
         ],
         "title": "EmailOnly"
       },
+      "ExceptionalDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "leaves_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leaves At",
+            "description": "Null: it doesn't leave that day."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "leaves_at"
+        ],
+        "title": "ExceptionalDay"
+      },
       "FieldProblem": {
         "type": "string",
         "enum": [
@@ -9544,6 +9682,14 @@
         ],
         "title": "SiteWithCounts"
       },
+      "Source": {
+        "type": "string",
+        "enum": [
+          "hand",
+          "timetable",
+          "site"
+        ]
+      },
       "StartCharging": {
         "properties": {
           "kind": {
@@ -9907,6 +10053,92 @@
         "title": "TariffIn",
         "description": "What counts besides the exchange price when a site has solar power, in cents for a kWh."
       },
+      "Timetable": {
+        "properties": {
+          "leaves_at": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "time"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array",
+            "maxItems": 7,
+            "minItems": 7,
+            "title": "Leaves At",
+            "description": "From Monday to Sunday. Null: it doesn't leave that day."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "How full its battery has to be. Either this or `kwh`."
+          },
+          "kwh": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kwh",
+            "description": "What it has to get while it is plugged in."
+          },
+          "exceptions": {
+            "items": {
+              "$ref": "#/components/schemas/ExceptionalDay"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Exceptions",
+            "description": "Days that count instead of the usual ones. Those that are over go away.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "leaves_at"
+        ],
+        "title": "Timetable",
+        "description": "When a vehicle leaves, by the clock in Germany, and what it needs each time."
+      },
+      "TimetableIn": {
+        "properties": {
+          "timetable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timetable"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null: it has none."
+          }
+        },
+        "type": "object",
+        "required": [
+          "timetable"
+        ],
+        "title": "TimetableIn"
+      },
       "TokenOnly": {
         "properties": {
           "token": {
@@ -10129,6 +10361,29 @@
             "type": "array",
             "title": "Cards"
           },
+          "timetable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Timetable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "leaves_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leaves At",
+            "description": "By the timetable, within the next week."
+          },
           "charging": {
             "anyOf": [
               {
@@ -10150,6 +10405,8 @@
           "site_id",
           "site",
           "cards",
+          "timetable",
+          "leaves_at",
           "charging"
         ],
         "title": "VehicleOut"
@@ -10300,7 +10557,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null: as usual at the site."
+            "description": "Null: by the vehicle's timetable, or as usual at the site."
           }
         },
         "type": "object",
@@ -10340,22 +10597,38 @@
           },
           "kwh": {
             "type": "integer",
-            "maximum": 500.0,
-            "minimum": 1.0,
             "title": "Kwh",
             "description": "What the car should have got by then, since the session began."
           },
-          "usual": {
+          "source": {
+            "$ref": "#/components/schemas/Source",
+            "description": "hand: said for this session. timetable: the vehicle's. site: as usual there."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "How full the battery should be, if the timetable says that."
+          },
+          "level_unknown": {
             "type": "boolean",
-            "title": "Usual",
-            "description": "Whether it is only what is usual at the site."
+            "title": "Level Unknown",
+            "description": "The station doesn't say how full the battery is, so it counts as empty."
           }
         },
         "type": "object",
         "required": [
           "leaves_at",
           "kwh",
-          "usual"
+          "source",
+          "percent",
+          "level_unknown"
         ],
         "title": "WishOut"
       }

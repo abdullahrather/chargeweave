@@ -76,7 +76,7 @@ export function WishForm({ t, lang, organisation, session, wish }: Props & { ses
             </Submit>
             {state.done && !pending && <Done>{t.sites.saved}</Done>}
           </form>
-          {wish && !wish.usual && (
+          {wish && wish.source === "hand" && (
             <form action={action}>
               <Hidden lang={lang} organisation={organisation} session={session} usual="yes" />
               <Submit pending={pending} variant="secondary" size="sm">

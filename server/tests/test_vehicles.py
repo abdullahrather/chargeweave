@@ -36,6 +36,8 @@ def test_adding_changing_and_deleting_vehicles(api: Api, mira: str, base: str) -
         "site_id": site,
         "site": "Depot",
         "cards": [],
+        "timetable": None,
+        "leaves_at": None,
         "charging": None,
     }
     api.post(f"{base}/vehicles", 201, mira, name="Van 9")

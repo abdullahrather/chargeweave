@@ -22,6 +22,8 @@ test.beforeAll(async () => {
 
   const van = { name: "Mannschaftstransportwagen Donaudampfschifffahrt 12", plate: "PA-DD 1234E", battery_kwh: 113 };
   vehicle = (await call<{ id: string }>("POST", `/organisations/${organisation}/vehicles`, van, token)).id;
+  const timetable = { leaves_at: ["06:30", "06:30", "06:30", "06:30", "14:45", null, null], percent: 80, exceptions: [{ day: "2099-12-24", leaves_at: null }] };
+  await call("PUT", `/organisations/${organisation}/vehicles/${vehicle}/timetable`, { timetable }, token);
   const card = { number: "04B7719A22C3D4E5F60718293A4B5C6D7E8F", label: "Lieferfahrzeug Schifffahrtsverwaltung 1" };
   await call("POST", `/organisations/${organisation}/cards`, { number: "04A1B2C3", label: "Schlüsselbund", vehicle_id: vehicle }, token);
   await call("POST", `/organisations/${organisation}/cards`, { ...card, vehicle_id: vehicle, expires_at: "2099-12-31T23:59:59Z" }, token);

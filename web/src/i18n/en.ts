@@ -23,6 +23,7 @@ export type Dictionary = {
     card_known: string;
     vehicle_known: string;
     plate_known: string;
+    battery_size_unknown: string;
   };
   signUp: { title: string; done: string; haveAccount: string };
   resend: { question: string; submit: string; done: string };
@@ -424,6 +425,34 @@ export type Dictionary = {
     save: string;
     leftOver: string;
   };
+  timetable: {
+    title: string;
+    none: string;
+    add: string;
+    change: string;
+    week: string;
+    weekHint: string;
+    copy: string;
+    stays: string;
+    need: string;
+    unit: string;
+    percent: string;
+    kwh: string;
+    percentHint: string;
+    kwhHint: string;
+    exceptions: string;
+    exceptionsHint: string;
+    day: string;
+    time: string;
+    addDay: string;
+    removeDay: string;
+    save: string;
+    saved: string;
+    remove: string;
+    wrong: string;
+    next: string;
+    leaves: string;
+  };
   stays: {
     title: string;
     text: string;
@@ -435,6 +464,9 @@ export type Dictionary = {
     needs: string;
     needsValue: string;
     usual: string;
+    byTimetable: string;
+    toPercent: string;
+    levelUnknown: string;
     change: string;
     time: string;
     timeHint: string;
@@ -593,6 +625,7 @@ export const en: Dictionary = {
     session_over: "This charging session is already over.",
     card_known: "A card with this number is there already.",
     vehicle_known: "Another vehicle has this name already.",
+    battery_size_unknown: "Say first how much the battery holds: a percentage needs that.",
     plate_known: "Another vehicle has this licence plate already.",
   },
   signUp: {
@@ -1077,6 +1110,34 @@ export const en: Dictionary = {
     save: "Save prices",
     leftOver: "{power} of solar power left over",
   },
+  timetable: {
+    title: "Timetable",
+    none: "It has none, so it charges as usual at the site.",
+    add: "Add a timetable",
+    change: "Change the timetable",
+    week: "When it leaves",
+    weekHint: "By the clock in Germany. Leave days empty when it doesn't leave.",
+    copy: "Monday's time until Friday",
+    stays: "stays",
+    need: "What it needs by then",
+    unit: "Unit",
+    percent: "% full",
+    kwh: "kWh",
+    percentHint: "Where the station doesn't say how full the battery is, it counts as empty.",
+    kwhHint: "What it gets while it is plugged in, however full it is.",
+    exceptions: "Days that are different",
+    exceptionsHint: "Without a time, it stays that day.",
+    day: "Day",
+    time: "Leaves at",
+    addDay: "Add a day",
+    removeDay: "Take away",
+    save: "Save the timetable",
+    saved: "The timetable is saved.",
+    remove: "Delete the timetable",
+    wrong: "Please check the times and days. Each day can be there only once.",
+    next: "Next departure",
+    leaves: "Leaves",
+  },
   stays: {
     title: "Wait for cheap electricity",
     text: "Cars here can wait for hours when electricity costs less, if it is clear how long they stay. Leave both empty if they should always charge at once.",
@@ -1088,6 +1149,9 @@ export const en: Dictionary = {
     needs: "Needs until then",
     needsValue: "{kwh} kWh",
     usual: "as usual here",
+    byTimetable: "by the timetable",
+    toPercent: "to be {percent} full",
+    levelUnknown: "The station doesn't say how full it is, so it counts as empty.",
     change: "Change departure and energy",
     time: "Leaves at",
     timeHint: "Within the next 24 hours.",
@@ -1231,6 +1295,8 @@ export const en: Dictionary = {
       "card.deleted": "{actor} deleted the card {label}",
       "vehicle.added": "{actor} added the vehicle {name}",
       "vehicle.changed": "{actor} changed the vehicle {after}",
+      "timetable.changed": "{actor} changed the timetable of {name}",
+      "timetable.removed": "{actor} deleted the timetable of {name}",
       "vehicle.deleted": "{actor} deleted the vehicle {name}",
       "unknown_cards.accepted": "{actor} let every card charge",
       "unknown_cards.refused": "{actor} let only known cards charge",

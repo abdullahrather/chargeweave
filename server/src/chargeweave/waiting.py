@@ -34,6 +34,7 @@ from chargeweave.models import (
     ExchangePrice,
     Site,
     Station,
+    Vehicle,
 )
 from chargeweave.optimising import VOLTS, Battery, Stay, optimise
 from chargeweave.prices import expected, quarter
@@ -41,6 +42,7 @@ from chargeweave.sharing import LEAST, Load, Phase
 from chargeweave.sharing import Circuit as Fuse
 from chargeweave.solar import left_over
 from chargeweave.tenancy import enter
+from chargeweave.timetables import need
 
 log = logging.getLogger(__name__)
 
@@ -243,6 +245,12 @@ async def _read(
         plan.session_id: plan
         for plan in await db.scalars(select(ChargingPlan).where(ChargingPlan.session_id.in_(ids)))
     }
+    vehicles = {
+        vehicle.id: vehicle
+        for vehicle in await db.scalars(
+            select(Vehicle).where(Vehicle.id.in_({one.vehicle_id for one in sessions.values()}))
+        )
+    }
     # These have stopped by themselves. Nobody knows when they want more.
     full = {
         (connector.station_id, connector.evse)
@@ -258,7 +266,8 @@ async def _read(
         seen = _seen(station, session, before.get(session.id))
         stay = None
         if seen and place not in full:
-            stay = _stay(site, station, session, seen, now)
+            vehicle = vehicles.get(session.vehicle_id) if session.vehicle_id else None
+            stay = _stay(site, station, session, vehicle, seen, now)
         if seen and stay:
             going[session.id] = Going(session, seen, stay)
         else:
@@ -302,23 +311,31 @@ def _seen(station: Station, session: ChargingSession, plan: ChargingPlan | None)
 
 
 def _stay(
-    site: Site, station: Station, session: ChargingSession, seen: Seen, now: datetime
+    site: Site,
+    station: Station,
+    session: ChargingSession,
+    vehicle: Vehicle | None,
+    seen: Seen,
+    now: datetime,
 ) -> Stay | None:
     """What the car needs, or none if it doesn't have to wait."""
-    if session.leaves_at:
-        leaves_at, wanted = session.leaves_at, session.wanted_kwh
-    elif site.stay_hours:
-        leaves_at = session.started_at + timedelta(hours=site.stay_hours)
-        wanted = site.stay_kwh
-    else:
+    if session.meter_wh is None or session.meter_start_wh is None:
         return None
-    if session.meter_wh is None or session.meter_start_wh is None or wanted is None:
+    got = float(session.meter_wh - session.meter_start_wh) / 1000
+    wanted = need(
+        session,
+        got,
+        now,
+        timetable=vehicle.timetable if vehicle else None,
+        battery_kwh=vehicle.battery_kwh if vehicle else None,
+        stay_hours=site.stay_hours,
+        stay_kwh=site.stay_kwh,
+    )
+    if wanted is None or wanted.kwh <= got:
         return None
-    kwh = wanted - float(session.meter_wh - session.meter_start_wh) / 1000
-    if kwh <= 0:
-        return None
+    kwh = wanted.kwh - got
     # When it is time to leave, it takes all it can get.
-    hours = max((leaves_at - RESERVE - now) / timedelta(hours=1), 0.25)
+    hours = max((wanted.leaves_at - RESERVE - now) / timedelta(hours=1), 0.25)
     charging = any(amps >= LEAST for amps in _amps(station, session).values())
     return Stay(station.circuit_id, frozenset(seen.phases), seen.amps, kwh, hours, charging)
 
