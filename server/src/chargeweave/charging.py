@@ -129,6 +129,10 @@ class PowerReasonOut(BaseModel):
     circuit: str | None = Field(description="The one that is full, for `circuit` and `turn`.")
     cars: int = Field(description="How many cars charge on it, at the end of that time.")
     others: int = Field(description="The amps that everything else on it counts with.")
+    comes_first: bool = Field(
+        description="Whether it got power before others, because it would have left without enough."
+    )
+    first: int = Field(description="How many of the cars on it came before this one for that.")
 
 
 # More than a curve on a screen can show.
@@ -399,12 +403,13 @@ async def list_power_reasons(tenant: InOrganisation, session_id: UUID) -> list[P
                 and last.least_amps is not None
                 and last.most_amps is not None
                 and one.amps is not None
-                and (last.reason, last.circuit, last.phases)
-                == (one.reason, one.circuit, one.phases)
+                and (last.reason, last.circuit, last.phases, last.comes_first, last.first > 0)
+                == (one.reason, one.circuit, one.phases, one.comes_first, one.first > 0)
             ):
                 last.least_amps = min(last.least_amps, one.amps)
                 last.most_amps = max(last.most_amps, one.amps)
-                last.cars, last.others, last.until = one.cars, one.others, None
+                last.cars, last.others, last.first = one.cars, one.others, one.first
+                last.until = None
                 continue
             found.append(
                 PowerReasonOut(
@@ -417,6 +422,8 @@ async def list_power_reasons(tenant: InOrganisation, session_id: UUID) -> list[P
                     circuit=one.circuit,
                     cars=one.cars,
                     others=one.others,
+                    comes_first=one.comes_first,
+                    first=one.first,
                 )
             )
         if found:

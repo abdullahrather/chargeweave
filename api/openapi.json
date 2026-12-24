@@ -9282,6 +9282,16 @@
             "type": "integer",
             "title": "Others",
             "description": "The amps that everything else on it counts with."
+          },
+          "comes_first": {
+            "type": "boolean",
+            "title": "Comes First",
+            "description": "Whether it got power before others, because it would have left without enough."
+          },
+          "first": {
+            "type": "integer",
+            "title": "First",
+            "description": "How many of the cars on it came before this one for that."
           }
         },
         "type": "object",
@@ -9294,7 +9304,9 @@
           "phases",
           "circuit",
           "cars",
-          "others"
+          "others",
+          "comes_first",
+          "first"
         ],
         "title": "PowerReasonOut",
         "description": "What the car could take for some time, and what kept it from getting more."
@@ -9402,6 +9414,11 @@
             "title": "Short Kwh",
             "description": "What it will miss when it leaves, for `at_risk`."
           },
+          "comes_first": {
+            "type": "boolean",
+            "title": "Comes First",
+            "description": "Whether it gets power before others, or it wouldn't have enough."
+          },
           "percent": {
             "anyOf": [
               {
@@ -9475,6 +9492,7 @@
           "state",
           "ready_at",
           "short_kwh",
+          "comes_first",
           "percent",
           "level_unknown",
           "soc",

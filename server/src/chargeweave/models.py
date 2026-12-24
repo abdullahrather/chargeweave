@@ -635,6 +635,8 @@ class ChargingPlan(Base):
     until: Mapped[datetime]
     # The most that the car should get from each phase now. Null for all there is.
     amps: Mapped[int | None]
+    # Whether it gets power before the others, because it would leave without enough.
+    comes_first: Mapped[bool] = mapped_column(server_default=text("false"))
     # The most it has shown to take, and from which phases of the circuit.
     car_amps: Mapped[int]
     car_phases: Mapped[str]
@@ -669,6 +671,9 @@ class PowerReason(Base):
     # How many cars share it, and what everything else there counts with.
     cars: Mapped[int]
     others: Mapped[int]
+    # Whether it came before the others, and how many of those cars came before it.
+    comes_first: Mapped[bool] = mapped_column(server_default=text("false"))
+    first: Mapped[int] = mapped_column(server_default=text("0"))
 
 
 class MeterReading(Base):

@@ -64,6 +64,8 @@ BUILDING = 0.5
 MOST_QUARTERS = 2 * 96
 # A battery fills up for the hours that cost most, and those come once a day.
 BATTERY_QUARTERS = 96
+# Less than this many kWh is no reason to worry anybody.
+LITTLE = 1.0
 # Prices of so many days are enough to guess those that aren't published yet.
 KNOWN = timedelta(days=10)
 
@@ -85,6 +87,9 @@ class Going:
     session: ChargingSession
     seen: Seen
     stay: Stay
+    # What is only usual at the site is a guess, and no reason to come before others.
+    sure: bool
+    came_first: bool
 
 
 class Planner:
@@ -269,7 +274,8 @@ async def _read(
             vehicle = vehicles.get(session.vehicle_id) if session.vehicle_id else None
             stay = _stay(site, station, session, vehicle, seen, now)
         if seen and stay:
-            going[session.id] = Going(session, seen, stay)
+            plan = before.get(session.id)
+            going[session.id] = Going(session, seen, *stay, plan is not None and plan.comes_first)
         else:
             others += _taken(station, session)
     return now, site, circuits, going, (await buildings(db, circuits)).now, others
@@ -317,8 +323,8 @@ def _stay(
     vehicle: Vehicle | None,
     seen: Seen,
     now: datetime,
-) -> Stay | None:
-    """What the car needs, or none if it doesn't have to wait."""
+) -> tuple[Stay, bool] | None:
+    """What the car needs and whether that is sure, or none if it doesn't have to wait."""
     if session.meter_wh is None or session.meter_start_wh is None:
         return None
     got = float(session.meter_wh - session.meter_start_wh) / 1000
@@ -337,7 +343,22 @@ def _stay(
     # When it is time to leave, it takes all it can get.
     hours = max((wanted.leaves_at - RESERVE - now) / timedelta(hours=1), 0.25)
     charging = any(amps >= LEAST for amps in _amps(station, session).values())
-    return Stay(station.circuit_id, frozenset(seen.phases), seen.amps, kwh, hours, charging)
+    stay = Stay(station.circuit_id, frozenset(seen.phases), seen.amps, kwh, hours, charging)
+    return stay, wanted.source != "site"
+
+
+def _comes_first(car: Going, amps: Sequence[float]) -> bool:
+    """Whether it would leave without enough, with what it gets by this plan.
+
+    Then it stays first until the least that a car charges with is enough. Otherwise it would lose
+    its place as soon as that has helped, and get it back a little later.
+    """
+    stay = car.stay
+    if not car.sure or stay.hours * 4 > MOST_QUARTERS:
+        return False
+    kwh = VOLTS * len(stay.phases) / 1000
+    gets = sum(one * min(max(stay.hours - n / 4, 0), 0.25) for n, one in enumerate(amps)) * kwh
+    return stay.kwh - gets > LITTLE or (car.came_first and stay.kwh > LEAST * kwh * stay.hours)
 
 
 def _at_most(circuits: Iterable[Circuit]) -> list[Load]:
@@ -362,7 +383,8 @@ async def _save(
         )
     }
     before = {
-        plan.session_id: plan.amps for plan in (await current_plans(db, station_of, now)).values()
+        plan.session_id: (plan.amps, plan.comes_first)
+        for plan in (await current_plans(db, station_of, now)).values()
     }
     # Who has enough by now, or can't be planned any more, doesn't wait.
     over = before.keys() - plans.keys()
@@ -370,19 +392,22 @@ async def _save(
         update(ChargingPlan).where(ChargingPlan.session_id.in_(over)).values(until=now)
     )
     rows = []
-    after: dict[UUID, int | None] = {}
+    after: dict[UUID, tuple[int | None, bool]] = {}
     for id, amps in plans.items():
         if id not in station_of:  # it ended meanwhile
             continue
         most = going[id].seen.amps
-        after[id] = _to_give(amps[0], most)
+        first = _comes_first(going[id], amps)
+        # The plan leaves the others what they take now. One that comes first gets some of that.
+        after[id] = None if first else _to_give(amps[0], most), first
         rows.append(
             {
                 "session_id": id,
                 "organisation_id": organisation_id,
                 "planned_at": now,
                 "until": now + GOOD_FOR,
-                "amps": after[id],
+                "amps": after[id][0],
+                "comes_first": first,
                 "car_amps": most,
                 "car_phases": "".join(sorted(going[id].seen.phases)),
                 "starts_at": quarter(now),
@@ -393,11 +418,12 @@ async def _save(
         new = insert(ChargingPlan).values(rows)
         columns = {name: new.excluded[name] for name in rows[0] if name != "session_id"}
         await db.execute(new.on_conflict_do_update(index_elements=["session_id"], set_=columns))
-    # No plan and one without a limit are the same for load management.
+    # No plan and one that changes nothing are the same for load management.
+    nothing = None, False
     changed = {
         (organisation_id, station_of[id])
         for id in before.keys() | after.keys()
-        if before.get(id) != after.get(id)
+        if before.get(id, nothing) != after.get(id, nothing)
     }
     await announce(db, changed, POWER)
     await announce(db, changed)

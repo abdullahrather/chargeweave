@@ -433,6 +433,7 @@ export type Dictionary = {
     noDeparture: string;
     toPercent: string;
     short: string;
+    comesFirst: string;
     readyAt: string;
     levelUnknown: string;
     states: Record<Schemas["ReadinessOut"]["state"], string>;
@@ -498,6 +499,8 @@ export type Dictionary = {
     unlimited: string;
     reasons: Record<"station" | "car" | "price" | "waits" | "circuit" | "turn" | "uncontrolled" | "free", string>;
     cars: string;
+    first: string;
+    comesFirst: string;
     others: string;
     onePhase: string;
   };
@@ -1132,6 +1135,7 @@ export const en: Dictionary = {
     noDeparture: "No departure within a week",
     toPercent: "to be {percent} full",
     short: "{energy} short",
+    comesFirst: "Gets power before others",
     readyAt: "Has enough at",
     levelUnknown: "Level unknown, counts as empty",
     states: {
@@ -1212,6 +1216,8 @@ export const en: Dictionary = {
       free: "The station isn't on a circuit, so nobody limits it.",
     },
     cars: "{cars} cars share it.",
+    first: "Those that would otherwise leave without enough come first.",
+    comesFirst: "This car comes first, because otherwise it wouldn't have enough when it leaves.",
     others: "{amps} A per phase there are kept for everything else, such as the building.",
     onePhase: "The car uses only one phase.",
   },

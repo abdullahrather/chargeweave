@@ -105,6 +105,7 @@ function Row({ t, lang, organisation, one }: { t: Dictionary; lang: Locale; orga
             </>
           )}
         </p>
+        {one.comes_first && <p className="text-sm text-muted">{d.comesFirst}</p>}
         {one.level_unknown && one.state !== "ready" && <p className="text-sm text-muted">{d.levelUnknown}</p>}
       </div>
     </li>

@@ -22,6 +22,17 @@ A car that is charging is only stopped if that saves at least a cent, and at the
 
 Only the part of the plan for right now is used. By the next one the cars that have come since are known too.
 
+## Who comes first
+
+Cars at a full circuit get equal shares. But if a plan leaves a car more than 1 kWh short, that car comes before the others: it gets as much as it can take, and they share the rest. As long as there is room, each of them still gets the 6 A that a car needs to charge at all. If there isn't, they wait and take turns.
+
+- It stays first until those 6 A would be enough for it. If it lost its place as soon as things look better, cars would swap places every few minutes.
+- This needs a departure that somebody entered, for the vehicle or for this session. What is usual at a site is a guess, and doesn't put anyone first.
+- If several cars are short, they share equally among themselves.
+- The circuits are as safe as before. Who comes first only changes who gets the power, never how much there is.
+
+A car that hasn't charged yet can't come first, because nobody knows what it takes.
+
 ## When something is missing
 
 A plan counts for eleven minutes. If the planner, the prices or the server are gone, cars charge as if there had never been a plan, and load management goes on without it. A car that has got what it needs isn't held back any more, and one that stays longer than expected goes on charging.
