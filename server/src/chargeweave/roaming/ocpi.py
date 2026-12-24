@@ -56,6 +56,17 @@ def answer(
     return JSONResponse(body, status, headers)
 
 
+# What an answer has from its question. Whom it was to is now whom it is from.
+ECHOED = {
+    "X-Request-ID": "X-Request-ID",
+    "X-Correlation-ID": "X-Correlation-ID",
+    "OCPI-from-country-code": "OCPI-to-country-code",
+    "OCPI-from-party-id": "OCPI-to-party-id",
+    "OCPI-to-country-code": "OCPI-from-country-code",
+    "OCPI-to-party-id": "OCPI-from-party-id",
+}
+
+
 class Route(APIRoute):
     """Says no the way OCPI wants it."""
 
@@ -64,9 +75,13 @@ class Route(APIRoute):
 
         async def careful(request: Request) -> Response:
             try:
-                return await handle(request)
+                answered = await handle(request)
             except OcpiError as error:
-                return answer(status=error.status, code=error.code, message=error.message)
+                answered = answer(status=error.status, code=error.code, message=error.message)
+            for name, asked in ECHOED.items():
+                if asked in request.headers:
+                    answered.headers[name] = request.headers[asked]
+            return answered
 
         return careful
 

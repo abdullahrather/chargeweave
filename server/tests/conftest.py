@@ -2,7 +2,7 @@ import base64
 import io
 import os
 import re
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import AsyncMock
@@ -22,7 +22,8 @@ from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
 from chargeweave.mail import Mail
 from chargeweave.migrate import migrate
-from chargeweave.roaming.outside import _data_of
+from chargeweave.roaming import pushing
+from chargeweave.roaming.outside import NONE, _data_of, numbered
 
 # The PostgreSQL that `docker compose up -d postgres` starts, unless CI names another. The tests
 # make their own database in it.
@@ -153,6 +154,8 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
     monkeypatch.setattr(changes, "MOST_SECONDS", 0.0)
     # No test asks for prices on the internet.
     monkeypatch.setattr(prices.Keeper, "run", AsyncMock())
+    # Partners are told when a test wants it.
+    monkeypatch.setattr(pushing.Pusher, "run", AsyncMock())
 
     outbox = Outbox()
     settings = Settings(
@@ -162,12 +165,14 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
         roaming_url="http://partners.test/ocpi",
     )
 
-    async def ask(method: str, url: str, token: str, body: Any) -> Any:
+    async def ask(
+        method: str, url: str, token: str, body: Any, headers: Mapping[str, str] = NONE
+    ) -> Any:
         """Partners are other organisations on the same server."""
         encoded = base64.b64encode(token.encode()).decode()
         async with AsyncClient(transport=ASGITransport(app)) as partner:
-            headers = {"Authorization": f"Token {encoded}"}
-            answer = await partner.request(method, url, headers=headers, json=body)
+            shown = {**numbered(headers), "Authorization": f"Token {encoded}"}
+            answer = await partner.request(method, url, headers=shown, json=body)
         return _data_of(answer.status_code, answer.content)
 
     app = create_app(settings, outbox, ask)

@@ -1,11 +1,10 @@
 """Partners fetch our locations and tariffs."""
 
-from collections import defaultdict
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated
 from urllib.parse import urlencode
 from uuid import UUID
 
@@ -19,13 +18,10 @@ from chargeweave.database import Sessions
 from chargeweave.models import Organisation, RoamingObject
 from chargeweave.roaming.handshake import VERSION
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, who
-from chargeweave.roaming.shared import refresh
-from chargeweave.roaming.shown import moment
+from chargeweave.roaming.shared import Json, locations_of, refresh, tariff_of
 from chargeweave.tenancy import enter
 
 MOST = 100
-
-type Json = dict[str, Any]
 
 router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
 
@@ -143,7 +139,7 @@ async def list_locations(request: Request, asking: Partner) -> Response:
             .scalar_subquery(),
         )
         found, total = await _find(db, asking, "location", updated_at, page)
-        locations = await _locations(db, found, ours, gone_too=page.changes)
+        locations = await locations_of(db, [one for one, _ in found], ours, gone_too=page.changes)
     return _answer_page(request, asking, locations, total, page)
 
 
@@ -155,9 +151,7 @@ async def list_tariffs(request: Request, asking: Partner) -> Response:
         found, total = await _find(
             db, asking, "tariff", RoamingObject.updated_at, page, gone_too=False
         )
-        tariffs = [
-            {**ours, "id": str(one.id), **one.body, "last_updated": moment(at)} for one, at in found
-        ]
+        tariffs = [tariff_of(one, ours) for one, _ in found]
     return _answer_page(request, asking, tariffs, total, page)
 
 
@@ -200,46 +194,5 @@ async def _one_location(request: Request, asking: Asking, location_id: str) -> J
         found = await db.get(RoamingObject, (asking.organisation_id, "location", wanted))
         if found is None:
             raise UNKNOWN_OBJECT
-        [location] = await _locations(db, [(found, found.updated_at)], ours, gone_too=True)
+        [location] = await locations_of(db, [found], ours, gone_too=True)
     return location
-
-
-async def _locations(
-    db: AsyncSession,
-    found: Sequence[tuple[RoamingObject, datetime]],
-    ours: Json,
-    *,
-    gone_too: bool,
-) -> list[Json]:
-    """Whole ones, with their charging points and connectors."""
-    points: dict[UUID | None, list[RoamingObject]] = defaultdict(list)
-    query = (
-        select(RoamingObject)
-        .where(RoamingObject.location_id.in_([one.id for one, _ in found]))
-        .order_by(RoamingObject.created_at, RoamingObject.id)
-    )
-    for point in await db.scalars(query):
-        points[point.location_id].append(point)
-    return [
-        {
-            **ours,
-            "id": str(one.id),
-            **one.body,
-            "evses": [_evse(point) for point in points[one.id] if gone_too or not point.removed],
-            "last_updated": moment(
-                max([one.updated_at, *(point.updated_at for point in points[one.id])])
-            ),
-        }
-        for one, _ in found
-    ]
-
-
-def _evse(point: RoamingObject) -> Json:
-    body = dict(point.body)
-    if point.removed:
-        # The number on the station may be at another location by now.
-        body.pop("evse_id")
-        body["status"] = "REMOVED"
-    at = moment(point.updated_at)
-    connectors = [{**one, "last_updated": at} for one in body["connectors"]]
-    return {"uid": str(point.id), **body, "connectors": connectors, "last_updated": at}

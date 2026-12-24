@@ -132,7 +132,8 @@ def test_only_what_changed_has_a_new_time(one: Network, owner: Engine, reader: R
     assert location["last_updated"] == location["evses"][1]["last_updated"] > latest
     assert location["evses"][0] == before[0]["evses"][0]
     # Its end isn't included.
-    assert reader.get(f"/locations?date_to={before[0]['last_updated']}") == []
+    earliest = min(location["last_updated"] for location in before)
+    assert reader.get(f"/locations?date_to={earliest}") == []
 
 
 def test_what_is_gone_is_said_to_those_who_ask_for_changes(
@@ -220,3 +221,22 @@ def test_sharing_a_site(one: Network) -> None:
     one.call("PUT", f"/sites/{here}/roaming", 200, address=None)
     log = one.call("GET", "/audit-log", 200)
     assert [entry["action"] for entry in log][:2] == ["site.unshared", "site.shared"]
+
+
+def test_an_answer_says_which_question_it_is_for(api: Api, reader: Reader) -> None:
+    shown = base64.b64encode(reader.token.encode()).decode()
+    asked = {
+        "X-Request-ID": "r",
+        "X-Correlation-ID": "c",
+        "OCPI-from-country-code": "DE",
+        "OCPI-from-party-id": "TWO",
+        "OCPI-to-country-code": "DE",
+        "OCPI-to-party-id": "ONE",
+    }
+    for token, status in ((shown, 200), ("wrong", 401)):
+        headers = {**asked, "Authorization": f"Token {token}"}
+        answer = api._client.get("/ocpi/2.2.1/locations", headers=headers)
+        assert answer.status_code == status
+        assert (answer.headers["X-Request-ID"], answer.headers["X-Correlation-ID"]) == ("r", "c")
+        assert answer.headers["OCPI-from-party-id"] == "ONE"
+        assert answer.headers["OCPI-to-party-id"] == "TWO"

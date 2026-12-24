@@ -11,12 +11,13 @@ from typing import Any
 
 import pytest
 
-from chargeweave.roaming.outside import PartnerError, partners_over_http
+from chargeweave.roaming.outside import PartnerError, Refused, partners_over_http
 
 
 class Partner(ThreadingHTTPServer):
     answer: tuple[int, bytes, dict[str, str]] = (200, b"", {})
     asked: list[tuple[str, str, str | None, bytes]]
+    numbers: list[tuple[str | None, str | None]]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -26,6 +27,8 @@ class Handler(BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         asked = (self.command, self.path, self.headers.get("Authorization"), body)
         self.server.asked.append(asked)
+        numbers = (self.headers.get("X-Request-ID"), self.headers.get("X-Correlation-ID"))
+        self.server.numbers.append(numbers)
         status, content, headers = self.server.answer
         self.send_response(status)
         for name, value in headers.items():
@@ -43,7 +46,7 @@ class Handler(BaseHTTPRequestHandler):
 @pytest.fixture
 def partner() -> Iterator[Partner]:
     with Partner(("127.0.0.1", 0), Handler) as server:
-        server.asked = []
+        server.asked, server.numbers = [], []
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         yield server
@@ -94,6 +97,7 @@ def test_the_next_address_if_one_cannot_be_reached(
         (200, b'{"status_code": 2001, "status_message": "No role"}', "2001: No role"),
         (401, b'{"status_code": 1000}', "refused with 401"),
         (302, b"", "no JSON"),
+        (404, b"<html>", "refused with 404"),
     ],
 )
 def test_an_answer_that_is_none(partner: Partner, status: int, content: bytes, said: str) -> None:
@@ -147,3 +151,32 @@ def test_no_server_of_our_own_is_asked(monkeypatch: pytest.MonkeyPatch, address:
 def test_only_https(url: str) -> None:
     with pytest.raises(PartnerError, match="address"):
         ask(url, private=False)
+
+
+@pytest.mark.parametrize(
+    ("status", "content", "refused"),
+    [
+        (404, b"<html>", True),
+        (400, b'{"status_code": 2001}', True),
+        (200, b'{"status_code": 2003}', True),
+        (200, b'{"status_code": 3000}', False),
+        (401, b'{"status_code": 2000}', False),
+        (429, b"", False),
+        (502, b"", False),
+    ],
+)
+def test_what_is_wrong_with_the_question_and_what_with_the_server(
+    partner: Partner, status: int, content: bytes, refused: bool
+) -> None:
+    partner.answer = (status, content, {})
+    with pytest.raises(PartnerError) as error:
+        ask(url_of(partner))
+    assert isinstance(error.value, Refused) == refused
+
+
+def test_every_request_has_its_numbers(partner: Partner) -> None:
+    partner.answer = (200, b'{"status_code": 1000}', {})
+    for _ in range(2):
+        ask(url_of(partner))
+    one, two = partner.numbers
+    assert len({*one, *two}) == 4

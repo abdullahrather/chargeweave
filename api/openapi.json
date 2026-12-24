@@ -20559,6 +20559,11 @@
               }
             ],
             "title": "Connected At"
+          },
+          "reachable": {
+            "type": "boolean",
+            "title": "Reachable",
+            "description": "False if it couldn't be told lately what changed. It is told once it can."
           }
         },
         "type": "object",
@@ -20569,7 +20574,8 @@
           "roles",
           "version",
           "created_at",
-          "connected_at"
+          "connected_at",
+          "reachable"
         ],
         "title": "PartnerOut"
       },

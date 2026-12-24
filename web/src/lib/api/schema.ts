@@ -4450,6 +4450,11 @@ export interface components {
             created_at: string;
             /** Connected At */
             connected_at: string | null;
+            /**
+             * Reachable
+             * @description False if it couldn't be told lately what changed. It is told once it can.
+             */
+            reachable: boolean;
         };
         /** PartnerRole */
         PartnerRole: {

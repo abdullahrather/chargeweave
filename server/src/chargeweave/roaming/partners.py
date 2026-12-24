@@ -49,6 +49,9 @@ class PartnerOut(BaseModel):
     version: str | None = Field(description="Of OCPI.")
     created_at: datetime
     connected_at: datetime | None
+    reachable: bool = Field(
+        description="False if it couldn't be told lately what changed. It is told once it can."
+    )
 
 
 class NewPartner(BaseModel):
