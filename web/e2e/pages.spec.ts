@@ -105,8 +105,7 @@ test.beforeAll(async () => {
   await charger.status(4, "SuspendedEV");
   await charger.status(5, "Available");
   const party = Array.from({ length: 3 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789"[randomInt(34)]).join("");
-  const country = Array.from({ length: 2 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[randomInt(24)]).join("");
-  await call("PUT", `/organisations/${organisation}/roaming`, { country, party }, token);
+  await call("PUT", `/organisations/${organisation}/roaming`, { country: "DE", party }, token);
   await call("POST", `/organisations/${organisation}/partners`, { name: "Ladeinfrastrukturbetreibergesellschaft" }, token);
   await call("PUT", `/organisations/${organisation}/invoice-details`, invoiceDetails, token);
   await call("PUT", `/organisations/${organisation}/sites/${site}/guests`, { reserve: 60 }, token);
