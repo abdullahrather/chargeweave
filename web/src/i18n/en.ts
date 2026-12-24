@@ -15,6 +15,15 @@ export type Dictionary = {
   reasons: Record<Schemas["FieldProblem"], string>;
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
+    no_sso: string;
+    domain_known: string;
+    too_many_domains: string;
+    not_proven: string;
+    domain_taken: string;
+    dns_unreachable: string;
+    provider_unusable: string;
+    secret_needed: string;
+    sso_not_tried: string;
     no_roaming: string;
     no_webhooks: string;
     too_many_webhooks: string;
@@ -137,6 +146,72 @@ export type Dictionary = {
     useText: string;
     header: string;
     organisation: string;
+  };
+  sso: {
+    title: string;
+    intro: string;
+    open: string;
+    signIn: string;
+    signInIntro: string;
+    requiredIntro: string;
+    email: string;
+    go: string;
+    otherWay: string;
+    needed: string;
+    reasons: {
+      sso_unknown: string;
+      sso_unreachable: string;
+      sso_failed: string;
+      sso_wrong_address: string;
+      sso_not_member: string;
+      sso_other_person: string;
+      refused: string;
+    };
+    domains: string;
+    domainsText: string;
+    noDomains: string;
+    domain: string;
+    domainHint: string;
+    addDomain: string;
+    proven: string;
+    notProven: string;
+    record: string;
+    recordName: string;
+    recordText: string;
+    recordHint: string;
+    check: string;
+    deleteDomain: string;
+    deleteDomainTitle: string;
+    deleteDomainText: string;
+    provider: string;
+    providerText: string;
+    redirect: string;
+    redirectHint: string;
+    issuer: string;
+    issuerHint: string;
+    clientId: string;
+    clientSecret: string;
+    keepSecret: string;
+    newPeople: string;
+    newPeopleHint: string;
+    nobodyNew: string;
+    save: string;
+    saved: string;
+    end: string;
+    endTitle: string;
+    endText: string;
+    tryIt: string;
+    tryItText: string;
+    worked: string;
+    needsDomain: string;
+    tryButton: string;
+    required: string;
+    requiredText: string;
+    leftOut: string;
+    turnOn: string;
+    turnOff: string;
+    isOn: string;
+    isOff: string;
   };
   webhooks: {
     title: string;
@@ -1484,6 +1559,15 @@ export const en: Dictionary = {
     gone: "This has changed in the meantime. Please reload the page.",
   },
   conflicts: {
+    no_sso: "This server isn't set up for single sign-on. Whoever runs it has to set SECRETS_KEY.",
+    domain_known: "This domain is there already.",
+    too_many_domains: "There can be at most 20 domains.",
+    not_proven: "The DNS doesn't have this record yet. If you have just added it, try again in a few minutes.",
+    domain_taken: "Another organisation has already shown that this domain is its own.",
+    dns_unreachable: "The DNS gives no answer right now. Try again soon.",
+    provider_unusable: "Nothing usable was found under this address. It has to be the issuer, begin with https:// and be reachable from the internet.",
+    secret_needed: "Enter the client secret again, because the issuer or the client ID is another one now.",
+    sso_not_tried: "Sign in with it once first, so that nobody is shut out.",
     no_commands: "This partner takes no commands.",
     card_not_allowed: "This card may not charge at partners' stations any more.",
     no_roaming: "This server isn't set up for roaming.",
@@ -1601,7 +1685,7 @@ export const en: Dictionary = {
     removeText: "You can't sign in with it any more. Remove it from your device too, or it is still offered there.",
     unsupported: "This browser is too old for passkeys.",
     who: "Is it you?",
-    whoText: "Enter your password before you change how you sign in.",
+    whoText: "Enter your password before you change how you sign in. If you have none, sign out and in again.",
     confirm: "Confirm",
     confirmWithPasskey: "Use a passkey",
     confirmed: "Thank you. Now try it again.",
@@ -1659,6 +1743,72 @@ export const en: Dictionary = {
     useText: "A key may do what its role allows. It never manages members, roles or other keys. Send it with every request.",
     header: "Header",
     organisation: "ID of this organisation",
+  },
+  sso: {
+    title: "Single sign-on",
+    intro: "Members sign in with the accounts that your organisation already has, such as at Microsoft Entra ID, Okta, Google Workspace or Keycloak.",
+    open: "Set up single sign-on",
+    signIn: "Sign in with your organisation",
+    signInIntro: "You sign in where your organisation keeps its accounts, and then come back here.",
+    requiredIntro: "This organisation wants its members to sign in with its own accounts.",
+    email: "Work email address",
+    go: "Go on",
+    otherWay: "Sign in another way",
+    needed: "With single sign-on",
+    reasons: {
+      sso_unknown: "There is no single sign-on for this address. Sign in another way, or ask an owner of your organisation.",
+      sso_unreachable: "Your organisation's sign-in can't be reached or isn't set up right. Try again later, or tell an owner of your organisation.",
+      sso_failed: "Signing in didn't work or took too long. Try again.",
+      sso_wrong_address: "You are signed in there with an address that doesn't belong to your organisation here. Ask an owner of your organisation.",
+      sso_not_member: "You aren't a member of this organisation yet. Ask an owner to invite you.",
+      sso_other_person: "Somebody else has signed in with this address before. Ask an owner to remove the old member first.",
+      refused: "You weren't signed in there. Try again, or ask whoever looks after the accounts of your organisation.",
+    },
+    domains: "Your domains",
+    domainsText: "What comes after the @ in your people's addresses. Only addresses in domains that you have shown to be yours can sign in.",
+    noDomains: "There are no domains yet.",
+    domain: "Domain",
+    domainHint: "Such as example.com",
+    addDomain: "Add domain",
+    proven: "Yours",
+    notProven: "Not shown yet",
+    record: "Add this TXT record where the DNS of {domain} is managed. You can leave it there.",
+    recordName: "Name of the record",
+    recordText: "Text",
+    recordHint: "It can take up to an hour until everybody sees a new record.",
+    check: "Check now",
+    deleteDomain: "Delete",
+    deleteDomainTitle: "Delete {domain}?",
+    deleteDomainText: "People with such an address can't sign in for the first time any more. Whoever has done it before still can.",
+    provider: "Where your accounts are",
+    providerText: "Add Chargeweave there as a web application with OpenID Connect, and enter what it gives you.",
+    redirect: "Address for the way back",
+    redirectHint: "It is asked for there, often as the redirect URI.",
+    issuer: "Issuer",
+    issuerHint: "The address that is written before /.well-known/openid-configuration",
+    clientId: "Client ID",
+    clientSecret: "Client secret",
+    keepSecret: "Leave it empty to keep the one that is there.",
+    newPeople: "Role of new people",
+    newPeopleHint: "Whoever was invited gets the role of the invitation.",
+    nobodyNew: "Only with an invitation",
+    save: "Save",
+    saved: "Saved. Now try it.",
+    end: "End single sign-on",
+    endTitle: "End single sign-on?",
+    endText: "Whoever has signed in with it is signed out. They need a password then, which they can choose with “Forgot your password?”.",
+    tryIt: "Try it",
+    tryItText: "You go there and come back here. Your address has to be in one of your domains.",
+    worked: "It works since {day}.",
+    needsDomain: "Show first that a domain is yours.",
+    tryButton: "Sign in with it",
+    required: "Only with single sign-on",
+    requiredText: "Members can't get in with a password or a passkey any more. Owners still can, in case it fails. API keys go on working. Whoever is signed in has to sign in again.",
+    leftOut: "These members can't get in then, because their address isn't in one of your domains:",
+    turnOn: "Require single sign-on",
+    turnOff: "Allow other ways again",
+    isOn: "Members get in only with single sign-on.",
+    isOff: "Members can also use a password or a passkey.",
   },
   webhooks: {
     title: "Webhooks",

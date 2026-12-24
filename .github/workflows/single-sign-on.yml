@@ -1,0 +1,64 @@
+# Signing in with an organisation's own accounts, which Keycloak keeps. Every night, and when
+# something about it changes.
+name: Single sign-on
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - interop/keycloak.yaml
+      - interop/keycloak/**
+      - server/src/chargeweave/accounts.py
+      - server/src/chargeweave/internet.py
+      - server/src/chargeweave/oidc.py
+      - server/src/chargeweave/sso*.py
+      - web/e2e/sso.spec.ts
+      - web/src/app/sso/**
+      - web/src/lib/sso*.ts
+      - web/src/proxy.ts
+      - .github/workflows/single-sign-on.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: single-sign-on-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  keycloak:
+    name: Keycloak
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_FILE: compose.yaml:interop/keycloak.yaml
+      KEYCLOAK_URL: http://keycloak.localhost:8480
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose up -d --build
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Start the website
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          npm start > "$RUNNER_TEMP/web.log" 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-all-errors -o /dev/null localhost:3000/en
+      # The name leads to this machine in the browser, but not for every other program.
+      - run: >-
+          curl -sf --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null
+          localhost:8400/healthz localhost:8480/realms/nordlicht/.well-known/openid-configuration
+      - name: Browser checks
+        working-directory: web
+        run: |
+          echo '127.0.0.1 keycloak.localhost' | sudo tee -a /etc/hosts
+          npx playwright install --only-shell chromium
+          npx playwright test sso
+      - if: failure()
+        run: docker compose logs; cat "$RUNNER_TEMP/web.log"

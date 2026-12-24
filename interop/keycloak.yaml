@@ -1,0 +1,17 @@
+# Keycloak next to the server, to sign in with an organisation's own accounts. The browser and the
+# server both reach it as keycloak.localhost:8480. See README.md.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev --import-realm --http-port=8480 --hostname=http://keycloak.localhost:8480
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: local-only
+    volumes:
+      - ./interop/keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    ports:
+      - '127.0.0.1:8480:8480'
+    networks:
+      default:
+        aliases:
+          - keycloak.localhost
