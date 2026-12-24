@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from chargeweave.prices import expected, midnight, quarter
+
 HERE = ZoneInfo("Europe/Berlin")
-QUARTER = timedelta(minutes=15)
 FILE = Path(str(files("chargeweave_bench") / "data" / "prices.csv"))
 SOURCE = "https://www.smard.de/app/chart_data/4169/DE"
 # The Mondays of the weeks. Those for tuning were never looked at to judge, and the other way round.
@@ -29,6 +30,8 @@ class Prices:
 
     def __init__(self, known: dict[datetime, float]) -> None:
         self._known = known
+        # What was published until some midnight.
+        self._published: dict[datetime, dict[datetime, float]] = {}
 
     @classmethod
     def read(cls) -> Prices:
@@ -44,23 +47,11 @@ class Prices:
         return self._known[quarter(at)]
 
     def expected(self, now: datetime, slots: int) -> list[float]:
-        """What is known now of the next quarters, and a guess for those that aren't published."""
-        here = now.astimezone(HERE)
-        days = 2 if here.hour >= PUBLISHED else 1
-        until = datetime.combine(here.date() + timedelta(days=days), datetime.min.time(), HERE)
-        times = [quarter(now) + number * QUARTER for number in range(slots)]
-        return [self.at(at) if at < until else self._guess(at, now) for at in times]
-
-    def _guess(self, at: datetime, now: datetime) -> float:
-        """The mean at the same time of the last seven days that are known."""
-        while at > now:
-            at -= timedelta(days=1)
-        return sum(self.at(at - timedelta(days=day)) for day in range(7)) / 7
-
-
-def quarter(at: datetime) -> datetime:
-    at = at.astimezone(UTC)
-    return at.replace(minute=at.minute // 15 * 15, second=0, microsecond=0)
+        """What the server's planner would know and guess at this moment."""
+        until = midnight(now, 2 if now.astimezone(HERE).hour >= PUBLISHED else 1)
+        if until not in self._published:
+            self._published[until] = {at: euros for at, euros in self._known.items() if at < until}
+        return expected(self._published[until], now, slots)
 
 
 def fetch() -> None:

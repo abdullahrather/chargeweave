@@ -6528,6 +6528,19 @@
               }
             ],
             "description": "Null when it is over, or when the car doesn't wait for cheap electricity."
+          },
+          "waits_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits Until",
+            "description": "When it is expected to go on, while it waits for cheap electricity."
           }
         },
         "type": "object",
@@ -6547,7 +6560,8 @@
           "power_w",
           "soc",
           "doubt",
-          "wish"
+          "wish",
+          "waits_until"
         ],
         "title": "ChargingSessionOut"
       },
@@ -7439,7 +7453,7 @@
           },
           "state": {
             "$ref": "#/components/schemas/State",
-            "description": "`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take."
+            "description": "`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take."
           },
           "limit": {
             "anyOf": [
@@ -8019,6 +8033,7 @@
           "follows",
           "asked",
           "waits",
+          "saves",
           "offline",
           "refuses",
           "ignores"

@@ -91,6 +91,8 @@ class Result:
     # Cars that left without what they wanted, and what they lacked together.
     short: int = 0
     lacked: float = 0
+    # How often cars began to charge.
+    starts: int = 0
     # Plans and limits that would have been too much for a circuit.
     too_much: int = 0
 
@@ -101,6 +103,7 @@ class Result:
             self.euros + other.euros,
             self.short + other.short,
             self.lacked + other.lacked,
+            self.starts + other.starts,
             self.too_much + other.too_much,
         )
 
@@ -157,6 +160,7 @@ def optimised(moment: Moment) -> dict[Place, int]:
             guest.can_take,
             guest.lacks,
             max((guest.said - moment.settings.optimised - moment.now) / timedelta(hours=1), 0.25),
+            guest.given >= LEAST,
         )
         for id, guest in moment.guests.items()
     }
@@ -262,6 +266,7 @@ class Week:
         for id, guest in guests.items():
             if (given[id] >= LEAST) != (guest.given >= LEAST):
                 guest.turned = now
+                result.starts += given[id] >= LEAST
             guest.given = given[id]
             watts = given[id] * VOLTS * len(guest.phases)
             wh = guest.car.charge(

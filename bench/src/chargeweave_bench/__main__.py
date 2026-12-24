@@ -53,7 +53,8 @@ def table(title: str, results: dict[str, Result]) -> list[str]:
             f"{cost * 100:>7.2f} ct/kWh {cost / usual - 1:>6.1%}"
             f"  with {ON_TOP * 100:.0f} ct on top {(cost + ON_TOP) / (usual + ON_TOP) - 1:>6.1%}"
             f"  same energy{same:>10,.2f} EUR {same / base_same - 1:>6.1%}"
-            f"  short {result.short:>4} ({result.lacked:,.0f} kWh)  too much {result.too_much}"
+            f"  short {result.short:>4} ({result.lacked:,.0f} kWh)"
+            f"  starts {result.starts / result.cars:>4.1f}  too much {result.too_much}"
         )
     return lines
 

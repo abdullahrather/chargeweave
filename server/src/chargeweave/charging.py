@@ -9,9 +9,10 @@ from pydantic import AwareDatetime, BaseModel, Field, field_validator
 from sqlalchemy import Select, case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.changes import announce
+from chargeweave.changes import announce, plan_soon
 from chargeweave.models import (
     Card,
+    ChargingPlan,
     ChargingSession,
     MeterReading,
     Site,
@@ -19,6 +20,7 @@ from chargeweave.models import (
     StationCommand,
     User,
 )
+from chargeweave.prices import QUARTER
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.tenancy import InOrganisation
 
@@ -75,6 +77,9 @@ class ChargingSessionOut(BaseModel):
     )
     wish: WishOut | None = Field(
         description="Null when it is over, or when the car doesn't wait for cheap electricity."
+    )
+    waits_until: datetime | None = Field(
+        description="When it is expected to go on, while it waits for cheap electricity."
     )
 
 
@@ -137,9 +142,17 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             ChargingSession.wanted_kwh,
             Site.stay_hours,
             Site.stay_kwh,
+            Station.site_id,
+            ChargingPlan.amps.label("planned_amps"),
+            ChargingPlan.starts_at.label("plan_starts_at"),
+            ChargingPlan.quarters,
         )
         .join(Station, Station.id == ChargingSession.station_id)
         .join(Site, Site.id == Station.site_id)
+        .outerjoin(
+            ChargingPlan,
+            (ChargingPlan.session_id == ChargingSession.id) & (ChargingPlan.until > func.now()),
+        )
         .outerjoin(
             Card,
             (Card.organisation_id == ChargingSession.organisation_id)
@@ -166,8 +179,18 @@ def _wish(row: Any) -> WishOut | None:
     return None
 
 
+def _waits_until(row: Any) -> datetime | None:
+    if not row.goes_on or row.planned_amps != 0:
+        return None
+    # The first is the one that is going on.
+    later = (number for number, amps in enumerate(row.quarters) if number and amps)
+    first = next(later, None)
+    return None if first is None else row.plan_starts_at + first * QUARTER
+
+
 def _shown(row: Any, role: str) -> ChargingSessionOut:
-    session = ChargingSessionOut.model_validate({**row._mapping, "wish": _wish(row)})
+    more = {"wish": _wish(row), "waits_until": _waits_until(row)}
+    session = ChargingSessionOut.model_validate({**row._mapping, **more})
     if role == "viewer":
         session.card_number = None
     return session
@@ -243,6 +266,7 @@ async def set_wish(
             )
         )
         await announce(db, [(tenant.id, row.station_id)])
+        await plan_soon(db, tenant.id, row.site_id)
         return _shown(await _one(db, tenant.id, session_id), "operator")
 
 

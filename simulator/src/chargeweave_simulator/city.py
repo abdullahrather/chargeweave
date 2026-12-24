@@ -111,6 +111,9 @@ class Place:
     grid: float | None = None
     # The most that the building takes, as a share of that.
     building: float = 0
+    # How long cars usually stay at least, and what they need at most. Only both together.
+    stay_hours: int | None = None
+    stay_kwh: int | None = None
 
 
 @dataclass(frozen=True)
@@ -141,6 +144,8 @@ class Site:
     grid_amps: int | None = None
     # How much of that everything but the charging stations takes at most.
     building_amps: int = 0
+    # Hours and kWh, as the server wants to know them.
+    stay: tuple[int, int] | None = None
 
     @property
     def station_amps(self) -> int:
@@ -191,6 +196,9 @@ class City:
                         place.points,
                         grid,
                         round(place.building * grid) if grid else 0,
+                        (place.stay_hours, place.stay_kwh)
+                        if place.stay_hours and place.stay_kwh
+                        else None,
                     )
                 )
         return found
@@ -303,6 +311,8 @@ def read(path: Path) -> City:
     for place in places:
         if place.kind not in KINDS:
             raise ValueError(f"{path}: kind of {place.name} has to be one of {', '.join(KINDS)}")
+        if (place.stay_hours is None) != (place.stay_kwh is None):
+            raise ValueError(f"{path}: {place.name} needs both stay_hours and stay_kwh, or neither")
     if len({place.name for place in places}) < len(places):
         raise ValueError(f"{path}: two places have the same name")
     return city

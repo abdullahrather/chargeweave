@@ -100,6 +100,8 @@ class Api:
             if site.building_amps:
                 key = self._call("POST", f"{main}/meter-key")["key"]
                 meters[site.name] = Meter(f"{self._url}{main}/measurements", key)
+            stay = dict(zip(("hours", "kwh"), site.stay, strict=True)) if site.stay else None
+            self._call("PUT", f"{self._base}/sites/{there[site.name]}/stay", {"stay": stay})
             for number, identity in enumerate(site.stations):
                 wiring = {
                     "circuit_id": circuits[0]["id"],

@@ -8,7 +8,7 @@ import asyncio
 import http.client
 import logging
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 from typing import Annotated
@@ -83,6 +83,27 @@ def midnight(now: datetime, days: int = 0) -> datetime:
     """When the market's day begins, or the one so many days later."""
     day = now.astimezone(MARKET).date() + timedelta(days=days)
     return datetime.combine(day, time(), MARKET).astimezone(UTC)
+
+
+def quarter(at: datetime) -> datetime:
+    """When its quarter of an hour begins."""
+    at = at.astimezone(UTC)
+    return at.replace(minute=at.minute // 15 * 15, second=0, microsecond=0)
+
+
+def expected(prices: Mapping[datetime, float], now: datetime, slots: int) -> list[float]:
+    """The prices from this quarter of an hour on, with a guess for those nobody knows yet."""
+    times = [quarter(now) + number * QUARTER for number in range(slots)]
+    return [prices[at] if at in prices else _guess(prices, at, now) for at in times]
+
+
+def _guess(prices: Mapping[datetime, float], at: datetime, now: datetime) -> float:
+    """The mean at the same time of the last seven days."""
+    while at > now:
+        at -= timedelta(days=1)
+    days = [at - timedelta(days=day) for day in range(7)]
+    known = [prices[day] for day in days if day in prices] or list(prices.values())
+    return sum(known) / len(known)
 
 
 class Keeper:

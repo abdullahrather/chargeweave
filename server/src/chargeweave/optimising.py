@@ -19,6 +19,9 @@ VOLTS = 230
 MISSING = 100.0
 # What waiting an hour with a kWh has to save. Drivers also leave earlier than they said.
 SOONER = 0.0001
+# What stopping a car has to save, in the same currency. Else cars that cost the same would take
+# turns all the time, and no car likes to be switched on and off.
+STOPPING = 0.01
 # Seconds. A site is planned again every few minutes, so a good plan now beats the best one later.
 TIME_LIMIT = 5.0
 
@@ -35,6 +38,7 @@ class Stay:
     kwh: float
     # Hours until it leaves.
     hours: float
+    charging: bool = False
 
 
 def optimise[Id: Hashable](
@@ -81,9 +85,10 @@ def optimise[Id: Hashable](
         if columns[id]:
             # The least may be more than it still needs now. It stops when it has enough, so what it
             # doesn't take isn't paid for either.
-            spare = variable(SOONER - prices[0], LEAST * kwh[0])
+            most_spare = max(LEAST * kwh[0] - stay.kwh, 0)
+            spare = variable(SOONER - prices[0], most_spare)
             row[spare] = -1.0
-            _nothing_or_enough(solver, columns[id][0], stay.most, spare, LEAST * kwh[0])
+            _nothing_or_enough(solver, stay, columns[id][0], spare, most_spare)
         solver.addRow(stay.kwh, stay.kwh, len(row), list(row), list(row.values()))
 
     taken: defaultdict[tuple[Hashable, Phase, int], int] = defaultdict(int)
@@ -106,14 +111,15 @@ def optimise[Id: Hashable](
 
 
 def _nothing_or_enough(
-    solver: highspy.Highs, amps: int, most: int, spare: int, most_spare: float
+    solver: highspy.Highs, stay: Stay, amps: int, spare: int, most_spare: float
 ) -> None:
     """No car charges with less than the least. Only what counts now has to be exact."""
-    solver.addCol(0, 0, 1 if most >= LEAST else 0, 0, [], [])
+    going_on = -STOPPING if stay.charging else 0
+    solver.addCol(going_on, 0, 1 if stay.most >= LEAST else 0, 0, [], [])
     charges = int(solver.getNumCol()) - 1
     solver.changeColIntegrality(charges, highspy.HighsVarType.kInteger)
     solver.addRow(0, highspy.kHighsInf, 2, [amps, charges], [1.0, -float(LEAST)])
-    solver.addRow(-highspy.kHighsInf, 0, 2, [amps, charges], [1.0, -float(most)])
+    solver.addRow(-highspy.kHighsInf, 0, 2, [amps, charges], [1.0, -float(stay.most)])
     solver.addRow(-highspy.kHighsInf, 0, 2, [spare, charges], [1.0, -most_spare])
 
 
