@@ -1,7 +1,7 @@
 import { act, fireEvent, screen } from 'expo-router/testing-library';
 
 import type { Ticket } from '@/lib/api/client';
-import { phone, saveTickets } from '@/lib/phone';
+import { markRefused, phone, saveTickets } from '@/lib/phone';
 import { sync } from '@/lib/sync';
 
 import { later, offline, open, sent, signedIn, TICKETS } from '../test/app';
@@ -115,4 +115,19 @@ test('is up to date although the parts couldn’t be asked for', async () => {
   await act(async () => sync());
   expect(server.asked.some(({ url }) => url.pathname.endsWith('/part-places'))).toBe(true);
   expect(await screen.findByText(/^Up to date/)).toBeOnTheScreen();
+});
+
+test('a part that the server refused still counts as there', async () => {
+  await signedIn();
+  withParts();
+  await act(async () => sync());
+  offline('/organisations/o1/tickets/t1');
+  await open('/parts/t1');
+  await press('Van 1');
+  await fireEvent.press(await screen.findByText('Fuse'));
+  await press('Add 1');
+  await open('/parts/t1');
+  expect(await screen.findByText('There: 2')).toBeOnTheScreen();
+  await act(async () => markRefused(phone().changes[0].id, 'ticket_done'));
+  expect(await screen.findByText('There: 3')).toBeOnTheScreen();
 });

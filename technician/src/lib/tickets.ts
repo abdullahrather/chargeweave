@@ -42,7 +42,9 @@ function withPhotos(ticket: Ticket, photos: Photo[]): Ticket {
 /** How many of a part should be in a place, without those the server doesn't know about yet. */
 export function countIn({ id, stock }: Part, place: string, changes: Change[]): number {
   const known = stock.find(({ place_id }) => place_id === place)?.count ?? 0;
-  return changes.reduce((left, { work }) => (work.kind === 'part' && work.part === id && work.place === place ? left - work.count : left), known);
+  return changes
+    .filter(({ refused }) => refused === null)
+    .reduce((left, { work }) => (work.kind === 'part' && work.part === id && work.place === place ? left - work.count : left), known);
 }
 
 /** How far a checklist is, and how many checks found something wrong. */
