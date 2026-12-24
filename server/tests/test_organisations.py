@@ -1,4 +1,5 @@
 import asyncio
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -151,6 +152,8 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "getInvoiceDetails",
+    "getInvoice",
     "getOrganisation",
     "listMembers",
     "listSites",
@@ -235,6 +238,7 @@ OPERATORS_MAY = {
     "stopBulkCommand",
 }
 OWNERS_MAY = {
+    "setInvoiceDetails",
     "changeOrganisation",
     "setMemberRole",
     "removeMember",
@@ -248,6 +252,7 @@ OWNERS_MAY = {
 METERS_MAY = {"measureBuilding", "reportBattery"}
 PRICES = {"currency": "EUR", "tax_percent": 19, "parts": [{"kind": "energy", "price": 0.49}]}
 BODIES: dict[str, Any] = {
+    "setInvoiceDetails": {"name": "x", "address": "x", "tax_number": "x", "prefix": ""},
     "addPriceList": {"name": "Another one", "prices": PRICES},
     "renamePriceList": {"name": "Taken over"},
     "changePrices": {"prices": PRICES},
@@ -314,6 +319,22 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     return BODIES.get(name)
 
 
+INVOICE: dict[str, Any] = {
+    "seller": BODIES["setInvoiceDetails"],
+    "language": "en",
+    "bill_to": None,
+    "site": "Harbour",
+    "address": None,
+    "station": "One",
+    "evse": 1,
+    "started_at": "2027-01-01T10:00:00Z",
+    "ended_at": "2027-01-01T11:00:00Z",
+    "tax_percent": 0,
+    "lines": [],
+    "cancels": None,
+}
+
+
 def things(api: Api, database: Engine, owner: str, base: str, member: str) -> dict[str, str]:
     """One of everything an organisation can have, by its name in the addresses."""
     api.post(f"{base}/invitations", 202, owner, email="lena@example.com", role="viewer")
@@ -365,6 +386,15 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
                 "station": station["id"],
             },
         )
+        invoice = db.scalar(
+            text(
+                "INSERT INTO invoices (organisation_id, number, payment_id, currency, total, tax,"
+                " content) VALUES (:organisation, 'x', uuidv7(), 'EUR', 1, 0, :content)"
+                " RETURNING id::text"
+            ),
+            {"organisation": base.split("/")[-1], "content": json.dumps(INVOICE)},
+        )
+    assert invoice
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -375,6 +405,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     assert alarm
     return {
         "session_id": session,
+        "invoice_id": invoice,
         "price_list_id": prices["id"],
         "version_id": version["id"],
         "alarm_id": alarm,

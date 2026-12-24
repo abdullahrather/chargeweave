@@ -6,9 +6,10 @@ import { getGuestPayment } from "@/lib/guests";
 import type { Tone } from "@/lib/station-state";
 import { duration, energy, money, percent, power } from "@/lib/units";
 import { Again } from "../../again";
-import { StopButton } from "../../guest-forms";
+import { EmailForm, StopButton } from "../../guest-forms";
 import { LocalTime } from "../../local-time";
 import { localeOf } from "../../locale";
+import { InvoiceLinks } from "../../organisations/invoice-links";
 import { Bill } from "../../organisations/session-cost";
 import { State } from "../../organisations/state";
 import { buttonClass, cardClass } from "../../styles";
@@ -113,6 +114,17 @@ export default async function GuestPage({ params }: Props) {
             </div>
           )}
           {payment.refunded > 0 && <p className="text-sm text-muted">{fill(g.refunded, { amount: money(lang, payment.refunded, currency) })}</p>}
+        </section>
+      )}
+      {payment.invoices.length > 0 && (
+        <section aria-labelledby="invoice" className={`${cardClass} flex flex-col gap-4 p-5`}>
+          <h2 id="invoice" className="text-lg font-semibold tracking-tight">
+            {t.invoices.title}
+          </h2>
+          <div className="flex flex-col items-start gap-2">
+            <InvoiceLinks t={t} path={`/${lang}/guest/${token}/invoices`} invoices={payment.invoices} />
+          </div>
+          <EmailForm t={t} lang={lang} token={token} />
         </section>
       )}
       <div className="flex flex-wrap gap-3 empty:hidden">

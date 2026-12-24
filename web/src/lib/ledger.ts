@@ -1,6 +1,7 @@
 import "server-only";
 import type { Locale } from "@/i18n/locales";
 import { api } from "./api/client";
+import { passOn } from "./files";
 import { dataOf, organisationPath } from "./organisations";
 import { authorization, sessionToken } from "./session";
 
@@ -30,6 +31,12 @@ export async function listPayments(lang: Locale, id: string, query: { before?: s
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/payments", options));
 }
 
+export async function getInvoiceDetails(lang: Locale, id: string) {
+  const back = organisationPath(lang, id, "settings");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/invoice-details", options));
+}
+
 /** A month as a file. */
 export async function exportLedger(organisation: string, month: string): Promise<Response> {
   const token = await sessionToken();
@@ -39,12 +46,16 @@ export async function exportLedger(organisation: string, month: string): Promise
     params: { path: { organisation_id: organisation }, query: { month } },
     parseAs: "stream",
   });
-  if (!response.ok) return new Response(null, { status: response.status });
-  return new Response(response.body, {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="ledger-${month}.csv"`,
-      "Cache-Control": "no-store",
-    },
+  return passOn(response);
+}
+
+export async function getInvoice(organisation: string, invoice: string): Promise<Response> {
+  const token = await sessionToken();
+  if (!token) return new Response(null, { status: 401 });
+  const { response } = await api.GET("/organisations/{organisation_id}/invoices/{invoice_id}", {
+    headers: { Authorization: `Bearer ${token}` },
+    params: { path: { organisation_id: organisation, invoice_id: invoice } },
+    parseAs: "stream",
   });
+  return passOn(response);
 }

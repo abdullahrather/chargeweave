@@ -4,23 +4,31 @@ A station has a code in the address of its pages, which is what its QR codes say
 gets a token, and with it sees the session and can stop it.
 """
 
+import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Path, Request
+from fastapi import APIRouter, Path, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave.accounts import Email
 from chargeweave.cashier import PLUG_IN, find_session, is_free
 from chargeweave.commands import Evse
 from chargeweave.costs import work_out
 from chargeweave.database import Database
+from chargeweave.emails import invoices as invoices_mail
 from chargeweave.inventory import is_online
+from chargeweave.invoice_pdf import Address, draw, file_name
+from chargeweave.invoices import PDF, InvoiceOut, as_file, invoices_of
+from chargeweave.mail import File, Mailer
 from chargeweave.models import (
     ChargingSession,
     Connector,
+    Invoice,
     Organisation,
     Payment,
     PriceListVersion,
@@ -42,6 +50,8 @@ log = logging.getLogger(__name__)
 PAY_WITHIN = timedelta(minutes=31)
 # A whole car park may come from one address.
 PAYING = Limit("guest-payment", 60, timedelta(hours=1))
+# So that nobody fills the mailboxes of others.
+MAILING = Limit("guest-invoice", 5, timedelta(days=1))
 
 type PointState = Literal["free", "in_use", "out_of_order", "offline"]
 type GuestStep = Literal[
@@ -73,7 +83,14 @@ class GuestPoint(BaseModel):
 
 
 class PayIn(BaseModel):
-    language: Literal["en", "de"]
+    language: Literal["en", "de"] = Field(description="For the invoice, too.")
+    bill_to: Address | None = Field(
+        default=None, description="A name and address for the invoice, if the guest needs that."
+    )
+
+
+class SendTo(BaseModel):
+    email: Email
 
 
 class PayOut(BaseModel):
@@ -103,6 +120,7 @@ class GuestPayment(BaseModel):
     refunded: int = Field(description="What was given back of that.")
     plug_in_until: datetime | None = Field(description="While it is `starting`.")
     session: GuestSession | None
+    invoices: list[InvoiceOut] = Field(description="The oldest first.")
 
 
 router = APIRouter(prefix="/guests", tags=["Guests"])
@@ -157,6 +175,8 @@ async def pay_as_guest(
             reserved=point.reserve,
             expires_at=until,
             token_hash=token_hash,
+            language=body.language,
+            bill_to=body.bill_to,
             # If it never gets further than this.
             look_at=until,
         )
@@ -214,6 +234,54 @@ async def stop_as_guest(sessions: Database, token: Token) -> GuestPayment:
             payment.look_at = func.now()
             await db.flush()
         return await _describe_payment(db, payment)
+
+
+@router.get(
+    "/payments/{token}/invoices/{invoice_id}",
+    operation_id="getGuestInvoice",
+    summary="An invoice as a PDF file",
+    response_class=Response,
+    responses=PDF | problems(404, 422),
+)
+async def get_guest_invoice(sessions: Database, token: Token, invoice_id: UUID) -> Response:
+    async with sessions.begin() as db:
+        payment = await _enter_payment(db, token)
+        invoice = await db.scalar(
+            select(Invoice).where(Invoice.payment_id == payment.id, Invoice.id == invoice_id)
+        )
+        if invoice is None:
+            raise not_found()
+    return await as_file(invoice)
+
+
+@router.post(
+    "/payments/{token}/invoices/email",
+    status_code=204,
+    operation_id="emailGuestInvoices",
+    summary="Send the invoices by email",
+    description="The address isn't stored.",
+    responses=problems(404, 409, 422, 429, 503),
+)
+async def email_guest_invoices(
+    request: Request, sessions: Database, token: Token, body: SendTo
+) -> None:
+    async with sessions.begin() as db:
+        payment = await _enter_payment(db, token)
+        query = select(Invoice).where(Invoice.payment_id == payment.id).order_by(Invoice.id)
+        invoices = (await db.scalars(query)).all()
+    if not invoices:
+        raise Problem(409, "no_invoice", "There is no invoice yet.")
+    await require(sessions, MAILING, str(payment.id))
+    mailer: Mailer = request.app.state.mailer
+    page = f"{request.app.state.web_url.rstrip('/')}/{payment.language}/guest/{token}"
+    drawn = await asyncio.gather(*(asyncio.to_thread(draw, one) for one in invoices))
+    files = tuple(File(file_name(one), pdf) for one, pdf in zip(invoices, drawn, strict=True))
+    seller = invoices[-1].content["seller"]["name"]
+    try:
+        await mailer.send(invoices_mail(body.email, payment.language, seller, page, files))
+    except OSError as error:  # smtplib's own errors, too
+        log.error("invoices of payment %s were not sent: %r", payment.id, error)
+        raise Problem(503, "mail_unreachable", "Sending doesn't work right now.") from error
 
 
 def _stripe(request: Request) -> Stripe | None:
@@ -317,6 +385,7 @@ async def _describe_payment(db: AsyncSession, payment: Payment) -> GuestPayment:
             "refunded": payment.refunded,
             "plug_in_until": until if step == "starting" else None,
             "session": session and await _describe_session(db, session, goes_on),
+            "invoices": (await invoices_of(db, payment.organisation_id, [payment.id]))[payment.id],
         }
     )
 

@@ -66,7 +66,7 @@ export default async function ChargePage({ params }: Props) {
               </li>
             ))}
           </ol>
-          <PayButton lang={lang} code={code} evse={point.evse}>
+          <PayButton t={t} lang={lang} code={code} evse={point.evse}>
             {fill(g.pay, { amount })}
           </PayButton>
         </section>

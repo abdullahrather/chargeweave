@@ -16,7 +16,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave.accounts import Line
 from chargeweave.changes import plan_soon
 from chargeweave.gateway.events import HEARTBEAT_SECONDS, Status
-from chargeweave.models import Circuit, Connector, Organisation, Site, Station, sorted_as_read
+from chargeweave.models import (
+    Circuit,
+    Connector,
+    InvoiceDetails,
+    Organisation,
+    Site,
+    Station,
+    sorted_as_read,
+)
 from chargeweave.organisations import Name
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.security import hash_token
@@ -390,11 +398,14 @@ async def set_tariff(tenant: InOrganisation, site_id: UUID, body: TariffIn) -> S
     "/sites/{site_id}/guests",
     operation_id="setGuests",
     summary="Say whether guests can pay with a card of their bank (owners and operators)",
-    responses=problems(401, 403, 404, 422),
+    description="Who the invoices are from has to be known first.",
+    responses=problems(401, 403, 404, 409, 422),
 )
 async def set_guests(tenant: InOrganisation, site_id: UUID, body: GuestsIn) -> SiteOut:
     async with tenant.as_operator() as db:
         site = await find_site(db, tenant.id, site_id)
+        if body.reserve and await db.get(InvoiceDetails, tenant.id) is None:
+            raise Problem(409, "invoice_details_missing", "Say who the invoices are from first.")
         site.guest_reserve = body.reserve
         if db.is_modified(site):
             if body.reserve:

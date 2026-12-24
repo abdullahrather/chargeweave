@@ -2122,6 +2122,7 @@
           "Sites and stations"
         ],
         "summary": "Say whether guests can pay with a card of their bank (owners and operators)",
+        "description": "Who the invoices are from has to be known first.",
         "operationId": "setGuests",
         "security": [
           {
@@ -2193,6 +2194,16 @@
           },
           "404": {
             "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7262,6 +7273,244 @@
         }
       }
     },
+    "/organisations/{organisation_id}/invoice-details": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "Who the invoices are from",
+        "description": "Null as long as nobody has said so. Guests can't pay until then.",
+        "operationId": "getInvoiceDetails",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/InvoiceDetailsIO"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Getinvoicedetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "Say who the invoices are from (owners)",
+        "description": "It counts for the next invoices. Those that were issued stay as they are.",
+        "operationId": "setInvoiceDetails",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvoiceDetailsIO"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailsIO"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/invoices/{invoice_id}": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "An invoice as a PDF file",
+        "operationId": "getInvoice",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invoice Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/guests/points/{code}/{evse}": {
       "get": {
         "tags": [
@@ -7535,6 +7784,152 @@
           },
           "422": {
             "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/guests/payments/{token}/invoices/{invoice_id}": {
+      "get": {
+        "tags": [
+          "Guests"
+        ],
+        "summary": "An invoice as a PDF file",
+        "operationId": "getGuestInvoice",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Token"
+            }
+          },
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/guests/payments/{token}/invoices/email": {
+      "post": {
+        "tags": [
+          "Guests"
+        ],
+        "summary": "Send the invoices by email",
+        "description": "The address isn't stored.",
+        "operationId": "emailGuestInvoices",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "title": "Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendTo"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Something that it needs can't be reached. Try again soon.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9463,6 +9858,7 @@
           "tariff.changed",
           "guests.allowed",
           "guests.refused",
+          "invoices.changed",
           "station.created",
           "station.renamed",
           "station.password_replaced",
@@ -11331,6 +11727,14 @@
                 "type": "null"
               }
             ]
+          },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceOut"
+            },
+            "type": "array",
+            "title": "Invoices",
+            "description": "The oldest first."
           }
         },
         "type": "object",
@@ -11347,7 +11751,8 @@
           "captured",
           "refunded",
           "plug_in_until",
-          "session"
+          "session",
+          "invoices"
         ],
         "title": "GuestPayment"
       },
@@ -11621,6 +12026,81 @@
           "role"
         ],
         "title": "Invite"
+      },
+      "InvoiceDetailsIO": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name",
+            "description": "The full name of the company."
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x09\\x0b-\\x1f\\x7f]*$",
+            "title": "Address"
+          },
+          "tax_number": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Tax Number",
+            "description": "The tax number or the VAT identification number."
+          },
+          "prefix": {
+            "type": "string",
+            "maxLength": 10,
+            "pattern": "^([A-Za-z0-9/-]*[A-Za-z/-])?$",
+            "title": "Prefix",
+            "description": "What the invoice numbers begin with. It doesn't end with a digit, so that no two numbers can look the same."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "address",
+          "tax_number",
+          "prefix"
+        ],
+        "title": "InvoiceDetailsIO",
+        "description": "Who the invoices are from."
+      },
+      "InvoiceOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "number": {
+            "type": "string",
+            "title": "Number"
+          },
+          "cancels": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancels",
+            "description": "The number of the invoice that it takes back."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "cancels"
+        ],
+        "title": "InvoiceOut"
       },
       "LedgerTransactionOut": {
         "properties": {
@@ -12277,7 +12757,23 @@
               "en",
               "de"
             ],
-            "title": "Language"
+            "title": "Language",
+            "description": "For the invoice, too."
+          },
+          "bill_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x09\\x0b-\\x1f\\x7f]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill To",
+            "description": "A name and address for the invoice, if the guest needs that."
           }
         },
         "type": "object",
@@ -12365,6 +12861,14 @@
             "title": "Fee",
             "description": "What the payment provider kept."
           },
+          "invoices": {
+            "items": {
+              "$ref": "#/components/schemas/InvoiceOut"
+            },
+            "type": "array",
+            "title": "Invoices",
+            "description": "The oldest first."
+          },
           "problem": {
             "anyOf": [
               {
@@ -12392,6 +12896,7 @@
           "captured",
           "refunded",
           "fee",
+          "invoices",
           "problem"
         ],
         "title": "PaymentOut"
@@ -13441,6 +13946,20 @@
           "role"
         ],
         "title": "RoleOnly"
+      },
+      "SendTo": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "SendTo"
       },
       "SessionCosts": {
         "properties": {

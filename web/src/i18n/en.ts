@@ -27,6 +27,7 @@ export type Dictionary = {
     card_refused: string;
     card_too_long: string;
     price_list_known: string;
+    invoice_details_missing: string;
     price_list_usual: string;
     prices_known: string;
     in_the_past: string;
@@ -344,6 +345,12 @@ export type Dictionary = {
     again: string;
     keep: string;
     keepReceipt: string;
+    forCompany: string;
+    billTo: string;
+    billToHint: string;
+    sendInvoice: string;
+    emailHint: string;
+    sent: string;
     waits: string;
     stop: string;
     stopTitle: string;
@@ -352,6 +359,18 @@ export type Dictionary = {
     cancelTitle: string;
     cancelText: string;
     goOn: string;
+  };
+  invoices: {
+    title: string;
+    settings: string;
+    settingsText: string;
+    name: string;
+    address: string;
+    taxNumber: string;
+    prefix: string;
+    prefixHint: string;
+    invoice: string;
+    cancellation: string;
   };
   payments: {
     title: string;
@@ -858,6 +877,7 @@ export const en: Dictionary = {
     card_refused: "This card is blocked or has expired.",
     card_too_long: "This station takes no card numbers longer than 20 characters.",
     price_list_known: "Another price list has this name already.",
+    invoice_details_missing: "Guests get an invoice. An owner has to enter in the settings first who it is from.",
     price_list_usual: "Make another price list the usual one first.",
     prices_known: "There are new prices for that moment already.",
     in_the_past: "Prices can't be changed for the past.",
@@ -1279,6 +1299,12 @@ export const en: Dictionary = {
     again: "Charge again",
     keep: "Keep this page open or save its address: with it you can stop charging and see your receipt later.",
     keepReceipt: "Save the address of this page if you want to see it again later.",
+    forCompany: "I need an invoice for a company",
+    billTo: "Name and address for the invoice",
+    billToHint: "It is printed on the invoice as you write it. It can't be changed later.",
+    sendInvoice: "Send by email",
+    emailHint: "Used only for this message. We don't store the address.",
+    sent: "Sent. Please look in your inbox.",
     waits: "The station waits for your car until",
     stop: "Stop charging",
     stopTitle: "Stop charging?",
@@ -1287,6 +1313,18 @@ export const en: Dictionary = {
     cancelTitle: "Don't charge after all?",
     cancelText: "The amount is released, and you pay nothing.",
     goOn: "Go on",
+  },
+  invoices: {
+    title: "Invoice",
+    settings: "Invoices",
+    settingsText: "Guests who pay by card get an invoice with these details. Changes count for new invoices only.",
+    name: "Company",
+    address: "Address",
+    taxNumber: "VAT or tax number",
+    prefix: "Numbers begin with",
+    prefixHint: "For example NL-, then the numbers are NL-00001, NL-00002 and so on. Must not end with a digit.",
+    invoice: "Invoice {number}",
+    cancellation: "Cancellation {number}",
   },
   payments: {
     title: "Card payments",
@@ -1777,6 +1815,7 @@ export const en: Dictionary = {
       "stay.removed": "{actor} set that cars at {name} always charge at once",
       "guests.allowed": "{actor} let guests pay by card at {name}, with {reserve} reserved",
       "guests.refused": "{actor} stopped guests from paying at {name}",
+      "invoices.changed": "{actor} changed who the invoices are from",
       "tariff.changed": "{actor} set that electricity at {name} costs {on_top} ct/kWh on top and solar power earns {fed_in}",
       "site.arranged": "{actor} arranged the stations of the site {name}",
       "site.deleted": "{actor} deleted the site {name}",

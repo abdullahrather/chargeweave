@@ -14,6 +14,7 @@ export function Field({
   initial,
   optional,
   inputMode,
+  lines,
   value,
   onChange,
 }: {
@@ -26,6 +27,8 @@ export function Field({
   initial?: string;
   optional?: boolean;
   inputMode?: "numeric" | "decimal";
+  /** For more than one line of text. */
+  lines?: number;
   /** For a field that something else fills in too. */
   value?: string;
   onChange?: (value: string) => void;
@@ -33,25 +36,25 @@ export function Field({
   const id = useId();
   const error = state.fields?.[name];
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  const shared = { id, name, autoComplete, required: !optional, "aria-invalid": error ? true : undefined, "aria-describedby": described || undefined };
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
-      <input
-        id={id}
-        name={name}
-        type={type}
-        inputMode={inputMode}
-        autoComplete={autoComplete}
-        required={!optional}
-        {...(value === undefined
-          ? { defaultValue: state.values?.[name] ?? initial }
-          : { value, onChange: (event) => onChange?.(event.target.value) })}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={described || undefined}
-        className={inputClass}
-      />
+      {lines ? (
+        <textarea {...shared} rows={lines} defaultValue={state.values?.[name] ?? initial} className={`${inputClass} h-auto! py-2.5`} />
+      ) : (
+        <input
+          {...shared}
+          type={type}
+          inputMode={inputMode}
+          {...(value === undefined
+            ? { defaultValue: state.values?.[name] ?? initial }
+            : { value, onChange: (event) => onChange?.(event.target.value) })}
+          className={inputClass}
+        />
+      )}
       {hint && (
         <p id={`${id}-hint`} className="text-sm text-muted">
           {hint}

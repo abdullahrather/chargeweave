@@ -17,6 +17,11 @@ export function text(form: FormData, name: string): string {
   return typeof value === "string" ? value : "";
 }
 
+/** Text of several lines. Browsers send them with a carriage return. */
+export function lines(form: FormData, name: string): string {
+  return text(form, name).replaceAll("\r\n", "\n").trim();
+}
+
 /** A whole number, null for an empty field, or undefined for anything else. */
 export function readLimit(value: string): number | null | undefined {
   const digits = value.trim();

@@ -61,6 +61,18 @@ Someone without an account scans the code on the station, sees the price and pay
 - The address of the guest's page is the only key to it. The server keeps a hash of it, not the address itself.
 - Two guests can't pay for the same connector at once: the second one's amount is let go.
 
+## Invoices
+
+As soon as the money is taken, there is an invoice over exactly that amount. The guest downloads it as a PDF or has it sent by email, and the operator finds it next to the payment. Before guests can pay, an owner enters who the invoices are from.
+
+- The numbers of an organisation have no gaps. An invoice is saved in the same database transaction that says the money was taken, and until then nobody else gets the next number.
+- An invoice is never changed. If something is given back, a cancellation takes it back and a new invoice has the right amount.
+- What a session cost beyond the reservation is on the invoice as "not charged".
+- It keeps the names, addresses and prices as they were on that day.
+- A company's name and address can be entered before paying, not afterwards.
+- The email address is used for that one email and not stored.
+- The files meet PDF/A-2a, made for keeping, and PDF/UA-1, for screen readers. If a name has letters that the font doesn't have, the file is made without these standards.
+
 ## Is it right?
 
 The [simulator](../simulator/README.md) works out a bill of its own for every session, from what its meters really counted and with code of its own. Then it compares every line with the server's, and the total with the ledger.
@@ -73,6 +85,6 @@ For these runs the price lists were dated back in the database, so that cars tha
 
 - When a station itself pauses a car, and not load management, that counts as standing.
 - Sessions that began before the first price list cost nothing.
-- A price list has one currency. There are no invoices yet.
+- A price list has one currency. Invoices are PDF files without the data of an e-invoice (ZUGFeRD or XRechnung). In Germany, invoices up to 250 € don't need that.
 - Payments have been tried with the stand-in only, not with Stripe itself.
 - A refund that Stripe accepts and that fails later on is not noticed yet.

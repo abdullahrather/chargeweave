@@ -879,6 +879,7 @@ class Payment(Base):
         CheckConstraint("captured BETWEEN 0 AND reserved", name="payments_check"),
         CheckConstraint("refunded BETWEEN 0 AND captured", name="payments_check1"),
         CheckConstraint("fee >= 0", name="payments_fee_check"),
+        CheckConstraint("language IN ('en', 'de')", name="payments_language_check"),
         Index("payments_look_at_idx", "look_at", postgresql_where=text("look_at IS NOT NULL")),
         Index(
             "payments_command_id_idx",
@@ -913,6 +914,9 @@ class Payment(Base):
     state: Mapped[str] = mapped_column(server_default="open")
     # Whoever has the token sees this payment, and can stop charging.
     token_hash: Mapped[bytes]
+    # For the invoice: which language it is in, and a name and address if the guest gave them.
+    language: Mapped[str] = mapped_column(server_default="en")
+    bill_to: Mapped[str | None]
     reserved_at: Mapped[datetime | None]
     # The one that starts charging.
     command_id: Mapped[UUID | None]
@@ -974,6 +978,58 @@ class PaymentOrder(Base):
     done_at: Mapped[datetime | None]
     # Why Stripe will never do it, in its own words.
     refused: Mapped[str | None]
+
+
+class InvoiceDetails(Base):
+    """Who the invoices of an organisation are from, and the number of the next one."""
+
+    __tablename__ = "invoice_details"
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    name: Mapped[str]
+    address: Mapped[str]
+    tax_number: Mapped[str]
+    # What the numbers begin with.
+    prefix: Mapped[str]
+    # Whoever takes one keeps the row locked, so that no number is missing in the end.
+    next_number: Mapped[int] = mapped_column(server_default=text("1"))
+
+
+class Invoice(Base):
+    """What a guest has paid for, or the cancellation of that. None is ever changed."""
+
+    __tablename__ = "invoices"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        UniqueConstraint("organisation_id", "number"),
+        UniqueConstraint("organisation_id", "cancels"),
+        ForeignKeyConstraint(
+            ["organisation_id", "cancels"],
+            ["invoices.organisation_id", "invoices.id"],
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+        CheckConstraint("total <> 0", name="invoices_total_check"),
+        CheckConstraint("(cancels IS NULL) = (total > 0)", name="invoices_check"),
+        Index("invoices_organisation_id_payment_id_id_idx", "organisation_id", "payment_id", "id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    number: Mapped[str]
+    payment_id: Mapped[UUID]
+    cancels: Mapped[UUID | None]
+    issued_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    currency: Mapped[str]
+    # In hundredths, below zero if it cancels another one. The total contains the tax.
+    total: Mapped[int] = mapped_column(BigInteger)
+    tax: Mapped[int] = mapped_column(BigInteger)
+    # As in invoices.Content.
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB)
 
 
 class ChargingPlan(Base):

@@ -17,11 +17,18 @@ _LOGO = Path(__file__).with_name("email-logo.png").read_bytes()
 
 
 @dataclass(frozen=True)
+class File:
+    name: str
+    pdf: bytes
+
+
+@dataclass(frozen=True)
 class Mail:
     to: str
     subject: str
     body: str
     html: str
+    files: tuple[File, ...] = ()
 
 
 class Mailer(Protocol):
@@ -49,6 +56,8 @@ class SmtpMailer:
         page.add_related(_LOGO, "image", "png", cid=f"<{LOGO_CID}>", disposition="inline")
         message.make_alternative()
         message.attach(page)
+        for file in mail.files:
+            message.add_attachment(file.pdf, "application", "pdf", filename=file.name)
         with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=10) as smtp:
             if s.smtp_username:
                 smtp.starttls(context=ssl.create_default_context())

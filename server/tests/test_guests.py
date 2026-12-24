@@ -34,6 +34,10 @@ class Visit:
         add_prices(bench, PRICES, now(-600))
         self.site = str(self.ask("SELECT id::text FROM sites"))
         self.code = str(self.ask("SELECT guest_code FROM stations"))
+        details = {"name": "Nordlicht Laden GmbH", "address": "Kiel", "tax_number": "DE1"}
+        path = f"/organisations/{bench.organisation}/invoice-details"
+        body = details | {"prefix": "NL-"}
+        assert self.api.call("PUT", path, body, bench.token)[0] == 200
         self.allow(50)
         self.do("UPDATE stations SET connection_id = uuidv7(), last_seen_at = now()")
         self.do(
@@ -60,13 +64,13 @@ class Visit:
         assert status == 200, found
         return dict(found)
 
-    def try_to_pay(self, evse: int = 1) -> tuple[int, Any]:
+    def try_to_pay(self, evse: int = 1, **body: str) -> tuple[int, Any]:
         path = f"/guests/points/{self.code}/{evse}/payments"
-        return self.api.call("POST", path, {"language": "de"})
+        return self.api.call("POST", path, {"language": "de"} | body)
 
-    def pay(self, evse: int = 1) -> str:
+    def pay(self, evse: int = 1, **body: str) -> str:
         """Pays, and returns the token."""
-        status, found = self.try_to_pay(evse)
+        status, found = self.try_to_pay(evse, **body)
         assert status == 201, found
         answer = self.desk.line.client.post(found["url"], data={"card": "works"})
         address = answer.headers["location"]
@@ -90,13 +94,13 @@ class Visit:
             rows = db.execute(text("SELECT id, command FROM station_commands ORDER BY id"))
             return [(row.id, row.command) for row in rows]
 
-    def begin(self, minute: float = -30, evse: int = 1) -> None:
+    def begin(self, minute: float = -30, evse: int = 1, transaction: str = "a") -> None:
         """The car is plugged in, and the station says with which number it began."""
         [*_, (command_id, command)] = self.commands()
         assert (command["kind"], command["evse"]) == ("start", evse)
         self.bench.report(
             SessionReport(
-                "a",
+                transaction,
                 now(minute),
                 evse=evse,
                 sequence=0,
@@ -110,10 +114,24 @@ class Visit:
         reading = wh(0, energy, moment)
         return type(reading)(now(minute), reading.energy_wh, moment=moment)
 
-    def news(self, minute: float, energy: int, sequence: int, *, ended: bool = False) -> None:
+    def news(
+        self,
+        minute: float,
+        energy: int,
+        sequence: int,
+        *,
+        ended: bool = False,
+        evse: int = 1,
+        transaction: str = "a",
+    ) -> None:
         readings = [self.reading(minute, energy, "end" if ended else None)]
         report = SessionReport(
-            "a", now(minute), evse=1, sequence=sequence, ended=ended, readings=readings
+            transaction,
+            now(minute),
+            evse=evse,
+            sequence=sequence,
+            ended=ended,
+            readings=readings,
         )
         self.bench.report(report)
 

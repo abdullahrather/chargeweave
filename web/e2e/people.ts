@@ -43,6 +43,9 @@ export async function linkFromMail(address: string, page: string): Promise<strin
   throw new Error(`no email to ${address} with a link to ${page}`);
 }
 
+/** Without them guests can't pay. */
+export const invoiceDetails = { name: "Nordlicht Laden GmbH", address: "Kai 4\n24103 Kiel", tax_number: "DE123456789", prefix: "NL-" };
+
 /** Pays at a charging point like someone who has scanned its code. Gives the path of the page that follows. */
 export async function payAsGuest(code: string, evse: number, language: "en" | "de"): Promise<string> {
   const { url } = await call<{ url: string }>("POST", `/guests/points/${code}/${evse}/payments`, { language });

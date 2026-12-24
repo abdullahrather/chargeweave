@@ -20,6 +20,7 @@ from chargeweave.commands import StartCharging, StopCharging, send, status_of
 from chargeweave.costs import work_out
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
+from chargeweave.invoices import keep_invoices
 from chargeweave.ledger import book_payment
 from chargeweave.models import (
     ChargingSession,
@@ -144,6 +145,8 @@ class Cashier:
             if refused:
                 if ordered is None or ordered.kind != "refund":
                     payment.state = "failed"
+                else:
+                    await keep_invoices(db, payment)
             elif ordered:
                 await self._finish(db, payment, ordered, known)
             elif known:
@@ -187,6 +190,9 @@ class Cashier:
         await book_payment(db, payment, ordered, fee)
         if payment.session_id:
             await settle(db, payment.session_id)
+        # If something is to be given back right away, it waits for that.
+        if not await order_of(db, payment):
+            await keep_invoices(db, payment)
 
 
 async def _now(db: AsyncSession) -> datetime:
