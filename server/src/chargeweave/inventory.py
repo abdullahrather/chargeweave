@@ -132,9 +132,12 @@ class SiteOut(BaseModel):
     address: str
     position: Position | None
     stay: Stay | None = Field(description="Null if cars don't wait for cheap electricity.")
-    tariff: Tariff = Field(description="In cents for a kWh.")
+    tariff: Tariff | None = Field(
+        description="In cents for a kWh. Null for technicians, who see no prices."
+    )
     guest_reserve: int | None = Field(
-        description="What guests have to reserve on their card. Null if they can't pay here."
+        description="What guests have to reserve on their card. Null if they can't pay here, "
+        "and for technicians."
     )
 
 
@@ -271,7 +274,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Sites and s
     responses=problems(401, 404, 422),
 )
 async def list_sites(tenant: InOrganisation) -> list[SiteWithCounts]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as (db, role):
         rows = await db.execute(_COUNT, {"organisation": tenant.id, "silence": SILENCE})
         counts = {row.site_id: row for row in rows}
         sites = await db.scalars(
@@ -281,7 +284,7 @@ async def list_sites(tenant: InOrganisation) -> list[SiteWithCounts]:
         )
         return [
             SiteWithCounts(
-                **_describe_site(site).model_dump(),
+                **_describe_site(site, role).model_dump(),
                 stations=counts[site.id].stations if site.id in counts else 0,
                 points=Points.model_validate(counts.get(site.id, Points()), from_attributes=True),
             )
@@ -313,9 +316,9 @@ async def create_site(tenant: InOrganisation, body: SiteIn) -> SiteOut:
     responses=problems(401, 404, 422),
 )
 async def get_site(tenant: InOrganisation, site_id: UUID) -> SiteOut:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as (db, role):
         site = await find_site(db, tenant.id, site_id)
-        return _describe_site(site)
+        return _describe_site(site, role)
 
 
 @router.patch(
@@ -583,21 +586,22 @@ def _place(site: Site, position: Position | None) -> None:
     site.longitude = position.longitude if position else None
 
 
-def _describe_site(site: Site) -> SiteOut:
+def _describe_site(site: Site, role: str = "operator") -> SiteOut:
     position = None
     if site.latitude is not None and site.longitude is not None:
         position = Position(latitude=site.latitude, longitude=site.longitude)
     stay = None
     if site.stay_hours is not None and site.stay_kwh is not None:
         stay = Stay(hours=site.stay_hours, kwh=site.stay_kwh)
+    prices = role != "technician"
     return SiteOut(
         id=site.id,
         name=site.name,
         address=site.address,
         position=position,
         stay=stay,
-        tariff=Tariff(on_top=float(site.on_top), fed_in=float(site.fed_in)),
-        guest_reserve=site.guest_reserve,
+        tariff=Tariff(on_top=float(site.on_top), fed_in=float(site.fed_in)) if prices else None,
+        guest_reserve=site.guest_reserve if prices else None,
     )
 
 

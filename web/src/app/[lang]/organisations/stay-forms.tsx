@@ -28,7 +28,7 @@ export function StayForm({ t, lang, organisation, site, stay }: Props & { site: 
   );
 }
 
-export function TariffForm({ t, lang, organisation, site, tariff }: Props & { site: string; tariff: Site["tariff"] }) {
+export function TariffForm({ t, lang, organisation, site, tariff }: Props & { site: string; tariff: NonNullable<Site["tariff"]> }) {
   const [state, action, pending] = useActionState(setTariff, {});
   const s = t.solar;
   return (

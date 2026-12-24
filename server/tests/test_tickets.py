@@ -219,3 +219,21 @@ def test_a_technician_sees_no_costs(network: Network) -> None:
     [seen_by_tilda] = api.call("GET", path, token=tilda)[1]
     assert (seen["cost"], seen_by_tilda["cost"]) == ({"currency": "EUR", "amount": 100}, None)
     assert (seen["card_number"], seen_by_tilda["card_number"]) == ("04A1", None)
+
+
+def test_a_technician_sees_no_prices_of_a_site(network: Network) -> None:
+    api = network.api
+    organisation = network.base.split("/")[-1]
+    network.sql("UPDATE sites SET on_top = 18.5, fed_in = 7, guest_reserve = 50")
+    tilda = api.join(network.token, organisation, "tilda@example.com", "technician")
+    [site] = api.call("GET", f"{network.base}/sites", token=network.token)[1]
+    path = f"{network.base}/sites/{site['id']}"
+    for token, shown in [
+        (network.token, ({"on_top": 18.5, "fed_in": 7.0}, 50)),
+        (tilda, (None, None)),
+    ]:
+        for seen in (
+            api.call("GET", f"{network.base}/sites", token=token)[1][0],
+            api.call("GET", path, token=token)[1],
+        ):
+            assert (seen["name"], seen["tariff"], seen["guest_reserve"]) == (site["name"], *shown)

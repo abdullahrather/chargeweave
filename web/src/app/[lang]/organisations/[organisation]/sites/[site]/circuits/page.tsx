@@ -156,7 +156,7 @@ export default async function CircuitsPage({ params }: Props) {
                 <StayForm {...common} stay={site.stay} />
               </section>
             )}
-            {circuits.some((circuit) => circuit.building_amps !== null) && (
+            {site.tariff && circuits.some((circuit) => circuit.building_amps !== null) && (
               <section className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1">
                   <h2 className="text-lg font-semibold tracking-tight">{t.solar.title}</h2>

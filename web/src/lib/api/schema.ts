@@ -4046,11 +4046,11 @@ export interface components {
             position: components["schemas"]["Position"] | null;
             /** @description Null if cars don't wait for cheap electricity. */
             stay: components["schemas"]["Stay"] | null;
-            /** @description In cents for a kWh. */
-            tariff: components["schemas"]["Tariff"];
+            /** @description In cents for a kWh. Null for technicians, who see no prices. */
+            tariff: components["schemas"]["Tariff"] | null;
             /**
              * Guest Reserve
-             * @description What guests have to reserve on their card. Null if they can't pay here.
+             * @description What guests have to reserve on their card. Null if they can't pay here, and for technicians.
              */
             guest_reserve: number | null;
         };
@@ -4083,11 +4083,11 @@ export interface components {
             position: components["schemas"]["Position"] | null;
             /** @description Null if cars don't wait for cheap electricity. */
             stay: components["schemas"]["Stay"] | null;
-            /** @description In cents for a kWh. */
-            tariff: components["schemas"]["Tariff"];
+            /** @description In cents for a kWh. Null for technicians, who see no prices. */
+            tariff: components["schemas"]["Tariff"] | null;
             /**
              * Guest Reserve
-             * @description What guests have to reserve on their card. Null if they can't pay here.
+             * @description What guests have to reserve on their card. Null if they can't pay here, and for technicians.
              */
             guest_reserve: number | null;
             /**

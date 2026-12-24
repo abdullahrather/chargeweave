@@ -16216,8 +16216,15 @@
             "description": "Null if cars don't wait for cheap electricity."
           },
           "tariff": {
-            "$ref": "#/components/schemas/Tariff",
-            "description": "In cents for a kWh."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tariff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In cents for a kWh. Null for technicians, who see no prices."
           },
           "guest_reserve": {
             "anyOf": [
@@ -16229,7 +16236,7 @@
               }
             ],
             "title": "Guest Reserve",
-            "description": "What guests have to reserve on their card. Null if they can't pay here."
+            "description": "What guests have to reserve on their card. Null if they can't pay here, and for technicians."
           }
         },
         "type": "object",
@@ -16323,8 +16330,15 @@
             "description": "Null if cars don't wait for cheap electricity."
           },
           "tariff": {
-            "$ref": "#/components/schemas/Tariff",
-            "description": "In cents for a kWh."
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Tariff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In cents for a kWh. Null for technicians, who see no prices."
           },
           "guest_reserve": {
             "anyOf": [
@@ -16336,7 +16350,7 @@
               }
             ],
             "title": "Guest Reserve",
-            "description": "What guests have to reserve on their card. Null if they can't pay here."
+            "description": "What guests have to reserve on their card. Null if they can't pay here, and for technicians."
           },
           "stations": {
             "type": "integer",
