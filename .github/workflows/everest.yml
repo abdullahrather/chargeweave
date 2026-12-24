@@ -9,6 +9,8 @@ on:
   pull_request:
     paths:
       - interop/**
+      - '!interop/app/**'
+      - '!interop/technician/**'
       - .github/workflows/everest.yml
 
 permissions:
