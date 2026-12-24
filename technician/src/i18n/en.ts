@@ -108,7 +108,8 @@ const en = {
   },
   station: {
     searching: 'Looking for the station…',
-    unknown: 'There is no station with the code {code} in this organisation. A new one is only found with a connection.',
+    unknown: 'There is no station with the code {code} in this organisation.',
+    unreachable: 'This phone doesn’t know a station with the code {code}, and the server can’t be asked now. Try again when you have a connection.',
     identity: 'Identity',
     device: 'Device',
     serial: 'Serial number',

@@ -98,3 +98,11 @@ test('is up to date although the stations couldn’t be asked for', async () => 
   expect(server.asked.some(({ url }) => url.pathname.endsWith('/sites'))).toBe(true);
   expect(await screen.findByText(/^Up to date/)).toBeOnTheScreen();
 });
+
+test('doesn’t say that there is no such station if it couldn’t ask', async () => {
+  await signedIn();
+  offline();
+  await open('/stations/new1');
+  expect(await screen.findByText(/the server can’t be asked now/)).toBeOnTheScreen();
+  expect(screen.queryByText(/There is no station/)).not.toBeOnTheScreen();
+});

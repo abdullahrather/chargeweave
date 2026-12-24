@@ -178,15 +178,21 @@ async function refreshStations(token: string, organisation: string) {
   saveStations({ organisation, at: new Date().toISOString(), all });
 }
 
-/** The station with that code on its sign. One that is new is asked for. */
-export async function findStation(organisation: string, code: string): Promise<Station | undefined> {
+/** The station with that code on its sign. One that the phone doesn't know is asked for. Null: there is none. Undefined: the server can't be asked now. */
+export async function findStation(organisation: string, code: string): Promise<Station | null | undefined> {
   const find = () => {
     const { stations } = phone();
     return stations?.organisation === organisation ? stations.all.find((station) => station.code === code) : undefined;
   };
+  const known = find();
   const token = currentToken();
-  if (!find() && token) await refreshStations(token, organisation).catch(() => undefined);
-  return find();
+  if (known || !token) return known;
+  try {
+    await refreshStations(token, organisation);
+  } catch {
+    return undefined;
+  }
+  return find() ?? null;
 }
 
 /** What is open at a station, whoever does it. Undefined: the server can't be asked now. */

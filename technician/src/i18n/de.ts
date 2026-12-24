@@ -103,7 +103,8 @@ const de: Dictionary = {
   },
   station: {
     searching: 'Die Station wird gesucht…',
-    unknown: 'In dieser Organisation gibt es keine Station mit dem Code {code}. Eine neue wird nur mit Verbindung gefunden.',
+    unknown: 'In dieser Organisation gibt es keine Station mit dem Code {code}.',
+    unreachable: 'Dieses Telefon kennt keine Station mit dem Code {code}, und der Server ist gerade nicht erreichbar. Versuchen Sie es mit Verbindung noch einmal.',
     identity: 'Kennung',
     device: 'Gerät',
     serial: 'Seriennummer',

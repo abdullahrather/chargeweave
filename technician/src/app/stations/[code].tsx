@@ -16,17 +16,16 @@ export default function StationScreen() {
   const { t } = useText();
   const { code } = useLocalSearchParams<{ code: string }>();
   const organisation = usePhone().account?.organisation;
-  // Null: there is none.
-  const [station, setStation] = useState<Station | null>();
+  const [station, setStation] = useState<Station | 'searching' | 'unknown' | 'unreachable'>('searching');
   useEffect(() => {
-    if (organisation) void findStation(organisation, code).then((found) => setStation(found ?? null));
+    if (organisation) void findStation(organisation, code).then((found) => setStation(found ?? (found === null ? 'unknown' : 'unreachable')));
   }, [organisation, code]);
   return (
     <Screen>
-      {station && organisation ? (
-        <Found station={station} organisation={organisation} />
+      {typeof station === 'string' ? (
+        <Text accessibilityRole={station === 'searching' ? undefined : 'alert'}>{fill(t.station[station], { code })}</Text>
       ) : (
-        <Text accessibilityRole={station === null ? 'alert' : undefined}>{station === null ? fill(t.station.unknown, { code }) : t.station.searching}</Text>
+        organisation && <Found station={station} organisation={organisation} />
       )}
     </Screen>
   );
