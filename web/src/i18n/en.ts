@@ -13,6 +13,9 @@ export type Dictionary = {
   reasons: Record<Schemas["FieldProblem"], string>;
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
+    nothing_to_update: string;
+    campaign_running: string;
+    campaign_over: string;
     ticket_known: string;
     steps_missing: string;
     ticket_done: string;
@@ -733,6 +736,48 @@ export type Dictionary = {
     more: string;
     statuses: Record<Schemas["CommandStatus"], string>;
   };
+  firmware: {
+    title: string;
+    intro: string;
+    none: string;
+    unknownVersion: string;
+    stations: string;
+    oneStation: string;
+    update: string;
+    running: string;
+    campaigns: string;
+    campaign: string;
+    add: string;
+    addText: string;
+    model: string;
+    version: string;
+    versionHint: string;
+    address: string;
+    addressHint: string;
+    waves: string;
+    wavesHint: string;
+    waitHours: string;
+    mostFailures: string;
+    mostFailuresHint: string;
+    start: string;
+    progress: string;
+    done: string;
+    wave: string;
+    nextWave: string;
+    pausedByPerson: string;
+    pausedByFailures: string;
+    stopped: string;
+    finished: string;
+    pause: string;
+    goOn: string;
+    tryAgain: string;
+    stop: string;
+    stopTitle: string;
+    stopText: string;
+    has: string;
+    statuses: Record<Schemas["UpdateOut"]["status"], string>;
+    failures: Record<NonNullable<Schemas["UpdateOut"]["failure"]>, string>;
+  };
   vehicles: {
     title: string;
     intro: string;
@@ -1098,6 +1143,9 @@ export const en: Dictionary = {
     gone: "This has changed in the meantime. Please reload the page.",
   },
   conflicts: {
+    nothing_to_update: "All stations of this model have this version already.",
+    campaign_running: "This model is being updated already. Wait for that update, or stop it first.",
+    campaign_over: "This update is over already. Start a new one if you need to.",
     ticket_known: "This alarm already has a ticket. Reload the page to see it.",
     steps_missing: "Some required steps of the checklist have no answer yet.",
     ticket_done: "This ticket is done. Open it again to change this.",
@@ -1943,6 +1991,65 @@ export const en: Dictionary = {
       unanswered: "No answer",
       offline: "Not connected",
       cancelled: "Left out",
+    },
+  },
+  firmware: {
+    title: "Firmware",
+    intro: "Which firmware your stations have, and giving them a new one step by step.",
+    none: "No station has been connected yet. Its model and firmware show up here once it has.",
+    unknownVersion: "Not known",
+    stations: "{count} stations",
+    oneStation: "1 station",
+    update: "New firmware",
+    running: "See how far it is",
+    campaigns: "Updates so far",
+    campaign: "Firmware {version} for {model}",
+    add: "New firmware",
+    addText: "A few stations get it first, then more and more. Each one waits until nobody charges there, and never more than half of a site is updated at once.",
+    model: "Model",
+    version: "New version",
+    versionHint: "Exactly as the station says it afterwards. That is how we know that it worked.",
+    address: "Address of the file",
+    addressHint: "The stations download it from there themselves. Your manufacturer gives you the file or its address.",
+    waves: "Waves, in percent",
+    wavesHint: "How many percent of the stations have had their turn after each wave. The last one is 100.",
+    waitHours: "Hours between two waves",
+    mostFailures: "Pause after this many failures",
+    mostFailuresHint: "Then nothing more happens until you decide.",
+    start: "Start the update",
+    progress: "Progress",
+    done: "{done} of {all} stations have it",
+    wave: "Wave {wave} of {waves}",
+    nextWave: "The next wave begins:",
+    pausedByPerson: "Paused",
+    pausedByFailures: "Paused by itself, because too many stations failed. See what is wrong with them before it goes on.",
+    stopped: "Stopped",
+    finished: "Finished",
+    pause: "Pause",
+    goOn: "Go on",
+    tryAgain: "Try those that failed again",
+    stop: "Stop for good",
+    stopTitle: "Stop this update?",
+    stopText: "Stations that haven't had their turn keep their old firmware. Those that were told already still finish.",
+    has: "Has {version}",
+    statuses: {
+      waiting: "Waiting for its turn",
+      asked: "Being told",
+      downloading: "Downloading",
+      installing: "Installing",
+      done: "Has it",
+      failed: "Failed",
+      cancelled: "Left out",
+    },
+    failures: {
+      refused: "The station refused.",
+      not_supported: "The station can't be updated from here.",
+      unanswered: "The station didn't answer.",
+      download: "The station couldn't download the file.",
+      install: "The station couldn't install it.",
+      signature: "The station doesn't trust the file's signature.",
+      gone: "Nothing was heard of it for too long.",
+      old_version: "The station came back with another version.",
     },
   },
   vehicles: {
