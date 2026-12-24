@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 import { api, type Ticket } from './api/client';
 import { addChange, changeSent, dropChange, markRefused, phone, reopenFirst, saveTickets, type Change, type Work } from './phone';
+import { photoFile, sweepPhotos } from './photo-files';
 import { authorized, currentToken, keepAccount, sessionOver, workplaces } from './session';
 
 /** What became of the last try to reach the server. */
@@ -65,22 +66,48 @@ export function nextToSend(changes: Change[]): Change | undefined {
   return undefined;
 }
 
-function send(token: string, { id, organisation, ticket, work }: Change): Promise<Answer<Ticket>> {
+async function send(token: string, { id, organisation, ticket, work }: Change): Promise<Answer<Ticket>> {
   const path = { organisation_id: organisation, ticket_id: ticket };
-  return ask(token, (options) => {
-    if (work.kind === 'answer') {
-      const params = { path: { ...path, step_id: work.step } };
-      return api.PUT('/organisations/{organisation_id}/tickets/{ticket_id}/steps/{step_id}', { ...options, params, body: { value: work.value } });
+  switch (work.kind) {
+    case 'change': {
+      const { state, note } = work;
+      return ask(token, (options) =>
+        api.PATCH('/organisations/{organisation_id}/tickets/{ticket_id}', { ...options, params: { path }, body: { id, state, note } }),
+      );
     }
-    const { state, note } = work;
-    return api.PATCH('/organisations/{organisation_id}/tickets/{ticket_id}', { ...options, params: { path }, body: { id, state, note } });
-  });
+    case 'answer': {
+      const params = { path: { ...path, step_id: work.step } };
+      return ask(token, (options) =>
+        api.PUT('/organisations/{organisation_id}/tickets/{ticket_id}/steps/{step_id}', { ...options, params, body: { value: work.value } }),
+      );
+    }
+    case 'photo': {
+      const file = photoFile(work.photo);
+      if (!file.exists) return { error: { code: 'photo_lost' }, response: new Response() };
+      const image = await file.bytes();
+      const params = { path: { ...path, photo_id: work.photo }, query: { step_id: work.step ?? undefined } };
+      return ask(token, ({ headers }) =>
+        api.PUT('/organisations/{organisation_id}/tickets/{ticket_id}/photos/{photo_id}', {
+          headers: { ...headers, 'Content-Type': 'image/jpeg' },
+          params,
+          body: '',
+          bodySerializer: () => image,
+        }),
+      );
+    }
+    case 'unphoto': {
+      const params = { path: { ...path, photo_id: work.photo } };
+      return ask(token, (options) => api.DELETE('/organisations/{organisation_id}/tickets/{ticket_id}/photos/{photo_id}', { ...options, params }));
+    }
+  }
 }
 
 async function sendAll(token: string) {
   for (let change = nextToSend(phone().changes); change; change = nextToSend(phone().changes)) {
     const { data, error } = await send(token, change);
     if (data) changeSent(change, data);
+    // It is gone, as it should be. Perhaps the answer to the first try got lost.
+    else if (change.work.kind === 'unphoto' && error?.code === 'not_found') dropChange(change.id);
     else markRefused(change.id, error?.code ?? 'unknown');
   }
 }
@@ -142,6 +169,7 @@ async function run() {
       await sendAll(token);
       await refresh(token);
       setReach('reached');
+      sweepPhotos();
     } catch (problem) {
       setReach(problem instanceof NoAnswer ? 'offline' : 'unknown');
       if (!(problem instanceof NoAnswer || problem instanceof Over)) throw problem;

@@ -7,6 +7,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { usePhone } from '@/lib/phone';
+import { rescuePhoto } from '@/lib/photos';
 import { loadSession, useToken } from '@/lib/session';
 import { useSync } from '@/lib/use-sync';
 import { useColors } from '@/theme';
@@ -18,7 +19,10 @@ export default function RootLayout() {
   const { account } = usePhone();
   const colors = useColors();
   const dark = useColorScheme() === 'dark';
-  useEffect(() => void loadSession(), []);
+  useEffect(() => {
+    void loadSession();
+    void rescuePhoto().catch(() => undefined);
+  }, []);
   useSync(Boolean(token));
   if ((!loaded && !failed) || token === undefined) return null;
   return (
