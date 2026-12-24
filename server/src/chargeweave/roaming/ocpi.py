@@ -144,6 +144,8 @@ async def details(request: Request) -> Response:
             ("credentials", "SENDER"),
             ("locations", "SENDER"),
             ("tariffs", "SENDER"),
+            ("sessions", "SENDER"),
+            ("cdrs", "SENDER"),
             ("tokens", "RECEIVER"),
         )
     ]

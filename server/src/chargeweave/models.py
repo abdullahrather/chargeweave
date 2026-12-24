@@ -2017,6 +2017,12 @@ class PartnerPermission(Base):
             "partner_permissions_station_idx", "organisation_id", "station_id", "uid", "given_at"
         ),
         Index("partner_permissions_partner_idx", "organisation_id", "partner_id"),
+        Index(
+            "partner_permissions_open_idx",
+            "organisation_id",
+            "id",
+            postgresql_where=text("NOT settled"),
+        ),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -2035,16 +2041,52 @@ class PartnerPermission(Base):
     reference: Mapped[str | None]
     # The site and the station as they were then, see roaming/shown.py. The bill says it so.
     place: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # Whether its session is over and the partner has the bill, as far as is known.
+    settled: Mapped[bool] = mapped_column(server_default=text("false"))
     given_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
 class RoamingObject(Base):
-    """A location, charging point or tariff as partners are shown it, to notice when it changes."""
+    """Something as partners are shown it, to notice when it changes.
+
+    Sessions and bills (`cdr`) are only for the partner whose driver it was. A bill never changes.
+    """
 
     __tablename__ = "roaming_objects"
     __table_args__ = (
         CheckConstraint(
-            "kind IN ('location', 'evse', 'tariff')", name="roaming_objects_kind_check"
+            "kind IN ('location', 'evse', 'tariff', 'session', 'cdr')",
+            name="roaming_objects_kind_check",
+        ),
+        CheckConstraint(
+            "(kind IN ('session', 'cdr')) = (partner_id IS NOT NULL)",
+            name="roaming_objects_partner_check",
+        ),
+        CheckConstraint(
+            "(kind = 'cdr') = (session_id IS NOT NULL)", name="roaming_objects_session_check"
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "partner_id"],
+            ["partners.organisation_id", "partners.id"],
+            ondelete="CASCADE",
+        ),
+        Index(
+            "roaming_objects_partner_idx",
+            "organisation_id",
+            "partner_id",
+            postgresql_where=text("partner_id IS NOT NULL"),
+        ),
+        Index(
+            "roaming_objects_session_idx",
+            "organisation_id",
+            "session_id",
+            postgresql_where=text("session_id IS NOT NULL"),
+        ),
+        Index(
+            "roaming_objects_active_idx",
+            "organisation_id",
+            "id",
+            postgresql_where=text("kind = 'session' AND body->>'status' = 'ACTIVE'"),
         ),
         CheckConstraint(
             "(kind = 'evse') = (location_id IS NOT NULL)", name="roaming_objects_location_check"
@@ -2065,6 +2107,11 @@ class RoamingObject(Base):
     id: Mapped[UUID] = mapped_column(primary_key=True)
     # Where a charging point is.
     location_id: Mapped[UUID | None]
+    partner_id: Mapped[UUID | None]
+    # Of a bill: what it is for, and the cost that it says. None of them points at anything,
+    # because a bill stays.
+    session_id: Mapped[UUID | None]
+    cost_id: Mapped[UUID | None]
     # Without the ids and times, which are added when it is sent.
     body: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # Partners who had it have to be told that it is gone.

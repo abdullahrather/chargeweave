@@ -29,6 +29,7 @@ from chargeweave.models import (
 from chargeweave.prices import MARKET
 from chargeweave.pricing import Prices
 from chargeweave.roaming import shown
+from chargeweave.roaming.bills import refresh_sessions
 
 AT_ONCE = 1000
 ORDER = ("tariff", "location", "evse")
@@ -42,7 +43,9 @@ async def refresh(db: AsyncSession, organisation_id: UUID) -> None:
     # One after the other, so that whoever has asked later doesn't see older times appear.
     name = f"roaming {organisation_id}"
     await db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(name, 0))))
-    now = await _now(db, organisation_id)
+    organisation = await db.get_one(Organisation, organisation_id)
+    await refresh_sessions(db, organisation)
+    now = await _now(db, organisation)
     found = await db.execute(
         select(
             RoamingObject.kind,
@@ -50,7 +53,9 @@ async def refresh(db: AsyncSession, organisation_id: UUID) -> None:
             RoamingObject.location_id,
             RoamingObject.body,
             RoamingObject.removed,
-        ).where(RoamingObject.organisation_id == organisation_id)
+        ).where(
+            RoamingObject.organisation_id == organisation_id, RoamingObject.partner_id.is_(None)
+        )
     )
     changed = []
     for kind, id_, location_id, body, removed in found:
@@ -83,10 +88,10 @@ async def refresh(db: AsyncSession, organisation_id: UUID) -> None:
 
 
 async def _now(
-    db: AsyncSession, organisation_id: UUID
+    db: AsyncSession, organisation: Organisation
 ) -> dict[Key, tuple[UUID | None, dict[str, Any]]]:
     objects: dict[Key, tuple[UUID | None, dict[str, Any]]] = {}
-    organisation = await db.get_one(Organisation, organisation_id)
+    organisation_id = organisation.id
     if organisation.roaming_party is None:
         return objects
     sites = {
@@ -194,8 +199,8 @@ async def _prices(
     return usual, versions
 
 
-def tariff_of(one: RoamingObject, ours: Json) -> Json:
-    """`ours` is the country and the party, as in all objects."""
+def plain(one: RoamingObject, ours: Json) -> Json:
+    """`ours` is the country and the party, as in all objects. A bill keeps those that it had."""
     return {
         **ours,
         "id": str(one.id),
