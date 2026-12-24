@@ -52,6 +52,11 @@ export default async function StationsPage({ params, searchParams }: Props) {
                 {t.firmware.title}
               </Link>
             )}
+            {total > 0 && (
+              <Link href={page("stations/settings")} className={buttonClass("secondary", "sm")}>
+                {t.stationSettings.title}
+              </Link>
+            )}
             {total > 1 && (
               <Link href={page("stations/bulk")} className={buttonClass("secondary", "sm")}>
                 {t.bulk.title}
