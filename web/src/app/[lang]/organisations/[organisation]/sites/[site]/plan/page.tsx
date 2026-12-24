@@ -3,10 +3,10 @@ import Link from "next/link";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { ChargingSession, Reservation, Station } from "@/lib/api/client";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { sizeOf } from "@/lib/site-plan";
 import { pointsOf, toneOf } from "@/lib/station-state";
-import { getSite, listOngoing, listReservations, listStations, mayOperate } from "@/lib/stations";
+import { getSite, listOngoing, listReservations, listStations } from "@/lib/stations";
 import { percent } from "@/lib/units";
 import { Fresh } from "../../../../../fresh";
 import { Live } from "../../../../../live";
@@ -33,7 +33,7 @@ export default async function SitePlanPage({ params, searchParams }: Props) {
   const [site, stations, operator, change] = await Promise.all([
     getSite(lang, id, siteId),
     listStations(lang, id, [siteId]),
-    mayOperate(lang, id),
+    may(lang, id, "network.manage"),
     queryValue(searchParams, "change"),
   ]);
   const path = organisationPath(lang, id, `sites/${site.id}/plan`);

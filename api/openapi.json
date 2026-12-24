@@ -20969,6 +20969,15 @@
           "role": {
             "$ref": "#/components/schemas/Role",
             "description": "The role of the person asking."
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "What the person may do, besides seeing the network.",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -20977,7 +20986,8 @@
           "name",
           "accept_unknown_cards",
           "roaming",
-          "role"
+          "role",
+          "permissions"
         ],
         "title": "OrganisationOut"
       },
@@ -22350,6 +22360,24 @@
           "released",
           "captured",
           "failed"
+        ]
+      },
+      "Permission": {
+        "type": "string",
+        "enum": [
+          "business.see",
+          "tickets.work",
+          "stations.operate",
+          "network.manage",
+          "firmware.manage",
+          "fleet.manage",
+          "prices.manage",
+          "upkeep.manage",
+          "billing.manage",
+          "partners.manage",
+          "organisation.manage",
+          "members.manage",
+          "audit.see"
         ]
       },
       "Phases": {

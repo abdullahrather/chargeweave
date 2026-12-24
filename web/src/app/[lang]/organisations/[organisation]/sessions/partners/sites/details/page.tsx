@@ -29,11 +29,11 @@ export default async function PartnerSitePage({ params, searchParams }: Props) {
   const t = getDictionary(lang);
   const e = t.elsewhere;
   const [partner_id, country_code, party_id, place] = await Promise.all(["partner", "country", "party", "id"].map((name) => queryValue(searchParams, name)));
-  const { id, role } = await getOrganisation(lang, (await params).organisation);
-  const operator = role === "owner" || role === "operator";
+  const { id, permissions } = await getOrganisation(lang, (await params).organisation);
+  const starting = permissions.includes("fleet.manage");
   const [site, cards] = await Promise.all([
     getPartnerSite(lang, id, { partner_id, country_code, party_id, id: place }),
-    operator ? listCards(lang, id, { at_partners: true, limit: MOST_CARDS }) : [],
+    starting ? listCards(lang, id, { at_partners: true, limit: MOST_CARDS }) : [],
   ]);
   const heading = "text-lg font-semibold tracking-tight";
   const plug = (one: Point["connectors"][number]) => `${(t.publicMap.plugs as Record<string, string>)[one.plug] ?? one.plug} · ${kilowatts(lang, Number(one.kilowatts))}`;
@@ -83,7 +83,7 @@ export default async function PartnerSitePage({ params, searchParams }: Props) {
           <p className="text-muted">{e.noPrices}</p>
         )}
       </section>
-      {operator && points.length > 0 && (
+      {starting && points.length > 0 && (
         <section className="flex flex-col gap-4">
           <h2 className={heading}>{e.start}</h2>
           <p className="text-muted">{cards.length > 0 ? e.startText : e.noCards}</p>

@@ -229,7 +229,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Vehicles"])
     responses=problems(401, 404, 422),
 )
 async def get_readiness(tenant: InOrganisation, site_id: UUID) -> list[ReadinessOut]:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         await find_site(db, tenant.id, site_id)
         here = or_(Vehicle.site_id == site_id, Station.site_id == site_id)
         found = await look_ahead(db, tenant.id, here, datetime.now(UTC))

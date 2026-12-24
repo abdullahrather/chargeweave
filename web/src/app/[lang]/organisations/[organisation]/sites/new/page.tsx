@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { listSites, mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { listSites } from "@/lib/stations";
 import { Fresh } from "../../../../fresh";
 import { localeOf } from "../../../../locale";
 import { SiteForm } from "../../../station-forms";
@@ -18,7 +18,7 @@ export default async function NewSitePage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [sites, operator] = await Promise.all([listSites(lang, id), mayOperate(lang, id)]);
+  const [sites, operator] = await Promise.all([listSites(lang, id), may(lang, id, "network.manage")]);
   if (!operator) notFound();
   return (
     <section className="flex max-w-md flex-col gap-6">

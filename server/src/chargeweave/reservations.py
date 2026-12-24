@@ -80,7 +80,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Commands"])
     responses=problems(401, 403, 404, 409, 422),
 )
 async def reserve(tenant: InOrganisation, station_id: UUID, body: ReservationIn) -> CommandOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         station = await find_station(db, tenant.id, station_id)
         card = await db.scalar(
             select(Card)
@@ -116,7 +116,7 @@ async def reserve(tenant: InOrganisation, station_id: UUID, body: ReservationIn)
     responses=problems(401, 403, 404, 409, 422),
 )
 async def cancel_reservation(tenant: InOrganisation, reservation_id: UUID) -> CommandOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         reservation = await db.scalar(
             select(Reservation).where(
                 Reservation.organisation_id == tenant.id, Reservation.id == reservation_id
@@ -161,8 +161,8 @@ async def list_reservations(
         query = query.where(Reservation.station_id == station_id)
     if vehicle_id:
         query = query.where(Vehicle.id == vehicle_id)
-    async with tenant.as_anyone() as (db, role):
-        hidden = role == "technician"
+    async with tenant.as_anyone() as db:
+        hidden = "business.see" not in tenant.permissions
         return [
             ReservationOut(
                 id=reservation.id,

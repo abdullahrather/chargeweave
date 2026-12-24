@@ -4,8 +4,7 @@ import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { FIRMWARE_PAGE, getFirmwareCampaign } from "@/lib/firmware";
 import { isOver, progressOf, UPDATE_TONES, updateStatus } from "@/lib/firmware-progress";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { Live } from "../../../../../live";
 import { LocalTime } from "../../../../../local-time";
 import { localeOf, queryValue } from "../../../../../locale";
@@ -24,7 +23,7 @@ export default async function FirmwareCampaignPage({ params, searchParams }: Pro
   const t = getDictionary(lang);
   const f = t.firmware;
   const { organisation: id, campaign: campaignId } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "firmware.manage"))) notFound();
   const [wanted, skipped] = await Promise.all([queryValue(searchParams, "status"), queryValue(searchParams, "skip")]);
   const status = updateStatus(wanted);
   const skip = /^\d{1,5}$/.test(skipped) ? Number(skipped) : 0;

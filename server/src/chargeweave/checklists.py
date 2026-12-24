@@ -95,7 +95,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}/checklists", tags=["
     responses=problems(401, 404, 422),
 )
 async def list_checklists(tenant: InOrganisation) -> list[ChecklistOut]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         found = await db.scalars(
             select(Checklist)
             .where(Checklist.organisation_id == tenant.id)
@@ -112,7 +112,7 @@ async def list_checklists(tenant: InOrganisation) -> list[ChecklistOut]:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_checklist(tenant: InOrganisation, body: ChecklistIn) -> ChecklistOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         checklist = Checklist(organisation_id=tenant.id, **body.model_dump())
         db.add(checklist)
         tenant.record(db, "checklist.added", name=body.name)
@@ -130,7 +130,7 @@ async def add_checklist(tenant: InOrganisation, body: ChecklistIn) -> ChecklistO
 async def change_checklist(
     tenant: InOrganisation, checklist_id: UUID, body: ChecklistIn
 ) -> ChecklistOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         checklist = await _find(db, tenant.id, checklist_id)
         wanted = body.model_dump()
         if wanted != {"name": checklist.name, "steps": checklist.steps}:
@@ -149,7 +149,7 @@ async def change_checklist(
     responses=problems(401, 403, 404, 422),
 )
 async def delete_checklist(tenant: InOrganisation, checklist_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         checklist = await _find(db, tenant.id, checklist_id)
         tenant.record(db, "checklist.deleted", name=checklist.name)
         await db.delete(checklist)

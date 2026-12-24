@@ -171,7 +171,7 @@ async def tell_gateways(
     responses=problems(401, 403, 404, 422),
 )
 async def list_model_settings(tenant: InOrganisation) -> list[ModelSettingsOut]:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         return await _describe(db, tenant.id)
 
 
@@ -183,7 +183,7 @@ async def list_model_settings(tenant: InOrganisation) -> list[ModelSettingsOut]:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def set_model_settings(tenant: InOrganisation, body: ModelSettingsIn) -> ModelSettingsOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         of_model = (
             ModelSetting.organisation_id == tenant.id,
             ModelSetting.vendor == body.vendor,
@@ -245,7 +245,7 @@ async def list_different_stations(
     skip: Annotated[int, Query(ge=0, le=100_000)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
 ) -> list[DifferentStation]:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         wanted = await _wanted(db, tenant.id, vendor, model)
         different = await _different_values(db, _is_model(tenant.id, vendor, model), wanted)
         stations = (
@@ -283,7 +283,7 @@ async def list_different_stations(
 async def list_station_settings(
     tenant: InOrganisation, station_id: UUID
 ) -> list[StationSettingOut]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         station = await find_station(db, tenant.id, station_id)
         if not station.vendor or not station.model:
             return []
@@ -301,7 +301,7 @@ async def list_station_settings(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def set_station_settings_back(tenant: InOrganisation, body: SetBack) -> SetBackOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         # Gateways that are writing down what stations said come first, or both could wait for
         # each other.
         wanted = await _wanted(db, tenant.id, body.vendor, body.model, lock=True)

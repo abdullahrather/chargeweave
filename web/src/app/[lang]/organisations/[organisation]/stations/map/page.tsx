@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import type { Place } from "@/lib/map";
-import { organisationPath } from "@/lib/organisations";
-import { listSites, mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { listSites } from "@/lib/stations";
 import { Live } from "../../../../live";
 import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
@@ -20,7 +20,7 @@ export default async function MapPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [sites, operator] = await Promise.all([listSites(lang, id), mayOperate(lang, id)]);
+  const [sites, operator] = await Promise.all([listSites(lang, id), may(lang, id, "network.manage")]);
   const page = (name: string) => organisationPath(lang, id, name);
 
   const places: Place[] = sites.flatMap(({ id, name, address, position, points }) =>

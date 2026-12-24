@@ -36,8 +36,8 @@ test('signs in and shows the tickets', async () => {
 });
 
 test('somebody with several organisations chooses one, and viewers have none', async () => {
-  const other = { id: 'o2', name: 'Leine Energie', role: 'operator' };
-  server.answers['/organisations'] = [200, [firm, other, { id: 'o3', name: 'Only to look at', role: 'viewer' }]];
+  const other = { id: 'o2', name: 'Leine Energie', role: 'operator', permissions: ['tickets.work'] };
+  server.answers['/organisations'] = [200, [{ ...firm, permissions: ['tickets.work'] }, other, { id: 'o3', name: 'Only to look at', role: 'viewer', permissions: [] }]];
   secrets.set('token', 'key');
   saveAccount({ user, organisations: [], organisation: null });
   await open();

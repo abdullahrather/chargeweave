@@ -21,10 +21,10 @@ export default async function CodesPage({ params }: Props) {
   const t = getDictionary(lang);
   const g = t.guests;
   const { organisation: id, station: stationId } = await params;
-  const [station, sites, { role }] = await Promise.all([getStation(lang, id, stationId), listSites(lang, id), getOrganisation(lang, id)]);
+  const [station, sites, { permissions }] = await Promise.all([getStation(lang, id, stationId), listSites(lang, id), getOrganisation(lang, id)]);
   const site = sites.find(({ id }) => id === station.site_id);
   // Technicians aren't told what guests reserve, so nothing is known here.
-  const off = role !== "technician" && site?.guest_reserve === null;
+  const off = permissions.includes("business.see") && site?.guest_reserve === null;
   const points = [...new Set(station.connectors.map(({ evse }) => evse))];
   return (
     <section className="flex flex-col gap-6">

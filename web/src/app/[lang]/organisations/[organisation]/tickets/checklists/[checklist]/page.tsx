@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { listChecklists } from "@/lib/checklists";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { Fresh } from "../../../../../fresh";
 import { localeOf } from "../../../../../locale";
 import { ChecklistEditor, DeleteChecklistButton } from "../../../../checklist-editor";
@@ -20,7 +19,7 @@ export default async function ChecklistPage({ params }: Props) {
   const t = getDictionary(lang);
   const c = t.checklists;
   const { organisation: id, checklist: checklistId } = await params;
-  const [checklists, operator] = await Promise.all([listChecklists(lang, id), mayOperate(lang, id)]);
+  const [checklists, operator] = await Promise.all([listChecklists(lang, id), may(lang, id, "upkeep.manage")]);
   const checklist = checklists.find(({ id }) => id === checklistId);
   if (!checklist || !operator) notFound();
   const back = organisationPath(lang, id, "tickets/checklists");

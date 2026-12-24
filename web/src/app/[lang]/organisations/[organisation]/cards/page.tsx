@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { Card } from "@/lib/api/client";
 import { CARDS_PAGE, listCards } from "@/lib/cards";
-import { getOrganisation, organisationPath } from "@/lib/organisations";
+import { getOrganisation, organisationPath, permissionsOf } from "@/lib/organisations";
 import { listVehicles } from "@/lib/vehicles";
 import { day } from "@/lib/units";
 import { localeOf, queryValue } from "../../../locale";
@@ -25,8 +25,8 @@ export default async function CardsPage({ params, searchParams }: Props) {
   const [search, before, number, vehicle] = await Promise.all(
     ["search", "before", "number", "vehicle"].map((name) => queryValue(searchParams, name)),
   );
-  const organisation = await getOrganisation(lang, id);
-  if (organisation.role !== "owner" && organisation.role !== "operator") notFound();
+  const [organisation, may] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id)]);
+  if (!may("fleet.manage")) notFound();
   const [cards, vehicles] = await Promise.all([
     listCards(lang, id, { search: search || undefined, before: before || undefined }),
     listVehicles(lang, id),
@@ -42,7 +42,7 @@ export default async function CardsPage({ params, searchParams }: Props) {
           <h1 className="text-xl font-semibold tracking-tight">{c.title}</h1>
           <p className="text-muted">
             {organisation.accept_unknown_cards ? c.unknownAccepted : c.unknownRefused}{" "}
-            {organisation.role === "owner" && (
+            {may("organisation.manage") && (
               <Link href={organisationPath(lang, id, "settings")} className={linkClass}>
                 {c.change}
               </Link>

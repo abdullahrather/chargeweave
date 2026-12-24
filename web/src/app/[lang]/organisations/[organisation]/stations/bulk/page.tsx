@@ -5,9 +5,9 @@ import { fill, getDictionary } from "@/i18n/dictionaries";
 import type { Station } from "@/lib/api/client";
 import { listBulkCommands } from "@/lib/bulk";
 import { describeOrder, progressOf } from "@/lib/bulk-progress";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { hasTrouble } from "@/lib/station-state";
-import { listSites, listStations, mayOperate } from "@/lib/stations";
+import { listSites, listStations } from "@/lib/stations";
 import { Fresh } from "../../../../fresh";
 import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
@@ -25,7 +25,7 @@ export default async function BulkPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "network.manage"))) notFound();
   const [sites, stations, before] = await Promise.all([listSites(lang, id), listStations(lang, id), listBulkCommands(lang, id)]);
   const choices = sites.map((site) => ({
     id: site.id,

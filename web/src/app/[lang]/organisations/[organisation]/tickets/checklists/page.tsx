@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/i18n/dictionaries";
 import { listChecklists } from "@/lib/checklists";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { localeOf } from "../../../../locale";
 import { buttonClass, cardClass } from "../../../../styles";
 import { Back } from "../../../station-parts";
@@ -19,7 +18,7 @@ export default async function ChecklistsPage({ params }: Props) {
   const t = getDictionary(lang);
   const c = t.checklists;
   const { organisation: id } = await params;
-  const [checklists, operator] = await Promise.all([listChecklists(lang, id), mayOperate(lang, id)]);
+  const [checklists, operator] = await Promise.all([listChecklists(lang, id), may(lang, id, "upkeep.manage")]);
   const page = (name: string) => organisationPath(lang, id, `tickets${name}`);
   return (
     <div className="flex flex-col gap-6">

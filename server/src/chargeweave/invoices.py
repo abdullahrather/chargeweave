@@ -167,7 +167,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Ledger"])
     responses=problems(401, 404, 422),
 )
 async def get_invoice_details(tenant: InOrganisation) -> InvoiceDetailsIO | None:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         details = await db.get(InvoiceDetails, tenant.id)
         if details is None:
             return None
@@ -182,7 +182,7 @@ async def get_invoice_details(tenant: InOrganisation) -> InvoiceDetailsIO | None
     responses=problems(401, 403, 404, 422),
 )
 async def set_invoice_details(tenant: InOrganisation, body: InvoiceDetailsIO) -> InvoiceDetailsIO:
-    async with tenant.as_owner() as db:
+    async with tenant.may("billing.manage", alone=True) as db:
         details = await db.get(InvoiceDetails, tenant.id, with_for_update=True)
         if details is None:
             details = InvoiceDetails(organisation_id=tenant.id)
@@ -202,7 +202,7 @@ async def set_invoice_details(tenant: InOrganisation, body: InvoiceDetailsIO) ->
     responses=PDF | problems(401, 404, 422),
 )
 async def get_invoice(tenant: InOrganisation, invoice_id: UUID) -> Response:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         invoice = await db.scalar(
             select(Invoice).where(Invoice.organisation_id == tenant.id, Invoice.id == invoice_id)
         )

@@ -2,10 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { countsAt } from "@/lib/price-drafts";
 import { listPriceLists } from "@/lib/price-lists";
-import { mayOperate } from "@/lib/stations";
 import { localeOf } from "../../../locale";
 import { buttonClass, cardClass } from "../../../styles";
 import { PartList } from "../../price-parts";
@@ -22,7 +21,7 @@ export default async function PriceListsPage({ params }: Props) {
   const t = getDictionary(lang);
   const p = t.priceLists;
   const { organisation: id } = await params;
-  const [lists, operator] = await Promise.all([listPriceLists(lang, id), mayOperate(lang, id)]);
+  const [lists, operator] = await Promise.all([listPriceLists(lang, id), may(lang, id, "prices.manage")]);
   await connection();
   const now = new Date().getTime();
   return (

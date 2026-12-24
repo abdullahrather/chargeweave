@@ -374,7 +374,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Firmware"])
     responses=problems(401, 403, 404, 422),
 )
 async def list_firmware(tenant: InOrganisation) -> list[ModelOut]:
-    async with tenant.as_operator() as db:
+    async with tenant.may("firmware.manage") as db:
         rows = await db.execute(
             select(Station.vendor, Station.model, Station.firmware_version, func.count())
             .where(Station.organisation_id == tenant.id)
@@ -402,7 +402,7 @@ async def list_firmware(tenant: InOrganisation) -> list[ModelOut]:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def start_firmware_campaign(tenant: InOrganisation, body: CampaignIn) -> CampaignOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("firmware.manage") as db:
         # In no order that means anything, so that the first wave isn't one site.
         stations = (
             await db.scalars(
@@ -459,7 +459,7 @@ async def start_firmware_campaign(tenant: InOrganisation, body: CampaignIn) -> C
     responses=problems(401, 403, 404, 422),
 )
 async def list_firmware_campaigns(tenant: InOrganisation) -> list[CampaignOut]:
-    async with tenant.as_operator() as db:
+    async with tenant.may("firmware.manage") as db:
         rows = await db.execute(
             select(FirmwareCampaign, User.name)
             .outerjoin(User, User.id == FirmwareCampaign.started_by)
@@ -477,7 +477,7 @@ async def list_firmware_campaigns(tenant: InOrganisation) -> list[CampaignOut]:
     responses=problems(401, 403, 404, 422),
 )
 async def get_firmware_campaign(tenant: InOrganisation, campaign_id: UUID) -> CampaignOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("firmware.manage") as db:
         return await _show(db, tenant.id, campaign_id)
 
 
@@ -517,7 +517,7 @@ async def list_firmware_updates(
     )
     if status:
         query = query.where(FirmwareUpdate.status.in_(status))
-    async with tenant.as_operator() as db:
+    async with tenant.may("firmware.manage") as db:
         await _find(db, tenant.id, campaign_id)
         rows = await db.execute(query)
         return [UpdateOut.model_validate(row, from_attributes=True) for row in rows]
@@ -548,7 +548,7 @@ WRITTEN: dict[str, Action] = {
 async def change_firmware_campaign(
     tenant: InOrganisation, campaign_id: UUID, body: CampaignChange
 ) -> CampaignOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("firmware.manage") as db:
         campaign = await _find(db, tenant.id, campaign_id, lock=True)
         again = body.do == "try_again" and not await _has_newer(db, campaign)
         if campaign.stopped_at or (campaign.finished_at and not again):

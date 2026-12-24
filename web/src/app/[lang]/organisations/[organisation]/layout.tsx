@@ -1,6 +1,6 @@
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { countAlarms } from "@/lib/alarms";
-import { getOrganisation, listOrganisations, organisationPath } from "@/lib/organisations";
+import { getOrganisation, listOrganisations, organisationPath, permissionsOf } from "@/lib/organisations";
 import { localeOf } from "../../locale";
 import { OrganisationSwitch, Tabs } from "../navigation";
 import { Palette } from "../palette";
@@ -9,9 +9,9 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [organisation, all, alarms] = await Promise.all([getOrganisation(lang, id), listOrganisations(lang), countAlarms(lang, id)]);
+  const [organisation, may, all, alarms] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id), listOrganisations(lang), countAlarms(lang, id)]);
   const page = (name: string) => organisationPath(lang, organisation.id, name);
-  const operator = organisation.role === "owner" || organisation.role === "operator";
+  const settings = may("organisation.manage") || may("billing.manage") || may("partners.manage");
   const tabs = [
     { href: page("stations"), label: t.stations.title, also: page("sites") },
     {
@@ -21,7 +21,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
     },
     { href: page("tickets"), label: t.tickets.title },
     { href: page("sessions"), label: t.sessions.title },
-    ...(organisation.role === "technician"
+    ...(!may("business.see")
       ? []
       : [
           { href: page("vehicles"), label: t.vehicles.title, also: page("departures") },
@@ -29,34 +29,30 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
           { href: page("price-lists"), label: t.priceLists.title },
           { href: page("revenue"), label: t.revenue.title },
         ]),
-    ...(!operator ? [] : [{ href: page("cards"), label: t.cards.title }]),
+    ...(!may("fleet.manage") ? [] : [{ href: page("cards"), label: t.cards.title }]),
     { href: page("members"), label: t.members.title },
-    ...(organisation.role === "owner"
-      ? [
-          { href: page("history"), label: t.history.title },
-          { href: page("settings"), label: t.settings.title },
-        ]
-      : []),
+    ...(may("audit.see") ? [{ href: page("history"), label: t.history.title }] : []),
+    ...(settings ? [{ href: page("settings"), label: t.settings.title }] : []),
   ];
   const more = [
     { href: page("stations/map"), label: t.map.title },
     { href: page("stations/uptime"), label: t.uptime.title },
-    ...(!organisation.roaming || organisation.role === "technician"
+    ...(!organisation.roaming || !may("business.see")
       ? []
       : [
           { href: page("sessions/partners"), label: t.elsewhere.title },
           { href: page("sessions/partners/sites"), label: t.elsewhere.sites },
         ]),
-    ...(organisation.role === "viewer" ? [] : [{ href: page("tickets/new"), label: t.tickets.add }]),
-    ...(!operator
+    ...(!may("tickets.work") ? [] : [{ href: page("tickets/new"), label: t.tickets.add }]),
+    ...(may("firmware.manage") ? [{ href: page("stations/firmware"), label: t.firmware.title }] : []),
+    ...(!may("network.manage")
       ? []
       : [
           { href: page("stations/bulk"), label: t.bulk.title },
-          { href: page("stations/firmware"), label: t.firmware.title },
           { href: page("stations/settings"), label: t.stationSettings.title },
           { href: page("sites/new"), label: t.sites.add },
         ]),
-    ...(organisation.role === "owner" ? [{ href: page("settings/roaming"), label: t.roaming.title }] : []),
+    ...(may("partners.manage") ? [{ href: page("settings/roaming"), label: t.roaming.title }] : []),
     { href: `/${lang}/organisations`, label: t.organisations.all },
   ];
   return (

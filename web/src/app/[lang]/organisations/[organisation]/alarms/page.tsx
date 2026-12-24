@@ -4,7 +4,7 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Alarm } from "@/lib/api/client";
 import { ALARMS_PAGE, getAlarmSettings, listAlarms } from "@/lib/alarms";
-import { getOrganisation, organisationPath } from "@/lib/organisations";
+import { getOrganisation, organisationPath, permissionsOf } from "@/lib/organisations";
 import { atSite } from "@/lib/site-pages";
 import { Live } from "../../../live";
 import { LocalTime } from "../../../local-time";
@@ -30,7 +30,8 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
     listAlarms(lang, id, { open: !over, before: before || undefined }),
     getAlarmSettings(lang, id),
   ]);
-  const worker = organisation.role !== "viewer";
+  const may = await permissionsOf(lang, id);
+  const worker = may("tickets.work");
   const path = organisationPath(lang, id, "alarms");
   const older = new URLSearchParams({ ...(over && { show }), before: alarms.at(-1)?.id ?? "" });
   const a = t.alarms;
@@ -87,7 +88,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
           ) : (
             <EmailMeForm t={t} lang={lang} organisation={organisation.id} wanted={settings.email_me} />
           )}
-          {organisation.role === "owner" && (
+          {may("organisation.manage") && (
             <Link href={organisationPath(lang, id, "settings")} className={`${linkClass} self-start`}>
               {a.change}
             </Link>

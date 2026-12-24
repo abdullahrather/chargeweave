@@ -21,8 +21,8 @@ export default async function RoamingPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const r = t.roaming;
-  const { id, role } = await getOrganisation(lang, (await params).organisation);
-  if (role !== "owner") notFound();
+  const { id, permissions } = await getOrganisation(lang, (await params).organisation);
+  if (!permissions.includes("partners.manage")) notFound();
   const [{ available, party }, partners] = await Promise.all([getRoaming(lang, id), listPartners(lang, id)]);
   const heading = "text-lg font-semibold tracking-tight";
   const empty = "rounded-xl border border-dashed border-line px-5 py-4 text-muted";

@@ -169,7 +169,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}/bulk-commands", tags
     responses=problems(401, 403, 404, 422),
 )
 async def command_stations(tenant: InOrganisation, body: BulkIn) -> BulkOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         known = await db.scalar(
             select(func.count()).where(
                 Station.organisation_id == tenant.id, Station.id.in_(body.station_ids)
@@ -217,7 +217,7 @@ async def command_stations(tenant: InOrganisation, body: BulkIn) -> BulkOut:
     responses=problems(401, 403, 404, 422),
 )
 async def list_bulk_commands(tenant: InOrganisation) -> list[BulkOut]:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         rows = await db.execute(
             select(BulkCommand, User.name)
             .outerjoin(User, User.id == BulkCommand.asked_by)
@@ -235,7 +235,7 @@ async def list_bulk_commands(tenant: InOrganisation) -> list[BulkOut]:
     responses=problems(401, 403, 404, 422),
 )
 async def get_bulk_command(tenant: InOrganisation, bulk_id: UUID) -> BulkOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         row = (
             await db.execute(
                 select(BulkCommand, User.name)
@@ -286,7 +286,7 @@ async def list_bulk_stations(
     if after:
         last = select(StationCommand.id).where(of_bulk, StationCommand.station_id == after)
         query = query.where(StationCommand.id > last.scalar_subquery())
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         await _find(db, tenant.id, bulk_id)
         rows = await db.execute(query)
         return [BulkStation.model_validate(row, from_attributes=True) for row in rows]
@@ -300,7 +300,7 @@ async def list_bulk_stations(
     responses=problems(401, 403, 404, 422),
 )
 async def stop_bulk_command(tenant: InOrganisation, bulk_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("network.manage") as db:
         bulk = await _find(db, tenant.id, bulk_id, lock=True)
         stopped = set(
             await db.scalars(

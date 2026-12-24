@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { Fresh } from "../../../../../fresh";
 import { localeOf } from "../../../../../locale";
 import { ChecklistEditor } from "../../../../checklist-editor";
@@ -18,7 +17,7 @@ export default async function NewChecklistPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "upkeep.manage"))) notFound();
   const back = organisationPath(lang, id, "tickets/checklists");
   return (
     <div className="flex max-w-3xl flex-col gap-6">

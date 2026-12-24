@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
 import { Fresh } from "../../../../../fresh";
 import { localeOf } from "../../../../../locale";
 import { PartForm } from "../../../../part-forms";
@@ -18,7 +17,7 @@ export default async function NewPartPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  if (!(await mayOperate(lang, id))) notFound();
+  if (!(await may(lang, id, "upkeep.manage"))) notFound();
   return (
     <div className="flex max-w-md flex-col gap-6">
       <div className="flex flex-col gap-3">

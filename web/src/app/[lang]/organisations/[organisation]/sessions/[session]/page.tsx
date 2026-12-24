@@ -4,8 +4,8 @@ import type { ReactNode } from "react";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Reading } from "@/lib/api/client";
-import { getOrganisation, organisationPath } from "@/lib/organisations";
-import { getSession, getSessionCosts, listPowerReasons, listReadings, mayOperate } from "@/lib/stations";
+import { organisationPath, permissionsOf } from "@/lib/organisations";
+import { getSession, getSessionCosts, listPowerReasons, listReadings } from "@/lib/stations";
 import { duration, energy, money, percent, power } from "@/lib/units";
 import { Fresh } from "../../../../fresh";
 import { Live } from "../../../../live";
@@ -32,14 +32,13 @@ export default async function SessionPage({ params }: Props) {
   const t = getDictionary(lang);
   const s = t.sessions;
   const { organisation: id, session: sessionId } = await params;
-  const { role } = await getOrganisation(lang, id);
-  const [session, readings, reasons, costs, operator] = await Promise.all([
+  const may = await permissionsOf(lang, id);
+  const [session, readings, reasons, costs] = await Promise.all([
     getSession(lang, id, sessionId),
     listReadings(lang, id, sessionId),
     listPowerReasons(lang, id, sessionId),
     // Technicians don't see what it costs.
-    role === "technician" ? null : getSessionCosts(lang, id, sessionId),
-    mayOperate(lang, id),
+    may("business.see") ? getSessionCosts(lang, id, sessionId) : null,
   ]);
   const going = !session.ended_at;
   const until = session.ended_at ?? readings.at(-1)?.at ?? session.started_at;
@@ -133,12 +132,12 @@ export default async function SessionPage({ params }: Props) {
               )],
             ]}
           />
-          {operator && going && (
+          {may("fleet.manage") && going && (
             <Fresh>
               <WishForm t={t} lang={lang} organisation={id} session={session.id} wish={session.wish} />
             </Fresh>
           )}
-          {role !== "viewer" && (
+          {may("stations.operate") && (
             <Link href={`${organisationPath(lang, id, `stations/${session.station_id}/messages`)}?session=${session.id}`} className={`${linkClass} self-start text-sm`}>
               {t.messages.ofSession}
             </Link>

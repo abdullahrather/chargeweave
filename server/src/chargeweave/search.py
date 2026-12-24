@@ -88,29 +88,33 @@ async def search(
             ticket_about,
             words,
         ),
-        _find(
-            "vehicle",
-            select(Vehicle.id, Vehicle.name, func.coalesce(Vehicle.plate, "").label("about")).where(
-                Vehicle.organisation_id == tenant.id
-            ),
-            Vehicle.name,
-            func.coalesce(Vehicle.plate, ""),
-            words,
-        ),
-        _find(
-            "card",
-            select(Card.id, Card.label.label("name"), Card.number.label("about")).where(
-                Card.organisation_id == tenant.id
-            ),
-            Card.label,
-            Card.number,
-            words,
-        ),
     ]
-    async with tenant.as_anyone() as (db, role):
+    vehicles = _find(
+        "vehicle",
+        select(Vehicle.id, Vehicle.name, func.coalesce(Vehicle.plate, "").label("about")).where(
+            Vehicle.organisation_id == tenant.id
+        ),
+        Vehicle.name,
+        func.coalesce(Vehicle.plate, ""),
+        words,
+    )
+    cards = _find(
+        "card",
+        select(Card.id, Card.label.label("name"), Card.number.label("about")).where(
+            Card.organisation_id == tenant.id
+        ),
+        Card.label,
+        Card.number,
+        words,
+    )
+    async with tenant.as_anyone() as db:
+        if "business.see" in tenant.permissions:
+            kinds.append(vehicles)
+        if "fleet.manage" in tenant.permissions:
+            kinds.append(cards)
         return [
             Hit.model_validate(row, from_attributes=True)
-            for query in kinds[: {"technician": -2, "viewer": -1}.get(role)]
+            for query in kinds
             for row in await db.execute(query)
         ]
 

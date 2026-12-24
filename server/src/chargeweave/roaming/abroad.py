@@ -190,7 +190,7 @@ async def list_partner_sites(
         .offset(offset)
         .limit(limit)
     )
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         return [
             PartnerSite.model_validate(_site(one, partner))
             for one, partner in await db.execute(query)
@@ -216,7 +216,7 @@ def _shown(organisation_id: UUID) -> tuple[ColumnElement[bool], ...]:
 async def get_partner_site(
     tenant: InOrganisation, partner_id: UUID, country_code: Country, party_id: Party, id: Id
 ) -> PartnerSiteDetails:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         found = (
             await db.execute(
                 select(PartnerObject, Partner.name)
@@ -385,7 +385,7 @@ async def list_partner_sessions(tenant: InOrganisation) -> list[PartnerSessionOu
         )
         .limit(MOST_SESSIONS)
     )
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         found = [
             (one, partner, Session.model_validate(one.body))
             for one, partner in await db.execute(query)
@@ -492,7 +492,7 @@ async def list_partner_bills(
         query = query.where(~taken_back, (func.cardinality(PartnerBill.problems) > 0) | twice)
     if before:
         query = query.where(PartnerBill.id < before)
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         found = (await db.execute(query)).all()
     return [
         PartnerBillOut.model_validate(

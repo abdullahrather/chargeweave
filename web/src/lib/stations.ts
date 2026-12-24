@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Locale } from "@/i18n/locales";
 import { api } from "./api/client";
-import { dataOf, getOrganisation, organisationPath } from "./organisations";
+import { dataOf, organisationPath } from "./organisations";
 import { authorization } from "./session";
 
 // What the pages about sites, stations and charging sessions read.
@@ -11,16 +11,6 @@ import { authorization } from "./session";
 export function gatewayAddress(organisation: string): string {
   const base = process.env.GATEWAY_URL ?? "ws://localhost:8401";
   return `${base.replace(/\/+$/, "")}/ocpp/${organisation}`;
-}
-
-/** Whether the signed-in person may change sites and stations. */
-export async function mayOperate(lang: Locale, organisation: string): Promise<boolean> {
-  return ["owner", "operator"].includes((await getOrganisation(lang, organisation)).role);
-}
-
-/** Technicians too: tickets, commands and what the stations say. */
-export async function mayWork(lang: Locale, organisation: string): Promise<boolean> {
-  return (await getOrganisation(lang, organisation)).role !== "viewer";
 }
 
 export const listSites = cache(async (lang: Locale, id: string) => {

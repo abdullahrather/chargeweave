@@ -21,14 +21,14 @@ export default async function SessionsPage({ params, searchParams }: Props) {
   const t = getDictionary(lang);
   const { organisation: id } = await params;
   const before = await queryValue(searchParams, "before");
-  const [sessions, { role, roaming }] = await Promise.all([listSessions(lang, id, { before: before || undefined, limit: PAGE }), getOrganisation(lang, id)]);
+  const [sessions, { permissions, roaming }] = await Promise.all([listSessions(lang, id, { before: before || undefined, limit: PAGE }), getOrganisation(lang, id)]);
   const path = organisationPath(lang, id, "sessions");
   return (
     <section className="flex flex-col gap-4">
       <Live />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-xl font-semibold tracking-tight">{t.sessions.title}</h1>
-        {roaming && role !== "technician" && (
+        {roaming && permissions.includes("business.see") && (
           <Link href={organisationPath(lang, id, "sessions/partners")} className={buttonClass("secondary", "sm")}>
             {t.elsewhere.title}
           </Link>

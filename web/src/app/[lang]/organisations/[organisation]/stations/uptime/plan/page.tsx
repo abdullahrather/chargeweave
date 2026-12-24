@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { listSites, listStations, mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { listSites, listStations } from "@/lib/stations";
 import { localeOf, queryValue } from "../../../../../locale";
 import { PlanMaintenanceForm } from "../../../../maintenance-forms";
 import { Back } from "../../../../station-parts";
@@ -18,7 +18,7 @@ export default async function PlanMaintenancePage({ params, searchParams }: Prop
   const t = getDictionary(lang);
   const { organisation: id } = await params;
   const station = await queryValue(searchParams, "station");
-  const [operator, sites, stations] = await Promise.all([mayOperate(lang, id), listSites(lang, id), listStations(lang, id)]);
+  const [operator, sites, stations] = await Promise.all([may(lang, id, "upkeep.manage"), listSites(lang, id), listStations(lang, id)]);
   if (!operator) notFound();
   const places = sites.flatMap((site) => [
     { value: `site:${site.id}`, name: fill(t.tickets.wholeSite, { site: site.name }) },

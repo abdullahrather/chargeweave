@@ -124,7 +124,7 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Parts"])
     responses=problems(401, 404, 422),
 )
 async def list_parts(tenant: InOrganisation) -> list[PartOut]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         found = await db.scalars(
             select(Part)
             .where(Part.organisation_id == tenant.id, Part.gone_at.is_(None))
@@ -142,7 +142,7 @@ async def list_parts(tenant: InOrganisation) -> list[PartOut]:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_part(tenant: InOrganisation, body: PartIn) -> PartOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         part = Part(organisation_id=tenant.id, **_wanted(body))
         db.add(part)
         tenant.record(db, "part.added", name=body.name)
@@ -157,7 +157,7 @@ async def add_part(tenant: InOrganisation, body: PartIn) -> PartOut:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def change_part(tenant: InOrganisation, part_id: UUID, body: PartIn) -> PartOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         part = await _part(db, tenant.id, part_id)
         wanted = _wanted(body)
         if any(getattr(part, name) != value for name, value in wanted.items()):
@@ -177,7 +177,7 @@ async def change_part(tenant: InOrganisation, part_id: UUID, body: PartIn) -> Pa
     responses=problems(401, 403, 404, 409, 422),
 )
 async def delete_part(tenant: InOrganisation, part_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         part = await _part(db, tenant.id, part_id)
         if any((await _stock(db, tenant.id, part.id))[part.id].values()):
             raise Problem(409, "parts_left", "There are still some. Remove them first.")
@@ -192,7 +192,7 @@ async def delete_part(tenant: InOrganisation, part_id: UUID) -> None:
     responses=problems(401, 404, 422),
 )
 async def list_part_places(tenant: InOrganisation) -> list[PlaceOut]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         found = await db.scalars(
             select(PartPlace)
             .where(PartPlace.organisation_id == tenant.id, PartPlace.gone_at.is_(None))
@@ -209,7 +209,7 @@ async def list_part_places(tenant: InOrganisation) -> list[PlaceOut]:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_part_place(tenant: InOrganisation, body: PlaceIn) -> PlaceOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         place = PartPlace(organisation_id=tenant.id, name=body.name)
         db.add(place)
         tenant.record(db, "part_place.added", name=body.name)
@@ -224,7 +224,7 @@ async def add_part_place(tenant: InOrganisation, body: PlaceIn) -> PlaceOut:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def change_part_place(tenant: InOrganisation, place_id: UUID, body: PlaceIn) -> PlaceOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         place = await _place(db, tenant.id, place_id)
         if place.name != body.name:
             place.name = body.name
@@ -242,7 +242,7 @@ async def change_part_place(tenant: InOrganisation, place_id: UUID, body: PlaceI
     responses=problems(401, 403, 404, 409, 422),
 )
 async def delete_part_place(tenant: InOrganisation, place_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         # Nothing can come here while this looks whether it is empty.
         place = await _place(db, tenant.id, place_id, alone=True)
         if any(counts.get(place.id) for counts in (await _stock(db, tenant.id)).values()):
@@ -278,7 +278,7 @@ async def list_part_movements(
     )
     if part_id:
         query = query.where(PartMovement.part_id == part_id)
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         return [
             MovementOut.model_validate(
                 {
@@ -309,7 +309,7 @@ async def list_part_movements(
     responses=problems(401, 403, 404, 409, 422),
 )
 async def move_part(tenant: InOrganisation, movement_id: UUID, body: NewMovement) -> PartOut:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         # Movements of a part happen one after the other.
         part = await _part(db, tenant.id, body.part_id)
         there = (await _stock(db, tenant.id, part.id))[part.id]

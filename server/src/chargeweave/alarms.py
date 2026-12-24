@@ -25,6 +25,7 @@ from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import SILENCE
 from chargeweave.mail import Mailer
 from chargeweave.models import Alarm, Membership, Organisation, Site, Station, Ticket, User
+from chargeweave.permissions import ROLES, Permissions, roles_with
 from chargeweave.problems import not_found, problems
 from chargeweave.readiness import at_risk
 from chargeweave.tenancy import InOrganisation, Tenant, enter
@@ -186,7 +187,7 @@ class Watch:
                     (
                         alarm.kind,
                         f"{detail} ({station})"
-                        if alarm.kind == "at_risk" and (detail := detail_for(role, alarm))
+                        if alarm.kind == "at_risk" and (detail := detail_for(ROLES[role], alarm))
                         else station or site,
                     )
                     for alarm, site, station in letter.alarms
@@ -247,7 +248,7 @@ async def _letter(db: AsyncSession, organisation_id: UUID) -> Letter | None:
         .join(Membership, Membership.user_id == User.id)
         .where(
             Membership.organisation_id == organisation_id,
-            Membership.role != "viewer",
+            Membership.role.in_(roles_with("tickets.work")),
             Membership.alarm_emails,
         )
         .order_by(User.id)
@@ -287,9 +288,10 @@ class AlarmOut(BaseModel):
     ticket_number: int | None
 
 
-def detail_for(role: str, alarm: Alarm) -> str | None:
-    """Technicians see no vehicles."""
-    return None if role == "technician" and alarm.kind == "at_risk" else alarm.detail
+def detail_for(permissions: Permissions, alarm: Alarm) -> str | None:
+    """Not everyone sees the vehicles."""
+    hidden = alarm.kind == "at_risk" and "business.see" not in permissions
+    return None if hidden else alarm.detail
 
 
 class AlarmCount(BaseModel):
@@ -357,12 +359,12 @@ async def list_alarms(
         query = query.where(Alarm.closed_at.is_(None) == is_open)
     if before:
         query = query.where(Alarm.id < before)
-    async with tenant.as_anyone() as (db, role):
+    async with tenant.as_anyone() as db:
         return [
             AlarmOut.model_validate(
                 {
                     **{name: getattr(alarm, name, None) for name in AlarmOut.model_fields},
-                    "detail": detail_for(role, alarm),
+                    "detail": detail_for(tenant.permissions, alarm),
                     "site": site,
                     "station": station,
                     "taken_by": person,
@@ -381,7 +383,7 @@ async def list_alarms(
     responses=problems(401, 404, 422),
 )
 async def count_alarms(tenant: InOrganisation) -> AlarmCount:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         row = (
             await db.execute(
                 select(
@@ -402,7 +404,7 @@ async def count_alarms(tenant: InOrganisation) -> AlarmCount:
     responses=problems(401, 403, 404, 422),
 )
 async def take_alarm(tenant: InOrganisation, alarm_id: UUID) -> None:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         await take(db, tenant, await find_alarm(db, tenant.id, alarm_id))
 
 
@@ -442,7 +444,7 @@ async def announce_at(
     responses=problems(401, 404, 422),
 )
 async def get_alarm_settings(tenant: InOrganisation) -> AlarmSettings:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         organisation = await db.get_one(Organisation, tenant.id)
         member = await db.get_one(Membership, (tenant.id, tenant.user.id))
         return AlarmSettings(
@@ -459,7 +461,7 @@ async def get_alarm_settings(tenant: InOrganisation) -> AlarmSettings:
     responses=problems(401, 403, 404, 422),
 )
 async def set_alarm_rules(tenant: InOrganisation, body: AlarmRules) -> None:
-    async with tenant.as_owner() as db:
+    async with tenant.may("organisation.manage", alone=True) as db:
         organisation = await db.get_one(Organisation, tenant.id)
         for name, value in body.model_dump().items():
             setattr(organisation, f"alarm_{name}", value)
@@ -475,6 +477,6 @@ async def set_alarm_rules(tenant: InOrganisation, body: AlarmRules) -> None:
     responses=problems(401, 403, 404, 422),
 )
 async def email_me_alarms(tenant: InOrganisation, body: EmailMe) -> None:
-    async with tenant.as_worker() as db:
+    async with tenant.may("tickets.work") as db:
         member = await db.get_one(Membership, (tenant.id, tenant.user.id))
         member.alarm_emails = body.email_me

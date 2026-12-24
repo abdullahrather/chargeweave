@@ -226,7 +226,7 @@ async def _ask(
     responses=problems(401, 404, 422),
 )
 async def get_uptime(tenant: InOrganisation, month: Month) -> UptimeOut:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         rows = await _ask(db, _POINTS, tenant.id, month)
     sites = defaultdict(list)
     for row in rows:
@@ -249,7 +249,7 @@ async def get_uptime(tenant: InOrganisation, month: Month) -> UptimeOut:
     responses=problems(401, 404, 422),
 )
 async def get_site_uptime(tenant: InOrganisation, site_id: UUID, month: Month) -> list[PointUptime]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         await find_site(db, tenant.id, site_id)
         return _points(await _ask(db, _POINTS, tenant.id, month, site_id=site_id))
 
@@ -263,7 +263,7 @@ async def get_site_uptime(tenant: InOrganisation, site_id: UUID, month: Month) -
 async def get_station_uptime(
     tenant: InOrganisation, station_id: UUID, month: Month
 ) -> list[PointUptime]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         await find_station(db, tenant.id, station_id)
         return _points(await _ask(db, _POINTS, tenant.id, month, station_id=station_id))
 
@@ -289,7 +289,7 @@ def _points(rows: Iterable[Row[Any]]) -> list[PointUptime]:
     responses=problems(401, 404, 422),
 )
 async def list_downtimes(tenant: InOrganisation, station_id: UUID, month: Month) -> list[Downtime]:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         await find_station(db, tenant.id, station_id)
         rows = await _ask(
             db, _DOWNTIMES, tenant.id, month, station_id=station_id, most=MOST_DOWNTIMES
@@ -326,7 +326,7 @@ async def export_uptime(
         ),
     ] = "points",
 ) -> Response:
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         if lines == "points":
             names = ["site", "station", "charging_point", "measured_since"]
             names += ["up_seconds", "down_seconds", "maintenance_seconds", "percent"]
@@ -382,7 +382,7 @@ async def list_maintenance(
         )
     else:
         query = query.where(Maintenance.ends_at > datetime.now(UTC))
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         return [_describe(*row) for row in await db.execute(query)]
 
 
@@ -409,7 +409,7 @@ def _describe(planned: Maintenance, site: str, station: str | None) -> Maintenan
     responses=problems(401, 403, 404, 409, 422),
 )
 async def plan_maintenance(tenant: InOrganisation, body: NewMaintenance) -> MaintenanceOut:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         now = datetime.now(UTC)
         begins_at = body.begins_at or now
         if begins_at < now:
@@ -446,7 +446,7 @@ async def plan_maintenance(tenant: InOrganisation, body: NewMaintenance) -> Main
     responses=problems(401, 403, 404, 409, 422),
 )
 async def end_maintenance(tenant: InOrganisation, maintenance_id: UUID) -> None:
-    async with tenant.as_operator() as db:
+    async with tenant.may("upkeep.manage") as db:
         found = (
             await db.execute(
                 select(Maintenance, Site.name, Station.name)

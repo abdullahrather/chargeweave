@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { todayInGermany } from "@/lib/price-days";
-import { getStation, mayOperate } from "@/lib/stations";
+import { getStation } from "@/lib/stations";
 import { spent, uptimePercent } from "@/lib/units";
 import { getStationUptime, listDowntimes, listMaintenance } from "@/lib/uptime";
 import { chosenMonth } from "@/lib/uptime-strip";
@@ -34,7 +34,7 @@ export default async function StationUptimePage({ params, searchParams }: Props)
     getStationUptime(lang, id, stationId, month),
     listDowntimes(lang, id, stationId, month),
     listMaintenance(lang, id, month),
-    mayOperate(lang, id),
+    may(lang, id, "upkeep.manage"),
   ]);
   const planned = everywhere.filter((one) => one.site_id === station.site_id && (one.station_id === null || one.station_id === station.id));
   const heading = "text-lg font-semibold tracking-tight";

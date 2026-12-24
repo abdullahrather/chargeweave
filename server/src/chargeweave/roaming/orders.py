@@ -93,7 +93,7 @@ async def command_partner(
     request: Request, roaming: IsRoaming, tenant: InOrganisation, body: PartnerCommandIn
 ) -> PartnerCommandOut:
     order_id = uuid7()
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         partner = await db.scalar(
             select(Partner).where(
                 Partner.organisation_id == tenant.id, Partner.id == body.partner_id
@@ -206,7 +206,7 @@ async def _theirs(
     responses=problems(401, 403, 404, 422),
 )
 async def get_partner_command(tenant: InOrganisation, order_id: UUID) -> PartnerCommandOut:
-    async with tenant.as_member() as (db, _):
+    async with tenant.may("business.see") as db:
         order = await db.scalar(
             select(PartnerOrder).where(
                 PartnerOrder.organisation_id == tenant.id, PartnerOrder.id == order_id

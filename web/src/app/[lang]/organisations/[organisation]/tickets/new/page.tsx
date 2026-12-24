@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { listChecklists } from "@/lib/checklists";
-import { organisationPath } from "@/lib/organisations";
-import { listSites, listStations, mayWork } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { listSites, listStations } from "@/lib/stations";
 import { listWorkers } from "@/lib/tickets";
 import { localeOf, queryValue } from "../../../../locale";
 import { Back } from "../../../station-parts";
@@ -21,7 +21,7 @@ export default async function NewTicketPage({ params, searchParams }: Props) {
   const w = t.tickets;
   const { organisation: id } = await params;
   const [alarm, station, name] = await Promise.all(["alarm", "station", "for"].map((name) => queryValue(searchParams, name)));
-  const [worker, workers, sites, stations, checklists] = await Promise.all([mayWork(lang, id), listWorkers(lang, id), listSites(lang, id), listStations(lang, id), listChecklists(lang, id)]);
+  const [worker, workers, sites, stations, checklists] = await Promise.all([may(lang, id, "tickets.work"), listWorkers(lang, id), listSites(lang, id), listStations(lang, id), listChecklists(lang, id)]);
   if (!worker) notFound();
   const places: Place[] = alarm
     ? [{ value: `alarm:${alarm}`, name: name ?? "" }]

@@ -26,6 +26,7 @@ from chargeweave.models import (
     User,
     Vehicle,
 )
+from chargeweave.permissions import Permissions
 from chargeweave.prices import QUARTER
 from chargeweave.pricing import Currency
 from chargeweave.problems import Problem, not_found, problems
@@ -284,13 +285,13 @@ def _waits_until(row: Any) -> datetime | None:
     return None if first is None else row.plan_starts_at + first * QUARTER
 
 
-def _shown(row: Any, role: str) -> ChargingSessionOut:
+def _shown(row: Any, permissions: Permissions) -> ChargingSessionOut:
     cost = row.total is not None and Money(currency=row.currency, amount=row.total)
     more = {"cost": cost or None, "wish": _wish(row), "waits_until": _waits_until(row)}
     session = ChargingSessionOut.model_validate({**row._mapping, **more})
-    if role not in {"owner", "operator"}:
+    if "fleet.manage" not in permissions:
         session.card_number = None
-    if role == "technician":
+    if "business.see" not in permissions:
         session.cost = session.card = session.partner = None
         session.vehicle_id = session.vehicle = None
     return session
@@ -327,8 +328,8 @@ async def list_charging_sessions(
         query = query.where(GOES_ON)
     if before:
         query = query.where(ChargingSession.id < before)
-    async with tenant.as_anyone() as (db, role):
-        return [_shown(row, role) for row in await db.execute(query)]
+    async with tenant.as_anyone() as db:
+        return [_shown(row, tenant.permissions) for row in await db.execute(query)]
 
 
 @router.get(
@@ -338,8 +339,8 @@ async def list_charging_sessions(
     responses=problems(401, 404, 422),
 )
 async def get_charging_session(tenant: InOrganisation, session_id: UUID) -> ChargingSessionOut:
-    async with tenant.as_anyone() as (db, role):
-        return _shown(await _one(db, tenant.id, session_id), role)
+    async with tenant.as_anyone() as db:
+        return _shown(await _one(db, tenant.id, session_id), tenant.permissions)
 
 
 async def _one(db: AsyncSession, organisation_id: UUID, session_id: UUID) -> Any:
@@ -360,7 +361,7 @@ async def set_wish(
     tenant: InOrganisation, session_id: UUID, body: WishChange
 ) -> ChargingSessionOut:
     wish = body.wish
-    async with tenant.as_operator() as db:
+    async with tenant.may("fleet.manage") as db:
         row = await _one(db, tenant.id, session_id)
         if not row.goes_on:
             raise Problem(409, "session_over", "This charging session is already over.")
@@ -373,7 +374,7 @@ async def set_wish(
         )
         await announce(db, [(tenant.id, row.station_id)])
         await plan_soon(db, tenant.id, row.site_id)
-        return _shown(await _one(db, tenant.id, session_id), "operator")
+        return _shown(await _one(db, tenant.id, session_id), tenant.permissions)
 
 
 @router.get(
@@ -406,7 +407,7 @@ async def list_readings(tenant: InOrganisation, session_id: UUID) -> list[Readin
         .where((all_of_them.c.number == 1) | (all_of_them.c.place > all_of_them.c.place_before))
         .order_by(all_of_them.c.at)
     )
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         known = await db.scalar(
             select(ChargingSession.id).where(
                 ChargingSession.organisation_id == tenant.id, ChargingSession.id == session_id
@@ -432,7 +433,7 @@ async def list_power_reasons(tenant: InOrganisation, session_id: UUID) -> list[P
         .where(PowerReason.organisation_id == tenant.id, PowerReason.session_id == session_id)
         .order_by(PowerReason.at)
     )
-    async with tenant.as_anyone() as (db, _):
+    async with tenant.as_anyone() as db:
         session = await _one(db, tenant.id, session_id)
         found: list[PowerReasonOut] = []
         for one in await db.scalars(query):

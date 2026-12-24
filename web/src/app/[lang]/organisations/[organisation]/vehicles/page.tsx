@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { listSites, mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { listSites } from "@/lib/stations";
 import { listVehicles } from "@/lib/vehicles";
 import { Live } from "../../../live";
 import { LocalTime } from "../../../local-time";
@@ -22,7 +22,7 @@ export default async function VehiclesPage({ params }: Props) {
   const t = getDictionary(lang);
   const v = t.vehicles;
   const { organisation: id } = await params;
-  const [vehicles, sites, operator] = await Promise.all([listVehicles(lang, id), listSites(lang, id), mayOperate(lang, id)]);
+  const [vehicles, sites, operator] = await Promise.all([listVehicles(lang, id), listSites(lang, id), may(lang, id, "fleet.manage")]);
   const homes = sites.filter((site) => vehicles.some((vehicle) => vehicle.site_id === site.id));
   return (
     <div className={operator ? "grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>

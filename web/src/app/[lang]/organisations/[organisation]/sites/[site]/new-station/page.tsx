@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
-import { gatewayAddress, getSite, mayOperate } from "@/lib/stations";
+import { may, organisationPath } from "@/lib/organisations";
+import { gatewayAddress, getSite } from "@/lib/stations";
 import { Fresh } from "../../../../../fresh";
 import { localeOf } from "../../../../../locale";
 import { AddStationForm } from "../../../../station-forms";
@@ -18,7 +18,7 @@ export default async function NewStationPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id, site: siteId } = await params;
-  const [site, operator] = await Promise.all([getSite(lang, id, siteId), mayOperate(lang, id)]);
+  const [site, operator] = await Promise.all([getSite(lang, id, siteId), may(lang, id, "network.manage")]);
   if (!operator) notFound();
   return (
     <section className="flex max-w-md flex-col gap-6">

@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { fill, getDictionary } from "@/i18n/dictionaries";
-import { organisationPath } from "@/lib/organisations";
+import { may, organisationPath } from "@/lib/organisations";
 import { todayInGermany } from "@/lib/price-days";
-import { mayOperate } from "@/lib/stations";
 import { getUptime, listMaintenance } from "@/lib/uptime";
 import { chosenMonth } from "@/lib/uptime-strip";
 import { localeOf, queryValue } from "../../../../locale";
@@ -27,7 +26,7 @@ export default async function UptimePage({ params, searchParams }: Props) {
   await connection();
   const now = new Date();
   const month = chosenMonth(asked, todayInGermany(now));
-  const [uptime, planned, operator] = await Promise.all([getUptime(lang, id, month), listMaintenance(lang, id), mayOperate(lang, id)]);
+  const [uptime, planned, operator] = await Promise.all([getUptime(lang, id, month), listMaintenance(lang, id), may(lang, id, "upkeep.manage")]);
   const path = organisationPath(lang, id, "stations/uptime");
   return (
     <div className="flex flex-col gap-8">
