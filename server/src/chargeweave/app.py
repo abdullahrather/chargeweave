@@ -62,6 +62,7 @@ from chargeweave.roaming import (
     pull,
     pushing,
     remote,
+    their_bills,
     tokens,
 )
 from chargeweave.roaming.handshake import make_roaming
@@ -178,6 +179,7 @@ def create_app(
     app.include_router(tokens.router)
     app.include_router(own_cards.router)
     app.include_router(elsewhere.router)
+    app.include_router(their_bills.router)
     app.include_router(remote.router)
     app.include_router(search.router)
     return app

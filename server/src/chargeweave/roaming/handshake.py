@@ -229,6 +229,8 @@ class Roaming:
                     tokens_at=func.now(),
                     locations_at=func.now(),
                     tariffs_at=func.now(),
+                    sessions_at=func.now(),
+                    cdrs_at=func.now(),
                 )
                 .returning(Partner.id)
             )

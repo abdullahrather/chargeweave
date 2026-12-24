@@ -69,13 +69,20 @@ class Friend:
     def __init__(self, api: Api, owner: Engine) -> None:
         self.api, self.owner = api, owner
 
-    def send(self, method: str, path: str, body: Any = None) -> tuple[int, int, Any]:
-        answer = self.api._client.request(
+    def answer(self, method: str, path: str, body: Any = None) -> Any:
+        return self.api._client.request(
             method,
-            f"/ocpi/2.2.1/yours/{path}",
+            f"/ocpi/2.2.1/{path if path == 'tokens' else f'yours/{path}'}",
             headers={"Authorization": f"Token {base64.b64encode(b'ours').decode()}"},
             json=body,
         )
+
+    def look(self) -> None:
+        """At our cards."""
+        assert self.answer("GET", "tokens").status_code == 200
+
+    def send(self, method: str, path: str, body: Any = None) -> tuple[int, int, Any]:
+        answer = self.answer(method, path, body)
         said = answer.json()
         return answer.status_code, said["status_code"], said.get("data")
 

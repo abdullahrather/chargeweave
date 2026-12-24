@@ -1958,6 +1958,11 @@ class Partner(Base):
     tokens_at: Mapped[datetime] = mapped_column(server_default=func.now())
     locations_at: Mapped[datetime] = mapped_column(server_default=func.now())
     tariffs_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    sessions_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    cdrs_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Of these only what changed since then is asked for.
+    sessions_until: Mapped[datetime | None]
+    cdrs_until: Mapped[datetime | None]
 
     @property
     def reachable(self) -> bool:
@@ -2003,7 +2008,7 @@ class PartnerToken(Base):
 
 
 class PartnerObject(Base):
-    """A location or tariff of a partner, as it said it."""
+    """A location or tariff of a partner, or a session of one of our drivers, as it said it."""
 
     __tablename__ = "partner_objects"
     __table_args__ = (
@@ -2012,7 +2017,9 @@ class PartnerObject(Base):
             ["partners.organisation_id", "partners.id"],
             ondelete="CASCADE",
         ),
-        CheckConstraint("kind IN ('location', 'tariff')", name="partner_objects_kind_check"),
+        CheckConstraint(
+            "kind IN ('location', 'tariff', 'session')", name="partner_objects_kind_check"
+        ),
     )
 
     organisation_id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -2027,6 +2034,72 @@ class PartnerObject(Base):
     body: Mapped[dict[str, Any]] = mapped_column(JSONB)
     # By the partner's clock, and by ours.
     changed_at: Mapped[datetime]
+    received_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class PartnerBill(Base):
+    """What a partner wants for a session of one of our drivers, or takes back. It never changes.
+
+    It stays when the partner, the card or the vehicle is deleted.
+    """
+
+    __tablename__ = "partner_bills"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "country_code", "party_id", "number"),
+        ForeignKeyConstraint(
+            ["organisation_id", "partner_id"],
+            ["partners.organisation_id", "partners.id"],
+            ondelete="SET NULL (partner_id)",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "card_id"],
+            ["cards.organisation_id", "cards.id"],
+            ondelete="SET NULL (card_id)",
+        ),
+        _of_vehicle(),
+        Index("partner_bills_began_idx", "organisation_id", text("began_at DESC"), "id"),
+        Index("partner_bills_partner_idx", "organisation_id", "partner_id"),
+        Index("partner_bills_card_idx", "organisation_id", "card_id"),
+        Index("partner_bills_vehicle_idx", "organisation_id", "vehicle_id"),
+        Index(
+            "partner_bills_session_idx",
+            "organisation_id",
+            "country_code",
+            "party_id",
+            "session_id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    partner_id: Mapped[UUID | None]
+    # What we called it then.
+    partner: Mapped[str]
+    country_code: Mapped[str]
+    party_id: Mapped[str]
+    # The partner's id of it, of the session, and of the bill that this one takes back. In lower
+    # case, because OCPI doesn't care.
+    number: Mapped[str]
+    session_id: Mapped[str | None]
+    credits: Mapped[str | None]
+    began_at: Mapped[datetime]
+    ended_at: Mapped[datetime]
+    card_id: Mapped[UUID | None]
+    # The one that the card belonged to when the bill came.
+    vehicle_id: Mapped[UUID | None]
+    kwh: Mapped[Decimal] = mapped_column(Numeric)
+    currency: Mapped[str]
+    # Below zero if it takes back another one.
+    net: Mapped[Decimal] = mapped_column(Numeric)
+    gross: Mapped[Decimal | None] = mapped_column(Numeric)
+    # What is wrong with it, what it should be, and why that isn't known: see their_bills.py.
+    problems: Mapped[list[str]] = mapped_column(ARRAY(Text))
+    expected_net: Mapped[Decimal | None] = mapped_column(Numeric)
+    unchecked: Mapped[str | None]
+    # As in roaming/theirs.py.
+    body: Mapped[dict[str, Any]] = mapped_column(JSONB)
     received_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
