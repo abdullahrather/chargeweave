@@ -38,7 +38,7 @@ export function EmailMeForm({ t, lang, organisation, wanted }: Props & { wanted:
 
 export function AlarmRulesForm({ t, lang, organisation, settings }: Props & { settings: AlarmSettings }) {
   const [state, action, pending] = useActionState(setAlarmRules, {});
-  const field = (name: "offline_minutes" | "fault_minutes" | "unused_days" | "email_minutes") => (
+  const field = (name: "offline_minutes" | "fault_minutes" | "unused_days" | "at_risk_minutes" | "email_minutes") => (
     <Field name={name} label={t.alarms.rules[name]} inputMode="numeric" initial={settings[name]?.toString() ?? ""} optional state={state} />
   );
   return (
@@ -48,6 +48,7 @@ export function AlarmRulesForm({ t, lang, organisation, settings }: Props & { se
       {field("offline_minutes")}
       {field("fault_minutes")}
       {field("unused_days")}
+      {field("at_risk_minutes")}
       {field("email_minutes")}
       <ErrorMessage state={state} />
       <Submit pending={pending} variant="secondary">

@@ -173,6 +173,7 @@ MEMBERS_MAY = {
     "search",
     "listVehicles",
     "getVehicle",
+    "getReadiness",
 }
 OPERATORS_MAY = {
     "createSite",
@@ -252,6 +253,7 @@ BODIES: dict[str, Any] = {
         "offline_minutes": 1,
         "fault_minutes": 1,
         "unused_days": 1,
+        "at_risk_minutes": 60,
         "email_minutes": 1,
     },
 }

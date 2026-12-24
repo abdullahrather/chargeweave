@@ -111,6 +111,8 @@ class Organisation(Base):
     alarm_offline_minutes: Mapped[int | None] = mapped_column(server_default=text("10"))
     alarm_fault_minutes: Mapped[int | None] = mapped_column(server_default=text("2"))
     alarm_unused_days: Mapped[int | None]
+    # So long before a vehicle leaves without enough.
+    alarm_at_risk_minutes: Mapped[int | None] = mapped_column(server_default=text("120"))
     alarm_email_minutes: Mapped[int | None] = mapped_column(server_default=text("15"))
     # Goes up with every change to the cards.
     cards_version: Mapped[int] = mapped_column(server_default=text("0"))
@@ -558,6 +560,12 @@ class ChargingSession(Base):
             "organisation_id",
             "station_id",
             "id",
+        ),
+        Index(
+            "charging_sessions_of_vehicles_idx",
+            "organisation_id",
+            "vehicle_id",
+            postgresql_where=text("ended_at IS NULL AND vehicle_id IS NOT NULL"),
         ),
         Index(
             "charging_sessions_organisation_id_vehicle_id_id_idx",

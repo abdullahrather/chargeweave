@@ -7,7 +7,7 @@ import { listVehicles } from "@/lib/vehicles";
 import { Live } from "../../../live";
 import { LocalTime } from "../../../local-time";
 import { localeOf } from "../../../locale";
-import { cardClass, linkClass } from "../../../styles";
+import { buttonClass, cardClass, linkClass } from "../../../styles";
 import { Battery } from "../../station-parts";
 import { VehicleForm } from "../../vehicle-forms";
 
@@ -23,6 +23,7 @@ export default async function VehiclesPage({ params }: Props) {
   const v = t.vehicles;
   const { organisation: id } = await params;
   const [vehicles, sites, operator] = await Promise.all([listVehicles(lang, id), listSites(lang, id), mayOperate(lang, id)]);
+  const homes = sites.filter((site) => vehicles.some((vehicle) => vehicle.site_id === site.id));
   return (
     <div className={operator ? "grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]" : undefined}>
       <Live />
@@ -31,6 +32,15 @@ export default async function VehiclesPage({ params }: Props) {
           <h1 className="text-xl font-semibold tracking-tight">{v.title}</h1>
           <p className="text-muted">{v.intro}</p>
         </div>
+        {homes.length > 0 && (
+          <nav aria-label={t.departures.title} className="flex flex-wrap gap-2">
+            {homes.map((site) => (
+              <Link key={site.id} href={organisationPath(lang, id, `departures/${site.id}`)} className={buttonClass("secondary", "sm")}>
+                {fill(t.departures.of, { name: site.name })}
+              </Link>
+            ))}
+          </nav>
+        )}
         {vehicles.length > 0 ? (
           <ul className="grid gap-3 sm:grid-cols-2">
             {vehicles.map((vehicle) => {

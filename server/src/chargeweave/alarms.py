@@ -6,6 +6,7 @@ message can't hide anything, and an alarm closes by itself once its cause is gon
 """
 
 import asyncio
+import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -25,6 +26,7 @@ from chargeweave.inventory import SILENCE
 from chargeweave.mail import Mailer
 from chargeweave.models import Alarm, Membership, Organisation, Site, Station, User
 from chargeweave.problems import not_found, problems
+from chargeweave.readiness import at_risk
 from chargeweave.tenancy import InOrganisation, enter
 
 log = logging.getLogger(__name__)
@@ -34,7 +36,7 @@ MAILS_AT_ONCE = 10
 # Organisations. Pages need database connections too.
 LOOKS_AT_ONCE = 4
 
-type Kind = Literal["offline", "fault", "unused"]
+type Kind = Literal["offline", "fault", "unused", "at_risk"]
 
 # Compares what is wrong now with the open alarms of the organisation that was entered. Returns a
 # station for each alarm that changed, for the pages that show it.
@@ -77,6 +79,10 @@ _COMPARE = text("""
             FROM charging_sessions WHERE station_id = seen.id
         ) AS used
         WHERE NOT offline AND since <= now() - (SELECT unused FROM rules)
+        UNION ALL
+        SELECT DISTINCT ON (station_id) 'at_risk', site_id, station_id, detail, now()
+        FROM jsonb_to_recordset(CAST(:at_risk AS jsonb))
+            AS late (site_id uuid, station_id uuid, detail text)
     ), closed AS (
         UPDATE alarms SET closed_at = now()
         WHERE organisation_id = :organisation AND closed_at IS NULL AND NOT EXISTS (
@@ -158,8 +164,15 @@ class Watch:
             key = func.hashtextextended(f"alarms {organisation_id}", 0)
             if not await db.scalar(select(func.pg_try_advisory_xact_lock(key))):
                 return None
+            minutes = (await db.get_one(Organisation, organisation_id)).alarm_at_risk_minutes
+            late = [] if minutes is None else await at_risk(db, organisation_id, minutes)
             changed = await db.scalars(
-                _COMPARE, {"organisation": organisation_id, "silence": SILENCE}
+                _COMPARE,
+                {
+                    "organisation": organisation_id,
+                    "silence": SILENCE,
+                    "at_risk": json.dumps(late),
+                },
             )
             await announce(db, {(organisation_id, station) for station in changed if station})
             return await _letter(db, organisation_id)
@@ -169,7 +182,15 @@ class Watch:
             mail = emails.alarms(
                 person,
                 letter.organisation,
-                [(alarm.kind, station or site) for alarm, site, station in letter.alarms],
+                [
+                    (
+                        alarm.kind,
+                        f"{alarm.detail} ({station})"
+                        if alarm.kind == "at_risk"
+                        else station or site,
+                    )
+                    for alarm, site, station in letter.alarms
+                ],
                 f"{self._web_url}/{person.locale}/organisations/{letter.organisation_id}/alarms",
             )
             try:
@@ -246,13 +267,16 @@ def _named() -> Select[Alarm, str, str]:
 class AlarmOut(BaseModel):
     id: UUID
     kind: Kind = Field(
-        description="Not connected, faulty, or connected but without a charging session for days."
+        description="Not connected, faulty, connected but without a charging session for days, or"
+        " a vehicle there won't have enough when it leaves."
     )
     site_id: UUID
     site: str
     station_id: UUID | None = Field(description="Null if the whole site isn't connected.")
     station: str | None
-    detail: str | None = Field(description="What the station calls the fault.")
+    detail: str | None = Field(
+        description="What the station calls the fault, or the name of the vehicle."
+    )
     since: datetime = Field(description="How long it has been like this.")
     raised_at: datetime
     closed_at: datetime | None = Field(description="When it was over.")
@@ -275,6 +299,9 @@ class AlarmRules(BaseModel):
     fault_minutes: Minutes | None = Field(description="Raise one after this long faulty.")
     unused_days: Annotated[int, Field(ge=1, le=365)] | None = Field(
         description="Raise one if a connected station has had no session for this long."
+    )
+    at_risk_minutes: Minutes | None = Field(
+        description="Raise one this long before a vehicle leaves without enough."
     )
     email_minutes: Minutes | None = Field(
         description="Email owners and operators about an alarm nobody has taken for this long."

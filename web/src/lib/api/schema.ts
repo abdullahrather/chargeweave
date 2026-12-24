@@ -760,6 +760,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which vehicles will have enough when they leave, by departure
+         * @description Those that usually charge at the site, and others that charge there right now.
+         */
+        get: operations["getReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/charging-sessions": {
         parameters: {
             query?: never;
@@ -1134,7 +1154,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** @description Not connected, faulty, or connected but without a charging session for days. */
+            /** @description Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves. */
             kind: components["schemas"]["Kind"];
             /**
              * Site Id
@@ -1152,7 +1172,7 @@ export interface components {
             station: string | null;
             /**
              * Detail
-             * @description What the station calls the fault.
+             * @description What the station calls the fault, or the name of the vehicle.
              */
             detail: string | null;
             /**
@@ -1200,6 +1220,11 @@ export interface components {
              */
             unused_days: number | null;
             /**
+             * At Risk Minutes
+             * @description Raise one this long before a vehicle leaves without enough.
+             */
+            at_risk_minutes: number | null;
+            /**
              * Email Minutes
              * @description Email owners and operators about an alarm nobody has taken for this long.
              */
@@ -1222,6 +1247,11 @@ export interface components {
              * @description Raise one if a connected station has had no session for this long.
              */
             unused_days: number | null;
+            /**
+             * At Risk Minutes
+             * @description Raise one this long before a vehicle leaves without enough.
+             */
+            at_risk_minutes: number | null;
             /**
              * Email Minutes
              * @description Email owners and operators about an alarm nobody has taken for this long.
@@ -1757,7 +1787,7 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /** @enum {string} */
-        Kind: "offline" | "fault" | "unused";
+        Kind: "offline" | "fault" | "unused" | "at_risk";
         /** @enum {string} */
         Locale: "en" | "de";
         /** Me */
@@ -1949,7 +1979,7 @@ export interface components {
             /** Evse */
             evse: number;
             /** @description `asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take. */
-            state: components["schemas"]["State"];
+            state: components["schemas"]["chargeweave__power__State"];
             /**
              * Limit
              * @description The amps it may take from each phase. Null without a limit it agreed to.
@@ -2074,6 +2104,54 @@ export interface components {
             } | null;
         };
         ReadAmps: number;
+        /** ReadinessOut */
+        ReadinessOut: {
+            /**
+             * Vehicle Id
+             * Format: uuid
+             */
+            vehicle_id: string;
+            /** Vehicle */
+            vehicle: string;
+            /**
+             * Leaves At
+             * @description Null if nobody knows, or not within the next week.
+             */
+            leaves_at: string | null;
+            /** @description ready: it has enough. on_track: it will. at_risk: it won't. unknown: nobody can tell yet, or it needs nothing in particular. away: it isn't plugged in. */
+            state: components["schemas"]["chargeweave__readiness__State"];
+            /**
+             * Ready At
+             * @description When it has enough, for `on_track`.
+             */
+            ready_at: string | null;
+            /**
+             * Short Kwh
+             * @description What it will miss when it leaves, for `at_risk`.
+             */
+            short_kwh: number;
+            /**
+             * Percent
+             * @description How full it should be, if its timetable says that.
+             */
+            percent: number | null;
+            /**
+             * Level Unknown
+             * @description The station doesn't say how full the battery is, so it counts as empty.
+             */
+            level_unknown: boolean;
+            /**
+             * Soc
+             * @description How full its battery is, in percent.
+             */
+            soc: number | null;
+            /** Session Id */
+            session_id: string | null;
+            /** Station Id */
+            station_id: string | null;
+            /** Station */
+            station: string | null;
+        };
         /** ReadingOut */
         ReadingOut: {
             /**
@@ -2258,8 +2336,6 @@ export interface components {
             /** Evse */
             evse: number;
         };
-        /** @enum {string} */
-        State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
         /** StationIn */
         StationIn: {
             /** Name */
@@ -2638,6 +2714,10 @@ export interface components {
              */
             level_unknown: boolean;
         };
+        /** @enum {string} */
+        chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
+        /** @enum {string} */
+        chargeweave__readiness__State: "ready" | "on_track" | "at_risk" | "unknown" | "away";
     };
     responses: never;
     parameters: never;
@@ -5936,6 +6016,56 @@ export interface operations {
             };
             /** @description It conflicts with how things are now. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadinessOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

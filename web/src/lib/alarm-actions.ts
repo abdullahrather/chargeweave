@@ -31,7 +31,7 @@ export async function emailMeAlarms(_: FormState, form: FormData): Promise<FormS
   return { done: true };
 }
 
-const RULES = ["offline_minutes", "fault_minutes", "unused_days", "email_minutes"] as const;
+const RULES = ["offline_minutes", "fault_minutes", "unused_days", "at_risk_minutes", "email_minutes"] as const;
 
 export async function setAlarmRules(_: FormState, form: FormData): Promise<FormState> {
   const { lang, id, path } = organisationOf(form);

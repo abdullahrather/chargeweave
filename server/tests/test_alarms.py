@@ -73,7 +73,13 @@ class Network:
         )
 
     def rules(self, **changes: int | None) -> None:
-        rules = {"offline_minutes": 10, "fault_minutes": 2, "unused_days": None, "email_minutes": 1}
+        rules = {
+            "offline_minutes": 10,
+            "fault_minutes": 2,
+            "unused_days": None,
+            "at_risk_minutes": 120,
+            "email_minutes": 1,
+        }
         answer = self.api.call("PUT", f"{self.base}/alarm-settings", rules | changes, self.token)
         assert answer[0] == 204
 
@@ -214,6 +220,7 @@ def test_alarms_nobody_takes_are_emailed_once_and_together(network: Network) -> 
         "offline_minutes": 10,
         "fault_minutes": 2,
         "unused_days": None,
+        "at_risk_minutes": 120,
         "email_minutes": 15,
         "email_me": False,
     }
@@ -346,7 +353,13 @@ def test_the_first_to_take_an_alarm_has_it(network: Network) -> None:
 
 def test_rules_have_to_make_sense(network: Network) -> None:
     path = f"{network.base}/alarm-settings"
-    rules = {"offline_minutes": -1, "fault_minutes": 2, "unused_days": 366, "email_minutes": None}
+    rules = {
+        "offline_minutes": -1,
+        "fault_minutes": 2,
+        "unused_days": 366,
+        "at_risk_minutes": 0,
+        "email_minutes": None,
+    }
     status, answer = network.api.call("PUT", path, rules, network.token)
     assert (status, set(answer["fields"])) == (422, {"offline_minutes", "unused_days"})
     network.rules(offline_minutes=5)
