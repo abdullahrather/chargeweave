@@ -684,6 +684,157 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All price lists */
+        get: operations["listPriceLists"];
+        put?: never;
+        /**
+         * Add a price list (owners and operators)
+         * @description The first one becomes the usual one.
+         */
+        post: operations["addPriceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/price-lists/{price_list_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One price list */
+        get: operations["getPriceList"];
+        /** Rename a price list (owners and operators) */
+        put: operations["renamePriceList"];
+        post?: never;
+        /**
+         * Delete a price list (owners and operators)
+         * @description Where it was chosen, the usual one counts then. The usual one can't be deleted while there are others.
+         */
+        delete: operations["deletePriceList"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/price-lists/{price_list_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set new prices, now or later (owners and operators)
+         * @description What counted before stays as it was, for everything charged until then.
+         */
+        post: operations["changePrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/price-lists/{price_list_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back prices that don't count yet (owners and operators) */
+        delete: operations["withdrawPrices"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/usual-price-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say what counts wherever nothing else is chosen (owners and operators) */
+        put: operations["setUsualPriceList"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/sites/{site_id}/price-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the price list of a site (owners and operators) */
+        put: operations["setPriceListOfSite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/stations/{station_id}/price-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Choose the price list of a station (owners and operators) */
+        put: operations["setPriceListOfStation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/price-example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a stop would cost
+         * @description Changes nothing. The car charges evenly, and then only stands there.
+         */
+        post: operations["workOutPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/cards": {
         parameters: {
             query?: never;
@@ -1207,7 +1358,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -1226,7 +1377,7 @@ export interface components {
              */
             id: string;
             /** @description Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves. */
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["chargeweave__alarms__Kind"];
             /**
              * Site Id
              * Format: uuid
@@ -1681,6 +1832,14 @@ export interface components {
              */
             waits_until: string | null;
         };
+        /** Chosen */
+        Chosen: {
+            /**
+             * Price List Id
+             * @description Null: what counts anyway.
+             */
+            price_list_id: string | null;
+        };
         /** CircuitChange */
         CircuitChange: {
             /** Name */
@@ -1744,6 +1903,8 @@ export interface components {
              */
             given: number[];
         };
+        /** Format: time */
+        Clock: string;
         /** CommandOut */
         CommandOut: {
             /**
@@ -1788,6 +1949,55 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CostLine */
+        CostLine: {
+            /**
+             * Part
+             * @description Which of the prices, counted from 0.
+             */
+            part: number;
+            kind: components["schemas"]["chargeweave__pricing__Kind"];
+            /** Price */
+            price: number;
+            /**
+             * Quantity
+             * @description Kilowatt-hours, hours, or 1 for the start.
+             */
+            quantity: number;
+            /**
+             * Amount
+             * @description In hundredths of the currency, with the tax.
+             */
+            amount: number;
+        };
+        /** CostOut */
+        CostOut: {
+            currency: components["schemas"]["Currency"];
+            /** Lines */
+            lines: components["schemas"]["CostLine"][];
+            /**
+             * Total
+             * @description In hundredths of the currency, with the tax.
+             */
+            total: number;
+            /**
+             * Tax
+             * @description What of that is tax.
+             */
+            tax: number;
+        };
+        /** @enum {string} */
+        Currency: "EUR" | "CHF" | "CZK" | "DKK" | "GBP" | "NOK" | "PLN" | "SEK" | "USD";
+        /**
+         * Day
+         * @description A day of any year.
+         */
+        Day: {
+            /** Month */
+            month: number;
+            /** Day */
+            day: number;
+        };
         /** EmailMe */
         EmailMe: {
             /** Email Me */
@@ -1800,6 +2010,24 @@ export interface components {
              * Format: email
              */
             email: string;
+        };
+        /** Example */
+        Example: {
+            prices: components["schemas"]["Prices-Input"];
+            /**
+             * Begins At
+             * Format: date-time
+             */
+            begins_at: string;
+            /** Kwh */
+            kwh: number;
+            /** Charging Minutes */
+            charging_minutes: number;
+            /**
+             * Idle Minutes
+             * @default 0
+             */
+            idle_minutes: number;
         };
         /** ExceptionalDay */
         ExceptionalDay: {
@@ -1871,7 +2099,7 @@ export interface components {
             role: components["schemas"]["Role"];
         };
         /** @enum {string} */
-        Kind: "offline" | "fault" | "unused" | "at_risk";
+        "Kind-Input": "start" | "energy" | "charging" | "idle";
         /** @enum {string} */
         Locale: "en" | "de";
         /** Me */
@@ -2053,6 +2281,30 @@ export interface components {
             /** @description The role of the person asking. */
             role: components["schemas"]["Role"];
         };
+        /**
+         * Part
+         * @description One price. Of several of a kind, the first that counts at a moment is taken.
+         */
+        "Part-Input": {
+            /** @description `start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there. */
+            kind: components["schemas"]["Kind-Input"];
+            /** Price */
+            price: number | string;
+            /** @default {} */
+            times: components["schemas"]["Times"];
+        };
+        /**
+         * Part
+         * @description One price. Of several of a kind, the first that counts at a moment is taken.
+         */
+        "Part-Output": {
+            /** @description `start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there. */
+            kind: components["schemas"]["chargeweave__pricing__Kind"];
+            /** Price */
+            price: string;
+            /** @default {} */
+            times: components["schemas"]["Times"];
+        };
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
         /** Placed */
@@ -2199,6 +2451,102 @@ export interface components {
             starts_at: string;
             /** Euros Per Mwh */
             euros_per_mwh: number;
+        };
+        /** PriceListIn */
+        PriceListIn: {
+            /** Name */
+            name: string;
+            /** @description They count from now on. */
+            prices: components["schemas"]["Prices-Input"];
+        };
+        /** PriceListName */
+        PriceListName: {
+            /** Name */
+            name: string;
+        };
+        /** PriceListOut */
+        PriceListOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /**
+             * Usual
+             * @description It counts wherever no other one is chosen.
+             */
+            usual: boolean;
+            /**
+             * Sites
+             * @description Those that have chosen it.
+             */
+            sites: components["schemas"]["UsedAt"][];
+            /**
+             * Stations
+             * @description Those that have, whatever their site has.
+             */
+            stations: components["schemas"]["UsedAt"][];
+            /**
+             * Versions
+             * @description The newest first.
+             */
+            versions: components["schemas"]["PriceListVersionOut"][];
+        };
+        /** PriceListVersionOut */
+        PriceListVersionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Valid From
+             * Format: date-time
+             */
+            valid_from: string;
+            prices: components["schemas"]["Prices-Output"];
+        };
+        /** Prices */
+        "Prices-Input": {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Tax Percent
+             * @description The prices contain it.
+             */
+            tax_percent: number | string;
+            /**
+             * Parts
+             * @description Nothing is charged for what has no price.
+             */
+            parts: components["schemas"]["Part-Input"][];
+            /**
+             * Idle Free Minutes
+             * @description So long a car may stand there after or between charging.
+             * @default 0
+             */
+            idle_free_minutes: number;
+        };
+        /** Prices */
+        "Prices-Output": {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Tax Percent
+             * @description The prices contain it.
+             */
+            tax_percent: string;
+            /**
+             * Parts
+             * @description Nothing is charged for what has no price.
+             */
+            parts: components["schemas"]["Part-Output"][];
+            /**
+             * Idle Free Minutes
+             * @description So long a car may stand there after or between charging.
+             * @default 0
+             */
+            idle_free_minutes: number;
         };
         /** ProblemBody */
         ProblemBody: {
@@ -2658,6 +3006,23 @@ export interface components {
             fed_in: components["schemas"]["Cents"];
         };
         /**
+         * Times
+         * @description When a price counts. What isn't given doesn't matter.
+         */
+        Times: {
+            from_time?: components["schemas"]["Clock"] | null;
+            /** @description Not included. Earlier than `from_time`: on the next day. */
+            until_time?: components["schemas"]["Clock"] | null;
+            /**
+             * Weekdays
+             * @description 0 is Monday. After midnight it is the next day.
+             */
+            weekdays?: number[] | null;
+            from_day?: components["schemas"]["Day"] | null;
+            /** @description Included. Earlier than `from_day`: in the next year. */
+            until_day?: components["schemas"]["Day"] | null;
+        };
+        /**
          * Timetable
          * @description When a vehicle leaves, by the clock in Germany, and what it needs each time.
          */
@@ -2711,6 +3076,24 @@ export interface components {
              * @default 1
              */
             connector: number;
+        };
+        /** UsedAt */
+        UsedAt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** UsualIn */
+        UsualIn: {
+            /**
+             * Price List Id
+             * Format: uuid
+             */
+            price_list_id: string;
         };
         /** VehicleCard */
         VehicleCard: {
@@ -2792,6 +3175,15 @@ export interface components {
             leaves_at: string | null;
             /** @description Null while it doesn't charge. */
             charging: components["schemas"]["VehicleCharging"] | null;
+        };
+        /** VersionIn */
+        VersionIn: {
+            prices: components["schemas"]["Prices-Input"];
+            /**
+             * Valid From
+             * @description Null: from now on.
+             */
+            valid_from?: string | null;
         };
         /** @enum {string} */
         Way: "was" | "at_once" | "planned";
@@ -2916,7 +3308,11 @@ export interface components {
             level_unknown: boolean;
         };
         /** @enum {string} */
+        chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
+        /** @enum {string} */
         chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
+        /** @enum {string} */
+        chargeweave__pricing__Kind: "start" | "energy" | "charging" | "idle";
         /** @enum {string} */
         chargeweave__readiness__State: "ready" | "on_track" | "at_risk" | "unknown" | "away";
     };
@@ -5659,6 +6055,688 @@ export interface operations {
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listPriceLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    addPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceListIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_list_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    renamePriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_list_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PriceListName"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    deletePriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_list_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    changePrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_list_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PriceListOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    withdrawPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                price_list_id: string;
+                version_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setUsualPriceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsualIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setPriceListOfSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Chosen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setPriceListOfStation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                station_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Chosen"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    workOutPrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Example"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

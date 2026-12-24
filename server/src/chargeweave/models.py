@@ -245,6 +245,57 @@ class Card(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class PriceList(Base):
+    """What charging costs drivers."""
+
+    __tablename__ = "price_lists"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        UniqueConstraint("organisation_id", "name"),
+        Index(
+            "price_lists_usual_idx",
+            "organisation_id",
+            unique=True,
+            postgresql_where=text("usual"),
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    name: Mapped[str]
+    # It counts wherever no other one is chosen.
+    usual: Mapped[bool] = mapped_column(server_default=text("false"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+def _of_price_list(ondelete: str) -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["organisation_id", "price_list_id"],
+        ["price_lists.organisation_id", "price_lists.id"],
+        ondelete=ondelete,
+    )
+
+
+class PriceListVersion(Base):
+    """Its prices from a moment on, until the next version. The server can't change them."""
+
+    __tablename__ = "price_list_versions"
+    __table_args__ = (
+        _of_price_list("CASCADE"),
+        UniqueConstraint("organisation_id", "price_list_id", "valid_from"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    price_list_id: Mapped[UUID]
+    valid_from: Mapped[datetime]
+    # As in pricing.Prices.
+    prices: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Site(Base):
     """A place with charging stations, such as a car park."""
 
@@ -252,6 +303,8 @@ class Site(Base):
     __table_args__ = (
         UniqueConstraint("organisation_id", "id"),
         CheckConstraint("(stay_hours IS NULL) = (stay_kwh IS NULL)", name="sites_stay_check"),
+        _of_price_list("SET NULL (price_list_id)"),
+        Index("sites_organisation_id_price_list_id_idx", "organisation_id", "price_list_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -269,6 +322,8 @@ class Site(Base):
     # own solar power.
     on_top: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
     fed_in: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
+    # What drivers pay here, unless it is the usual list.
+    price_list_id: Mapped[UUID | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -407,6 +462,8 @@ class Station(Base):
             ["circuits.organisation_id", "circuits.site_id", "circuits.id"],
         ),
         CheckConstraint("(plan_column IS NULL) = (plan_row IS NULL)", name="stations_plan_check"),
+        _of_price_list("SET NULL (price_list_id)"),
+        Index("stations_organisation_id_price_list_id_idx", "organisation_id", "price_list_id"),
         Index("stations_organisation_id_site_id_idx", "organisation_id", "site_id"),
         Index(
             "stations_plan_idx",
@@ -448,6 +505,8 @@ class Station(Base):
     # Its square on the plan of the site, counted from zero. Both or none.
     plan_column: Mapped[int | None]
     plan_row: Mapped[int | None]
+    # What drivers pay here, unless it is what its site has.
+    price_list_id: Mapped[UUID | None]
     # The connection that speaks for the station now. Clearing it ends that connection.
     connection_id: Mapped[UUID | None]
     # The gateway that has it.

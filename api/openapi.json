@@ -4009,6 +4009,1001 @@
         ]
       }
     },
+    "/organisations/{organisation_id}/price-lists": {
+      "get": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "All price lists",
+        "operationId": "listPriceLists",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceListOut"
+                  },
+                  "title": "Response Listpricelists"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Add a price list (owners and operators)",
+        "description": "The first one becomes the usual one.",
+        "operationId": "addPriceList",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceListIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/price-lists/{price_list_id}": {
+      "get": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "One price list",
+        "operationId": "getPriceList",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "price_list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Price List Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Rename a price list (owners and operators)",
+        "operationId": "renamePriceList",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "price_list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Price List Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceListName"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Delete a price list (owners and operators)",
+        "description": "Where it was chosen, the usual one counts then. The usual one can't be deleted while there are others.",
+        "operationId": "deletePriceList",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "price_list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Price List Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/price-lists/{price_list_id}/versions": {
+      "post": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Set new prices, now or later (owners and operators)",
+        "description": "What counted before stays as it was, for everything charged until then.",
+        "operationId": "changePrices",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "price_list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Price List Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VersionIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/price-lists/{price_list_id}/versions/{version_id}": {
+      "delete": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Take back prices that don't count yet (owners and operators)",
+        "operationId": "withdrawPrices",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "price_list_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Price List Id"
+            }
+          },
+          {
+            "name": "version_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Version Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/usual-price-list": {
+      "put": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Say what counts wherever nothing else is chosen (owners and operators)",
+        "operationId": "setUsualPriceList",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsualIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/sites/{site_id}/price-list": {
+      "put": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Choose the price list of a site (owners and operators)",
+        "operationId": "setPriceListOfSite",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Chosen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/stations/{station_id}/price-list": {
+      "put": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "Choose the price list of a station (owners and operators)",
+        "operationId": "setPriceListOfStation",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "station_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Station Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Chosen"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/price-example": {
+      "post": {
+        "tags": [
+          "Prices for drivers"
+        ],
+        "summary": "What a stop would cost",
+        "description": "Changes nothing. The car charges evenly, and then only stands there.",
+        "operationId": "workOutPrice",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Example"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/cards": {
       "get": {
         "tags": [
@@ -7499,6 +8494,14 @@
           "vehicle.deleted",
           "timetable.changed",
           "timetable.removed",
+          "price_list.added",
+          "price_list.renamed",
+          "price_list.deleted",
+          "price_list.usual",
+          "price_list.chosen",
+          "price_list.unchosen",
+          "prices.changed",
+          "prices.withdrawn",
           "unknown_cards.accepted",
           "unknown_cards.refused",
           "alarms.changed"
@@ -7531,7 +8534,7 @@
             "title": "Id"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind",
+            "$ref": "#/components/schemas/chargeweave__alarms__Kind",
             "description": "Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves."
           },
           "site_id": {
@@ -8671,6 +9674,28 @@
         ],
         "title": "ChargingSessionOut"
       },
+      "Chosen": {
+        "properties": {
+          "price_list_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price List Id",
+            "description": "Null: what counts anyway."
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_list_id"
+        ],
+        "title": "Chosen"
+      },
       "CircuitChange": {
         "properties": {
           "name": {
@@ -8826,6 +9851,10 @@
         ],
         "title": "CircuitPower"
       },
+      "Clock": {
+        "type": "string",
+        "format": "time"
+      },
       "CommandOut": {
         "properties": {
           "id": {
@@ -8925,6 +9954,110 @@
         ],
         "title": "ConnectorOut"
       },
+      "CostLine": {
+        "properties": {
+          "part": {
+            "type": "integer",
+            "title": "Part",
+            "description": "Which of the prices, counted from 0."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/chargeweave__pricing__Kind"
+          },
+          "price": {
+            "type": "number",
+            "title": "Price"
+          },
+          "quantity": {
+            "type": "number",
+            "title": "Quantity",
+            "description": "Kilowatt-hours, hours, or 1 for the start."
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "description": "In hundredths of the currency, with the tax."
+          }
+        },
+        "type": "object",
+        "required": [
+          "part",
+          "kind",
+          "price",
+          "quantity",
+          "amount"
+        ],
+        "title": "CostLine"
+      },
+      "CostOut": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/CostLine"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "In hundredths of the currency, with the tax."
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax",
+            "description": "What of that is tax."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "lines",
+          "total",
+          "tax"
+        ],
+        "title": "CostOut"
+      },
+      "Currency": {
+        "type": "string",
+        "enum": [
+          "EUR",
+          "CHF",
+          "CZK",
+          "DKK",
+          "GBP",
+          "NOK",
+          "PLN",
+          "SEK",
+          "USD"
+        ]
+      },
+      "Day": {
+        "properties": {
+          "month": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Month"
+          },
+          "day": {
+            "type": "integer",
+            "maximum": 31.0,
+            "minimum": 1.0,
+            "title": "Day"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "day"
+        ],
+        "title": "Day",
+        "description": "A day of any year."
+      },
       "EmailMe": {
         "properties": {
           "email_me": {
@@ -8951,6 +10084,45 @@
           "email"
         ],
         "title": "EmailOnly"
+      },
+      "Example": {
+        "properties": {
+          "prices": {
+            "$ref": "#/components/schemas/Prices-Input"
+          },
+          "begins_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Begins At"
+          },
+          "kwh": {
+            "type": "number",
+            "maximum": 2000.0,
+            "minimum": 0.0,
+            "title": "Kwh"
+          },
+          "charging_minutes": {
+            "type": "integer",
+            "maximum": 10080.0,
+            "minimum": 0.0,
+            "title": "Charging Minutes"
+          },
+          "idle_minutes": {
+            "type": "integer",
+            "maximum": 10080.0,
+            "minimum": 0.0,
+            "title": "Idle Minutes",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "prices",
+          "begins_at",
+          "kwh",
+          "charging_minutes"
+        ],
+        "title": "Example"
       },
       "ExceptionalDay": {
         "properties": {
@@ -9106,13 +10278,13 @@
         ],
         "title": "Invite"
       },
-      "Kind": {
+      "Kind-Input": {
         "type": "string",
         "enum": [
-          "offline",
-          "fault",
-          "unused",
-          "at_risk"
+          "start",
+          "energy",
+          "charging",
+          "idle"
         ]
       },
       "Locale": {
@@ -9565,6 +10737,61 @@
         ],
         "title": "OrganisationOut"
       },
+      "Part-Input": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/Kind-Input",
+            "description": "`start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there."
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 10000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "times": {
+            "$ref": "#/components/schemas/Times",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "price"
+        ],
+        "title": "Part",
+        "description": "One price. Of several of a kind, the first that counts at a moment is taken."
+      },
+      "Part-Output": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/chargeweave__pricing__Kind",
+            "description": "`start`: once. `energy`: for a kWh. `charging`: for an hour in which the car charges. `idle`: for an hour in which it only stands there."
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "times": {
+            "$ref": "#/components/schemas/Times",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "price"
+        ],
+        "title": "Part",
+        "description": "One price. Of several of a kind, the first that counts at a moment is taken."
+      },
       "Phases": {
         "type": "string",
         "enum": [
@@ -9843,6 +11070,200 @@
           "euros_per_mwh"
         ],
         "title": "Price"
+      },
+      "PriceListIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "prices": {
+            "$ref": "#/components/schemas/Prices-Input",
+            "description": "They count from now on."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "prices"
+        ],
+        "title": "PriceListIn"
+      },
+      "PriceListName": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "PriceListName"
+      },
+      "PriceListOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "usual": {
+            "type": "boolean",
+            "title": "Usual",
+            "description": "It counts wherever no other one is chosen."
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/UsedAt"
+            },
+            "type": "array",
+            "title": "Sites",
+            "description": "Those that have chosen it."
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/UsedAt"
+            },
+            "type": "array",
+            "title": "Stations",
+            "description": "Those that have, whatever their site has."
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/PriceListVersionOut"
+            },
+            "type": "array",
+            "title": "Versions",
+            "description": "The newest first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "usual",
+          "sites",
+          "stations",
+          "versions"
+        ],
+        "title": "PriceListOut"
+      },
+      "PriceListVersionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Valid From"
+          },
+          "prices": {
+            "$ref": "#/components/schemas/Prices-Output"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "valid_from",
+          "prices"
+        ],
+        "title": "PriceListVersionOut"
+      },
+      "Prices-Input": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "tax_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Tax Percent",
+            "description": "The prices contain it."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Part-Input"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Parts",
+            "description": "Nothing is charged for what has no price."
+          },
+          "idle_free_minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Idle Free Minutes",
+            "description": "So long a car may stand there after or between charging.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "tax_percent",
+          "parts"
+        ],
+        "title": "Prices"
+      },
+      "Prices-Output": {
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "tax_percent": {
+            "type": "string",
+            "title": "Tax Percent",
+            "description": "The prices contain it."
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Part-Output"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Parts",
+            "description": "Nothing is charged for what has no price."
+          },
+          "idle_free_minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 0.0,
+            "title": "Idle Free Minutes",
+            "description": "So long a car may stand there after or between charging.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "tax_percent",
+          "parts"
+        ],
+        "title": "Prices"
       },
       "ProblemBody": {
         "properties": {
@@ -11009,6 +12430,73 @@
         "title": "TariffIn",
         "description": "What counts besides the exchange price when a site has solar power, in cents for a kWh."
       },
+      "Times": {
+        "properties": {
+          "from_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "until_time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Clock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Not included. Earlier than `from_time`: on the next day."
+          },
+          "weekdays": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer",
+                  "maximum": 6.0,
+                  "minimum": 0.0
+                },
+                "type": "array",
+                "minItems": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weekdays",
+            "description": "0 is Monday. After midnight it is the next day."
+          },
+          "from_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Day"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "until_day": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Day"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Included. Earlier than `from_day`: in the next year."
+          }
+        },
+        "type": "object",
+        "title": "Times",
+        "description": "When a price counts. What isn't given doesn't matter."
+      },
       "Timetable": {
         "properties": {
           "leaves_at": {
@@ -11138,6 +12626,39 @@
         ],
         "title": "Unlock",
         "description": "Lets go of a stuck cable."
+      },
+      "UsedAt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "UsedAt"
+      },
+      "UsualIn": {
+        "properties": {
+          "price_list_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Price List Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "price_list_id"
+        ],
+        "title": "UsualIn"
       },
       "VehicleCard": {
         "properties": {
@@ -11367,6 +12888,31 @@
         ],
         "title": "VehicleOut"
       },
+      "VersionIn": {
+        "properties": {
+          "prices": {
+            "$ref": "#/components/schemas/Prices-Input"
+          },
+          "valid_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valid From",
+            "description": "Null: from now on."
+          }
+        },
+        "type": "object",
+        "required": [
+          "prices"
+        ],
+        "title": "VersionIn"
+      },
       "Way": {
         "type": "string",
         "enum": [
@@ -11588,6 +13134,15 @@
         ],
         "title": "WishOut"
       },
+      "chargeweave__alarms__Kind": {
+        "type": "string",
+        "enum": [
+          "offline",
+          "fault",
+          "unused",
+          "at_risk"
+        ]
+      },
       "chargeweave__power__State": {
         "type": "string",
         "enum": [
@@ -11598,6 +13153,15 @@
           "offline",
           "refuses",
           "ignores"
+        ]
+      },
+      "chargeweave__pricing__Kind": {
+        "type": "string",
+        "enum": [
+          "start",
+          "energy",
+          "charging",
+          "idle"
         ]
       },
       "chargeweave__readiness__State": {
