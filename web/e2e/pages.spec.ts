@@ -9,6 +9,7 @@ let organisation: string;
 let site: string;
 let station: string;
 let session: string;
+let paid: string;
 let bulk: string;
 let vehicle: string;
 let priceList: string;
@@ -38,16 +39,6 @@ test.beforeAll(async () => {
   const never = await call<{ id: string }>("POST", stations, { name: "Einfahrt", identity: "CW-2" }, token);
   const added = await call<{ id: string; password: string }>("POST", stations, { name: "Besucherparkplatz", identity: "CW-1" }, token);
   station = added.id;
-  charger = await Charger.connect(organisation, "CW-1", added.password);
-  const transaction = await charger.charge(1, { since: new Date(Date.now() - 5e6), wattHours: 14_250, watts: 10_800, soc: 62 });
-  await charger.measure(1, transaction, { at: new Date(Date.now() - 4e6), wattHours: 3_100, watts: 11_000, soc: 21 });
-  session = (await call<{ id: string }[]>("GET", `/organisations/${organisation}/charging-sessions`, undefined, token))[0].id;
-  const command = { kind: "set_availability", available: true };
-  bulk = (await call<{ id: string }>("POST", `/organisations/${organisation}/bulk-commands`, { command, station_ids: [station, never.id] }, token)).id;
-  await charger.stop(await charger.charge(2), 7_300);
-  await charger.status(2, "Faulted", "GroundFailure");
-  await charger.status(3, "Unavailable");
-  await charger.status(4, "SuspendedEV");
   const parts = [
     { kind: "energy", price: 0.2913, times: { from_time: "22:00", until_time: "06:00", weekdays: [0, 1, 2, 3, 4], from_day: { month: 10, day: 1 }, until_day: { month: 3, day: 31 } } },
     { kind: "energy", price: 0.49 },
@@ -59,6 +50,22 @@ test.beforeAll(async () => {
   await call("POST", `${lists}/${priceList}/versions`, { prices }, token);
   await call("POST", `${lists}/${priceList}/versions`, { prices, valid_from: "2099-12-31T23:00:00Z" }, token);
   await call("PUT", `/organisations/${organisation}/sites/${site}/price-list`, { price_list_id: priceList }, token);
+  charger = await Charger.connect(organisation, "CW-1", added.password);
+  const transaction = await charger.charge(1, { since: new Date(Date.now() - 5e6), wattHours: 14_250, watts: 10_800, soc: 62 });
+  await charger.measure(1, transaction, { at: new Date(Date.now() - 4e6), wattHours: 3_100, watts: 11_000, soc: 21 });
+  session = (await call<{ id: string }[]>("GET", `/organisations/${organisation}/charging-sessions`, undefined, token))[0].id;
+  const command = { kind: "set_availability", available: true };
+  bulk = (await call<{ id: string }>("POST", `/organisations/${organisation}/bulk-commands`, { command, station_ids: [station, never.id] }, token)).id;
+  // Its cost is worked out twice, because the station corrects what it reported.
+  const second = await charger.charge(2);
+  for (const [corrections, wattHours] of [7_300, 7_900].entries()) {
+    await charger.stop(second, wattHours);
+    await expect.poll(async () => (await call<unknown[]>("GET", `/organisations/${organisation}/ledger`, undefined, token)).length).toBe(1 + 2 * corrections);
+  }
+  paid = (await call<{ session_id: string }[]>("GET", `/organisations/${organisation}/ledger`, undefined, token))[0].session_id;
+  await charger.status(2, "Faulted", "GroundFailure");
+  await charger.status(3, "Unavailable");
+  await charger.status(4, "SuspendedEV");
   const circuits = `/organisations/${organisation}/sites/${site}/circuits`;
   const main = await call<{ id: string }>("POST", circuits, { name: "Hauptverteilung Verwaltungsgebäude", amps: 250 }, token);
   await call("POST", circuits, { name: "Unterverteilung Besucherparkplatz", amps: 63, parent_id: main.id }, token);
@@ -69,13 +76,13 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "sessions", "sessions/{session}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/{station}", "stations/{station}/messages", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "sessions", "sessions/{session}", "sessions/{paid}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];
 
 async function check(page: Page, path: string) {
-  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{bulk}", bulk).replace("{vehicle}", vehicle).replace("{price_list}", priceList));
+  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{paid}", paid).replace("{bulk}", bulk).replace("{vehicle}", vehicle).replace("{price_list}", priceList));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("status", { name: /Loading|Wird geladen/ })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).analyze();

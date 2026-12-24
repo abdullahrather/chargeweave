@@ -94,6 +94,11 @@ export const getSession = cache(async (lang: Locale, id: string, session: string
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions/{session_id}", options));
 });
 
+export async function getSessionCosts(lang: Locale, id: string, session: string) {
+  const { back, options } = await sessionOptions(lang, id, session);
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions/{session_id}/costs", options));
+}
+
 export async function listReadings(lang: Locale, id: string, session: string) {
   const { back, options } = await sessionOptions(lang, id, session);
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions/{session_id}/readings", options));
