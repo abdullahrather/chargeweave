@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Role } from "@/lib/api/client";
-import { acceptUnknownCards, createOrganisation, invite, removeMember, renameOrganisation, revokeInvitation, setRole } from "@/lib/organisation-actions";
+import type { components } from "@/lib/api/schema";
+import { acceptUnknownCards, createOrganisation, invite, removeMember, renameOrganisation, revokeInvitation, setInvoiceDetails, setRole } from "@/lib/organisation-actions";
 import { Confirm } from "../confirm";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 import { inputClass } from "../styles";
@@ -54,6 +55,25 @@ export function UnknownCardsForm({ t, lang, organisation, accepted }: InOrganisa
           <span className="block text-sm text-muted">{t.settings.unknownCardsText}</span>
         </span>
       </label>
+      <ErrorMessage state={state} />
+      <Submit pending={pending} variant="secondary">
+        {t.settings.save}
+      </Submit>
+      {state.done && !pending && <Done>{t.settings.saved}</Done>}
+    </form>
+  );
+}
+
+export function InvoiceDetailsForm({ t, lang, organisation, details }: InOrganisation & { details: components["schemas"]["InvoiceDetailsIO"] | null }) {
+  const [state, action, pending] = useActionState(setInvoiceDetails, {});
+  const i = t.invoices;
+  return (
+    <form action={action} className={formClass} noValidate>
+      <Hidden lang={lang} organisation={organisation} />
+      <Field name="name" label={i.name} autoComplete="organization" initial={details?.name} state={state} />
+      <Field name="address" label={i.address} lines={3} initial={details?.address} state={state} />
+      <Field name="tax_number" label={i.taxNumber} initial={details?.tax_number} state={state} />
+      <Field name="prefix" label={i.prefix} hint={i.prefixHint} optional initial={details?.prefix} state={state} />
       <ErrorMessage state={state} />
       <Submit pending={pending} variant="secondary">
         {t.settings.save}

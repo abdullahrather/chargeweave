@@ -1,10 +1,10 @@
 """The texts of the emails, in the person's language. Links open that language too."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 
-from chargeweave.mail import LOGO_CID, Mail
+from chargeweave.mail import LOGO_CID, File, Mail
 from chargeweave.models import User
 
 
@@ -117,6 +117,32 @@ def invitation(
         "Sign in with this email address, or create an account for it. The link works for 7 days. "
         "If you didn't expect this invitation, you can ignore this email.",
     )
+
+
+def invoices(to: str, locale: str, organisation: str, page: str, files: tuple[File, ...]) -> Mail:
+    if locale == "de":
+        mail = _compose(
+            to,
+            "de",
+            f"Ihre Rechnung von {organisation}",
+            "Hallo,",
+            f"im Anhang finden Sie die Rechnung von {organisation} für Ihren Ladevorgang.",
+            Button("Ladevorgang ansehen", page),
+            "Wer diesen Link hat, kann den Beleg sehen. Ihre E-Mail-Adresse wurde nur für diese "
+            "Nachricht verwendet und nicht gespeichert.",
+        )
+    else:
+        mail = _compose(
+            to,
+            "en",
+            f"Your invoice from {organisation}",
+            "Hi,",
+            f"Attached is the invoice from {organisation} for your charging session.",
+            Button("View the session", page),
+            "Whoever has this link can see the receipt. Your email address was used only for this "
+            "message and wasn't stored.",
+        )
+    return replace(mail, files=files)
 
 
 _ALARMS = {

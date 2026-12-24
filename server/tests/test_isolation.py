@@ -131,6 +131,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO payment_orders (organisation_id, payment_id, kind, amount)"
                 " SELECT organisation_id, id, 'release', 100 FROM payments"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO invoice_details (organisation_id, name, address, tax_number, prefix)"
+                " VALUES (:organisation, 'x', 'x', 'x', '')",
+                "INSERT INTO invoices (organisation_id, number, payment_id, currency, total, tax,"
+                " content) VALUES (:organisation, 'x', uuidv7(), 'EUR', 1, 0, '{}')",
                 "INSERT INTO circuits (organisation_id, site_id, name, amps)"
                 " SELECT organisation_id, id, 'Main', 63 FROM sites"
                 " WHERE organisation_id = :organisation",
@@ -208,6 +212,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), 'x', uuidv7(), 'x', 1, 'EUR', 1, now(), 'x')",
         "INSERT INTO payment_orders (organisation_id, payment_id, kind, amount)"
         " VALUES (:theirs, uuidv7(), 'release', 1)",
+        "INSERT INTO invoice_details (organisation_id, name, address, tax_number, prefix)"
+        " VALUES (:theirs, 'x', 'x', 'x', '')",
+        "INSERT INTO invoices (organisation_id, number, payment_id, currency, total, tax, content)"
+        " VALUES (:theirs, 'x', uuidv7(), 'EUR', 1, 0, '{}')",
         "INSERT INTO circuits (organisation_id, site_id, name, amps)"
         " VALUES (:theirs, uuidv7(), 'x', 1)",
         "INSERT INTO building_readings (organisation_id, circuit_id, amps)"
@@ -304,6 +312,14 @@ def test_the_audit_log_can_not_be_changed(api: Api, app_db: Connection) -> None:
             enter(app_db, ours)
             with pytest.raises(ProgrammingError, match="permission denied"):
                 app_db.execute(text(statement))
+
+
+def test_invoices_can_not_be_changed_or_deleted(api: Api, app_db: Connection) -> None:
+    ours = api.organisation(api.account("mira@example.com"))
+    for statement in ("UPDATE invoices SET total = 2", "DELETE FROM invoices"):
+        with pytest.raises(ProgrammingError, match="permission denied"), app_db.begin():
+            enter(app_db, ours)
+            app_db.execute(text(statement))
 
 
 def test_prices_that_counted_can_not_be_changed_or_deleted(api: Api, app_db: Connection) -> None:

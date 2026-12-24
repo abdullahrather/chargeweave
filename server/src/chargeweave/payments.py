@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import Database
+from chargeweave.invoices import InvoiceOut, invoices_of
 from chargeweave.models import ChargingSession, Payment, PaymentOrder, SessionCost
 from chargeweave.pricing import Currency
 from chargeweave.problems import problems
@@ -112,6 +113,7 @@ class PaymentOut(BaseModel):
     captured: int = Field(description="What was taken of it.")
     refunded: int = Field(description="What was given back of that.")
     fee: int = Field(description="What the payment provider kept.")
+    invoices: list[InvoiceOut] = Field(description="The oldest first.")
     problem: str | None = Field(description="What went wrong last, in the provider's words.")
 
 
@@ -149,11 +151,15 @@ async def list_payments(
     if before:
         query = query.where(Payment.id < before)
     async with tenant.as_member() as (db, _):
-        found = []
-        for payment, session in await db.execute(query):
-            out = PaymentOut.model_validate(payment, from_attributes=True)
-            found.append(out.model_copy(update={"session_id": session}))
-        return found
+        found = (await db.execute(query)).all()
+        invoices = await invoices_of(db, tenant.id, [payment.id for payment, _ in found])
+        return [
+            PaymentOut.model_validate(
+                {name: getattr(payment, name, None) for name in PaymentOut.model_fields}
+                | {"session_id": session, "invoices": invoices.get(payment.id, [])}
+            )
+            for payment, session in found
+        ]
 
 
 # Far more than an event has.

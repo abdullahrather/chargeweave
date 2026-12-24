@@ -206,8 +206,12 @@ def cost(prices: Prices, started_at: datetime, pieces: Sequence[Piece], zone: Zo
         if number in spans
     ]
     total = sum(line.amount for line in lines)
-    percent = Fraction(prices.tax_percent)
-    return Cost(prices.currency, lines, _round(total * percent / (100 + percent)))
+    return Cost(prices.currency, lines, tax_in(total, Fraction(prices.tax_percent)))
+
+
+def tax_in(total: int, percent: Fraction) -> int:
+    """What of an amount in hundredths is tax."""
+    return _round(total * percent / (100 + percent))
 
 
 def _add(spans: list[Span], new: Span) -> None:

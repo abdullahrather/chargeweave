@@ -1,6 +1,7 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { Charger } from "./charger";
-import { call, newAddress, newPerson } from "./people";
+import { call, invoiceDetails, linkFromMail, newAddress, newPerson } from "./people";
 
 test("a guest scans the code, pays, charges and gets a receipt", async ({ page, context, browser, baseURL }) => {
   const token = await newPerson("Mira Kowalski", newAddress("mira"));
@@ -27,6 +28,21 @@ test("a guest scans the code, pays, charges and gets a receipt", async ({ page, 
   await expect(office.getByText("This is not valid.").or(office.locator("[aria-invalid=true]")).first()).toBeVisible();
   await office.getByLabel("Amount to reserve").fill("50");
   await office.getByRole("button", { name: "Save" }).last().click();
+  await expect(office.getByText("An owner has to enter in the settings first who it is from.")).toBeVisible();
+  await office.goto(`/en/organisations/${id}/settings`);
+  const seller = office.locator("form").filter({ has: office.getByLabel("VAT or tax number") });
+  await seller.getByLabel("Company").fill(invoiceDetails.name);
+  await seller.getByLabel("Address").fill(invoiceDetails.address);
+  await seller.getByLabel("VAT or tax number").fill(invoiceDetails.tax_number);
+  await seller.getByLabel("Numbers begin with").fill("2027");
+  await seller.getByRole("button", { name: "Save" }).click();
+  await expect(seller.locator("[aria-invalid=true]")).toHaveCount(1);
+  await seller.getByLabel("Numbers begin with").fill(invoiceDetails.prefix);
+  await seller.getByRole("button", { name: "Save" }).click();
+  await expect(seller.getByRole("status")).toBeVisible();
+  await office.goto(`/en/organisations/${id}/sites/${site.id}`);
+  await office.getByLabel("Amount to reserve").fill("50");
+  await office.getByRole("button", { name: "Save" }).last().click();
   await expect(office.getByRole("status").filter({ hasText: /saved/i })).toBeVisible();
   await office.goto(`/en/organisations/${id}/stations/${added.id}`);
   await office.getByRole("link", { name: "QR codes for guests" }).click();
@@ -40,6 +56,8 @@ test("a guest scans the code, pays, charges and gets a receipt", async ({ page, 
   const pay = page.getByRole("button", { name: "Reserve €50.00 and charge" });
   await pay.click();
   await page.getByRole("link", { name: "Back" }).click();
+  await page.getByText("I need an invoice for a company").click();
+  await page.getByLabel("Name and address for the invoice").fill("Spedition Weber GmbH\nHafenstr. 12\n20457 Hamburg");
   await pay.click();
   await page.getByRole("button", { name: "Pay with a card that works" }).click();
   await expect(page.getByRole("heading", { name: "Plug in now" })).toBeVisible({ timeout: 15_000 });
@@ -68,7 +86,21 @@ test("a guest scans the code, pays, charges and gets a receipt", async ({ page, 
   await expect(receipt.getByText("€2.85")).toHaveCount(2);
   await expect(page.getByText("€47.15 of what was reserved have been released.")).toBeVisible();
 
+  // The invoice, as a file and by email.
+  const files = page.getByRole("region", { name: "Invoice" });
+  const loading = page.waitForEvent("download");
+  await files.getByRole("link", { name: "Invoice NL-00001" }).click();
+  const file = await loading;
+  expect(file.suggestedFilename()).toBe("NL-00001.pdf");
+  expect((await readFile(await file.path())).subarray(0, 5).toString()).toBe("%PDF-");
+  const inbox = newAddress("guest");
+  await files.getByLabel("Email").fill(inbox);
+  await files.getByRole("button", { name: "Send by email" }).click();
+  await expect(files.getByRole("status")).toHaveText("Sent. Please look in your inbox.");
+  expect(await linkFromMail(inbox, "guest/[\\w-]+")).toBe(new URL(page.url()).pathname);
+
   await office.goto(`/en/organisations/${id}/revenue/payments`);
+  await expect(office.getByRole("link", { name: "Invoice NL-00001" })).toBeVisible();
   await expect(office.getByRole("main").getByRole("listitem").filter({ hasText: "€2.85" })).toContainText("Paid");
   await office.goto(`/en/organisations/${id}/revenue/ledger`);
   await expect(office.getByRole("row", { name: /Paid by card: charged/ })).toContainText("-€2.85");

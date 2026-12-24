@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { Charger } from "./charger";
 import { emptyMap } from "./map";
-import { call, newAddress, newPerson, payAsGuest } from "./people";
+import { call, invoiceDetails, newAddress, newPerson, payAsGuest } from "./people";
 
 let token: string;
 let organisation: string;
@@ -69,6 +69,7 @@ test.beforeAll(async () => {
   await charger.status(3, "Unavailable");
   await charger.status(4, "SuspendedEV");
   await charger.status(5, "Available");
+  await call("PUT", `/organisations/${organisation}/invoice-details`, invoiceDetails, token);
   await call("PUT", `/organisations/${organisation}/sites/${site}/guests`, { reserve: 60 }, token);
   code = (await call<{ guest_code: string }>("GET", `/organisations/${organisation}/stations/${station}`, undefined, token)).guest_code;
   guest = (await payAsGuest(code, 5, "en")).replace(/^\/en/, "");

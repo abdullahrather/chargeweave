@@ -230,6 +230,8 @@ PUBLIC = {
     "payAsGuest",
     "getGuestPayment",
     "stopAsGuest",
+    "getGuestInvoice",
+    "emailGuestInvoices",
 }
 
 

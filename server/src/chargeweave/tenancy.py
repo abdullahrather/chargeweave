@@ -43,6 +43,7 @@ type Action = Literal[
     "tariff.changed",
     "guests.allowed",
     "guests.refused",
+    "invoices.changed",
     "station.created",
     "station.renamed",
     "station.password_replaced",

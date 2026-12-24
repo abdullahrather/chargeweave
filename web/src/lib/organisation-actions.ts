@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { api, type Role } from "./api/client";
-import { localeOfForm, reach, text, type FormState } from "./form-state";
+import { lines, localeOfForm, reach, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
 import { send } from "./send";
 import { authorization, signInFirst } from "./session";
@@ -31,6 +31,21 @@ export async function renameOrganisation(_: FormState, form: FormData): Promise<
     organisationPath(lang, id, "settings"),
     (headers) =>
       api.PATCH("/organisations/{organisation_id}", { headers, params: { path: { organisation_id: id } }, body: values }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
+}
+
+export async function setInvoiceDetails(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const values = { name: text(form, "name"), address: lines(form, "address"), tax_number: text(form, "tax_number"), prefix: text(form, "prefix").trim() };
+  const { refused } = await send(
+    lang,
+    organisationPath(lang, id, "settings"),
+    (headers) => api.PUT("/organisations/{organisation_id}/invoice-details", { headers, params: { path: { organisation_id: id } }, body: values }),
     values,
   );
   if (refused) return refused;

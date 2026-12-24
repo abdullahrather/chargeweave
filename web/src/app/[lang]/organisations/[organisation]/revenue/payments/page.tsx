@@ -8,6 +8,7 @@ import { money } from "@/lib/units";
 import { LocalTime } from "../../../../local-time";
 import { localeOf, queryValue } from "../../../../locale";
 import { buttonClass, cardClass, linkClass } from "../../../../styles";
+import { InvoiceLinks } from "../../../invoice-links";
 import { Back, State } from "../../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/revenue/payments">;
@@ -48,6 +49,11 @@ export default async function PaymentsPage({ params, searchParams }: Props) {
                 <span className="text-sm text-muted">
                   {one.site} · {one.station} · {fill(t.stations.point, { number: String(one.evse) })}
                 </span>
+                {one.invoices.length > 0 && (
+                  <span className="flex flex-wrap gap-x-4 gap-y-1">
+                    <InvoiceLinks t={t} path={organisationPath(lang, id, "revenue/invoices")} invoices={one.invoices} />
+                  </span>
+                )}
                 {one.problem && <span className="text-sm text-danger">{one.problem}</span>}
               </div>
               <div className="ml-auto flex flex-col items-end gap-1 text-right">

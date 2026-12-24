@@ -24,6 +24,7 @@ from chargeweave import (
     guests,
     health,
     inventory,
+    invoices,
     ledger,
     messages,
     organisations,
@@ -96,6 +97,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.state.changes = followed
     app.state.stripe = stripe
     app.state.web_url = str(settings.web_url)
+    app.state.mailer = mailer
     app.state.stripe_webhook_secret = settings.stripe_webhook_secret.get_secret_value()
     app.state.account_mail = accounts.AccountMail(sessions, mailer, background, settings.web_url)
     app.add_exception_handler(Problem, answer_problem)
@@ -117,6 +119,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(costs.router)
     app.include_router(ledger.router)
     app.include_router(payments.router)
+    app.include_router(invoices.router)
     app.include_router(guests.router)
     app.include_router(commands.router)
     app.include_router(reservations.router)
