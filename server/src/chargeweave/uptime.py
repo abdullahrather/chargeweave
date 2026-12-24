@@ -405,7 +405,7 @@ def _describe(planned: Maintenance, site: str, station: str | None) -> Maintenan
     operation_id="planMaintenance",
     summary="Plan maintenance of a site or a station (owners and operators)",
     description="What is down during it doesn't count as down. That's why it can't begin in the "
-    "past (409 `in_the_past`).",
+    "past (409 `not_planned_ahead`).",
     responses=problems(401, 403, 404, 409, 422),
 )
 async def plan_maintenance(tenant: InOrganisation, body: NewMaintenance) -> MaintenanceOut:
@@ -413,7 +413,7 @@ async def plan_maintenance(tenant: InOrganisation, body: NewMaintenance) -> Main
         now = datetime.now(UTC)
         begins_at = body.begins_at or now
         if begins_at < now:
-            raise Problem(409, "in_the_past", "Maintenance can only be planned ahead.")
+            raise Problem(409, "not_planned_ahead", "Maintenance can only be planned ahead.")
         if body.ends_at <= begins_at:
             raise Problem(409, "ends_too_early", "Maintenance has to end after it begins.")
         station = None

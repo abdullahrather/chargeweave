@@ -139,6 +139,11 @@ export default async function StationPage({ params }: Props) {
           <section className="flex flex-col gap-3">
             <h2 className={heading}>{t.stations.details}</h2>
             <Details t={t} lang={lang} station={station} />
+            {station.last_seen_at && (
+              <Link href={organisationPath(lang, id, `stations/${station.id}/uptime`)} className={`${linkClass} self-start text-sm`}>
+                {t.uptime.title}
+              </Link>
+            )}
             {worker && station.last_seen_at && (
               <Link href={organisationPath(lang, id, `stations/${station.id}/messages`)} className={`${linkClass} self-start text-sm`}>
                 {t.messages.title}

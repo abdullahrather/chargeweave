@@ -36,6 +36,18 @@ export function duration(from: string, to: string): string {
   return `${hours > 0 ? `${hours}\u00a0h ` : ""}${minutes % 60}\u00a0min`;
 }
 
+/** How long something took altogether, such as "26 h 5 min". */
+export function spent(seconds: number): string {
+  if (seconds > 0 && seconds < 60) return "< 1\u00a0min";
+  return duration(new Date(0).toISOString(), new Date(Math.floor(seconds / 60) * 60_000).toISOString());
+}
+
+/** Such as "99.73%", from what the API has rounded down already. */
+export function uptimePercent(lang: Locale, percent: string | null): string {
+  if (percent === null) return "–";
+  return new Intl.NumberFormat(tags[lang], { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(percent) / 100);
+}
+
 /** The day of a moment, in UTC. */
 export function day(lang: Locale, at: string): string {
   return new Intl.DateTimeFormat(tags[lang], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(at));

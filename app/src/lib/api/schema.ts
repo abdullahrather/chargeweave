@@ -2318,7 +2318,7 @@ export interface paths {
         put?: never;
         /**
          * Plan maintenance of a site or a station (owners and operators)
-         * @description What is down during it doesn't count as down. That's why it can't begin in the past (409 `in_the_past`).
+         * @description What is down during it doesn't count as down. That's why it can't begin in the past (409 `not_planned_ahead`).
          */
         post: operations["planMaintenance"];
         delete?: never;
