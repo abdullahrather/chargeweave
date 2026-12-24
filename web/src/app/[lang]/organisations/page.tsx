@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getDictionary } from "@/i18n/dictionaries";
 import { listOrganisations, organisationPath } from "@/lib/organisations";
+import { roleName } from "@/lib/roles";
 import { localeOf } from "../locale";
 import { cardClass } from "../styles";
 import { Avatar, Badge } from "../ui";
@@ -33,7 +34,7 @@ export default async function OrganisationsPage({ params }: Props) {
               >
                 <Avatar name={organisation.name} />
                 <span className="min-w-0 flex-1 font-medium wrap-anywhere">{organisation.name}</span>
-                <Badge>{t.roles[organisation.role].name}</Badge>
+                <Badge>{roleName(t, organisation)}</Badge>
               </Link>
             </li>
           ))}

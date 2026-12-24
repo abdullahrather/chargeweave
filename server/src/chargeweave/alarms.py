@@ -24,11 +24,11 @@ from chargeweave.changes import announce
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import SILENCE
 from chargeweave.mail import Mailer
-from chargeweave.models import Alarm, Membership, Organisation, Site, Station, Ticket, User
-from chargeweave.permissions import ROLES, Permissions, roles_with
+from chargeweave.models import Alarm, Membership, Organisation, OwnRole, Site, Station, Ticket, User
+from chargeweave.permissions import Permission, Permissions, permissions_of
 from chargeweave.problems import not_found, problems
 from chargeweave.readiness import at_risk
-from chargeweave.tenancy import InOrganisation, Tenant, enter
+from chargeweave.tenancy import InOrganisation, Tenant, enter, having
 
 log = logging.getLogger(__name__)
 
@@ -112,7 +112,7 @@ class Letter:
     organisation_id: UUID
     organisation: str
     alarms: Sequence[Row[Alarm, str, str]]
-    people: Sequence[Row[User, str]]  # with their roles
+    people: Sequence[Row[User, str, list[Permission] | None]]  # with their roles
 
 
 class Watch:
@@ -179,7 +179,8 @@ class Watch:
             return await _letter(db, organisation_id)
 
     async def _send(self, letter: Letter, few: asyncio.Semaphore) -> None:
-        async def tell(person: User, role: str) -> bool:
+        async def tell(person: User, role: str, own: list[Permission] | None) -> bool:
+            permissions = permissions_of(role, own)
             mail = emails.alarms(
                 person,
                 letter.organisation,
@@ -187,7 +188,7 @@ class Watch:
                     (
                         alarm.kind,
                         f"{detail} ({station})"
-                        if alarm.kind == "at_risk" and (detail := detail_for(ROLES[role], alarm))
+                        if alarm.kind == "at_risk" and (detail := detail_for(permissions, alarm))
                         else station or site,
                     )
                     for alarm, site, station in letter.alarms
@@ -244,11 +245,12 @@ async def _letter(db: AsyncSession, organisation_id: UUID) -> Letter | None:
         update(Alarm).where(Alarm.id.in_([row[0].id for row in due])).values(emailed_at=func.now())
     )
     people = await db.execute(
-        select(User, Membership.role)
+        select(User, Membership.role, OwnRole.permissions)
         .join(Membership, Membership.user_id == User.id)
+        .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
         .where(
             Membership.organisation_id == organisation_id,
-            Membership.role.in_(roles_with("tickets.work")),
+            having("tickets.work"),
             Membership.alarm_emails,
         )
         .order_by(User.id)

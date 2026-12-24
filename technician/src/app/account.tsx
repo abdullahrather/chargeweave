@@ -18,7 +18,7 @@ export default function AccountScreen() {
       <Card>
         <Text weight="medium">{account.user.name}</Text>
         <Text tone="muted">{account.user.email}</Text>
-        {chosen && <Text tone="muted">{t.account.roles[chosen.role]}</Text>}
+        {chosen && <Text tone="muted">{chosen.role === 'own' ? chosen.roleName : t.account.roles[chosen.role]}</Text>}
       </Card>
       <Section title={t.account.organisation}>
         <Workplace account={account} />

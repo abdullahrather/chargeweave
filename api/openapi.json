@@ -801,7 +801,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RoleOnly"
+                "$ref": "#/components/schemas/RoleChoice"
               }
             }
           }
@@ -1387,6 +1387,374 @@
           },
           "404": {
             "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/roles": {
+      "get": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "The usual roles, then the organisation's own by name (who manages members)",
+        "operationId": "listRoles",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RoleOut"
+                  },
+                  "title": "Response Listroles"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Make a role (who manages members)",
+        "operationId": "addRole",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnRoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/roles/{role_id}": {
+      "put": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Change a role, for everybody who has it (who manages members)",
+        "operationId": "changeRole",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Role Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnRoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Delete a role that nobody has (who manages members)",
+        "operationId": "deleteRole",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Role Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
             "content": {
               "application/json": {
                 "schema": {
@@ -16489,6 +16857,10 @@
           "member.removed",
           "member.left",
           "invitation.revoked",
+          "role.added",
+          "role.renamed",
+          "role.changed",
+          "role.deleted",
           "site.created",
           "site.changed",
           "site.deleted",
@@ -19615,6 +19987,28 @@
       },
       "InvitationOut": {
         "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "own_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnRoleName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which one, if it is `own`."
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "What it allows, besides seeing the network."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -19624,9 +20018,6 @@
             "type": "string",
             "title": "Email"
           },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
           "expires_at": {
             "type": "string",
             "format": "date-time",
@@ -19635,28 +20026,43 @@
         },
         "type": "object",
         "required": [
+          "role",
+          "own_role",
+          "permissions",
           "id",
           "email",
-          "role",
           "expires_at"
         ],
         "title": "InvitationOut"
       },
       "Invite": {
         "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "own_role_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Role Id",
+            "description": "Which one, if it is `own`."
+          },
           "email": {
             "type": "string",
             "format": "email",
             "title": "Email"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
           }
         },
         "type": "object",
         "required": [
-          "email",
-          "role"
+          "role",
+          "email"
         ],
         "title": "Invite"
       },
@@ -20037,6 +20443,28 @@
       },
       "MemberOut": {
         "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "own_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnRoleName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which one, if it is `own`."
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "What it allows, besides seeing the network."
+          },
           "user_id": {
             "type": "string",
             "format": "uuid",
@@ -20049,17 +20477,16 @@
           "email": {
             "type": "string",
             "title": "Email"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
           }
         },
         "type": "object",
         "required": [
+          "role",
+          "own_role",
+          "permissions",
           "user_id",
           "name",
-          "email",
-          "role"
+          "email"
         ],
         "title": "MemberOut"
       },
@@ -20947,6 +21374,28 @@
       },
       "OrganisationOut": {
         "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "own_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnRoleName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which one, if it is `own`."
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "What it allows, besides seeing the network."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -20965,29 +21414,17 @@
             "type": "boolean",
             "title": "Roaming",
             "description": "Whether it has said who it is to roaming partners."
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role",
-            "description": "The role of the person asking."
-          },
-          "permissions": {
-            "items": {
-              "$ref": "#/components/schemas/Permission"
-            },
-            "type": "array",
-            "title": "Permissions",
-            "description": "What the person may do, besides seeing the network.",
-            "readOnly": true
           }
         },
         "type": "object",
         "required": [
+          "role",
+          "own_role",
+          "permissions",
           "id",
           "name",
           "accept_unknown_cards",
-          "roaming",
-          "role",
-          "permissions"
+          "roaming"
         ],
         "title": "OrganisationOut"
       },
@@ -21036,6 +21473,50 @@
           "outlet"
         ],
         "title": "OutletIn"
+      },
+      "OwnRoleIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Name"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "Those that others need, such as `business.see`, are added."
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "permissions"
+        ],
+        "title": "OwnRoleIn"
+      },
+      "OwnRoleName": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OwnRoleName"
       },
       "Part-Input": {
         "properties": {
@@ -23875,20 +24356,73 @@
           "owner",
           "operator",
           "technician",
-          "viewer"
+          "viewer",
+          "own"
         ]
       },
-      "RoleOnly": {
+      "RoleChoice": {
         "properties": {
           "role": {
             "$ref": "#/components/schemas/Role"
+          },
+          "own_role_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Role Id",
+            "description": "Which one, if it is `own`."
           }
         },
         "type": "object",
         "required": [
           "role"
         ],
-        "title": "RoleOnly"
+        "title": "RoleChoice"
+      },
+      "RoleOut": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "own_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnRoleName"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which one, if it is `own`."
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "description": "What it allows, besides seeing the network."
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members",
+            "description": "So many have it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "own_role",
+          "permissions",
+          "members"
+        ],
+        "title": "RoleOut"
       },
       "SaidValue": {
         "properties": {

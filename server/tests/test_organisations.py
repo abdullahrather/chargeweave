@@ -350,6 +350,10 @@ OWNERS_MAY = {
     "invite",
     "revokeInvitation",
     "listAuditLog",
+    "listRoles",
+    "addRole",
+    "changeRole",
+    "deleteRole",
     "setAlarmRules",
 }
 # Meters have a key of their own. Nobody's sign-in is good for it.
@@ -388,6 +392,8 @@ BODIES: dict[str, Any] = {
     "reportBattery": {"percent": 50, "watts": 0},
     "changeOrganisation": {"name": "Taken over"},
     "setMemberRole": {"role": "owner"},
+    "addRole": {"name": "Another one", "permissions": []},
+    "changeRole": {"name": "Taken over", "permissions": []},
     "invite": {"email": "someone@example.com", "role": "owner"},
     "createSite": {"name": "Taken over", "address": "Kiel"},
     "changeSite": {"name": "Taken over", "address": "Kiel"},
@@ -652,6 +658,9 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "vehicle_id": api.post(f"{base}/vehicles", 201, owner, name="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],
         "invitation_id": pending["id"],
+        "role_id": api.post(f"{base}/roles", 201, owner, name="Night shift", permissions=[])[
+            "own_role"
+        ]["id"],
         "site_id": site,
         "circuit_id": api.post(f"{base}/sites/{site}/circuits", 201, owner, name="Main", amps=63)[
             "id"

@@ -8,19 +8,19 @@ nothing of the others.
 import asyncio
 import contextlib
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import Depends
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from chargeweave.accounts import Me, RequireSignIn
 from chargeweave.database import Database, Sessions
-from chargeweave.models import AuditEntry, Membership
-from chargeweave.permissions import ROLES, Permission, Permissions
+from chargeweave.models import AuditEntry, Membership, OwnRole
+from chargeweave.permissions import ROLES, Permission, Permissions, permissions_of
 from chargeweave.problems import Problem, not_found
 
 log = logging.getLogger(__name__)
@@ -34,6 +34,10 @@ type Action = Literal[
     "member.removed",
     "member.left",
     "invitation.revoked",
+    "role.added",
+    "role.renamed",
+    "role.changed",
+    "role.deleted",
     "site.created",
     "site.changed",
     "site.deleted",
@@ -141,7 +145,10 @@ class Tenant:
     def __init__(self, organisation_id: UUID, user: Me, sessions: Sessions) -> None:
         self.id = organisation_id
         self.user = user
-        self.role = ""  # known in a transaction
+        # Known in a transaction.
+        self.role = ""
+        self.own_role: OwnRole | None = None
+        self.permissions: Permissions = frozenset()
         self._sessions = sessions
 
     @contextlib.asynccontextmanager
@@ -168,25 +175,42 @@ class Tenant:
                 raise Problem(403, "forbidden", f"This needs the permission {permission}.")
             yield db
 
-    @property
-    def permissions(self) -> Permissions:
-        """Known in a transaction."""
-        return ROLES[self.role]
+    def must_have(self, permissions: Iterable[Permission], *, role: str = "own") -> None:
+        """Nobody gives out or takes away more than they have. Only owners are above owners."""
+        if (role == "owner" and self.role != "owner") or not self.permissions.issuperset(
+            permissions
+        ):
+            raise Problem(403, "more_than_yours", "This needs permissions that you don't have.")
 
     async def _enter(self, db: AsyncSession) -> None:
         await ask_as(db, self.user.id)
-        role = await db.scalar(
-            select(Membership.role).where(
-                Membership.organisation_id == self.id, Membership.user_id == self.user.id
+        found = (
+            await db.execute(
+                select(Membership.role, OwnRole)
+                .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
+                .where(Membership.organisation_id == self.id, Membership.user_id == self.user.id)
             )
-        )
-        if role is None:
+        ).one_or_none()
+        if found is None:
             raise not_found()
         await enter(db, self.id)
-        self.role = role
+        self.role, self.own_role = found
+        self.permissions = permissions_of(
+            self.role, self.own_role.permissions if self.own_role else None
+        )
 
     def record(self, db: AsyncSession, action: Action, **details: str) -> None:
         record(db, self.id, self.user.id, action, **details)
+
+
+def having(permission: Permission) -> ColumnElement[bool]:
+    """Of memberships: those with the permission."""
+    return or_(
+        Membership.role.in_([role for role, all_of in ROLES.items() if permission in all_of]),
+        Membership.own_role_id.in_(
+            select(OwnRole.id).where(OwnRole.permissions.contains([permission]))
+        ),
+    )
 
 
 def _tenant(organisation_id: UUID, current: RequireSignIn, sessions: Database) -> Tenant:

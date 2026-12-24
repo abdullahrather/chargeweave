@@ -12,6 +12,13 @@ it("writes the entry as a sentence, with the roles in the visitor's language", (
   expect(describeEntry(getDictionary("de"), change)).toBe("Mira hat die Rolle von jonas@example.com von Einsicht in Betrieb geändert");
 });
 
+it("names the organisation's own roles as they are, and what they allow", () => {
+  const change = entry("member.role_changed", { email: "jonas@example.com", before: "own", own_before: "owner", after: "viewer" });
+  expect(describeEntry(getDictionary("en"), change)).toBe("Mira changed the role of jonas@example.com from owner to Viewer");
+  const role = entry("role.changed", { name: "Yard", before: "", after: "audit.see, tickets.work" });
+  expect(describeEntry(getDictionary("en"), role)).toBe("Mira changed what the role Yard allows. Before: Sees the network, nothing more. Now: History, Tickets and alarms");
+});
+
 it("says which command a station was given", () => {
   const told = entry("station.commanded", { name: "start", command: "start" });
   expect(describeEntry(getDictionary("en"), told)).toBe("Mira told the station start: start charging");

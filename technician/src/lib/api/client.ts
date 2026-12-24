@@ -36,7 +36,10 @@ export const api = createClient<paths>({
 type Schemas = components['schemas'];
 export type User = Schemas['Me'];
 export type OrganisationOut = Schemas['OrganisationOut'];
-export type Organisation = Pick<OrganisationOut, 'id' | 'name' | 'role'>;
+export type Organisation = Pick<OrganisationOut, 'id' | 'name' | 'role'> & {
+  /** Of a role that the organisation made itself. */
+  roleName?: string;
+};
 type StationOut = Schemas['StationOut'];
 /** What the phone keeps of a station. */
 export type Station = Pick<StationOut, 'id' | 'name' | 'identity' | 'vendor' | 'model' | 'serial_number' | 'firmware_version'> & {

@@ -129,6 +129,9 @@ def test_a_vehicle_at_risk_is_an_alarm(fleet: Fleet) -> None:
     # Technicians see that something is wrong there, but no vehicles.
     organisation = base.split("/")[-1]
     tilda = api.join(token, organisation, "tilda@example.com", "technician")
+    # So do those with a role of the organisation's own that is about tickets only.
+    role = api.post(f"{base}/roles", 201, token, name="Yard", permissions=["tickets.work"])
+    api.join(token, organisation, "yuri@example.com", "own", own_role_id=role["own_role"]["id"])
     [alarm] = api.call("GET", f"{base}/alarms", token=tilda)[1]
     assert (alarm["kind"], alarm["station"], alarm["detail"]) == ("at_risk", "a", None)
     ticket = api.post(f"{base}/tickets", 201, tilda, title="Look", alarm_id=alarm["id"])
@@ -139,8 +142,9 @@ def test_a_vehicle_at_risk_is_an_alarm(fleet: Fleet) -> None:
 
     fleet.site.sql("UPDATE alarms SET raised_at = now() - interval '1 hour'")
     alarms()
-    mails = {mail.to: mail.body for mail in api.outbox.sent[-2:]}
-    assert "a: won't have enough when it leaves" in mails.pop("tilda@example.com")
+    mails = {mail.to: mail.body for mail in api.outbox.sent[-3:]}
+    for email in ("tilda@example.com", "yuri@example.com"):
+        assert "a: won't have enough when it leaves" in mails.pop(email)
     [mail] = mails.values()
     assert "Van 1 (a): won't have enough when it leaves" in mail
 

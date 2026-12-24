@@ -22,5 +22,5 @@ export const getTicket = cache(async (lang: Locale, id: string, ticket: string) 
 /** The members who can be given work. */
 export async function listWorkers(lang: Locale, id: string) {
   const members = await listMembers(lang, id);
-  return members.filter(({ role }) => role !== "viewer").map(({ user_id, name }) => ({ id: user_id, name }));
+  return members.filter(({ permissions }) => permissions.includes("tickets.work")).map(({ user_id, name }) => ({ id: user_id, name }));
 }

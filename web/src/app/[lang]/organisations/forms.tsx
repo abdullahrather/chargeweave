@@ -3,7 +3,6 @@
 import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { Role } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { acceptUnknownCards, createOrganisation, invite, removeMember, renameOrganisation, revokeInvitation, setInvoiceDetails, setRole } from "@/lib/organisation-actions";
 import { Confirm } from "../confirm";
@@ -14,9 +13,8 @@ type Props = { t: Dictionary; lang: Locale };
 type InOrganisation = Props & { organisation: string };
 const formClass = "flex flex-col gap-4";
 
-function roles(t: Dictionary) {
-  return Object.entries(t.roles) as [Role, { name: string; text: string }][];
-}
+/** A role to choose from. `key` is what the form sends. */
+export type RoleOption = { key: string; name: string; text: string };
 
 export function CreateOrganisationForm({ t, lang }: Props) {
   const [state, action, pending] = useActionState(createOrganisation, {});
@@ -83,20 +81,21 @@ export function InvoiceDetailsForm({ t, lang, organisation, details }: InOrganis
   );
 }
 
-export function InviteForm({ t, lang, organisation }: InOrganisation) {
+export function InviteForm({ t, lang, organisation, roles }: InOrganisation & { roles: RoleOption[] }) {
   const [state, action, pending] = useActionState(invite, {});
   // A sent invitation empties the form for the next one.
   const shown = state.done ? {} : state;
+  const usual = roles.some(({ key }) => key === "viewer") ? "viewer" : roles[0]?.key;
   return (
     <form action={action} className={formClass} noValidate>
       <Hidden lang={lang} organisation={organisation} />
       <Field name="email" label={t.fields.email} type="email" state={shown} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1.5 text-sm font-medium">{t.fields.role}</legend>
-        {roles(t).map(([role, { name, text }]) => (
-          <label key={role} className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-checked:border-primary">
-            <input type="radio" name="role" value={role} defaultChecked={role === (shown.values?.role ?? "viewer")} className="mt-1 accent-primary" />
-            <span>
+        {roles.map(({ key, name, text }) => (
+          <label key={key} className="flex cursor-pointer items-start gap-3 rounded-lg border border-line p-3 has-checked:border-primary">
+            <input type="radio" name="role" value={key} defaultChecked={key === (shown.values?.role ?? usual)} className="mt-1 accent-primary" />
+            <span className="wrap-anywhere">
               <span className="block font-medium">{name}</span>
               <span className="block text-sm text-muted">{text}</span>
             </span>
@@ -124,7 +123,7 @@ export function RevokeButton({ t, lang, organisation, invitation, email }: InOrg
 }
 
 /** Choosing a role doesn't change it yet: a button to save it appears. */
-export function RoleForm({ t, lang, organisation, user, name, role }: InOrganisation & { user: string; name: string; role: Role }) {
+export function RoleForm({ t, lang, organisation, user, name, role, roles }: InOrganisation & { user: string; name: string; role: string; roles: RoleOption[] }) {
   const [state, action, pending] = useActionState(setRole, {});
   const [chosen, setChosen] = useState(role);
   return (
@@ -134,11 +133,11 @@ export function RoleForm({ t, lang, organisation, user, name, role }: InOrganisa
         name="role"
         aria-label={fill(t.members.roleOf, { name })}
         value={chosen}
-        onChange={(event) => setChosen(event.target.value as Role)}
-        className={`${inputClass} !h-9 !w-auto text-sm`}
+        onChange={(event) => setChosen(event.target.value)}
+        className={`${inputClass} !h-9 !w-auto max-w-56 text-sm`}
       >
-        {roles(t).map(([value, { name }]) => (
-          <option key={value} value={value}>
+        {roles.map(({ key, name }) => (
+          <option key={key} value={key}>
             {name}
           </option>
         ))}

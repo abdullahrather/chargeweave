@@ -82,6 +82,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         station = api.post(f"{base}/sites/{site}/stations", 201, mira, name="One", identity="CW-1")
         with owner.begin() as db:
             for insert in (
+                "INSERT INTO own_roles (organisation_id, name, permissions)"
+                " VALUES (:organisation, 'Night shift', '{}')",
                 "INSERT INTO connectors (organisation_id, station_id, evse, connector, status)"
                 " VALUES (:organisation, :station, 1, 1, 'available')",
                 "INSERT INTO station_messages (organisation_id, station_id, from_station, content)"
