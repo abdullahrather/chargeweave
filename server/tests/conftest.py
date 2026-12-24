@@ -1,3 +1,4 @@
+import base64
 import io
 import os
 import re
@@ -7,10 +8,12 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from httpx2 import ASGITransport, AsyncClient
 from PIL import Image
-from pydantic import PostgresDsn
+from pydantic import PostgresDsn, SecretStr
 from sqlalchemy import Engine, create_engine, text
 
 from chargeweave import changes, prices
@@ -19,6 +22,7 @@ from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
 from chargeweave.mail import Mail
 from chargeweave.migrate import migrate
+from chargeweave.roaming.outside import _data_of
 
 # The PostgreSQL that `docker compose up -d postgres` starts, unless CI names another. The tests
 # make their own database in it.
@@ -151,8 +155,22 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
     monkeypatch.setattr(prices.Keeper, "run", AsyncMock())
 
     outbox = Outbox()
-    settings = Settings(database_url=PostgresDsn(database_url), web_url="http://web.test/")
-    app = create_app(settings, outbox)
+    settings = Settings(
+        database_url=PostgresDsn(database_url),
+        web_url="http://web.test/",
+        roaming_key=SecretStr(Fernet.generate_key().decode()),
+        roaming_url="http://partners.test/ocpi",
+    )
+
+    async def ask(method: str, url: str, token: str, body: Any) -> Any:
+        """Partners are other organisations on the same server."""
+        encoded = base64.b64encode(token.encode()).decode()
+        async with AsyncClient(transport=ASGITransport(app)) as partner:
+            headers = {"Authorization": f"Token {encoded}"}
+            answer = await partner.request(method, url, headers=headers, json=body)
+        return _data_of(answer.status_code, answer.content)
+
+    app = create_app(settings, outbox, ask)
     with TestClient(app) as client:
         yield Api(app, client, outbox)
 

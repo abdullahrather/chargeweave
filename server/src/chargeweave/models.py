@@ -104,6 +104,14 @@ ROLES = "role IN ('owner', 'operator', 'technician', 'viewer')"
 
 class Organisation(Base):
     __tablename__ = "organisations"
+    __table_args__ = (
+        CheckConstraint(
+            "(roaming_country IS NULL) = (roaming_party IS NULL)"
+            " AND roaming_country ~ '^[A-Z]{2}$' AND roaming_party ~ '^[A-Z0-9]{3}$'",
+            name="organisations_roaming_check",
+        ),
+        UniqueConstraint("roaming_country", "roaming_party", name="organisations_roaming_key"),
+    )
 
     # Made by the server, which has to enter the organisation before it can save it.
     id: Mapped[UUID] = mapped_column(primary_key=True)
@@ -118,6 +126,9 @@ class Organisation(Base):
     alarm_email_minutes: Mapped[int | None] = mapped_column(server_default=text("15"))
     # Goes up with every change to the cards.
     cards_version: Mapped[int] = mapped_column(server_default=text("0"))
+    # Who it is to roaming partners, such as DE and NLD. Both or none.
+    roaming_country: Mapped[str | None]
+    roaming_party: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -1881,3 +1892,43 @@ class PartMovement(Base):
     # The use that it gives back.
     undoes: Mapped[UUID | None]
     note: Mapped[str | None]
+
+
+class Partner(Base):
+    """Another network that our drivers may charge at, or whose drivers may charge at ours."""
+
+    __tablename__ = "partners"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        CheckConstraint(
+            "state IN ('invited', 'connecting', 'connected', 'ended')", name="partners_state_check"
+        ),
+        CheckConstraint(
+            "state <> 'connected' OR (token_hash IS NOT NULL AND their_token IS NOT NULL"
+            " AND versions_url IS NOT NULL AND version IS NOT NULL)",
+            name="partners_connected_check",
+        ),
+        CheckConstraint(
+            "state <> 'ended' OR (token_hash IS NULL AND their_token IS NULL)",
+            name="partners_ended_check",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    # What we call it.
+    name: Mapped[str]
+    state: Mapped[str]
+    # Of the token that it shows us.
+    token_hash: Mapped[bytes | None] = mapped_column(unique=True)
+    # The token that we show it, encrypted.
+    their_token: Mapped[bytes | None]
+    versions_url: Mapped[str | None]
+    version: Mapped[str | None]
+    # What it offers and who it is, as it said it: see roaming/handshake.py.
+    endpoints: Mapped[list[dict[str, str]]] = mapped_column(JSONB, server_default=text("'[]'"))
+    roles: Mapped[list[dict[str, str]]] = mapped_column(JSONB, server_default=text("'[]'"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    connected_at: Mapped[datetime | None]

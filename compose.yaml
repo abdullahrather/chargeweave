@@ -13,6 +13,9 @@ services:
       STRIPE_URL: http://pretend-stripe:8402
       STRIPE_KEY: sk_test_pretend
       STRIPE_WEBHOOK_SECRET: whsec_pretend
+      # Says in Base64 that it is only for local use. Make your own for anything else.
+      ROAMING_KEY: Y2hhcmdld2VhdmUtb25seS1mb3ItbG9jYWwtdXNlISE=
+      ROAMING_PRIVATE_PARTNERS: 'true'
     ports:
       - '127.0.0.1:8400:8400'
     depends_on:

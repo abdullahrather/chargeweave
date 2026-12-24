@@ -1,0 +1,133 @@
+"""Asking the servers of partners, and none of our own."""
+
+import asyncio
+import base64
+import json
+import socket
+import threading
+from collections.abc import Iterator
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any
+
+import pytest
+
+from chargeweave.roaming.outside import PartnerError, partners_over_http
+
+
+class Partner(ThreadingHTTPServer):
+    answer: tuple[int, bytes, dict[str, str]] = (200, b"", {})
+    asked: list[tuple[str, str, str | None, bytes]]
+
+
+class Handler(BaseHTTPRequestHandler):
+    server: Partner
+
+    def _answer(self) -> None:
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        asked = (self.command, self.path, self.headers.get("Authorization"), body)
+        self.server.asked.append(asked)
+        status, content, headers = self.server.answer
+        self.send_response(status)
+        for name, value in headers.items():
+            self.send_header(name, value)
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
+    do_GET = do_POST = _answer
+
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
+
+
+@pytest.fixture
+def partner() -> Iterator[Partner]:
+    with Partner(("127.0.0.1", 0), Handler) as server:
+        server.asked = []
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        yield server
+        server.shutdown()
+        thread.join()
+
+
+def ask(url: str, method: str = "GET", body: Any = None, *, private: bool = True) -> Any:
+    return asyncio.run(partners_over_http(private=private)(method, url, "the-token", body))
+
+
+def url_of(partner: Partner, path: str = "/versions?a=b") -> str:
+    return f"http://127.0.0.1:{partner.server_port}{path}"
+
+
+def test_the_data_of_an_answer(partner: Partner) -> None:
+    partner.answer = (200, json.dumps({"status_code": 1000, "data": [1, 2]}).encode(), {})
+    assert ask(url_of(partner)) == [1, 2]
+    assert ask(url_of(partner), "POST", {"token": "x"}) == [1, 2]
+    token = f"Token {base64.b64encode(b'the-token').decode()}"
+    assert partner.asked == [
+        ("GET", "/versions?a=b", token, b""),
+        ("POST", "/versions?a=b", token, b'{"token": "x"}'),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("status", "content", "said"),
+    [
+        (200, b"<html>", "no JSON"),
+        (200, b"[]", "not an OCPI answer"),
+        (200, b'{"status_code": 2001, "status_message": "No role"}', "2001: No role"),
+        (401, b'{"status_code": 1000}', "refused with 401"),
+        (302, b"", "no JSON"),
+    ],
+)
+def test_an_answer_that_is_none(partner: Partner, status: int, content: bytes, said: str) -> None:
+    partner.answer = (status, content, {"Location": url_of(partner, "/elsewhere")})
+    with pytest.raises(PartnerError, match=said):
+        ask(url_of(partner))
+    # A redirect isn't followed.
+    assert len(partner.asked) == 1
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "127.0.0.1",
+        "10.0.0.1",
+        "169.254.169.254",
+        "100.64.0.1",
+        "0.0.0.0",  # noqa: S104  # nobody listens here
+        "::1",
+        "fd00::1",
+        "::ffff:127.0.0.1",
+        "64:ff9b::7f00:1",
+        "2002:7f00:1::",
+    ],
+)
+def test_no_server_of_our_own_is_asked(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
+    def find(*_: Any, **__: Any) -> Any:
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443)) for ip in ("8.8.8.8", address)
+        ]
+
+    def connect(*_: Any, **__: Any) -> Any:
+        raise AssertionError("it was asked")
+
+    monkeypatch.setattr(socket, "getaddrinfo", find)
+    monkeypatch.setattr(socket, "create_connection", connect)
+    with pytest.raises(PartnerError, match="everybody can reach"):
+        ask("https://partner.example/versions", private=False)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://partner.example",
+        "file:///etc/passwd",
+        "https://",
+        "https://a:b@c.example",
+        "https://[x",
+    ],
+)
+def test_only_https(url: str) -> None:
+    with pytest.raises(PartnerError, match="address"):
+        ask(url, private=False)
