@@ -4875,6 +4875,89 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/readiness": {
+      "get": {
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Which vehicles will have enough when they leave, by departure",
+        "description": "Those that usually charge at the site, and others that charge there right now.",
+        "operationId": "getReadiness",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadinessOut"
+                  },
+                  "title": "Response Getreadiness"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/charging-sessions": {
       "get": {
         "tags": [
@@ -7004,7 +7087,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/Kind",
-            "description": "Not connected, faulty, or connected but without a charging session for days."
+            "description": "Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves."
           },
           "site_id": {
             "type": "string",
@@ -7049,7 +7132,7 @@
               }
             ],
             "title": "Detail",
-            "description": "What the station calls the fault."
+            "description": "What the station calls the fault, or the name of the vehicle."
           },
           "since": {
             "type": "string",
@@ -7161,6 +7244,20 @@
             "title": "Unused Days",
             "description": "Raise one if a connected station has had no session for this long."
           },
+          "at_risk_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10080.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Risk Minutes",
+            "description": "Raise one this long before a vehicle leaves without enough."
+          },
           "email_minutes": {
             "anyOf": [
               {
@@ -7181,6 +7278,7 @@
           "offline_minutes",
           "fault_minutes",
           "unused_days",
+          "at_risk_minutes",
           "email_minutes"
         ],
         "title": "AlarmRules",
@@ -7230,6 +7328,20 @@
             "title": "Unused Days",
             "description": "Raise one if a connected station has had no session for this long."
           },
+          "at_risk_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10080.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At Risk Minutes",
+            "description": "Raise one this long before a vehicle leaves without enough."
+          },
           "email_minutes": {
             "anyOf": [
               {
@@ -7255,6 +7367,7 @@
           "offline_minutes",
           "fault_minutes",
           "unused_days",
+          "at_risk_minutes",
           "email_minutes",
           "email_me"
         ],
@@ -8525,7 +8638,8 @@
         "enum": [
           "offline",
           "fault",
-          "unused"
+          "unused",
+          "at_risk"
         ]
       },
       "Locale": {
@@ -8992,7 +9106,7 @@
             "title": "Evse"
           },
           "state": {
-            "$ref": "#/components/schemas/State",
+            "$ref": "#/components/schemas/chargeweave__power__State",
             "description": "`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take."
           },
           "limit": {
@@ -9241,6 +9355,134 @@
         "type": "number",
         "maximum": 6300.0,
         "minimum": -6300.0
+      },
+      "ReadinessOut": {
+        "properties": {
+          "vehicle_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Vehicle Id"
+          },
+          "vehicle": {
+            "type": "string",
+            "title": "Vehicle"
+          },
+          "leaves_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leaves At",
+            "description": "Null if nobody knows, or not within the next week."
+          },
+          "state": {
+            "$ref": "#/components/schemas/chargeweave__readiness__State",
+            "description": "ready: it has enough. on_track: it will. at_risk: it won't. unknown: nobody can tell yet, or it needs nothing in particular. away: it isn't plugged in."
+          },
+          "ready_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ready At",
+            "description": "When it has enough, for `on_track`."
+          },
+          "short_kwh": {
+            "type": "number",
+            "title": "Short Kwh",
+            "description": "What it will miss when it leaves, for `at_risk`."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "How full it should be, if its timetable says that."
+          },
+          "level_unknown": {
+            "type": "boolean",
+            "title": "Level Unknown",
+            "description": "The station doesn't say how full the battery is, so it counts as empty."
+          },
+          "soc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Soc",
+            "description": "How full its battery is, in percent."
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id"
+          },
+          "station": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station"
+          }
+        },
+        "type": "object",
+        "required": [
+          "vehicle_id",
+          "vehicle",
+          "leaves_at",
+          "state",
+          "ready_at",
+          "short_kwh",
+          "percent",
+          "level_unknown",
+          "soc",
+          "session_id",
+          "station_id",
+          "station"
+        ],
+        "title": "ReadinessOut"
       },
       "ReadingOut": {
         "properties": {
@@ -9710,18 +9952,6 @@
           "evse"
         ],
         "title": "StartCharging"
-      },
-      "State": {
-        "type": "string",
-        "enum": [
-          "follows",
-          "asked",
-          "waits",
-          "saves",
-          "offline",
-          "refuses",
-          "ignores"
-        ]
       },
       "StationIn": {
         "properties": {
@@ -10631,6 +10861,28 @@
           "level_unknown"
         ],
         "title": "WishOut"
+      },
+      "chargeweave__power__State": {
+        "type": "string",
+        "enum": [
+          "follows",
+          "asked",
+          "waits",
+          "saves",
+          "offline",
+          "refuses",
+          "ignores"
+        ]
+      },
+      "chargeweave__readiness__State": {
+        "type": "string",
+        "enum": [
+          "ready",
+          "on_track",
+          "at_risk",
+          "unknown",
+          "away"
+        ]
       }
     },
     "securitySchemes": {

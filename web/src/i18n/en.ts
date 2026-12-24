@@ -425,6 +425,18 @@ export type Dictionary = {
     save: string;
     leftOver: string;
   };
+  departures: {
+    title: string;
+    of: string;
+    intro: string;
+    none: string;
+    noDeparture: string;
+    toPercent: string;
+    short: string;
+    readyAt: string;
+    levelUnknown: string;
+    states: Record<Schemas["ReadinessOut"]["state"], string>;
+  };
   timetable: {
     title: string;
     none: string;
@@ -869,11 +881,13 @@ export const en: Dictionary = {
       offline: "Not connected",
       fault: "Faulty",
       unused: "Unused for days",
+      at_risk: "Won't have enough",
     },
     rules: {
       offline_minutes: "Not connected for this many minutes",
       fault_minutes: "Faulty for this many minutes",
       unused_days: "Connected, but unused for this many days",
+      at_risk_minutes: "This many minutes before a vehicle leaves without enough",
       email_minutes: "Send emails if nobody takes an alarm for this many minutes",
     },
   },
@@ -1109,6 +1123,24 @@ export const en: Dictionary = {
     fedInHint: "When it is fed into the grid instead.",
     save: "Save prices",
     leftOver: "{power} of solar power left over",
+  },
+  departures: {
+    title: "Departures",
+    of: "Departures at {name}",
+    intro: "Who leaves when, and whether they will have enough by then. The forecast follows the plan for each car and changes with it.",
+    none: "No vehicles belong to this site. Say on a vehicle's page where it usually charges.",
+    noDeparture: "No departure within a week",
+    toPercent: "to be {percent} full",
+    short: "{energy} short",
+    readyAt: "Has enough at",
+    levelUnknown: "Level unknown, counts as empty",
+    states: {
+      ready: "Ready",
+      on_track: "On track",
+      at_risk: "At risk",
+      unknown: "Not clear yet",
+      away: "Not plugged in",
+    },
   },
   timetable: {
     title: "Timetable",

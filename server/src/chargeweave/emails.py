@@ -120,15 +120,25 @@ def invitation(
 
 
 _ALARMS = {
-    "en": {"offline": "not connected", "fault": "faulty", "unused": "unused for days"},
-    "de": {"offline": "nicht verbunden", "fault": "gestört", "unused": "seit Tagen ungenutzt"},
+    "en": {
+        "offline": "not connected",
+        "fault": "faulty",
+        "unused": "unused for days",
+        "at_risk": "won't have enough when it leaves",
+    },
+    "de": {
+        "offline": "nicht verbunden",
+        "fault": "gestört",
+        "unused": "seit Tagen ungenutzt",
+        "at_risk": "hat bei der Abfahrt nicht genug",
+    },
 }
 # The website shows the rest.
 _MOST_ALARMS = 20
 
 
 def alarms(user: User, organisation: str, found: Sequence[tuple[str, str]], link: str) -> Mail:
-    """`found` are the kinds of alarm and the names of the stations or sites."""
+    """`found` are the kinds of alarm and the names of the stations, sites or vehicles."""
     locale = "de" if user.locale == "de" else "en"
     count = len(found)
     lines = [f"{name}: {_ALARMS[locale][kind]}" for kind, name in found[:_MOST_ALARMS]]

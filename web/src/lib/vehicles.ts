@@ -16,3 +16,10 @@ export const getVehicle = cache(async (lang: Locale, id: string, vehicle: string
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, vehicle_id: vehicle } } };
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/vehicles/{vehicle_id}", options));
 });
+
+/** Which vehicles of a site will have enough when they leave, by departure. */
+export async function getReadiness(lang: Locale, id: string, site: string) {
+  const back = organisationPath(lang, id, `departures/${encodeURIComponent(site)}`);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id, site_id: site } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}/readiness", options));
+}

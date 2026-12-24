@@ -77,7 +77,7 @@ test("a van leaves by its timetable", async ({ page, baseURL }) => {
   const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
   const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name: "Depot Süd", address: "Kiel" }, token);
   const added = await call<{ password: string }>("POST", `/organisations/${id}/sites/${site.id}/stations`, { name: "Bay 1", identity: "CW-1" }, token);
-  const van = await call<{ id: string }>("POST", `/organisations/${id}/vehicles`, { name: "Van 1" }, token);
+  const van = await call<{ id: string }>("POST", `/organisations/${id}/vehicles`, { name: "Van 1", site_id: site.id }, token);
   await call("POST", `/organisations/${id}/cards`, { number: "04A1B2C3", label: "Key ring", vehicle_id: van.id }, token);
   await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
   const main = page.getByRole("main");
@@ -107,11 +107,17 @@ test("a van leaves by its timetable", async ({ page, baseURL }) => {
   await expect(main.locator("dt", { hasText: "Next departure" })).toBeVisible();
 
   const charger = await Charger.connect(id, "CW-1", added.password);
-  await charger.charge(1, { watts: 11_000, soc: 40 });
+  await charger.charge(1, { since: new Date(Date.now() - 4 * 3_600_000), wattHours: 36_000, watts: 11_000, soc: 40 });
   const [session] = await call<{ id: string }[]>("GET", `/organisations/${id}/charging-sessions`, undefined, token);
   await page.goto(`/en/organisations/${id}/sessions/${session.id}`);
   await expect(main.locator("dt", { hasText: "Leaves at" }).locator("..")).toContainText("by the timetable");
   await expect(main.locator("dt", { hasText: "Needs until then" }).locator("..")).toContainText("35 kWh");
+
+  await page.goto(`/en/organisations/${id}/vehicles`);
+  await page.getByRole("link", { name: "Departures at Depot Süd" }).click();
+  await expect(page.getByRole("heading", { name: "Departures at Depot Süd" })).toBeVisible();
+  const row = main.getByRole("listitem").filter({ hasText: "Van 1" });
+  await expect(row).toContainText("Ready");
   charger.close();
 
   await page.goto(`/en/organisations/${id}/vehicles/${van.id}`);

@@ -112,7 +112,7 @@ function AlarmRow({ t, lang, organisation, alarm, operator }: { t: Dictionary; l
           {name}
         </Link>
         <p className="text-sm text-muted wrap-anywhere">{alarm.station ? alarm.site : a.wholeSite}</p>
-        {alarm.detail && <p className="text-sm wrap-anywhere">{fill(t.stations.error, { error: alarm.detail })}</p>}
+        {alarm.detail && <p className="text-sm wrap-anywhere">{alarm.kind === "at_risk" ? alarm.detail : fill(t.stations.error, { error: alarm.detail })}</p>}
       </div>
       <div className="flex flex-col items-start gap-1.5 sm:w-52">
         <State tone={alarm.closed_at ? "off" : alarm.kind === "unused" ? "busy" : "danger"}>{a.kinds[alarm.kind]}</State>
