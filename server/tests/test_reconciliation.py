@@ -73,6 +73,8 @@ class Office:
                 exchange_rate=None,
                 type=kind,
                 source=source["id"],
+                # Later than what it is about, which may have happened in this very second.
+                created=int(time.time()) + 1,
             )
 
 
