@@ -280,19 +280,21 @@ async def list_part_movements(
         query = query.where(PartMovement.part_id == part_id)
     async with tenant.as_anyone() as (db, _):
         return [
-            MovementOut(
-                id=moved.id,
-                at=moved.at,
-                by=by,
-                kind=moved.kind,
-                part_id=moved.part_id,
-                part=part,
-                place=place,
-                to_place=other,
-                change=moved.change,
-                ticket_id=moved.ticket_id,
-                ticket_number=number,
-                note=moved.note,
+            MovementOut.model_validate(
+                {
+                    "id": moved.id,
+                    "at": moved.at,
+                    "by": by,
+                    "kind": moved.kind,
+                    "part_id": moved.part_id,
+                    "part": part,
+                    "place": place,
+                    "to_place": other,
+                    "change": moved.change,
+                    "ticket_id": moved.ticket_id,
+                    "ticket_number": number,
+                    "note": moved.note,
+                }
             )
             for moved, part, place, other, number, by in await db.execute(query)
         ]
