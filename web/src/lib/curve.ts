@@ -1,10 +1,18 @@
 /** Round steps from 0 to at least the highest value, four or five of them. */
 export function valueSteps(highest: number): number[] {
-  const rough = Math.max(highest, 1e-9) / 4;
-  const size = 10 ** Math.floor(Math.log10(rough));
-  const step = [1, 2, 2.5, 5, 10].map((factor) => factor * size).find((step) => step >= rough * (1 - 1e-9))!;
-  const count = Math.max(1, Math.ceil(highest / step - 1e-9));
-  return Array.from({ length: count + 1 }, (_, i) => Number((i * step).toPrecision(12)));
+  return stepsBetween(0, highest);
+}
+
+/** The same, but from the lowest value if that is below 0. */
+export function stepsBetween(lowest: number, highest: number): number[] {
+  const low = Math.min(lowest, 0);
+  const high = Math.max(highest, 0);
+  const least = Math.max(high - low, 1e-9) / 4;
+  const size = 10 ** Math.floor(Math.log10(least));
+  const step = [1, 2, 2.5, 5, 10].map((factor) => factor * size).find((step) => step >= least * (1 - 1e-9))!;
+  const first = Math.floor(low / step + 1e-9);
+  const last = Math.max(first + 1, Math.ceil(high / step - 1e-9));
+  return Array.from({ length: last - first + 1 }, (_, i) => Number(((first + i) * step).toPrecision(12)));
 }
 
 const MINUTE = 60_000;

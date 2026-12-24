@@ -355,6 +355,24 @@ export type Dictionary = {
     older: string;
     newest: string;
   };
+  prices: {
+    title: string;
+    text: string;
+    now: string;
+    cheapest: string;
+    cheapestAt: string;
+    average: string;
+    today: string;
+    tomorrow: string;
+    later: string;
+    none: string;
+    unit: string;
+    asTable: string;
+    table: string;
+    time: string;
+    price: string;
+    source: string;
+  };
   members: {
     title: string;
     you: string;
@@ -863,6 +881,24 @@ export const en: Dictionary = {
     ongoing: "Charging now",
     older: "Older sessions",
     newest: "Back to the newest",
+  },
+  prices: {
+    title: "Prices",
+    text: "What electricity costs at the exchange in Germany, without grid fees and taxes. All times are German time.",
+    now: "Now",
+    cheapest: "Cheapest hour from now on",
+    cheapestAt: "{day}, {from} to {to}",
+    average: "Today on average",
+    today: "Today",
+    tomorrow: "Tomorrow",
+    later: "Tomorrow's prices come in the early afternoon.",
+    none: "There are no prices for today yet. The server looks for new ones every ten minutes.",
+    unit: "ct/kWh",
+    asTable: "All {count} prices as a table",
+    table: "Prices",
+    time: "Time",
+    price: "Price",
+    source: "Source:",
   },
   members: {
     title: "Members",

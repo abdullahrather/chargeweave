@@ -106,7 +106,7 @@ export function Palette({ t, base, pages }: { t: Dictionary["search"]; base: str
         aria-keyshortcuts="Control+K Meta+K"
         aria-haspopup="dialog"
         onClick={open}
-        className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm text-muted transition-colors hover:bg-hover hover:text-foreground sm:w-56"
+        className="flex h-10 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm whitespace-nowrap text-muted transition-colors hover:bg-hover hover:text-foreground sm:min-w-56"
       >
         <Glass />
         <span className="max-sm:sr-only">{t.open}</span>

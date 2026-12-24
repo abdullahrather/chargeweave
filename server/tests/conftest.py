@@ -3,6 +3,7 @@ import re
 from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import FastAPI
@@ -10,7 +11,7 @@ from fastapi.testclient import TestClient
 from pydantic import PostgresDsn
 from sqlalchemy import Engine, create_engine, text
 
-from chargeweave import changes
+from chargeweave import changes, prices
 from chargeweave.app import create_app
 from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
@@ -140,6 +141,8 @@ class Api:
 def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
     # The test client only hands over an answer that has ended.
     monkeypatch.setattr(changes, "MOST_SECONDS", 0.0)
+    # No test asks for prices on the internet.
+    monkeypatch.setattr(prices.Keeper, "run", AsyncMock())
 
     outbox = Outbox()
     settings = Settings(database_url=PostgresDsn(database_url), web_url="http://web.test/")

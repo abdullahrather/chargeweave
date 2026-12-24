@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { nearest, timeSteps, valueSteps } from "./curve";
+import { nearest, stepsBetween, timeSteps, valueSteps } from "./curve";
 
 it("puts round values on the axis", () => {
   expect(valueSteps(10.8)).toEqual([0, 5, 10, 15]);
@@ -8,6 +8,13 @@ it("puts round values on the axis", () => {
   expect(valueSteps(0.3)).toEqual([0, 0.1, 0.2, 0.3]);
   expect(valueSteps(150)).toEqual([0, 50, 100, 150]);
   expect(valueSteps(0).length).toBeGreaterThan(1);
+});
+
+it("goes below 0 for prices that do", () => {
+  expect(stepsBetween(3, 11)).toEqual([0, 5, 10, 15]);
+  expect(stepsBetween(-1.2, 12)).toEqual([-5, 0, 5, 10, 15]);
+  expect(stepsBetween(-50, -10)).toEqual([-60, -40, -20, 0]);
+  expect(stepsBetween(0, 0).length).toBeGreaterThan(1);
 });
 
 it("puts round times on the axis", () => {

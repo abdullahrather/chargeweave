@@ -274,6 +274,15 @@ class Gateway(Base):
     seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class ExchangePrice(Base):
+    """What electricity costs for a quarter of an hour, the same for every organisation."""
+
+    __tablename__ = "exchange_prices"
+
+    starts_at: Mapped[datetime] = mapped_column(primary_key=True)
+    euros_per_mwh: Mapped[Decimal] = mapped_column(Numeric(8, 2))
+
+
 class Station(Base):
     """A charging station. It signs in with its identity and a password we only keep a hash of."""
 

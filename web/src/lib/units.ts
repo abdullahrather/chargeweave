@@ -33,3 +33,8 @@ export function day(lang: Locale, at: string): string {
 export function amps(lang: Locale, value: number): string {
   return `${new Intl.NumberFormat(tags[lang], { maximumFractionDigits: 1 }).format(value)}\u00a0A`;
 }
+
+/** Such as "8.13 ct/kWh". Exchanges count in euros per MWh. */
+export function price(lang: Locale, eurosPerMwh: number): string {
+  return `${number(lang, eurosPerMwh / 10, 2)}\u00a0ct/kWh`;
+}

@@ -3179,6 +3179,47 @@
         }
       }
     },
+    "/prices": {
+      "get": {
+        "tags": [
+          "Prices"
+        ],
+        "summary": "Exchange prices of today and tomorrow",
+        "description": "German day-ahead prices for every quarter of an hour, without grid fees and taxes. Tomorrow's are there once they are published, in the early afternoon. Days begin at midnight in Berlin. Source: Bundesnetzagentur | SMARD.de, CC BY 4.0.",
+        "operationId": "listPrices",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Price"
+                  },
+                  "type": "array",
+                  "title": "Response Listprices"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/organisations/{organisation_id}/cards": {
       "get": {
         "tags": [
@@ -7279,6 +7320,26 @@
           "longitude"
         ],
         "title": "Position"
+      },
+      "Price": {
+        "properties": {
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At",
+            "description": "When its quarter of an hour begins."
+          },
+          "euros_per_mwh": {
+            "type": "number",
+            "title": "Euros Per Mwh"
+          }
+        },
+        "type": "object",
+        "required": [
+          "starts_at",
+          "euros_per_mwh"
+        ],
+        "title": "Price"
       },
       "ProblemBody": {
         "properties": {
