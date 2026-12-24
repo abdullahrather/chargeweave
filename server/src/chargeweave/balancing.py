@@ -451,6 +451,9 @@ def _with_car(
     limit = known.get("now")
     agreed = limit.amps if limit and limit.until and limit.until > now else None
     taken = float(max(session.amps)) if session.amps else None
+    if taken is None and session.power_w is not None:
+        # The most it can be: all of it on one phase.
+        taken = float(session.power_w) / VOLTS
     if (
         taken is not None
         and limit
