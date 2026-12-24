@@ -16,6 +16,8 @@ from chargeweave_simulator.station import Session, Settings, Station, Talk
 STRANGER = "SIM-STRANGER"
 # How long the last reports may take.
 PATIENCE = 180
+# Of longer sessions the server shows about this many readings.
+MOST_READINGS = 300
 
 
 @dataclass(frozen=True)
@@ -217,8 +219,19 @@ def compare(
             (datetime.fromisoformat(r["at"]), r["energy_wh"], r["power_w"], r["soc"])
             for r in their_readings
         ]
+        expected_readings = _shown(expected_readings)
         if expected_readings != found_readings:
             odd = set(expected_readings) ^ set(found_readings)
             earliest = min(odd, key=lambda reading: reading[0])
             differences.append(f"session {number}: {len(odd)} readings differ, such as {earliest}")
     return differences
+
+
+def _shown[Reading](readings: list[Reading]) -> list[Reading]:
+    """Those that the server picks. If it had lost one, it would pick others."""
+    return [
+        reading
+        for number, reading in enumerate(readings, 1)
+        if number == 1
+        or number * MOST_READINGS // len(readings) > (number - 1) * MOST_READINGS // len(readings)
+    ]

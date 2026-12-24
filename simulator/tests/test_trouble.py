@@ -164,6 +164,41 @@ def test_the_comparison_finds_what_differs() -> None:
     assert "4 readings differ" in difference
 
 
+def test_the_server_shows_a_long_session_with_fewer_readings() -> None:
+    ten = datetime(2026, 12, 23, 10, tzinfo=UTC)
+    first = Reading(ten, 0, 0, (0.0,), 50.0, "charging", 0, offline=False)
+    session = Session(Point(1), "SIM-1", stop_reason="Remote")
+    session.readings = [
+        replace(first, at=ten + timedelta(seconds=10 * number), energy_wh=number)
+        for number in range(600)
+    ]
+    row = {
+        "evse": 1,
+        "card": "SIM-1",
+        "started_at": ten.isoformat(),
+        "ended_at": session.readings[-1].at.isoformat(),
+        "stop_reason": "Remote",
+        "energy_wh": 599,
+        "doubt": None,
+    }
+    readings = [
+        {"at": one.at.isoformat(), "energy_wh": one.energy_wh, "power_w": 0, "soc": 50.0}
+        for one in session.readings
+    ]
+    # The first, and then every second one up to the last.
+    shown = [readings[0], *readings[1::2]]
+    assert compare([session], [(row, shown)], is_16=False) == []
+    # It had lost the third one, so of the others it shows other ones.
+    left = readings[:2] + readings[3:]
+    shown = [
+        one
+        for number, one in enumerate(left, 1)
+        if number == 1 or number * 300 // 599 > (number - 1) * 300 // 599
+    ]
+    [difference] = compare([session], [(row, shown)], is_16=False)
+    assert "readings differ" in difference
+
+
 @pytest.mark.parametrize("version", [Talk16, Talk201])
 def test_a_fault_ends_the_session(version: type[Talk]) -> None:
     async def scenario() -> None:
