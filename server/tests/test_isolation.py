@@ -163,6 +163,15 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " WHERE organisation_id = :organisation",
                 "INSERT INTO ticket_entries (organisation_id, ticket_id)"
                 " SELECT organisation_id, id FROM tickets WHERE organisation_id = :organisation",
+                "INSERT INTO checklists (organisation_id, name, steps)"
+                " VALUES (:organisation, 'x', '[]')",
+                "INSERT INTO ticket_checklists (organisation_id, ticket_id, name)"
+                " SELECT organisation_id, id, 'x' FROM tickets"
+                " WHERE organisation_id = :organisation",
+                "INSERT INTO ticket_steps"
+                " (organisation_id, checklist_id, position, text, answer, required)"
+                " SELECT organisation_id, id, 0, 'x', 'check', true FROM ticket_checklists"
+                " WHERE organisation_id = :organisation",
             ):
                 db.execute(text(insert), {"organisation": organisation, "station": station["id"]})
     for table, column in tenant_tables(owner).items():
@@ -248,6 +257,12 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO tickets (organisation_id, number, title, kind, priority, site_id)"
         " VALUES (:theirs, 1, 'x', 'repair', 'low', uuidv7())",
         "INSERT INTO ticket_entries (organisation_id, ticket_id) VALUES (:theirs, uuidv7())",
+        "INSERT INTO checklists (organisation_id, name, steps) VALUES (:theirs, 'x', '[]')",
+        "INSERT INTO ticket_checklists (organisation_id, ticket_id, name)"
+        " VALUES (:theirs, uuidv7(), 'x')",
+        "INSERT INTO ticket_steps"
+        " (organisation_id, checklist_id, position, text, answer, required)"
+        " VALUES (:theirs, uuidv7(), 0, 'x', 'check', true)",
         "INSERT INTO meter_readings (organisation_id, session_id, at)"
         " VALUES (:theirs, uuidv7(), now())",
     ],

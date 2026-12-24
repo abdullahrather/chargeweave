@@ -1455,3 +1455,68 @@ class TicketEntry(Base):
     note: Mapped[str | None]
     # What was changed: its name, with the value before and after.
     changes: Mapped[dict[str, list[str | None]]] = mapped_column(JSONB, server_default=text("'{}'"))
+
+
+class Checklist(Base):
+    """What has to be checked, for tickets to come."""
+
+    __tablename__ = "checklists"
+    __table_args__ = (UniqueConstraint("organisation_id", "name"),)
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    name: Mapped[str]
+    # Each with its text, the kind of answer, a unit, and whether it is required.
+    steps: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+
+
+class TicketChecklist(Base):
+    """A ticket's own copy of a checklist."""
+
+    __tablename__ = "ticket_checklists"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        UniqueConstraint("organisation_id", "ticket_id", "name"),
+        ForeignKeyConstraint(
+            ["organisation_id", "ticket_id"],
+            ["tickets.organisation_id", "tickets.id"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    ticket_id: Mapped[UUID]
+    name: Mapped[str]
+
+
+class TicketStep(Base):
+    """A step of a ticket's checklist, with its answer. The server can change only the answer."""
+
+    __tablename__ = "ticket_steps"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "checklist_id", "position"),
+        CheckConstraint(
+            "(value IS NULL) = (answered_at IS NULL)", name="ticket_steps_answered_check"
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "checklist_id"],
+            ["ticket_checklists.organisation_id", "ticket_checklists.id"],
+            ondelete="CASCADE",
+        ),
+        Index("ticket_steps_answered_by_idx", "answered_by"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    checklist_id: Mapped[UUID]
+    position: Mapped[int]
+    text: Mapped[str]
+    answer: Mapped[str]
+    unit: Mapped[str | None]
+    required: Mapped[bool]
+    value: Mapped[bool | float | str | None] = mapped_column(JSONB(none_as_null=True))
+    answered_at: Mapped[datetime | None]
+    answered_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

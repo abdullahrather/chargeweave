@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
+import { listChecklists } from "@/lib/checklists";
 import { organisationPath } from "@/lib/organisations";
 import { atSite } from "@/lib/site-pages";
 import { mayWork } from "@/lib/stations";
@@ -12,6 +13,7 @@ import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
 import { Back, Rows } from "../../../station-parts";
+import { ChecklistOfTicket, GiveChecklistForm } from "../../../ticket-checklists";
 import { EditTicketForm, UpdateTicketForm } from "../../../ticket-forms";
 import { Due, TicketState } from "../../../ticket-parts";
 
@@ -31,7 +33,11 @@ export default async function TicketPage({ params }: Props) {
   const w = t.tickets;
   const { organisation: id, ticket: ticketId } = await params;
   const [ticket, worker] = await Promise.all([getTicket(lang, id, ticketId), mayWork(lang, id)]);
-  const workers = worker ? await listWorkers(lang, id) : [];
+  const open = worker && ticket.state !== "done";
+  const [workers, checklists] = await Promise.all([worker ? listWorkers(lang, id) : [], open ? listChecklists(lang, id) : []]);
+  const used = new Set(ticket.checklists.map(({ name }) => name));
+  const others = checklists.filter(({ name }) => !used.has(name));
+  const common = { t, lang, organisation: id, ticket: ticket.id };
   const page = (name: string) => organisationPath(lang, id, name);
   const alarm = ticket.alarm;
   return (
@@ -47,32 +53,43 @@ export default async function TicketPage({ params }: Props) {
         {ticket.description && <p className="max-w-prose whitespace-pre-line wrap-anywhere">{ticket.description}</p>}
       </div>
       <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section className="flex min-w-0 flex-col gap-4">
-          <h2 className={heading}>{w.story}</h2>
-          <ol className="flex flex-col">
-            {ticket.entries.map((entry, at) => {
-              const by = entry.by ?? t.history.someone;
-              const changes = describeChanges(t, lang, entry.changes);
-              return (
-                <li key={entry.id} className="relative flex gap-4 pb-6 last:pb-0">
-                  {at < ticket.entries.length - 1 && <span aria-hidden className="absolute top-4 bottom-0 left-[5px] w-0.5 bg-line" />}
-                  <span aria-hidden className={`relative mt-1.5 size-3 shrink-0 rounded-full border-2 border-background ${entry.note ? "bg-primary" : "bg-muted"}`} />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    <p className="text-sm text-muted">
-                      {at === 0 ? fill(w.made, { name: by }) : <span className="font-medium text-foreground wrap-anywhere">{by}</span>} · <LocalTime lang={lang} at={entry.at} />
-                    </p>
-                    {entry.note && <p className={`${cardClass} px-4 py-3 whitespace-pre-line wrap-anywhere`}>{entry.note}</p>}
-                    {changes.map((change) => (
-                      <p key={change} className="text-sm wrap-anywhere">
-                        {change}
+        <div className="flex min-w-0 flex-col gap-10">
+          {(ticket.checklists.length > 0 || others.length > 0) && (
+            <section className="flex flex-col gap-4">
+              <h2 className={heading}>{t.checklists.title}</h2>
+              {ticket.checklists.map((checklist) => (
+                <ChecklistOfTicket key={checklist.id} {...common} checklist={checklist} open={open} />
+              ))}
+              {others.length > 0 && <GiveChecklistForm {...common} checklists={others} />}
+            </section>
+          )}
+          <section className="flex min-w-0 flex-col gap-4">
+            <h2 className={heading}>{w.story}</h2>
+            <ol className="flex flex-col">
+              {ticket.entries.map((entry, at) => {
+                const by = entry.by ?? t.history.someone;
+                const changes = describeChanges(t, lang, entry.changes);
+                return (
+                  <li key={entry.id} className="relative flex gap-4 pb-6 last:pb-0">
+                    {at < ticket.entries.length - 1 && <span aria-hidden className="absolute top-4 bottom-0 left-[5px] w-0.5 bg-line" />}
+                    <span aria-hidden className={`relative mt-1.5 size-3 shrink-0 rounded-full border-2 border-background ${entry.note ? "bg-primary" : "bg-muted"}`} />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                      <p className="text-sm text-muted">
+                        {at === 0 ? fill(w.made, { name: by }) : <span className="font-medium text-foreground wrap-anywhere">{by}</span>} · <LocalTime lang={lang} at={entry.at} />
                       </p>
-                    ))}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+                      {entry.note && <p className={`${cardClass} px-4 py-3 whitespace-pre-line wrap-anywhere`}>{entry.note}</p>}
+                      {changes.map((change) => (
+                        <p key={change} className="text-sm wrap-anywhere">
+                          {change}
+                        </p>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        </div>
         <div className="flex min-w-0 flex-col gap-8">
           <Rows
             rows={[

@@ -28,6 +28,7 @@ export async function addTicket(_: FormState, form: FormData): Promise<FormState
           priority: values.priority as Ticket["priority"],
           due_on: values.due_on || null,
           assigned_to: values.assigned_to || null,
+          checklist_id: values.checklist_id || null,
           [`${kind}_id`]: place,
         },
       }),
@@ -62,7 +63,7 @@ export async function changeTicket(_: FormState, form: FormData): Promise<FormSt
   return { done: true };
 }
 
-const NAMES = ["title", "kind", "priority", "state", "due_on", "assigned_to", "place"] as const;
+const NAMES = ["title", "kind", "priority", "state", "due_on", "assigned_to", "checklist_id", "place"] as const;
 
 function valuesOf(form: FormData) {
   const values = Object.fromEntries(NAMES.map((name) => [name, text(form, name)])) as Record<(typeof NAMES)[number], string>;
