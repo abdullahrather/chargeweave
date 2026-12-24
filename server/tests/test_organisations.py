@@ -171,6 +171,8 @@ MEMBERS_MAY = {
     "countAlarms",
     "getAlarmSettings",
     "search",
+    "listVehicles",
+    "getVehicle",
 }
 OPERATORS_MAY = {
     "createSite",
@@ -197,6 +199,9 @@ OPERATORS_MAY = {
     "addCard",
     "changeCard",
     "deleteCard",
+    "addVehicle",
+    "changeVehicle",
+    "deleteVehicle",
     "takeAlarm",
     "emailMeAlarms",
     "commandStations",
@@ -238,6 +243,8 @@ BODIES: dict[str, Any] = {
     "commandStation": {"kind": "restart"},
     "addCard": {"number": "04B2", "label": "Taken over"},
     "changeCard": {"label": "Taken over"},
+    "addVehicle": {"name": "Another one"},
+    "changeVehicle": {"name": "Taken over"},
     "emailMeAlarms": {"email_me": False},
     "setAlarmRules": {
         "offline_minutes": 1,
@@ -307,6 +314,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "bulk_id": bulk,
         "command_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],
+        "vehicle_id": api.post(f"{base}/vehicles", 201, owner, name="Van 1")["id"],
         "user_id": members(api, owner, base)[member]["user_id"],
         "invitation_id": pending["id"],
         "site_id": site,

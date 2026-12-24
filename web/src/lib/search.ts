@@ -2,7 +2,7 @@ import "server-only";
 import { api } from "./api/client";
 import { sessionToken } from "./session";
 
-/** Stations, sites and cards with all the words, as JSON. */
+/** Stations, sites, vehicles and cards with all the words, as JSON. */
 export async function search(organisation: string, q: string, signal: AbortSignal): Promise<Response> {
   const token = await sessionToken();
   if (!token) return new Response(null, { status: 401 });

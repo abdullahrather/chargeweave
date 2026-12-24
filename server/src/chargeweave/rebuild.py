@@ -30,7 +30,15 @@ from chargeweave.gateway.v201 import Link201
 from chargeweave.models import ChargingSession, MeterReading, Station, StationMessage
 
 # Whose a session is, and what people said about it. No message has that.
-KEPT = {"id", "organisation_id", "station_id", "transaction_id", "leaves_at", "wanted_kwh"}
+KEPT = {
+    "id",
+    "organisation_id",
+    "station_id",
+    "transaction_id",
+    "vehicle_id",
+    "leaves_at",
+    "wanted_kwh",
+}
 COLUMNS = [column.name for column in ChargingSession.__table__.columns if column.name not in KEPT]
 
 

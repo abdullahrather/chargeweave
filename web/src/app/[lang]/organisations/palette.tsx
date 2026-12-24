@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Keyboard
 import type { Dictionary } from "@/i18n/dictionaries";
 import { entryOf, hasWords, neighbour, type Entry, type Hit } from "@/lib/palette";
 
-const KINDS = ["page", "station", "site", "card"] as const;
+const KINDS = ["page", "station", "site", "vehicle", "card"] as const;
 
 const stays = () => () => {};
 const onApple = () => /Mac|iPhone|iPad/.test(navigator.platform);

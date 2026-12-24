@@ -95,6 +95,14 @@ export default async function SessionPage({ params }: Props) {
                 </Link>,
               ],
               [s.point, session.evse],
+              [
+                s.vehicle,
+                session.vehicle_id && (
+                  <Link key="vehicle" href={organisationPath(lang, id, `vehicles/${session.vehicle_id}`)} className={linkClass}>
+                    {session.vehicle}
+                  </Link>
+                ),
+              ],
               [s.startedBy, (session.card || session.person || session.card_number) && <StartedBy key="by" {...{ t, lang, organisation: id, session }} />],
               [s.startedAt, <LocalTime key="start" lang={lang} at={session.started_at} />],
               [s.endedAt, session.ended_at && <LocalTime key="end" lang={lang} at={session.ended_at} />],

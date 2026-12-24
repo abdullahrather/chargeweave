@@ -29,7 +29,7 @@ export function Back({ href, children }: { href: string; children: ReactNode }) 
 }
 
 /** How full the battery is, or a plug where nobody knows. */
-export function Battery({ t, lang, session }: { t: Dictionary; lang: Locale; session?: ChargingSession }) {
+export function Battery({ t, lang, session }: { t: Dictionary; lang: Locale; session?: Pick<ChargingSession, "soc"> | null }) {
   const level = session?.soc ?? null;
   const known = level !== null;
   return (
@@ -85,14 +85,26 @@ export function Sessions({
   organisation,
   sessions,
   ofOneStation = false,
+  ofOneVehicle = false,
 }: {
   t: Dictionary;
   lang: Locale;
   organisation: string;
   sessions: ChargingSession[];
   ofOneStation?: boolean;
+  ofOneVehicle?: boolean;
 }) {
   const cell = "px-5 py-3.5 align-top";
+  const whose = (session: ChargingSession) => (
+    <>
+      {session.vehicle_id && !ofOneVehicle && (
+        <Link href={organisationPath(lang, organisation, `vehicles/${session.vehicle_id}`)} className={`${linkClass} block w-fit text-sm`}>
+          {session.vehicle}
+        </Link>
+      )}
+      <StartedBy {...{ t, lang, organisation, session }} />
+    </>
+  );
   return (
     <div className={`${cardClass} overflow-hidden`}>
       <table className="w-full text-left">
@@ -112,7 +124,7 @@ export function Sessions({
                   {ofOneStation ? (
                     <>
                       {point ?? session.station}
-                      <StartedBy {...{ t, lang, organisation, session }} />
+                      {whose(session)}
                     </>
                   ) : (
                     <>
@@ -120,7 +132,7 @@ export function Sessions({
                         {session.station}
                       </Link>
                       {point && <span className="block text-sm text-muted">{point}</span>}
-                      <StartedBy {...{ t, lang, organisation, session }} />
+                      {whose(session)}
                     </>
                   )}
                 </td>

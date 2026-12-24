@@ -1,16 +1,17 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { Card } from "@/lib/api/client";
-import { addCard, blockCard, deleteCard } from "@/lib/card-actions";
+import type { Card, Vehicle } from "@/lib/api/client";
+import { addCard, changeCard, deleteCard } from "@/lib/card-actions";
 import { Confirm } from "../confirm";
-import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
+import { Choice, Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
+import { inputClass } from "../styles";
 
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 
-export function AddCardForm({ t, lang, organisation, number }: Props & { number?: string }) {
+export function AddCardForm({ t, lang, organisation, vehicles, number, vehicle }: Props & { vehicles: Vehicle[]; number?: string; vehicle?: string }) {
   const [state, action, pending] = useActionState(addCard, {});
   // An added card empties the form for the next one.
   const shown = state.done ? {} : state;
@@ -20,6 +21,12 @@ export function AddCardForm({ t, lang, organisation, number }: Props & { number?
       <Hidden lang={lang} organisation={organisation} />
       <Field name="label" label={c.label} hint={c.labelHint} state={shown} />
       <Field name="number" label={c.number} hint={c.numberHint} initial={state.done ? undefined : number} state={shown} />
+      {vehicles.length > 0 && (
+        <Choice key={state.values?.vehicle_id} name="vehicle_id" label={c.vehicleOptional} defaultValue={shown.values?.vehicle_id ?? vehicle}>
+          <option value="">{c.noVehicle}</option>
+          <VehicleOptions vehicles={vehicles} />
+        </Choice>
+      )}
       <Field name="expires_at" label={c.expires} type="date" optional state={shown} />
       <ErrorMessage state={state} />
       <Submit pending={pending}>{c.submit}</Submit>
@@ -28,8 +35,48 @@ export function AddCardForm({ t, lang, organisation, number }: Props & { number?
   );
 }
 
+function VehicleOptions({ vehicles }: { vehicles: Vehicle[] }) {
+  return vehicles.map(({ id, name }) => (
+    <option key={id} value={id}>
+      {name}
+    </option>
+  ));
+}
+
+/** Choosing a vehicle doesn't change it yet: a button to save it appears. */
+export function CardVehicleForm({ t, lang, organisation, card, vehicles }: Props & { card: Card; vehicles: Vehicle[] }) {
+  const [state, action, pending] = useActionState(changeCard, {});
+  const now = card.vehicle_id ?? "";
+  const [chosen, setChosen] = useState(now);
+  const c = t.cards;
+  return (
+    <form action={action} className="flex min-w-0 flex-wrap items-center gap-2">
+      <Hidden lang={lang} organisation={organisation} card={card.id} label={card.label} expires_at={card.expires_at ?? ""} blocked={card.blocked ? "yes" : ""} />
+      <select
+        name="vehicle_id"
+        aria-label={fill(c.vehicleOf, { label: card.label })}
+        value={chosen}
+        onChange={(event) => setChosen(event.target.value)}
+        className={`${inputClass} !h-9 !w-auto max-w-full text-sm`}
+      >
+        <option value="">{c.noVehicle}</option>
+        <VehicleOptions vehicles={vehicles} />
+      </select>
+      {chosen !== now && (
+        <Submit pending={pending} size="sm" label={`${t.settings.save}: ${card.label}`}>
+          {t.settings.save}
+        </Submit>
+      )}
+      <span role="status" className="text-sm text-success empty:hidden">
+        {state.done && chosen === now ? t.settings.saved : ""}
+      </span>
+      <ErrorMessage state={state} />
+    </form>
+  );
+}
+
 export function BlockCardButton({ t, lang, organisation, card }: Props & { card: Card }) {
-  const [state, action, pending] = useActionState(blockCard, {});
+  const [state, action, pending] = useActionState(changeCard, {});
   const word = card.blocked ? t.cards.unblock : t.cards.block;
   return (
     <form action={action} className="flex flex-wrap items-center gap-2">
@@ -39,6 +86,7 @@ export function BlockCardButton({ t, lang, organisation, card }: Props & { card:
         card={card.id}
         label={card.label}
         expires_at={card.expires_at ?? ""}
+        vehicle_id={card.vehicle_id ?? ""}
         blocked={card.blocked ? "" : "yes"}
       />
       <Submit pending={pending} variant="secondary" size="sm" label={`${word}: ${card.label}`}>

@@ -21,6 +21,8 @@ export type Dictionary = {
     station_offline: string;
     session_over: string;
     card_known: string;
+    vehicle_known: string;
+    plate_known: string;
   };
   signUp: { title: string; done: string; haveAccount: string };
   resend: { question: string; submit: string; done: string };
@@ -264,6 +266,40 @@ export type Dictionary = {
     more: string;
     statuses: Record<Schemas["CommandStatus"], string>;
   };
+  vehicles: {
+    title: string;
+    intro: string;
+    none: string;
+    noneText: string;
+    add: string;
+    name: string;
+    plate: string;
+    batteryKwh: string;
+    site: string;
+    noSite: string;
+    submit: string;
+    added: string;
+    holds: string;
+    chargingAt: string;
+    away: string;
+    details: string;
+    plateShort: string;
+    batteryShort: string;
+    cards: string;
+    noCards: string;
+    addCard: string;
+    giveCard: string;
+    noSessions: string;
+    older: string;
+    newest: string;
+    end: string;
+    change: string;
+    save: string;
+    saved: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+  };
   cards: {
     title: string;
     unknownRefused: string;
@@ -288,6 +324,9 @@ export type Dictionary = {
     number: string;
     numberHint: string;
     expires: string;
+    vehicleOptional: string;
+    vehicleOf: string;
+    noVehicle: string;
     submit: string;
     added: string;
     remove: string;
@@ -330,6 +369,7 @@ export type Dictionary = {
     asTable: string;
     table: string;
     details: string;
+    vehicle: string;
     startedBy: string;
     startedAt: string;
     endedAt: string;
@@ -552,6 +592,8 @@ export const en: Dictionary = {
     station_offline: "The station isn't connected right now.",
     session_over: "This charging session is already over.",
     card_known: "A card with this number is there already.",
+    vehicle_known: "Another vehicle has this name already.",
+    plate_known: "Another vehicle has this licence plate already.",
   },
   signUp: {
     title: "Create your account",
@@ -870,6 +912,40 @@ export const en: Dictionary = {
       cancelled: "Left out",
     },
   },
+  vehicles: {
+    title: "Vehicles",
+    intro: "Your own fleet. A vehicle is known by its cards, so every charging session shows which one it was.",
+    none: "There are no vehicles yet.",
+    noneText: "Add the first one, then give it a card.",
+    add: "Add a vehicle",
+    name: "Name",
+    plate: "Licence plate (optional)",
+    batteryKwh: "Battery, in kWh (optional)",
+    site: "Usually charges at",
+    noSite: "No fixed site",
+    submit: "Add the vehicle",
+    added: "{name} is there now.",
+    holds: "{kwh} kWh",
+    chargingAt: "Charging at",
+    away: "Not charging",
+    details: "About this vehicle",
+    plateShort: "Licence plate",
+    batteryShort: "Battery",
+    cards: "Cards",
+    noCards: "It has no card yet. Without one, nobody can tell which sessions were its own.",
+    addCard: "Add a card for it",
+    giveCard: "Give it a card you have",
+    noSessions: "It hasn't charged yet.",
+    older: "Older sessions",
+    newest: "Back to the newest",
+    end: "There are no older sessions.",
+    change: "Change",
+    save: "Save",
+    saved: "Saved.",
+    remove: "Delete the vehicle",
+    removeTitle: "Delete {name}?",
+    removeText: "Its cards and charging sessions stay, but no longer say which vehicle they were for.",
+  },
   cards: {
     title: "Cards",
     unknownRefused: "Only these cards can charge at your stations.",
@@ -890,10 +966,13 @@ export const en: Dictionary = {
     unblock: "Unblock",
     add: "Add a card",
     label: "Label",
-    labelHint: "Whose it is, or which car it belongs to.",
+    labelHint: "Whose it is, or what for.",
     number: "Card number",
     numberHint: "As the station reads it. Hold the card to a station: its number then shows up in the charging sessions if every card can charge.",
     expires: "Valid until (optional)",
+    vehicleOptional: "Vehicle (optional)",
+    vehicleOf: "Vehicle of the card {label}",
+    noVehicle: "No vehicle",
     submit: "Add the card",
     added: "{label} can charge now.",
     remove: "Delete",
@@ -936,6 +1015,7 @@ export const en: Dictionary = {
     asTable: "All {count} readings as a table",
     table: "Meter readings",
     details: "About this session",
+    vehicle: "Vehicle",
     startedBy: "Started by",
     startedAt: "Start",
     endedAt: "End",
@@ -1149,6 +1229,9 @@ export const en: Dictionary = {
       "card.blocked": "{actor} blocked the card {label}",
       "card.unblocked": "{actor} unblocked the card {label}",
       "card.deleted": "{actor} deleted the card {label}",
+      "vehicle.added": "{actor} added the vehicle {name}",
+      "vehicle.changed": "{actor} changed the vehicle {after}",
+      "vehicle.deleted": "{actor} deleted the vehicle {name}",
       "unknown_cards.accepted": "{actor} let every card charge",
       "unknown_cards.refused": "{actor} let only known cards charge",
       "alarms.changed": "{actor} changed when something becomes an alarm",
@@ -1177,7 +1260,7 @@ export const en: Dictionary = {
     placeholder: "Name, address, identity or page",
     close: "Close",
     results: "What fits",
-    kinds: { page: "Pages", station: "Stations", site: "Sites", card: "Cards" },
+    kinds: { page: "Pages", station: "Stations", site: "Sites", vehicle: "Vehicles", card: "Cards" },
     count: "Found: {count}",
     none: "Nothing has all these words.",
     failed: "The search doesn't work right now. Pages can still be opened.",

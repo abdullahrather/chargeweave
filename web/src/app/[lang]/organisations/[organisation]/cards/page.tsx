@@ -5,10 +5,11 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Card } from "@/lib/api/client";
 import { CARDS_PAGE, listCards } from "@/lib/cards";
 import { getOrganisation, organisationPath } from "@/lib/organisations";
+import { listVehicles } from "@/lib/vehicles";
 import { day } from "@/lib/units";
 import { localeOf, queryValue } from "../../../locale";
 import { buttonClass, cardClass, inputClass, linkClass } from "../../../styles";
-import { AddCardForm, BlockCardButton, DeleteCardButton } from "../../card-forms";
+import { AddCardForm, BlockCardButton, CardVehicleForm, DeleteCardButton } from "../../card-forms";
 import { State } from "../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/cards">;
@@ -21,12 +22,15 @@ export default async function CardsPage({ params, searchParams }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [search, before, number] = await Promise.all(
-    ["search", "before", "number"].map((name) => queryValue(searchParams, name)),
+  const [search, before, number, vehicle] = await Promise.all(
+    ["search", "before", "number", "vehicle"].map((name) => queryValue(searchParams, name)),
   );
   const organisation = await getOrganisation(lang, id);
   if (organisation.role === "viewer") notFound();
-  const cards = await listCards(lang, id, { search: search || undefined, before: before || undefined });
+  const [cards, vehicles] = await Promise.all([
+    listCards(lang, id, { search: search || undefined, before: before || undefined }),
+    listVehicles(lang, id),
+  ]);
   const path = organisationPath(lang, id, "cards");
   const older = new URLSearchParams({ ...(search && { search }), before: cards.at(-1)?.id ?? "" });
   const common = { t, lang, organisation: organisation.id };
@@ -65,6 +69,7 @@ export default async function CardsPage({ params, searchParams }: Props) {
                   )}
                 </div>
                 <CardState t={t} card={card} />
+                {vehicles.length > 0 && <CardVehicleForm key={card.vehicle_id} {...common} card={card} vehicles={vehicles} />}
                 <div className="flex flex-wrap items-center gap-3">
                   <BlockCardButton {...common} card={card} />
                   <DeleteCardButton {...common} card={card} />
@@ -90,7 +95,7 @@ export default async function CardsPage({ params, searchParams }: Props) {
       </section>
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold tracking-tight">{c.add}</h2>
-        <AddCardForm key={number} {...common} number={number} />
+        <AddCardForm key={`${number} ${vehicle}`} {...common} vehicles={vehicles} number={number} vehicle={vehicle} />
       </section>
     </div>
   );

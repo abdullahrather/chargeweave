@@ -19,6 +19,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
       ...(alarms.waiting > 0 && { count: alarms.waiting, countLabel: fill(t.alarms.waiting, { count: String(alarms.waiting) }) }),
     },
     { href: page("sessions"), label: t.sessions.title },
+    { href: page("vehicles"), label: t.vehicles.title },
     { href: page("prices"), label: t.prices.title },
     ...(organisation.role === "viewer" ? [] : [{ href: page("cards"), label: t.cards.title }]),
     { href: page("members"), label: t.members.title },
