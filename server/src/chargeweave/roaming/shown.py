@@ -4,15 +4,17 @@ Plain functions without a database. What OCPI wants to know and nobody has told 
 says so here. https://github.com/ocpi/ocpi
 """
 
-from collections.abc import Iterator
-from datetime import date, datetime, time, timedelta
+from collections.abc import Iterator, Sequence
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from fractions import Fraction
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid5
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, StringConstraints
 
-from chargeweave.pricing import Day, Part, Prices, Times
+from chargeweave.pricing import HOUR, Day, Part, PartKind, Piece, Prices, Times, quarters, ratio
 
 MIDNIGHT = time()
 WEEKDAYS = ("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")
@@ -87,6 +89,7 @@ def evse(
     described: dict[str, Any] = {
         "evse_id": evse_id,
         "status": status,
+        "capabilities": ["RFID_READER"],
         "connectors": [
             {"id": str(number), **_connector(plug, kilowatts), "tariff_ids": [*map(str, tariffs)]}
             for number in connectors
@@ -222,3 +225,153 @@ def _on(day: Day, year: int, *, after: bool = False) -> date:
 
 def moment(at: datetime) -> str:
     return at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def session(
+    place: dict[str, Any],
+    driver: dict[str, Any],
+    evse: tuple[UUID, int],
+    connector: int | None,
+    begins: datetime,
+    ends: datetime | None,
+    kwh: Decimal,
+    price: dict[str, Any],
+) -> dict[str, Any]:
+    """`price` is the currency, and what it costs so far if that is known."""
+    station_id, number = evse
+    location_id = UUID(place["location"]["id"])
+    described = {
+        **driver,
+        "start_date_time": moment(begins),
+        "kwh": float(round(kwh, 4)),
+        "location_id": str(location_id),
+        "evse_uid": str(evse_uid(station_id, location_id, number)),
+        "connector_id": str(connector or 1),
+        **price,
+        "status": "ACTIVE",
+    }
+    if ends:
+        described |= {"status": "COMPLETED", "end_date_time": moment(ends)}
+    return described
+
+
+def bill(
+    session: dict[str, Any],
+    session_id: UUID,
+    place: dict[str, Any],
+    evse: int,
+    hours: Fraction,
+    prices: Prices | None,
+    tariff: dict[str, Any] | None,
+    amounts: dict[PartKind, int],
+    pieces: Sequence[Piece],
+    zone: ZoneInfo,
+) -> dict[str, Any]:
+    """What OCPI calls a CDR, of a session that is over. The amounts are in hundredths, with the
+    tax."""
+    same = ("start_date_time", "end_date_time", "cdr_token", "auth_method", "currency")
+    described = {
+        **{name: session[name] for name in same},
+        "session_id": str(session_id),
+        "cdr_location": {
+            **place["location"],
+            "address": place["location"]["address"][:45],
+            "evse_uid": session["evse_uid"],
+            "evse_id": f"{place['number']}*{evse}",
+            "connector_id": session["connector_id"],
+            **_plug_of_bill(place),
+        },
+        "tariffs": [tariff] if tariff else [],
+        "charging_periods": periods(prices, pieces, zone, tariff["id"] if tariff else None),
+        "total_cost": session["total_cost"],
+        "total_energy": session["kwh"],
+        "total_time": _number(hours),
+        "total_parking_time": _number(
+            sum(
+                (ratio(one.ends - one.begins, HOUR) for one in pieces if one.doing != "charging"),
+                Fraction(),
+            )
+        ),
+    }
+    if "authorization_reference" in session:
+        described["authorization_reference"] = session["authorization_reference"]
+    totals: dict[PartKind, str] = {
+        "start": "total_fixed_cost",
+        "energy": "total_energy_cost",
+        "charging": "total_time_cost",
+        "idle": "total_parking_cost",
+    }
+    for kind, amount in amounts.items():
+        percent = Fraction(prices.tax_percent) if prices else Fraction()
+        described[totals[kind]] = {
+            "excl_vat": _number(Fraction(amount) / (100 + percent)),
+            "incl_vat": amount / 100,
+        }
+    return described
+
+
+def _plug_of_bill(place: dict[str, Any]) -> dict[str, str]:
+    connector = _connector(place["plug"], Decimal(place["kilowatts"]))
+    return {f"connector_{name}": connector[name] for name in ("standard", "format", "power_type")}
+
+
+def credit(bill_id: UUID, bill: dict[str, Any]) -> dict[str, Any]:
+    """Takes a bill back."""
+    return {
+        **bill,
+        "credit": True,
+        "credit_reference_id": str(bill_id),
+        "total_cost": {name: -amount for name, amount in bill["total_cost"].items()},
+    }
+
+
+def periods(
+    prices: Prices | None, pieces: Sequence[Piece], zone: ZoneInfo, tariff_id: str | None
+) -> list[dict[str, Any]]:
+    """A new one begins whenever another price counts, so that partners come to the same result.
+
+    Time that nobody pays for has no dimension: OCPI knows neither free minutes nor cars that have
+    to wait for load management.
+    """
+    found: list[tuple[Any, datetime, dict[str, Fraction]]] = []
+
+    def add(begins: datetime, kwh: Fraction, kind: PartKind | None, hours: Fraction) -> None:
+        here = begins.astimezone(zone)
+        counts = [prices.which(one, here) for one in ("energy", kind) if one] if prices else []
+        if not found or found[-1][0] != (kind, counts):
+            found.append(((kind, counts), begins, {"ENERGY": Fraction()}))
+        volumes = found[-1][2]
+        volumes["ENERGY"] += kwh
+        if kind:
+            name = DIMENSIONS[kind]
+            volumes[name] = volumes.get(name, Fraction()) + hours
+
+    free = timedelta(minutes=prices.idle_free_minutes if prices else 0)
+    for piece in pieces:
+        whole = piece.ends - piece.begins
+        if not whole:
+            add(piece.begins, piece.kwh, "charging", Fraction())
+        for begins, ends in quarters(piece.begins, piece.ends):
+            unpaid = min(free, ends - begins) if piece.doing == "idle" else timedelta()
+            free -= unpaid
+            if unpaid:
+                add(begins, piece.kwh * ratio(unpaid, whole), None, Fraction())
+                begins += unpaid
+            if begins < ends:
+                kind: PartKind | None = None if piece.doing == "waiting" else piece.doing
+                length = ends - begins
+                add(begins, piece.kwh * ratio(length, whole), kind, ratio(length, HOUR))
+    return [
+        {
+            "start_date_time": moment(begins.astimezone(UTC)),
+            "dimensions": [
+                {"type": name, "volume": _number(volume)} for name, volume in volumes.items()
+            ],
+            **({"tariff_id": tariff_id} if tariff_id else {}),
+        }
+        for _, begins, volumes in found
+    ]
+
+
+def _number(exact: Fraction) -> float:
+    return float(round(exact, 4))

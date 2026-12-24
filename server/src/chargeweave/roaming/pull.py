@@ -18,7 +18,7 @@ from chargeweave.database import Sessions
 from chargeweave.models import Organisation, RoamingObject
 from chargeweave.roaming.handshake import VERSION
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, who
-from chargeweave.roaming.shared import Json, locations_of, refresh, tariff_of
+from chargeweave.roaming.shared import Json, locations_of, plain, refresh
 from chargeweave.tenancy import enter
 
 MOST = 100
@@ -96,7 +96,10 @@ async def _find(
     gone_too: bool = True,
 ) -> tuple[list[tuple[RoamingObject, datetime]], int]:
     query = select(RoamingObject, updated_at).where(
-        RoamingObject.organisation_id == asking.organisation_id, RoamingObject.kind == kind
+        RoamingObject.organisation_id == asking.organisation_id,
+        RoamingObject.kind == kind,
+        # Sessions and bills are only for the partner whose driver it was.
+        RoamingObject.partner_id.is_(None) | (RoamingObject.partner_id == asking.partner_id),
     )
     if not (gone_too and page.changes):
         query = query.where(~RoamingObject.removed)
@@ -151,8 +154,26 @@ async def list_tariffs(request: Request, asking: Partner) -> Response:
         found, total = await _find(
             db, asking, "tariff", RoamingObject.updated_at, page, gone_too=False
         )
-        tariffs = [tariff_of(one, ours) for one, _ in found]
+        tariffs = [plain(one, ours) for one, _ in found]
     return _answer_page(request, asking, tariffs, total, page)
+
+
+@router.get(f"/{VERSION}/sessions")
+async def list_sessions(request: Request, asking: Partner) -> Response:
+    return await _list(request, asking, "session")
+
+
+@router.get(f"/{VERSION}/cdrs")
+async def list_bills(request: Request, asking: Partner) -> Response:
+    return await _list(request, asking, "cdr")
+
+
+async def _list(request: Request, asking: Asking, kind: str) -> Response:
+    page = _page(request)
+    async with _shown_to(request, asking) as (db, ours):
+        found, total = await _find(db, asking, kind, RoamingObject.updated_at, page)
+        objects = [plain(one, ours) for one, _ in found]
+    return _answer_page(request, asking, objects, total, page)
 
 
 @router.get(f"/{VERSION}/locations/{{location_id}}")

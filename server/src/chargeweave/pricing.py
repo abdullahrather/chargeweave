@@ -123,6 +123,13 @@ class Prices(BaseModel, frozen=True):
         default=0, description="So long a car may stand there after or between charging."
     )
 
+    def which(self, kind: PartKind, here: datetime) -> int | None:
+        """The part of this kind that counts then, by the clock at the site."""
+        for number, part in enumerate(self.parts):
+            if part.kind == kind and part.times.include(here):
+                return number
+        return None
+
 
 @dataclass(frozen=True)
 class Piece:
@@ -176,13 +183,9 @@ def cost(prices: Prices, started_at: datetime, pieces: Sequence[Piece], zone: Zo
     spans: dict[int, list[Span]] = {}
 
     def count(kind: PartKind, begins: datetime, ends: datetime, quantity: Fraction) -> None:
-        if not quantity:
-            return
-        here = begins.astimezone(zone)
-        for number, part in enumerate(prices.parts):
-            if part.kind == kind and part.times.include(here):
-                _add(spans.setdefault(number, []), Span(begins, ends, quantity))
-                return
+        number = prices.which(kind, begins.astimezone(zone)) if quantity else None
+        if number is not None:
+            _add(spans.setdefault(number, []), Span(begins, ends, quantity))
 
     count("start", started_at, started_at, Fraction(1))
     free = timedelta(minutes=prices.idle_free_minutes)
@@ -191,15 +194,15 @@ def cost(prices: Prices, started_at: datetime, pieces: Sequence[Piece], zone: Zo
         if not whole:
             # All of it at one moment.
             count("energy", piece.begins, piece.begins, piece.kwh)
-        for begins, ends in _quarters(piece.begins, piece.ends):
+        for begins, ends in quarters(piece.begins, piece.ends):
             length = ends - begins
-            count("energy", begins, ends, piece.kwh * _ratio(length, whole))
+            count("energy", begins, ends, piece.kwh * ratio(length, whole))
             if piece.doing == "charging":
-                count("charging", begins, ends, _ratio(length, _HOUR))
+                count("charging", begins, ends, ratio(length, HOUR))
             elif piece.doing == "idle":
                 unpaid = min(free, length)
                 free -= unpaid
-                count("idle", begins + unpaid, ends, _ratio(length - unpaid, _HOUR))
+                count("idle", begins + unpaid, ends, ratio(length - unpaid, HOUR))
     lines = [
         _line(number, part, spans[number])
         for number, part in enumerate(prices.parts)
@@ -228,16 +231,16 @@ def _line(number: int, part: Part, spans: list[Span]) -> Line:
     return Line(number, part.kind, part.price, quantity, amount, spans)
 
 
-_HOUR = timedelta(hours=1)
+HOUR = timedelta(hours=1)
 _TICK = timedelta(microseconds=1)
 
 
-def _ratio(one: timedelta, other: timedelta) -> Fraction:
+def ratio(one: timedelta, other: timedelta) -> Fraction:
     """Exact, which dividing them isn't."""
     return Fraction(one // _TICK, other // _TICK)
 
 
-def _quarters(begins: datetime, ends: datetime) -> Iterator[tuple[datetime, datetime]]:
+def quarters(begins: datetime, ends: datetime) -> Iterator[tuple[datetime, datetime]]:
     """Cut at each full quarter of an hour."""
     begins, ends = begins.astimezone(UTC), ends.astimezone(UTC)
     while begins < ends:

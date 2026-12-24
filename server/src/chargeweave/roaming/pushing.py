@@ -19,7 +19,7 @@ from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.models import Organisation, Partner, RoamingObject
 from chargeweave.roaming.handshake import Roaming, endpoint_of, route
 from chargeweave.roaming.outside import PartnerError, Refused
-from chargeweave.roaming.shared import Json, evse_of, locations_of, refresh, tariff_of
+from chargeweave.roaming.shared import Json, evse_of, locations_of, plain, refresh
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -42,9 +42,12 @@ class News:
     updated_at: datetime
     method: str
     module: str
+    # Empty for a new bill, which has no address of its own.
     path: str
     body: Json | None
     instead: News | None = None
+    # The country and party whose driver it is about. Else it is for all of the partner's.
+    to: tuple[str, str] | None = None
 
 
 class Pusher:
@@ -123,18 +126,17 @@ class Pusher:
         whole: set[str] = set()
         began = time.monotonic()
         try:
-            headers = _route(partner, organisation)
             token = self._roaming.open(partner.their_token or b"")
             for one in all_news:
                 if time.monotonic() - began > LONGEST:
                     break
                 if one.instead is None or one.instead.path not in whole:
                     try:
-                        await self._ask(partner, token, headers, one)
+                        await self._ask(partner, token, organisation, one)
                     except Refused as error:
                         if one.instead:
                             whole.add(one.instead.path)
-                            await self._try(partner, token, headers, one.instead)
+                            await self._try(partner, token, organisation, one.instead)
                         else:
                             log.warning("partner %s: %s %s", partner.id, one.path, error)
                     if one.module == "locations" and not one.instead:
@@ -144,24 +146,29 @@ class Pusher:
             return until, error
         return until, None
 
-    async def _try(self, partner: Partner, token: str, headers: Json, one: News) -> None:
+    async def _try(
+        self, partner: Partner, token: str, organisation: Organisation, one: News
+    ) -> None:
         try:
-            await self._ask(partner, token, headers, one)
+            await self._ask(partner, token, organisation, one)
         except Refused as error:
             # It would refuse it the next time, too.
             log.warning("partner %s: %s %s", partner.id, one.path, error)
 
-    async def _ask(self, partner: Partner, token: str, headers: Json, one: News) -> None:
+    async def _ask(
+        self, partner: Partner, token: str, organisation: Organisation, one: News
+    ) -> None:
         base = endpoint_of(partner, one.module, "RECEIVER")
         if base:
-            url = f"{base.rstrip('/')}/{one.path}"
+            url = f"{base.rstrip('/')}/{one.path}" if one.path else base
+            headers = route(organisation, *(one.to or _drivers_of(partner)))
             await self._roaming.ask(one.method, url, token, one.body, headers)
 
 
-def _route(partner: Partner, organisation: Organisation) -> dict[str, str]:
-    """Of several parties of a partner, to the one that has the drivers."""
+def _drivers_of(partner: Partner) -> tuple[str, str]:
+    """Of several parties of a partner, the one that has the drivers."""
     to = min(partner.roles, key=lambda role: role["role"] != "EMSP")
-    return route(organisation, to["country_code"], to["party_id"])
+    return to["country_code"], to["party_id"]
 
 
 async def _news(db: AsyncSession, organisation: Organisation, partner: Partner) -> list[News]:
@@ -171,7 +178,9 @@ async def _news(db: AsyncSession, organisation: Organisation, partner: Partner) 
         await db.scalars(
             select(RoamingObject)
             .where(
-                RoamingObject.organisation_id == organisation.id, RoamingObject.updated_at > since
+                RoamingObject.organisation_id == organisation.id,
+                RoamingObject.updated_at > since,
+                RoamingObject.partner_id.is_(None) | (RoamingObject.partner_id == partner.id),
             )
             .order_by(RoamingObject.updated_at)
             # Several can have the same time. The next turn begins after it.
@@ -180,7 +189,7 @@ async def _news(db: AsyncSession, organisation: Organisation, partner: Partner) 
     )
     ours = {"country_code": organisation.roaming_country, "party_id": organisation.roaming_party}
     base = f"{organisation.roaming_country}/{organisation.roaming_party}"
-    places = {one.location_id or one.id for one in found if one.kind != "tariff"}
+    places = {one.location_id or one.id for one in found if one.kind in ("location", "evse")}
     rows = list(
         await db.scalars(
             select(RoamingObject).where(
@@ -199,7 +208,14 @@ async def _news(db: AsyncSession, organisation: Organisation, partner: Partner) 
         if one.kind == "tariff" and one.removed:
             news.append(News(at, "DELETE", "tariffs", path, None))
         elif one.kind == "tariff":
-            news.append(News(at, "PUT", "tariffs", path, tariff_of(one, ours)))
+            news.append(News(at, "PUT", "tariffs", path, plain(one, ours)))
+        elif one.kind in ("session", "cdr"):
+            driver = one.body["cdr_token"]
+            to = (driver["country_code"], driver["party_id"])
+            if one.kind == "session":
+                news.append(News(at, "PUT", "sessions", path, plain(one, ours), to=to))
+            else:
+                news.append(News(at, "POST", "cdrs", "", plain(one, ours), to=to))
         else:
             place = str(one.location_id or one.id)
             whole = News(at, "PUT", "locations", f"{base}/{place}", locations[place])

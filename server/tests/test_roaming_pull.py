@@ -195,11 +195,15 @@ def test_only_registered_partners_may_look(api: Api, one: Network, reader: Reade
     _, reader.token = one.invite()
     reader.ask("/locations", 401)
     reader.ask("/tariffs", 401)
+    reader.ask("/sessions", 401)
+    reader.ask("/cdrs", 401)
     # But they learn where it will be.
     assert {one["identifier"] for one in reader.get("")["endpoints"]} == {
         "credentials",
         "locations",
         "tariffs",
+        "sessions",
+        "cdrs",
         "tokens",
     }
 
