@@ -44,7 +44,7 @@ class Friend:
         )
         return answer.status_code, answer.json()
 
-    async def ask(self, method: str, url: str, token: str, body: Any) -> Any:
+    async def ask(self, method: str, url: str, token: str, body: Any, headers: Any) -> Any:
         assert (method, token, body) == ("GET", "theirs", None)
         self.asked.append(url)
         if self.down:

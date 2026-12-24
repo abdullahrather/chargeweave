@@ -175,7 +175,8 @@ async def invite_partner(
     operation_id="joinPartner",
     summary="Take up the invitation of a roaming partner (owners)",
     description="Registers with the partner's server at once. 409 `partner_unreachable` if that "
-    "can't be reached or refuses, and `no_common_version` if it doesn't speak OCPI 2.2.1.",
+    "can't be reached or refuses, and `no_common_version` if it speaks neither OCPI 2.3.0 nor "
+    "2.2.1.",
     responses=problems(401, 403, 404, 409, 422),
 )
 async def join_partner(roaming: IsRoaming, tenant: InOrganisation, body: InvitedBy) -> PartnerOut:
@@ -183,7 +184,9 @@ async def join_partner(roaming: IsRoaming, tenant: InOrganisation, body: Invited
     try:
         partner_id = await roaming.join(tenant.id, body.name, body.url, body.token)
     except NoCommonVersion as error:
-        raise Problem(409, "no_common_version", "It doesn't speak OCPI 2.2.1.") from error
+        raise Problem(
+            409, "no_common_version", "It speaks neither OCPI 2.3.0 nor 2.2.1."
+        ) from error
     except PartnerError as error:
         raise Problem(409, "partner_unreachable", f"The partner's server {error}") from error
     async with tenant.as_owner() as db:

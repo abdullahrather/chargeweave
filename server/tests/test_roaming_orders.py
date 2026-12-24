@@ -75,7 +75,7 @@ def test_a_start_and_what_the_station_said(partner: Partner) -> None:
     assert (body["location_id"], body["evse_uid"], body["connector_id"]) == ("Loc1", "E1", "1")
     assert (body["token"]["uid"], body["token"]["party_id"]) == ("04A1B2C3", "ONE")
     path = f"commands/{order['id']}"
-    assert body["response_url"].endswith(f"/2.2.1/yours/{path}")
+    assert body["response_url"].endswith(f"/2.3.0/yours/{path}")
 
     texts = [{"language": "de", "text": "Belegt"}, {"language": "en", "text": "Taken"}]
     second = {"result": "EVSE_OCCUPIED", "message": texts}

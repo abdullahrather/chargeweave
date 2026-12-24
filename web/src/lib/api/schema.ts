@@ -2420,7 +2420,7 @@ export interface paths {
         put?: never;
         /**
          * Take up the invitation of a roaming partner (owners)
-         * @description Registers with the partner's server at once. 409 `partner_unreachable` if that can't be reached or refuses, and `no_common_version` if it doesn't speak OCPI 2.2.1.
+         * @description Registers with the partner's server at once. 409 `partner_unreachable` if that can't be reached or refuses, and `no_common_version` if it speaks neither OCPI 2.3.0 nor 2.2.1.
          */
         post: operations["joinPartner"];
         delete?: never;
@@ -4746,10 +4746,10 @@ export interface components {
              * Net
              * @description For a kWh or an hour, or once.
              */
-            net: string;
+            net: string | null;
             /**
              * Gross
-             * @description None if the partner doesn't say the tax.
+             * @description One of them is none if the tax isn't known.
              */
             gross: string | null;
             /** @description When it counts. The first that fits does. */
@@ -6846,7 +6846,7 @@ export interface components {
             battery_kwh: number;
         };
         /** @enum {string} */
-        Why: "currency" | "limits" | "no_prices" | "period" | "power" | "reservation" | "time_zone" | "which_prices";
+        Why: "currency" | "limits" | "no_prices" | "period" | "power" | "reservation" | "tax" | "time_zone" | "which_prices";
         /**
          * Wiring
          * @description How a station is connected to the grid.

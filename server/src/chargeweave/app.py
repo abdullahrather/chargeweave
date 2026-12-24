@@ -69,6 +69,7 @@ from chargeweave.roaming import (
 )
 from chargeweave.roaming.handshake import make_roaming
 from chargeweave.roaming.outside import Ask
+from chargeweave.roaming.versions import VERSIONS
 from chargeweave.stripe import Stripe, over_http
 from chargeweave.tenancy import check_isolation
 
@@ -178,13 +179,18 @@ def create_app(
     app.include_router(partners.router)
     app.include_router(orders.router)
     app.include_router(abroad.router)
-    app.include_router(ocpi.router)
-    app.include_router(pull.router)
-    app.include_router(tokens.router)
-    app.include_router(own_cards.router)
-    app.include_router(elsewhere.router)
-    app.include_router(their_bills.router)
-    app.include_router(orders.for_partners)
-    app.include_router(remote.router)
+    app.include_router(ocpi.start, prefix=ocpi.PREFIX)
+    for version in VERSIONS:
+        for spoken_with_partners in (
+            ocpi.router,
+            pull.router,
+            tokens.router,
+            own_cards.router,
+            elsewhere.router,
+            their_bills.router,
+            orders.for_partners,
+            remote.router,
+        ):
+            app.include_router(spoken_with_partners, prefix=f"{ocpi.PREFIX}/{version}")
     app.include_router(search.router)
     return app

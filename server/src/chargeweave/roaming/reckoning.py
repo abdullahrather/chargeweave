@@ -41,6 +41,7 @@ type Why = Literal[
     "period",  # the price changes within one
     "power",  # the price depends on it
     "reservation",
+    "tax",  # the prices are with it, and it isn't said how high it is
     "time_zone",  # it isn't known, and the price depends on it
     "which_prices",  # there are several, and it isn't said which count
 ]
@@ -96,6 +97,8 @@ def reckon(bill: Bill, zone: ZoneInfo | None) -> Reckoned:
         raise CannotTell("no_prices")
     if any(tariff.currency != bill.currency for tariff in bill.tariffs):
         raise CannotTell("currency")
+    if any(tariff.tax_unknown for tariff in bill.tariffs):
+        raise CannotTell("tax")
     found = _Found()
     kwh = Fraction()
     periods = sorted(bill.charging_periods, key=lambda period: period.start_date_time)

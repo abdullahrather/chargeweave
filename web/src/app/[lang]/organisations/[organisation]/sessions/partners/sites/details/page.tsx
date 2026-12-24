@@ -127,9 +127,9 @@ function Tariff({ t, lang, tariff, title }: { t: Dictionary; lang: Locale; tarif
               <span className="block text-sm text-muted empty:hidden">{describeLimits(t, lang, limits)}</span>
             </span>
             <span className="ml-auto text-right tabular-nums">
-              <span className="font-semibold">{amount(gross ?? net)}</span>
+              <span className="font-semibold">{amount(gross ?? net ?? "0")}</span>
               <span className="text-muted">{per[KINDS[kind]]}</span>
-              <span className="block text-sm text-muted">{gross === null ? e.withoutTax : fill(e.net, { price: amount(net) })}</span>
+              <span className="block text-sm text-muted">{gross === null ? e.withoutTax : net === null ? e.withTax : fill(e.net, { price: amount(net) })}</span>
             </span>
           </li>
         ))}

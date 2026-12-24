@@ -20,8 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave.database import Sessions
 from chargeweave.models import Card, Partner, PartnerBill, PartnerObject, RoamingObject
 from chargeweave.roaming import shown
-from chargeweave.roaming.handshake import VERSION
-from chargeweave.roaming.ocpi import OcpiError, Route, answer, check, read_json
+from chargeweave.roaming.ocpi import OcpiError, Route, answer, check, read_json, version_now
 from chargeweave.roaming.pull import UNKNOWN_OBJECT
 from chargeweave.roaming.pull import Partner as Connected
 from chargeweave.roaming.reckoning import CannotTell, reckon
@@ -34,9 +33,9 @@ log = logging.getLogger(__name__)
 # In kWh. Each period of a bill is rounded.
 ENERGY_SLACK = Decimal("0.01")
 
-router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+router = APIRouter(route_class=Route, include_in_schema=False)
 
-BILLS = f"/{VERSION}/yours/cdrs"
+BILLS = "/yours/cdrs"
 
 
 @router.post(BILLS)
@@ -50,7 +49,7 @@ async def take_bill(request: Request, asking: Connected) -> Response:
         id_ = await _save(db, asking.organisation_id, asking.partner_id, bill)
     if id_ is None:
         raise OcpiError(200, 2001, "There is another bill with this id, and none can change.")
-    path = BILLS.removeprefix(router.prefix)
+    path = f"/{version_now.get()}{BILLS}"
     return answer(headers={"Location": f"{asking.roaming.url}{path}/{id_}"})
 
 

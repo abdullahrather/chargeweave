@@ -862,6 +862,7 @@ export type Dictionary = {
     ownWords: string;
     net: string;
     withoutTax: string;
+    withTax: string;
     atLeast: string;
     atMost: string;
     firstCounts: string;
@@ -1356,7 +1357,7 @@ export const en: Dictionary = {
     has_partners: "Your partners know you by the old party ID. End the partnerships first.",
     party_taken: "Another organisation has this party ID.",
     partner_unreachable: "The partner's server can't be reached or refused the token. Check the address, and ask for a new token if this one was used before.",
-    no_common_version: "The partner's server doesn't speak OCPI 2.2.1.",
+    no_common_version: "The partner's server speaks neither OCPI 2.3.0 nor 2.2.1.",
     no_position: "Choose the site's position on the map above first, and save it.",
     not_planned_ahead: "Maintenance can only be planned ahead. Choose a later beginning, or leave it empty for now.",
     ends_too_early: "Maintenance has to end after it begins.",
@@ -2345,6 +2346,7 @@ export const en: Dictionary = {
     ownWords: "In the partner's words: {text}",
     net: "{price} without tax",
     withoutTax: "without tax",
+    withTax: "with tax",
     atLeast: "At least {amount} without tax.",
     atMost: "At most {amount} without tax.",
     firstCounts: "For each kind, the first price that fits counts.",
@@ -2402,6 +2404,7 @@ export const en: Dictionary = {
       period: "Not checked: the price changes in the middle of a period.",
       power: "Not checked: the price depends on the power.",
       reservation: "Not checked: it is for a reservation as well.",
+      tax: "Not checked: its prices are with tax, and it doesn't say how high that is.",
       time_zone: "Not checked: the price depends on the time, and the place's time zone isn't known.",
       which_prices: "Not checked: it doesn't say which of its prices count.",
     },

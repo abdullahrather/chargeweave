@@ -1,4 +1,4 @@
-"""How partners describe their stations and prices in OCPI 2.2.1. https://github.com/ocpi/ocpi
+"""How partners describe their stations and prices in OCPI 2.2.1, which 2.3.0 is translated to.
 
 Only what we use of it is kept. A word that we don't know, such as a new kind of plug, is no reason
 to do without all the rest.
@@ -167,6 +167,8 @@ class Tariff(Owned):
     elements: Annotated[list[Element], Field(min_length=1)]
     start_date_time: Moment | None = None
     end_date_time: Moment | None = None
+    # Not from OCPI: the prices are with taxes, and it isn't said how high these are.
+    tax_unknown: bool = False
 
 
 class Driver(Said):

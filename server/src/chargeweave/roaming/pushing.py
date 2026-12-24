@@ -127,17 +127,16 @@ class Pusher:
         whole: set[str] = set()
         began = time.monotonic()
         try:
-            token = self._roaming.open(partner.their_token or b"")
             for one in all_news:
                 if time.monotonic() - began > LONGEST:
                     break
                 if one.instead is None or one.instead.path not in whole:
                     try:
-                        await self._ask(partner, token, organisation, one)
+                        await self._ask(partner, organisation, one)
                     except Refused as error:
                         if one.instead:
                             whole.add(one.instead.path)
-                            await self._try(partner, token, organisation, one.instead)
+                            await self._try(partner, organisation, one.instead)
                         else:
                             log.warning("partner %s: %s %s", partner.id, one.path, error)
                     if one.module == "locations" and not one.instead:
@@ -147,23 +146,19 @@ class Pusher:
             return until, error
         return until, None
 
-    async def _try(
-        self, partner: Partner, token: str, organisation: Organisation, one: News
-    ) -> None:
+    async def _try(self, partner: Partner, organisation: Organisation, one: News) -> None:
         try:
-            await self._ask(partner, token, organisation, one)
+            await self._ask(partner, organisation, one)
         except Refused as error:
             # It would refuse it the next time, too.
             log.warning("partner %s: %s %s", partner.id, one.path, error)
 
-    async def _ask(
-        self, partner: Partner, token: str, organisation: Organisation, one: News
-    ) -> None:
+    async def _ask(self, partner: Partner, organisation: Organisation, one: News) -> None:
         base = endpoint_of(partner, one.module, "RECEIVER")
         if base:
             url = f"{base.rstrip('/')}/{one.path}" if one.path else base
             headers = route(organisation, *(one.to or party_of(partner, "EMSP")))
-            await self._roaming.ask(one.method, url, token, one.body, headers)
+            await self._roaming.tell(partner, one.method, url, one.body, headers)
 
 
 def party_of(partner: Partner, role: str) -> tuple[str, str]:

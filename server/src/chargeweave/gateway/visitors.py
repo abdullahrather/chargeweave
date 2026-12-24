@@ -260,10 +260,10 @@ class Visitors:
         where = {"location_id": str(question.site_id), "evse_uids": question.evses}
         try:
             async with asyncio.timeout(PATIENCE):
-                said = await self._roaming.ask(
+                said = await self._roaming.tell(
+                    question.partner,
                     "POST",
                     f"{base.rstrip('/')}/{quote(token.uid, safe='')}/authorize?type={token.type}",
-                    self._roaming.open(question.partner.their_token or b""),
                     where,
                     route(question.organisation, token.country_code, token.party_id),
                 )

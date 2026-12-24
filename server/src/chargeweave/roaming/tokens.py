@@ -12,13 +12,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.database import Sessions
 from chargeweave.models import Partner, PartnerToken
-from chargeweave.roaming.handshake import VERSION, Country, Party
+from chargeweave.roaming.handshake import Country, Party
 from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, check, read_json
 from chargeweave.roaming.pull import Partner as Connected
 from chargeweave.roaming.theirs import Id, Moment, words
 from chargeweave.tenancy import enter
 
-type TokenType = Literal["AD_HOC_USER", "APP_USER", "OTHER", "RFID"]
+type TokenType = Literal["AD_HOC_USER", "APP_USER", "EMAID", "OTHER", "RFID"]
 
 
 class Token(BaseModel):
@@ -36,9 +36,9 @@ class Token(BaseModel):
     last_updated: Moment
 
 
-router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+router = APIRouter(route_class=Route, include_in_schema=False)
 
-ONE = f"/{VERSION}/tokens/{{country}}/{{party}}/{{uid}}"
+ONE = "/tokens/{country}/{party}/{uid}"
 UNKNOWN_TOKEN = OcpiError(404, 2004, "There is no such token.")
 
 

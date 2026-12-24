@@ -8,6 +8,7 @@ The specification is https://github.com/ocpi/ocpi, by the EVRoaming Foundation.
 """
 
 import logging
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
@@ -20,13 +21,12 @@ from sqlalchemy import func, select, update
 from chargeweave.config import Settings
 from chargeweave.database import Sessions
 from chargeweave.models import Organisation, Partner
-from chargeweave.roaming.outside import Ask, PartnerError, partners_over_http
+from chargeweave.roaming.outside import NONE, Ask, PartnerError, partners_over_http
+from chargeweave.roaming.versions import VERSIONS, spoken, understood
 from chargeweave.security import new_token
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
-
-VERSION = "2.2.1"
 
 Url = Annotated[str, StringConstraints(max_length=255, pattern=r"^https?://")]
 Country = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[A-Za-z]{2}$")]
@@ -146,13 +146,28 @@ class Roaming:
             ],
         }
 
-    async def look(self, versions_url: str, token: str) -> Offer:
+    async def tell(
+        self,
+        partner: Partner,
+        method: str,
+        url: str,
+        body: Any = None,
+        headers: Mapping[str, str] = NONE,
+    ) -> Any:
+        """Asks a partner in its version of OCPI, and gives what it said in ours."""
+        token = self.open(partner.their_token or b"")
+        said = await self.ask(method, url, token, spoken(partner.version, body), headers)
+        return understood(partner.version, said)
+
+    async def look(self, versions_url: str, token: str, among: Sequence[str] = VERSIONS) -> Offer:
+        """What there is in the best of these versions that it speaks."""
         versions = _read(list[Version], await self.ask("GET", versions_url, token, None))
-        for one in versions:
-            if one.version == VERSION:
-                details = _read(VersionDetails, await self.ask("GET", one.url, token, None))
-                return Offer(VERSION, details.endpoints)
-        raise NoCommonVersion(f"it doesn't speak OCPI {VERSION}")
+        urls = {one.version: one.url for one in versions}
+        for version in among:
+            if version in urls:
+                details = _read(VersionDetails, await self.ask("GET", urls[version], token, None))
+                return Offer(version, details.endpoints)
+        raise NoCommonVersion(f"it doesn't speak OCPI {' or '.join(among)}")
 
     def told(self, theirs: Credentials, offer: Offer) -> dict[str, Any]:
         """What to remember of a partner that has introduced itself."""
@@ -207,11 +222,17 @@ class Roaming:
         return partner_id
 
     async def introduced(
-        self, organisation_id: UUID, partner_id: UUID, shown: bytes, theirs: Credentials
+        self,
+        organisation_id: UUID,
+        partner_id: UUID,
+        shown: bytes,
+        theirs: Credentials,
+        version: str,
     ) -> dict[str, Any] | None:
         """A partner has sent its credentials, for the first time or new ones. Gives ours, or
-        nothing if the token that it showed isn't good any more."""
-        offer = await self.look(theirs.url, theirs.token)
+        nothing if the token that it showed isn't good any more. The version is the one that it has
+        chosen by where it sent them."""
+        offer = await self.look(theirs.url, theirs.token, [version])
         ours, token_hash = new_token()
         async with self._sessions.begin() as db:
             await enter(db, organisation_id)

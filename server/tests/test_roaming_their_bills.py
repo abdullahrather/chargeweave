@@ -221,7 +221,7 @@ def test_what_got_lost_is_fetched(
     has: list[Any] = [{**BILL, "total_time": "long"}, BILL]
     asked: list[str] = []
 
-    async def ask(method: str, url: str, token: str, body: Any) -> Any:
+    async def ask(method: str, url: str, token: str, body: Any, headers: Any) -> Any:
         if "cdrs" not in url or "date_from=" not in url:
             raise PartnerError("not now")
         asked.append(url.split("date_from=")[1].split("&")[0])

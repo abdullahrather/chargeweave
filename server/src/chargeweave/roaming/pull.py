@@ -16,14 +16,13 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 
 from chargeweave.database import Sessions
 from chargeweave.models import Organisation, RoamingObject
-from chargeweave.roaming.handshake import VERSION
-from chargeweave.roaming.ocpi import Asking, OcpiError, Route, answer, who
+from chargeweave.roaming.ocpi import PREFIX, Asking, OcpiError, Route, answer, who
 from chargeweave.roaming.shared import Json, locations_of, plain, refresh
 from chargeweave.tenancy import enter
 
 MOST = 100
 
-router = APIRouter(prefix="/ocpi", route_class=Route, include_in_schema=False)
+router = APIRouter(route_class=Route, include_in_schema=False)
 
 _MOMENT: TypeAdapter[datetime] = TypeAdapter(AwareDatetime | NaiveDatetime)
 
@@ -121,12 +120,12 @@ def answer_page(
     after = page.offset + page.limit
     if after < total:
         asked = {**request.query_params, "offset": after, "limit": page.limit}
-        path = request.url.path.removeprefix(router.prefix)
+        path = request.url.path.removeprefix(PREFIX)
         headers["Link"] = f'<{asking.roaming.url}{path}?{urlencode(asked)}>; rel="next"'
     return answer(objects, headers=headers)
 
 
-@router.get(f"/{VERSION}/locations")
+@router.get("/locations")
 async def list_locations(request: Request, asking: Partner) -> Response:
     page = page_of(request)
     async with shown_to(request, asking) as (db, ours):
@@ -146,7 +145,7 @@ async def list_locations(request: Request, asking: Partner) -> Response:
     return answer_page(request, asking, locations, total, page)
 
 
-@router.get(f"/{VERSION}/tariffs")
+@router.get("/tariffs")
 async def list_tariffs(request: Request, asking: Partner) -> Response:
     page = page_of(request)
     async with shown_to(request, asking) as (db, ours):
@@ -158,12 +157,12 @@ async def list_tariffs(request: Request, asking: Partner) -> Response:
     return answer_page(request, asking, tariffs, total, page)
 
 
-@router.get(f"/{VERSION}/sessions")
+@router.get("/sessions")
 async def list_sessions(request: Request, asking: Partner) -> Response:
     return await _list(request, asking, "session")
 
 
-@router.get(f"/{VERSION}/cdrs")
+@router.get("/cdrs")
 async def list_bills(request: Request, asking: Partner) -> Response:
     return await _list(request, asking, "cdr")
 
@@ -176,17 +175,17 @@ async def _list(request: Request, asking: Asking, kind: str) -> Response:
     return answer_page(request, asking, objects, total, page)
 
 
-@router.get(f"/{VERSION}/locations/{{location_id}}")
+@router.get("/locations/{location_id}")
 async def get_location(request: Request, asking: Partner, location_id: str) -> Response:
     return answer(await _one_location(request, asking, location_id))
 
 
-@router.get(f"/{VERSION}/locations/{{location_id}}/{{evse_uid}}")
+@router.get("/locations/{location_id}/{evse_uid}")
 async def get_evse(request: Request, asking: Partner, location_id: str, evse_uid: str) -> Response:
     return answer(_in(await _one_location(request, asking, location_id), "evses", "uid", evse_uid))
 
 
-@router.get(f"/{VERSION}/locations/{{location_id}}/{{evse_uid}}/{{connector_id}}")
+@router.get("/locations/{location_id}/{evse_uid}/{connector_id}")
 async def get_connector(
     request: Request, asking: Partner, location_id: str, evse_uid: str, connector_id: str
 ) -> Response:
