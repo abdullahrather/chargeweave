@@ -1,19 +1,19 @@
 """Organisations, their members and invitations, and the audit log."""
 
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any, Self
 from uuid import UUID, uuid7
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, Field, computed_field
-from sqlalchemy import delete, func, select
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import ColumnElement, Select, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import AccountMails, Email, Line, RequireSignIn, Token, may_email
 from chargeweave.database import Database
-from chargeweave.models import AuditEntry, Invitation, Membership, Organisation, User
-from chargeweave.permissions import ROLES, Permission, Role
+from chargeweave.models import AuditEntry, Invitation, Membership, Organisation, OwnRole, User
+from chargeweave.permissions import Permission, Permissions, Role, permissions_of
 from chargeweave.problems import Problem, not_found, problems, too_many_tries
 from chargeweave.rate_limits import Limit, network, require
 from chargeweave.security import hash_token, new_token
@@ -39,41 +39,50 @@ class OrganisationChange(BaseModel):
     accept_unknown_cards: bool | None = None
 
 
-class OrganisationOut(BaseModel):
+class OwnRoleName(BaseModel):
+    id: UUID
+    name: str
+
+
+class WithRole(BaseModel):
+    role: Role
+    own_role: OwnRoleName | None = Field(description="Which one, if it is `own`.")
+    permissions: list[Permission] = Field(description="What it allows, besides seeing the network.")
+
+
+class OrganisationOut(WithRole):
     id: UUID
     name: str
     accept_unknown_cards: bool = Field(
         description="Whether every card may charge, or only those that were added."
     )
     roaming: bool = Field(description="Whether it has said who it is to roaming partners.")
-    role: Role = Field(description="The role of the person asking.")
-
-    @computed_field(description="What the person may do, besides seeing the network.")  # type: ignore[prop-decorator]
-    @property
-    def permissions(self) -> list[Permission]:
-        return sorted(ROLES[self.role])
 
 
-class MemberOut(BaseModel):
+class MemberOut(WithRole):
     user_id: UUID
     name: str
     email: str
+
+
+class RoleChoice(BaseModel):
     role: Role
+    own_role_id: UUID | None = Field(None, description="Which one, if it is `own`.")
+
+    @model_validator(mode="after")
+    def _own_or_not(self) -> Self:
+        if (self.role == "own") != (self.own_role_id is not None):
+            raise ValueError("own_role_id belongs to the role own")
+        return self
 
 
-class RoleOnly(BaseModel):
-    role: Role
-
-
-class Invite(BaseModel):
+class Invite(RoleChoice):
     email: Email
-    role: Role
 
 
-class InvitationOut(BaseModel):
+class InvitationOut(WithRole):
     id: UUID
     email: str
-    role: Role
     expires_at: datetime
 
 
@@ -108,12 +117,23 @@ async def list_organisations(current: RequireSignIn, sessions: Database) -> list
                 Organisation.accept_unknown_cards,
                 Organisation.roaming_party.is_not(None).label("roaming"),
                 Membership.role,
+                OwnRole,
             )
             .join(Membership, Membership.organisation_id == Organisation.id)
+            .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
             .where(Membership.user_id == current.user.id)
             .order_by(Organisation.name, Organisation.id)
         )
-        return [OrganisationOut.model_validate(row, from_attributes=True) for row in rows]
+        return [
+            OrganisationOut(
+                id=id_,
+                name=name,
+                accept_unknown_cards=accept,
+                roaming=roaming,
+                **role_fields(role, own),
+            )
+            for id_, name, accept, roaming, role, own in rows
+        ]
 
 
 @router.post(
@@ -135,7 +155,11 @@ async def create_organisation(
         db.add(Membership(organisation_id=new_id, user_id=current.user.id, role="owner"))
         record(db, new_id, current.user.id, "organisation.created", name=body.name)
     return OrganisationOut(
-        id=new_id, name=body.name, accept_unknown_cards=False, roaming=False, role="owner"
+        id=new_id,
+        name=body.name,
+        accept_unknown_cards=False,
+        roaming=False,
+        **role_fields("owner", None),
     )
 
 
@@ -148,7 +172,7 @@ async def create_organisation(
 async def get_organisation(tenant: InOrganisation) -> OrganisationOut:
     async with tenant.as_anyone() as db:
         organisation = await db.get_one(Organisation, tenant.id)
-        return _out(organisation, tenant.role)
+        return _out(organisation, tenant.role, tenant.own_role)
 
 
 @router.patch(
@@ -167,7 +191,7 @@ async def change_organisation(tenant: InOrganisation, body: OrganisationChange) 
         if accept is not None and accept != organisation.accept_unknown_cards:
             tenant.record(db, "unknown_cards.accepted" if accept else "unknown_cards.refused")
             organisation.accept_unknown_cards = accept
-        return _out(organisation, tenant.role)
+        return _out(organisation, tenant.role, tenant.own_role)
 
 
 @router.get(
@@ -179,12 +203,16 @@ async def change_organisation(tenant: InOrganisation, body: OrganisationChange) 
 async def list_members(tenant: InOrganisation) -> list[MemberOut]:
     async with tenant.as_anyone() as db:
         rows = await db.execute(
-            select(Membership.user_id, User.name, User.email, Membership.role)
+            select(Membership.user_id, User.name, User.email, Membership.role, OwnRole)
             .join(User, User.id == Membership.user_id)
+            .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
             .where(Membership.organisation_id == tenant.id)
             .order_by(User.name, User.id)
         )
-        return [MemberOut.model_validate(row, from_attributes=True) for row in rows]
+        return [
+            MemberOut(user_id=user_id, name=name, email=email, **role_fields(role, own))
+            for user_id, name, email, role, own in rows
+        ]
 
 
 @router.patch(
@@ -194,15 +222,19 @@ async def list_members(tenant: InOrganisation) -> list[MemberOut]:
     summary="Change a member's role (owners)",
     responses=problems(401, 403, 404, 409, 422),
 )
-async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleOnly) -> None:
+async def set_member_role(tenant: InOrganisation, user_id: UUID, body: RoleChoice) -> None:
     async with tenant.may("members.manage", alone=True) as db:
-        member, email = await _member(db, tenant.id, user_id)
-        if member.role == body.role:
+        member, had, email = await _member(db, tenant.id, user_id)
+        if (member.role, member.own_role_id) == (body.role, body.own_role_id):
             return
+        gets = await _chosen(db, tenant.id, body)
+        tenant.must_have(_allowed(member.role, had), role=member.role)
+        tenant.must_have(_allowed(body.role, gets), role=body.role)
         if member.role == "owner":
             await _require_another_owner(db, tenant.id)
-        tenant.record(db, "member.role_changed", email=email, before=member.role, after=body.role)
-        member.role = body.role
+        details = _told("before", member.role, had) | _told("after", body.role, gets)
+        tenant.record(db, "member.role_changed", email=email, **details)
+        member.role, member.own_role_id = body.role, body.own_role_id
 
 
 @router.delete(
@@ -222,7 +254,9 @@ async def remove_member(tenant: InOrganisation, user_id: UUID) -> None:
 
 
 async def _remove(db: AsyncSession, tenant: InOrganisation, user_id: UUID) -> None:
-    member, email = await _member(db, tenant.id, user_id)
+    member, had, email = await _member(db, tenant.id, user_id)
+    if user_id != tenant.user.id:
+        tenant.must_have(_allowed(member.role, had), role=member.role)
     if member.role == "owner":
         await _require_another_owner(db, tenant.id)
     tenant.record(db, "member.left" if user_id == tenant.user.id else "member.removed", email=email)
@@ -237,12 +271,17 @@ async def _remove(db: AsyncSession, tenant: InOrganisation, user_id: UUID) -> No
 )
 async def list_invitations(tenant: InOrganisation) -> list[InvitationOut]:
     async with tenant.may("members.manage") as db:
-        rows = await db.scalars(
-            select(Invitation)
-            .where(Invitation.organisation_id == tenant.id, Invitation.expires_at > func.now())
+        rows = await db.execute(
+            _invitations(tenant.id)
+            .where(Invitation.expires_at > func.now())
             .order_by(Invitation.email)
         )
-        return [InvitationOut.model_validate(row, from_attributes=True) for row in rows]
+        return [
+            InvitationOut(
+                id=one.id, email=one.email, expires_at=one.expires_at, **role_fields(one.role, own)
+            )
+            for one, own in rows
+        ]
 
 
 @router.post(
@@ -270,10 +309,14 @@ async def invite(
             .where(Membership.organisation_id == tenant.id, User.email == body.email)
         ):
             raise Problem(409, "already_member", "This address belongs to a member already.")
+        gets = await _chosen(db, tenant.id, body)
+        tenant.must_have(_allowed(body.role, gets), role=body.role)
+        await _may_replace(db, tenant, Invitation.email == body.email)
         new = insert(Invitation).values(
             organisation_id=tenant.id,
             email=body.email,
             role=body.role,
+            own_role_id=body.own_role_id,
             token_hash=token_hash,
             expires_at=datetime.now(UTC) + INVITATION_LIFETIME,
         )
@@ -282,12 +325,13 @@ async def invite(
                 index_elements=[Invitation.organisation_id, Invitation.email],
                 set_={
                     "role": new.excluded.role,
+                    "own_role_id": new.excluded.own_role_id,
                     "token_hash": new.excluded.token_hash,
                     "expires_at": new.excluded.expires_at,
                 },
             )
         )
-        tenant.record(db, "member.invited", email=body.email, role=body.role)
+        tenant.record(db, "member.invited", email=body.email, **_told("role", body.role, gets))
         name = await _name(db, tenant.id)
     mails.invited(body.email, tenant.user, name, token)
 
@@ -301,6 +345,7 @@ async def invite(
 )
 async def revoke_invitation(tenant: InOrganisation, invitation_id: UUID) -> None:
     async with tenant.may("members.manage", alone=True) as db:
+        await _may_replace(db, tenant, Invitation.id == invitation_id)
         email = await db.scalar(
             delete(Invitation)
             .where(Invitation.organisation_id == tenant.id, Invitation.id == invitation_id)
@@ -336,18 +381,28 @@ async def accept_invitation(
 
         await enter(db, found.organisation_id)
         # Deleting it decides: it may have been used or taken back since it was read.
-        role = await db.scalar(
-            delete(Invitation).where(Invitation.token_hash == token_hash).returning(Invitation.role)
-        )
-        if role is None:
+        given = (
+            await db.execute(
+                delete(Invitation)
+                .where(Invitation.token_hash == token_hash)
+                .returning(Invitation.role, Invitation.own_role_id)
+            )
+        ).one_or_none()
+        if given is None:
             raise unusable
         # Someone who is a member by now keeps their role.
         joined = await db.scalar(
             insert(Membership)
-            .values(organisation_id=found.organisation_id, user_id=current.user.id, role=role)
+            .values(
+                organisation_id=found.organisation_id,
+                user_id=current.user.id,
+                role=given.role,
+                own_role_id=given.own_role_id,
+            )
             .on_conflict_do_nothing()
             .returning(Membership.role)
         )
+        member, own, _ = await _member(db, found.organisation_id, current.user.id)
         if joined:
             record(
                 db,
@@ -355,10 +410,9 @@ async def accept_invitation(
                 current.user.id,
                 "member.joined",
                 email=current.user.email,
-                role=role,
+                **_told("role", member.role, own),
             )
-        member, _ = await _member(db, found.organisation_id, current.user.id)
-        return _out(await db.get_one(Organisation, found.organisation_id), member.role)
+        return _out(await db.get_one(Organisation, found.organisation_id), member.role, own)
 
 
 @router.get(
@@ -399,18 +453,72 @@ async def _name(db: AsyncSession, organisation_id: UUID) -> str:
     return (await db.execute(query)).scalar_one()
 
 
-async def _member(db: AsyncSession, organisation_id: UUID, user_id: UUID) -> tuple[Membership, str]:
-    """The membership, and the person's email address for the audit log."""
+async def _member(
+    db: AsyncSession, organisation_id: UUID, user_id: UUID
+) -> tuple[Membership, OwnRole | None, str]:
+    """The membership with its role, and the person's email address for the audit log."""
     row = (
         await db.execute(
-            select(Membership, User.email)
+            select(Membership, OwnRole, User.email)
             .join(User, User.id == Membership.user_id)
+            .outerjoin(OwnRole, OwnRole.id == Membership.own_role_id)
             .where(Membership.organisation_id == organisation_id, Membership.user_id == user_id)
         )
     ).one_or_none()
     if row is None:
         raise not_found()
-    return row[0], row[1]
+    return row[0], row[1], row[2]
+
+
+async def _chosen(db: AsyncSession, organisation_id: UUID, choice: RoleChoice) -> OwnRole | None:
+    """The organisation's own role that was chosen, if it is one."""
+    if choice.own_role_id is None:
+        return None
+    own = await db.scalar(
+        select(OwnRole).where(
+            OwnRole.organisation_id == organisation_id, OwnRole.id == choice.own_role_id
+        )
+    )
+    if own is None:
+        raise not_found()
+    return own
+
+
+def _invitations(organisation_id: UUID) -> Select[Invitation, OwnRole]:
+    return (
+        select(Invitation, OwnRole)
+        .outerjoin(OwnRole, OwnRole.id == Invitation.own_role_id)
+        .where(Invitation.organisation_id == organisation_id)
+    )
+
+
+async def _may_replace(
+    db: AsyncSession, tenant: InOrganisation, which: ColumnElement[bool]
+) -> None:
+    """An invitation to more than the person may do isn't theirs to take back."""
+    for one, own in await db.execute(_invitations(tenant.id).where(which)):
+        tenant.must_have(_allowed(one.role, own), role=one.role)
+
+
+def _allowed(role: str, own: OwnRole | None) -> Permissions:
+    return permissions_of(role, own.permissions if own else None)
+
+
+def role_fields(role: str, own: OwnRole | None) -> Any:
+    """The fields of WithRole."""
+    return {
+        "role": role,
+        "own_role": own and OwnRoleName(id=own.id, name=own.name),
+        "permissions": sorted(_allowed(role, own)),
+    }
+
+
+def _told(field: str, role: str, own: OwnRole | None) -> dict[str, str]:
+    """For the audit log. The organisation's own role is there by its name, like this one:
+
+    {"role": "own", "own_role": "Night shift"}
+    """
+    return {field: role} | ({f"own_{field}": own.name} if own else {})
 
 
 async def _require_another_owner(db: AsyncSession, organisation_id: UUID) -> None:
@@ -423,13 +531,11 @@ async def _require_another_owner(db: AsyncSession, organisation_id: UUID) -> Non
         raise Problem(409, "last_owner", "The organisation needs at least one owner.")
 
 
-def _out(organisation: Organisation, role: str) -> OrganisationOut:
-    return OrganisationOut.model_validate(
-        {
-            "id": organisation.id,
-            "name": organisation.name,
-            "accept_unknown_cards": organisation.accept_unknown_cards,
-            "roaming": organisation.roaming_party is not None,
-            "role": role,
-        }
+def _out(organisation: Organisation, role: str, own: OwnRole | None) -> OrganisationOut:
+    return OrganisationOut(
+        id=organisation.id,
+        name=organisation.name,
+        accept_unknown_cards=organisation.accept_unknown_cards,
+        roaming=organisation.roaming_party is not None,
+        **role_fields(role, own),
     )

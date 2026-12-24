@@ -123,10 +123,11 @@ class Api:
     def organisation(self, token: str, name: str = "Nordlicht Laden") -> str:
         return str(self.post("/organisations", 201, auth=token, name=name)["id"])
 
-    def join(self, owner: str, organisation: str, email: str, role: str) -> str:
+    def join(self, owner: str, organisation: str, email: str, role: str, **more: str) -> str:
         """Makes an account that is a member with the role, and returns a signed-in token."""
         token = self.account(email)
-        self.post(f"/organisations/{organisation}/invitations", 202, owner, email=email, role=role)
+        invited = {"email": email, "role": role} | more
+        self.post(f"/organisations/{organisation}/invitations", 202, owner, **invited)
         self.post("/invitations/accept", 200, token, token=self.outbox.last_token(email))
         return token
 

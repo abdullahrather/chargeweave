@@ -39,7 +39,6 @@ from chargeweave.models import (
 )
 from chargeweave.organisations import Name
 from chargeweave.parts import PartUse, TicketPartOut, give_back, parts_of, use
-from chargeweave.permissions import roles_with
 from chargeweave.photos import (
     TicketPhotoOut,
     is_there,
@@ -51,7 +50,7 @@ from chargeweave.photos import (
     throw_away,
 )
 from chargeweave.problems import Problem, not_found, problems
-from chargeweave.tenancy import InOrganisation, Tenant
+from chargeweave.tenancy import InOrganisation, Tenant, having
 
 type Kind = Literal["repair", "maintenance", "installation"]
 type Priority = Literal["urgent", "high", "normal", "low"]
@@ -548,7 +547,7 @@ async def _worker(db: AsyncSession, organisation_id: UUID, user_id: UUID) -> Use
         .where(
             Membership.organisation_id == organisation_id,
             Membership.user_id == user_id,
-            Membership.role.in_(roles_with("tickets.work")),
+            having("tickets.work"),
         )
         # Whoever is removed at this moment waits.
         .with_for_update(of=Membership, read=True, key_share=True)

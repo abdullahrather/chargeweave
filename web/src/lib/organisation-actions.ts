@@ -3,9 +3,10 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
-import { api, type Role } from "./api/client";
+import { api } from "./api/client";
 import { lines, localeOfForm, reach, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
+import { roleOfKey } from "./roles";
 import { send } from "./send";
 import { authorization, signInFirst } from "./session";
 
@@ -76,7 +77,7 @@ export async function invite(_: FormState, form: FormData): Promise<FormState> {
       api.POST("/organisations/{organisation_id}/invitations", {
         headers,
         params: { path: { organisation_id: id } },
-        body: { email: values.email, role: values.role as Role },
+        body: { email: values.email, ...roleOfKey(values.role) },
       }),
     values,
   );
@@ -105,7 +106,7 @@ export async function setRole(_: FormState, form: FormData): Promise<FormState> 
     api.PATCH("/organisations/{organisation_id}/members/{user_id}", {
       headers,
       params: { path },
-      body: { role: text(form, "role") as Role },
+      body: roleOfKey(text(form, "role")),
     }),
   );
   if (refused) return refused;

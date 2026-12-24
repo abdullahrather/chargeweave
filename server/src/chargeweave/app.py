@@ -39,6 +39,7 @@ from chargeweave import (
     readiness,
     reconciliation,
     reservations,
+    roles,
     search,
     settlements,
     tickets,
@@ -146,6 +147,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(accounts.router)
     app.include_router(organisations.router)
+    app.include_router(roles.router)
     app.include_router(inventory.router)
     app.include_router(circuits.router)
     app.include_router(batteries.router)

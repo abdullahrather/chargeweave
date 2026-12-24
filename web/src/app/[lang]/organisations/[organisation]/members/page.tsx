@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getDictionary } from "@/i18n/dictionaries";
-import { getOrganisation, listInvitations, listMembers, organisationPath } from "@/lib/organisations";
+import { getOrganisation, listInvitations, listMembers, listRoles, organisationPath } from "@/lib/organisations";
+import { roleKey, roleName, roleText, within } from "@/lib/roles";
 import { currentUser, signInFirst } from "@/lib/session";
 import { LocalTime } from "../../../local-time";
 import { localeOf } from "../../../locale";
-import { cardClass } from "../../../styles";
+import { buttonClass, cardClass } from "../../../styles";
 import { Avatar, Badge } from "../../../ui";
 import { InviteForm, RemoveButton, RevokeButton, RoleForm } from "../../forms";
 
@@ -21,16 +23,25 @@ export default async function MembersPage({ params }: Props) {
   const [me, organisation, members] = await Promise.all([currentUser(), getOrganisation(lang, id), listMembers(lang, id)]);
   if (!me) signInFirst(lang, organisationPath(lang, id, "members"));
   const managing = organisation.permissions.includes("members.manage");
-  const invitations = managing ? await listInvitations(lang, id) : [];
+  const [invitations, all] = managing ? await Promise.all([listInvitations(lang, id), listRoles(lang, id)]) : [[], []];
+  const roles = all.filter((role) => within(organisation, role)).map((role) => ({ key: roleKey(role), name: roleName(t, role), text: roleText(t, role) }));
   const common = { t, lang, organisation: organisation.id };
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
       <div className="flex min-w-0 flex-col gap-10">
         <section className="flex flex-col gap-4">
-          <h1 className="text-xl font-semibold tracking-tight">{t.members.title}</h1>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-xl font-semibold tracking-tight">{t.members.title}</h1>
+            {managing && (
+              <Link href={organisationPath(lang, id, "members/roles")} className={buttonClass("secondary", "sm")}>
+                {t.ownRoles.title}
+              </Link>
+            )}
+          </div>
           <ul className={`${cardClass} divide-y divide-line`}>
             {members.map((member) => {
               const self = member.user_id === me.id;
+              const changing = managing && within(organisation, member);
               return (
                 <li key={member.user_id} className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-4">
                   <div className="flex min-w-0 flex-1 basis-56 items-center gap-4">
@@ -44,12 +55,12 @@ export default async function MembersPage({ params }: Props) {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
-                    {managing ? (
-                      <RoleForm {...common} user={member.user_id} name={member.name} role={member.role} />
+                    {changing ? (
+                      <RoleForm {...common} user={member.user_id} name={member.name} role={roleKey(member)} roles={roles} />
                     ) : (
-                      <Badge>{t.roles[member.role].name}</Badge>
+                      <Badge>{roleName(t, member)}</Badge>
                     )}
-                    {(managing || self) && <RemoveButton {...common} user={member.user_id} name={member.name} self={self} />}
+                    {(changing || self) && <RemoveButton {...common} user={member.user_id} name={member.name} self={self} />}
                   </div>
                 </li>
               );
@@ -68,8 +79,8 @@ export default async function MembersPage({ params }: Props) {
                       {t.members.until} <LocalTime lang={lang} at={invitation.expires_at} />
                     </p>
                   </div>
-                  <Badge>{t.roles[invitation.role].name}</Badge>
-                  <RevokeButton {...common} invitation={invitation.id} email={invitation.email} />
+                  <Badge>{roleName(t, invitation)}</Badge>
+                  {within(organisation, invitation) && <RevokeButton {...common} invitation={invitation.id} email={invitation.email} />}
                 </li>
               ))}
             </ul>
@@ -79,7 +90,7 @@ export default async function MembersPage({ params }: Props) {
       {managing && (
         <section className="flex flex-col gap-4">
           <h2 className="text-xl font-semibold tracking-tight">{t.members.invite}</h2>
-          <InviteForm {...common} />
+          <InviteForm {...common} roles={roles} />
         </section>
       )}
     </div>

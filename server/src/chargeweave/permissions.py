@@ -1,9 +1,10 @@
-"""What people may do in an organisation, and which role may do what.
+"""What people may do in an organisation, and which of the usual roles may do what.
 
 Whoever belongs to it sees its sites, stations, sessions, alarms and tickets. All else needs one
 of these.
 """
 
+from collections.abc import Iterable
 from typing import Literal
 
 type Permission = Literal[
@@ -22,7 +23,8 @@ type Permission = Literal[
     "audit.see",
 ]
 type Permissions = frozenset[Permission]
-type Role = Literal["owner", "operator", "technician", "viewer"]
+# Next to the four that every organisation has, it can make roles of its own.
+type Role = Literal["owner", "operator", "technician", "viewer", "own"]
 
 _VIEWER: Permissions = frozenset({"business.see"})
 _TECHNICIAN: Permissions = frozenset({"tickets.work", "stations.operate"})
@@ -44,7 +46,15 @@ ROLES: dict[str, Permissions] = {
     "technician": _TECHNICIAN,
     "viewer": _VIEWER,
 }
+# Whoever manages these has to see them.
+_NEEDS_BUSINESS = frozenset({"billing.manage", "fleet.manage", "prices.manage"})
 
 
-def roles_with(permission: Permission) -> list[str]:
-    return [role for role, permissions in ROLES.items() if permission in permissions]
+def with_needed(permissions: Iterable[Permission]) -> Permissions:
+    chosen = frozenset(permissions)
+    return chosen | {"business.see"} if chosen & _NEEDS_BUSINESS else chosen
+
+
+def permissions_of(role: str, own: Iterable[Permission] | None) -> Permissions:
+    """`own` is what the organisation's own role allows, if it is one."""
+    return ROLES[role] if own is None else frozenset(own)

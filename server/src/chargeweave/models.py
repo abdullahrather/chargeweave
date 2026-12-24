@@ -25,6 +25,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, INT4MULTIRANGE, JSONB, Range
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from chargeweave.permissions import Permission
+
 
 def sorted_as_read(name: SQLColumnExpression[str]) -> SQLColumnExpression[str]:
     """For ORDER BY: "Bay 2" comes before "Bay 10"."""
@@ -99,7 +101,14 @@ class RateLimit(Base):
 # The tables from here on belong to an organisation. Row-level security in the database shows the
 # server only the rows of the organisation that tenancy.py entered.
 
-ROLES = "role IN ('owner', 'operator', 'technician', 'viewer')"
+ROLES = "role IN ('owner', 'operator', 'technician', 'viewer', 'own')"
+OWN_ROLE = "(role = 'own') = (own_role_id IS NOT NULL)"
+
+
+def _of_own_role() -> ForeignKeyConstraint:
+    return ForeignKeyConstraint(
+        ["organisation_id", "own_role_id"], ["own_roles.organisation_id", "own_roles.id"]
+    )
 
 
 class Organisation(Base):
@@ -132,10 +141,30 @@ class Organisation(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class OwnRole(Base):
+    """A role that the organisation made itself."""
+
+    __tablename__ = "own_roles"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        Index("own_roles_name_idx", "organisation_id", func.lower(text("name")), unique=True),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    name: Mapped[str]
+    permissions: Mapped[list[Permission]] = mapped_column(ARRAY(Text))
+
+
 class Membership(Base):
     __tablename__ = "memberships"
     __table_args__ = (
         CheckConstraint(ROLES, name="memberships_role_check"),
+        CheckConstraint(OWN_ROLE, name="memberships_own_role_check"),
+        _of_own_role(),
+        Index("memberships_organisation_id_own_role_id_idx", "organisation_id", "own_role_id"),
         Index("memberships_user_id_idx", "user_id"),
     )
 
@@ -146,6 +175,7 @@ class Membership(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     role: Mapped[str]
+    own_role_id: Mapped[UUID | None]
     # Whether they want emails about alarms. Viewers get none.
     alarm_emails: Mapped[bool] = mapped_column(server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -157,6 +187,9 @@ class Invitation(Base):
     __tablename__ = "invitations"
     __table_args__ = (
         CheckConstraint(ROLES, name="invitations_role_check"),
+        CheckConstraint(OWN_ROLE, name="invitations_own_role_check"),
+        _of_own_role(),
+        Index("invitations_organisation_id_own_role_id_idx", "organisation_id", "own_role_id"),
         UniqueConstraint("organisation_id", "email"),
     )
 
@@ -166,6 +199,7 @@ class Invitation(Base):
     )
     email: Mapped[str]
     role: Mapped[str]
+    own_role_id: Mapped[UUID | None]
     token_hash: Mapped[bytes] = mapped_column(unique=True)
     expires_at: Mapped[datetime]
 

@@ -43,6 +43,8 @@ export type Dictionary = {
     too_few: string;
     last_owner: string;
     already_member: string;
+    role_known: string;
+    role_in_use: string;
     site_not_empty: string;
     circuit_in_use: string;
     identity_taken: string;
@@ -75,7 +77,30 @@ export type Dictionary = {
     wrongAccount: string;
   };
   account: { menu: string; organisations: string; signOut: string };
-  roles: Record<Schemas["Role"], { name: string; text: string }>;
+  roles: Record<Exclude<Schemas["Role"], "own">, { name: string; text: string }>;
+  permissions: Record<Schemas["Permission"], { name: string; text: string }>;
+  ownRoles: {
+    title: string;
+    intro: string;
+    usual: string;
+    own: string;
+    none: string;
+    add: string;
+    addText: string;
+    change: string;
+    changeText: string;
+    name: string;
+    may: string;
+    nothing: string;
+    save: string;
+    members: string;
+    member: string;
+    nobody: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    cancel: string;
+  };
   organisations: {
     title: string;
     intro: string;
@@ -1379,6 +1404,8 @@ export const en: Dictionary = {
     too_few: "There aren't that many there. Count again if there are.",
     last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
     already_member: "This address already belongs to a member.",
+    role_known: "Another role has this name already.",
+    role_in_use: "A member or an open invitation has this role. Give them another one first.",
     site_not_empty: "Remove the stations at this site first.",
     circuit_in_use: "Take the stations and circuits off it first.",
     identity_taken: "Another station of yours has this identity already.",
@@ -1449,6 +1476,43 @@ export const en: Dictionary = {
     operator: { name: "Operator", text: "Runs the charging network" },
     technician: { name: "Technician", text: "Works on tickets and tells stations what to do, but sees no prices, revenue, cards or vehicles" },
     viewer: { name: "Viewer", text: "Can look, not change" },
+  },
+  permissions: {
+    "business.see": { name: "Costs and vehicles", text: "Sees costs, prices, revenue, vehicles and charging at partners. Comes along with managing cards, prices or invoices" },
+    "tickets.work": { name: "Tickets and alarms", text: "Takes alarms, works on tickets and uses spare parts" },
+    "stations.operate": { name: "Tell stations what to do", text: "Starts and stops charging, restarts and unlocks, and reads the messages of a station" },
+    "network.manage": { name: "Sites and stations", text: "Adds and changes sites, stations, circuits, batteries and the settings of stations" },
+    "firmware.manage": { name: "Firmware", text: "Brings new firmware to stations" },
+    "fleet.manage": { name: "Cards and vehicles", text: "Manages cards, vehicles, timetables and reservations, and starts charging at partners" },
+    "prices.manage": { name: "Prices", text: "Sets price lists and whether guests can pay" },
+    "upkeep.manage": { name: "Upkeep", text: "Manages checklists, the list of spare parts and planned maintenance" },
+    "billing.manage": { name: "Invoices and shares", text: "Changes what is on invoices and the shares of site owners" },
+    "partners.manage": { name: "Roaming partners", text: "Connects to other networks and ends that" },
+    "organisation.manage": { name: "Settings", text: "Changes the name, unknown cards and when something is an alarm" },
+    "members.manage": { name: "Members and roles", text: "Invites and removes members and gives them roles, up to what they may do themselves" },
+    "audit.see": { name: "History", text: "Sees who did what" },
+  },
+  ownRoles: {
+    title: "Roles",
+    intro: "What each role allows. Everybody sees the sites, stations, sessions, alarms and tickets.",
+    usual: "Usual roles",
+    own: "Your own roles",
+    none: "Make a role of your own if the usual ones allow too much or too little.",
+    add: "New role",
+    addText: "Members with this role see the network and may do what you choose here.",
+    change: "Change role",
+    changeText: "A change counts at once for everybody who has this role.",
+    name: "Name of the role",
+    may: "What it allows",
+    nothing: "Sees the network, nothing more",
+    save: "Save",
+    members: "{count} members",
+    member: "1 member",
+    nobody: "Nobody has it",
+    remove: "Delete role",
+    removeTitle: "Delete the role {name}?",
+    removeText: "Nobody may have it any more, nor an open invitation.",
+    cancel: "Cancel",
   },
   organisations: {
     title: "Your organisations",
@@ -2848,6 +2912,10 @@ export const en: Dictionary = {
       "member.removed": "{actor} removed {email}",
       "member.left": "{actor} left the organisation",
       "invitation.revoked": "{actor} took back the invitation to {email}",
+      "role.added": "{actor} added the role {name}: {permissions}",
+      "role.renamed": "{actor} renamed the role {before} to {after}",
+      "role.changed": "{actor} changed what the role {name} allows. Before: {before}. Now: {after}",
+      "role.deleted": "{actor} deleted the role {name}",
       "site.created": "{actor} added the site {name}",
       "site.changed": "{actor} changed the site {name}",
       "stay.changed": "{actor} set that cars at {name} stay {hours} hours and need {kwh} kWh",

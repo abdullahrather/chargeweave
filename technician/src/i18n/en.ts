@@ -32,7 +32,7 @@ const en = {
     leaveSure: 'Sign out',
     leaveLose: 'Sign out and lose it',
     stay: 'Stay signed in',
-    roles: { owner: 'Owner', operator: 'Operator', technician: 'Technician', viewer: 'Viewer' } satisfies Record<Organisation['role'], string>,
+    roles: { owner: 'Owner', operator: 'Operator', technician: 'Technician', viewer: 'Viewer' } satisfies Record<Exclude<Organisation['role'], 'own'>, string>,
   },
   sync: {
     busy: 'Asking the server…',

@@ -36,7 +36,7 @@ export const authorized = (key: string) => ({ Authorization: `Bearer ${key}` });
 
 /** The organisations that somebody can do work for. */
 export const workplaces = (all: OrganisationOut[]): Organisation[] =>
-  all.filter(({ permissions }) => permissions.includes('tickets.work')).map(({ id, name, role }) => ({ id, name, role }));
+  all.filter(({ permissions }) => permissions.includes('tickets.work')).map(({ id, name, role, own_role }) => ({ id, name, role, roleName: own_role?.name }));
 
 export type SignInProblem = 'wrong' | 'notVerified' | 'tooMany' | 'offline' | 'generic' | 'somebodyElse';
 
