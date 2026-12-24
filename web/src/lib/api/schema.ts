@@ -1039,6 +1039,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/charging-sessions/{session_id}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a charging session costs, and how that comes about */
+        get: operations["getSessionCosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
         parameters: {
             query?: never;
@@ -1824,6 +1841,8 @@ export interface components {
              * @description end_unknown: the next car came, but the station never reported the end. reports_missing: not all of the station's reports have arrived.
              */
             doubt: ("end_unknown" | "reports_missing") | null;
+            /** @description Null while it goes on, for a moment after its end, and without prices. */
+            cost: components["schemas"]["Money"] | null;
             /** @description Null when it is over, or when the car doesn't wait for cheap electricity. */
             wish: components["schemas"]["WishOut"] | null;
             /**
@@ -1969,6 +1988,11 @@ export interface components {
              * @description In hundredths of the currency, with the tax.
              */
             amount: number;
+            /**
+             * Spans
+             * @description When how much of the quantity came together.
+             */
+            spans: components["schemas"]["CostSpan"][];
         };
         /** CostOut */
         CostOut: {
@@ -1985,6 +2009,21 @@ export interface components {
              * @description What of that is tax.
              */
             tax: number;
+        };
+        /** CostSpan */
+        CostSpan: {
+            /**
+             * Begins
+             * Format: date-time
+             */
+            begins: string;
+            /**
+             * Ends
+             * Format: date-time
+             */
+            ends: string;
+            /** Quantity */
+            quantity: number;
         };
         /** @enum {string} */
         Currency: "EUR" | "CHF" | "CZK" | "DKK" | "GBP" | "NOK" | "PLN" | "SEK" | "USD";
@@ -2185,6 +2224,15 @@ export interface components {
              * @description For the meter's settings. It can't be shown again.
              */
             key: string;
+        };
+        /** Money */
+        Money: {
+            currency: components["schemas"]["Currency"];
+            /**
+             * Amount
+             * @description In hundredths of the currency, with the tax.
+             */
+            amount: number;
         };
         /** NewStation */
         NewStation: {
@@ -2740,11 +2788,47 @@ export interface components {
              */
             at_once: boolean;
         };
+        /** ResultOut */
+        ResultOut: {
+            currency: components["schemas"]["Currency"];
+            /** Lines */
+            lines: components["schemas"]["CostLine"][];
+            /**
+             * Total
+             * @description In hundredths of the currency, with the tax.
+             */
+            total: number;
+            /**
+             * Tax
+             * @description What of that is tax.
+             */
+            tax: number;
+            /**
+             * Worked Out At
+             * Format: date-time
+             */
+            worked_out_at: string;
+            /** @description All the prices that counted, as they were then. */
+            prices: components["schemas"]["Prices-Output"];
+        };
         /** @enum {string} */
         Role: "owner" | "operator" | "viewer";
         /** RoleOnly */
         RoleOnly: {
             role: components["schemas"]["Role"];
+        };
+        /** SessionCosts */
+        SessionCosts: {
+            /** @description What counted at the station when the session began. Null if nothing did. */
+            price_list: components["schemas"]["UsedAt"] | null;
+            prices: components["schemas"]["Prices-Output"] | null;
+            /** @description Up to the last report, while it goes on. Null once there are results, or without prices. */
+            so_far: components["schemas"]["CostOut"] | null;
+            /**
+             * Results
+             * @description The newest first, and that one counts. There are several if the station reported something later.
+             */
+            results: components["schemas"]["ResultOut"][];
         };
         /** SetAvailability */
         SetAvailability: {
@@ -7672,6 +7756,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PowerReasonOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getSessionCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionCosts"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

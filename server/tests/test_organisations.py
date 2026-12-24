@@ -164,6 +164,7 @@ MEMBERS_MAY = {
     "listChargingSessions",
     "getChargingSession",
     "listReadings",
+    "getSessionCosts",
     "listPowerReasons",
     "whatIf",
     "followChanges",

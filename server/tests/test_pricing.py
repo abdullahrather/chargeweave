@@ -11,7 +11,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import ValidationError
 
-from chargeweave.pricing import Cost, Piece, Prices, Times, cost
+from chargeweave.pricing import Cost, Doing, Piece, Prices, Span, Times, cost
 
 BERLIN = ZoneInfo("Europe/Berlin")
 HOUR = timedelta(hours=1)
@@ -32,13 +32,13 @@ def amounts(found: Cost) -> list[tuple[str, float, int]]:
     return [(line.kind, float(line.quantity), line.amount) for line in found.lines]
 
 
-def charged(begins: datetime, hours: float, kwh: float, charging: bool = True) -> Piece:
-    return Piece(begins, begins + hours * HOUR, Fraction(kwh), charging)
+def charged(begins: datetime, hours: float, kwh: float, doing: Doing = "charging") -> Piece:
+    return Piece(begins, begins + hours * HOUR, Fraction(kwh), doing)
 
 
 def test_a_usual_stop() -> None:
     prices = tariff(("start", "0.35"), ("energy", "0.49"), ("idle", "6"), idle_free_minutes=30)
-    pieces = [charged(EVENING, 2, 40), charged(EVENING + 2 * HOUR, 1.5, 0, charging=False)]
+    pieces = [charged(EVENING, 2, 40), charged(EVENING + 2 * HOUR, 1.5, 0, doing="idle")]
     found = cost(prices, EVENING, pieces, BERLIN)
     assert amounts(found) == [("start", 1, 35), ("energy", 40, 1960), ("idle", 1, 600)]
     # 25.95 with 19 % in it: 4.1433… of tax.
@@ -100,9 +100,9 @@ def test_nights_are_as_long_as_they_are(midnight: datetime, hours: int) -> None:
 def test_free_minutes_are_given_once() -> None:
     prices = tariff(("idle", "6"), idle_free_minutes=30)
     pieces = [
-        charged(EVENING, 0.25, 0, charging=False),
+        charged(EVENING, 0.25, 0, doing="idle"),
         charged(EVENING + 0.25 * HOUR, 1, 11),
-        charged(EVENING + 1.25 * HOUR, 0.5, 0, charging=False),
+        charged(EVENING + 1.25 * HOUR, 0.5, 0, doing="idle"),
     ]
     assert amounts(cost(prices, EVENING, pieces, BERLIN)) == [("idle", 0.25, 150)]
 
@@ -152,7 +152,7 @@ prices_with_all = tariff(
         st.tuples(
             st.timedeltas(timedelta(seconds=1), timedelta(hours=20)),
             st.integers(0, 90_000),
-            st.booleans(),
+            st.sampled_from(["charging", "idle", "waiting"]),
             st.integers(1, 99),
         ),
         min_size=1,
@@ -160,16 +160,16 @@ prices_with_all = tariff(
     ),
 )
 def test_it_doesnt_matter_into_how_many_pieces_a_session_is_cut(
-    start: datetime, lengths: list[tuple[timedelta, int, bool, int]]
+    start: datetime, lengths: list[tuple[timedelta, int, Doing, int]]
 ) -> None:
     whole, cut, at = [], [], start
-    for length, wh, charging, percent in lengths:
+    for length, wh, doing, percent in lengths:
         kwh, ends = Fraction(wh, 1000), at + length
-        whole.append(Piece(at, ends, kwh, charging))
+        whole.append(Piece(at, ends, kwh, doing))
         middle = at + length * percent // 100
         share = Fraction((middle - at) // timedelta.resolution, length // timedelta.resolution)
-        cut.append(Piece(at, middle, kwh * share, charging))
-        cut.append(Piece(middle, ends, kwh * (1 - share), charging))
+        cut.append(Piece(at, middle, kwh * share, doing))
+        cut.append(Piece(middle, ends, kwh * (1 - share), doing))
         at = ends
     one, other = (cost(prices_with_all, start, pieces, BERLIN) for pieces in (whole, cut))
     assert one == other
@@ -180,3 +180,23 @@ def test_it_doesnt_matter_into_how_many_pieces_a_session_is_cut(
     # No line is more than half a cent off.
     for line in one.lines:
         assert abs(line.quantity * Fraction(line.price) * 100 - line.amount) <= Fraction(1, 2)
+
+
+def test_each_line_says_when_it_came_together() -> None:
+    prices = tariff(
+        ("energy", "0.29", NIGHT), ("energy", "0.49"), ("idle", "6"), idle_free_minutes=30
+    )
+    # From 21:00 to 23:00, and then an hour of standing there.
+    pieces = [charged(EVENING + 3 * HOUR, 2, 22), charged(EVENING + 5 * HOUR, 1, 0, doing="idle")]
+    night, day, idle = cost(prices, EVENING, pieces, BERLIN).lines
+    ten = EVENING + 4 * HOUR
+    assert day.spans == [Span(ten - HOUR, ten, Fraction(11))]
+    assert night.spans == [Span(ten, ten + HOUR, Fraction(11))]
+    # The first half hour is free.
+    assert idle.spans == [Span(ten + 1.5 * HOUR, ten + 2 * HOUR, Fraction(1, 2))]
+
+
+def test_nobody_pays_for_the_time_without_power() -> None:
+    prices = tariff(("charging", "1"), ("idle", "6"), ("energy", "0.5"))
+    waiting = charged(EVENING, 3, 0, doing="waiting")
+    assert cost(prices, EVENING, [waiting], BERLIN).lines == []

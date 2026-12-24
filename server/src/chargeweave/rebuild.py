@@ -38,6 +38,8 @@ KEPT = {
     "vehicle_id",
     "leaves_at",
     "wanted_kwh",
+    "price_version_id",
+    "cost_due",
 }
 COLUMNS = [column.name for column in ChargingSession.__table__.columns if column.name not in KEPT]
 
@@ -215,6 +217,10 @@ async def _take_over(db: AsyncSession, original: UUID, copy: UUID, changed: list
         ON CONFLICT (station_id, transaction_id) DO UPDATE
         SET ({names}) = ROW({", ".join(f"excluded.{name}" for name in COLUMNS)})
         """,  # noqa: S608  # the names are those of our own table
+        """
+        UPDATE charging_sessions SET cost_due = true
+        WHERE station_id = :original AND transaction_id = ANY(:changed)
+        """,
         """
         DELETE FROM meter_readings USING charging_sessions AS old
         WHERE session_id = old.id AND station_id = :original AND transaction_id = ANY(:changed)
