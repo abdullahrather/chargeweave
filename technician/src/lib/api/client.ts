@@ -54,4 +54,8 @@ export type TicketState = Ticket['state'];
 export type Checklist = Ticket['checklists'][number];
 export type Step = Checklist['steps'][number];
 export type Photo = Ticket['photos'][number];
+export type UsedPart = Ticket['parts'][number];
+/** What the phone keeps of a spare part. */
+export type Part = Pick<Schemas['PartOut'], 'id' | 'name' | 'stock'> & { number: string | null };
+export type PartPlace = Schemas['PlaceOut'];
 export type AlarmKind = NonNullable<Ticket['alarm']>['kind'];

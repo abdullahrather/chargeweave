@@ -32,6 +32,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" />
         <Stack.Screen name="account" />
         <Stack.Screen name="tickets/[id]" />
+        <Stack.Screen name="parts/[ticket]" />
         <Stack.Screen name="scan" />
         <Stack.Screen name="stations/[code]" />
       </Stack.Protected>

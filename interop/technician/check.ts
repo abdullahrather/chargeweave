@@ -5,6 +5,7 @@ import { call } from "../../web/e2e/people.ts";
 type Story = {
   state: string;
   photos: { by: string; width: number }[];
+  parts: { part: string; place: string; count: number; by: string }[];
   checklists: { steps: { value: unknown; answered_by: string | null }[] }[];
   entries: { by: string; note: string | null; changes: Record<string, [string, string]> }[];
 };
@@ -29,5 +30,9 @@ assert.deepEqual(
 assert.deepEqual(
   ticket.photos.map(({ by, width }) => [by, width]),
   [["Mara Lind", 1024]],
+);
+assert.deepEqual(
+  ticket.parts.map(({ part, place, count, by }) => [part, place, count, by]),
+  [["Cable, 5 m", "Van 1", 2, "Mara Lind"]],
 );
 console.log("The server has everything, once and in order.");

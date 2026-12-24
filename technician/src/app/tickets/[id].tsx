@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { ChecklistCard } from '@/components/checklist';
+import { UsedParts } from '@/components/parts';
 import { Photos } from '@/components/photos';
 import { Card, Screen, Section } from '@/components/screen';
 import { Story } from '@/components/story';
@@ -91,6 +92,7 @@ export default function TicketScreen() {
           answer={(step, value) => work(organisation, id, { kind: 'answer', step, value }, step)}
         />
       ))}
+      <UsedParts organisation={organisation} ticket={ticket} />
       <View style={styles.note}>
         <Field label={t.tickets.note} hint={t.tickets.noteHint} value={note} onChangeText={(text) => saveDraft(id, text)} maxLength={4000} multiline />
         <Button label={t.tickets.addNote} disabled={!note.trim()} onPress={() => work(organisation, id, { kind: 'change', note: note.trim() }, id)} />

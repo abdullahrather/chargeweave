@@ -6,13 +6,13 @@ appId: com.abdullahrather.chargeweave.field
     visible: "Aktuell.*"
     timeout: 90000
 - assertNotVisible: ".*noch nicht gesendet.*"
-- takeScreenshot: 09-sent-dark
+- takeScreenshot: 10-sent-dark
 - tapOn: "Cable is torn"
 - extendedWaitUntil:
     visible: "At the left socket.*"
     timeout: 30000
-- takeScreenshot: 10-ticket-dark
+- takeScreenshot: 11-ticket-dark
 - scrollUntilVisible:
     element: "Was geschehen ist"
     centerElement: true
-- takeScreenshot: 11-story-dark
+- takeScreenshot: 12-story-dark
