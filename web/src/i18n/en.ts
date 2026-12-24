@@ -20,6 +20,7 @@ export type Dictionary = {
     party_taken: string;
     partner_unreachable: string;
     no_common_version: string;
+    no_position: string;
     not_planned_ahead: string;
     ends_too_early: string;
     over: string;
@@ -791,6 +792,14 @@ export type Dictionary = {
     failures: Record<NonNullable<Schemas["UpdateOut"]["failure"]>, string>;
   };
   roaming: {
+    share: string;
+    shareText: string;
+    street: string;
+    postalCode: string;
+    city: string;
+    shareNow: string;
+    isShared: string;
+    unshare: string;
     title: string;
     intro: string;
     open: string;
@@ -1272,6 +1281,7 @@ export const en: Dictionary = {
     party_taken: "Another organisation has this party ID.",
     partner_unreachable: "The partner's server can't be reached or refused the token. Check the address, and ask for a new token if this one was used before.",
     no_common_version: "The partner's server doesn't speak OCPI 2.2.1.",
+    no_position: "Choose the site's position on the map above first, and save it.",
     not_planned_ahead: "Maintenance can only be planned ahead. Choose a later beginning, or leave it empty for now.",
     ends_too_early: "Maintenance has to end after it begins.",
     over: "This maintenance is over already.",
@@ -2187,8 +2197,16 @@ export const en: Dictionary = {
     },
   },
   roaming: {
+    share: "Roaming partners",
+    shareText: "Partners see the site with its prices and which charging points are free: those of stations that have connected before and whose plug and power are set. Their drivers can't charge here yet.",
+    street: "Street and number",
+    postalCode: "Postal code",
+    city: "City",
+    shareNow: "Show to partners",
+    isShared: "Partners see this site.",
+    unshare: "Don't show it to partners any more",
     title: "Roaming",
-    intro: "Connect with other networks over OCPI, so that drivers can charge beyond one network. For now, partners only get to know each other; stations and sessions aren't shared yet.",
+    intro: "Connect with other networks over OCPI, so that drivers can charge beyond one network. Partners can already see the sites that you share, with their prices. Their drivers can't charge there yet.",
     open: "Partners",
     unavailable: "This server isn't set up for roaming. Whoever runs it has to set ROAMING_KEY.",
     partners: "Partners",

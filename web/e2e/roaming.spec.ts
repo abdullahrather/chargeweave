@@ -50,3 +50,28 @@ test("two networks become partners, and part again", async ({ browser, baseURL }
   await two.reload();
   await expect(two.getByText("Ended", { exact: true })).toBeVisible();
 });
+
+test("a site is shown to partners, and hidden again", async ({ page, baseURL }) => {
+  const token = await newPerson("Mira Kowalski", newAddress("mira"));
+  const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
+  const position = { latitude: 52.38, longitude: 9.73 };
+  const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name: "Harbour", address: "Hannover", position }, token);
+  await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
+  await page.goto(`/en/organisations/${id}/sites/${site.id}`);
+  const section = page.locator("section section").filter({ has: page.getByRole("heading", { name: "Roaming partners" }) });
+  await section.getByLabel("Street and number").fill("Lange Laube 7");
+  await section.getByLabel("City").fill("Wien");
+  await section.getByLabel("Country").selectOption("Austria");
+  await section.getByRole("button", { name: "Show to partners", exact: true }).click();
+  // The postal code is missing, and nothing else has to be typed again.
+  await expect(section.getByLabel("Postal code")).toHaveAttribute("aria-invalid", "true");
+  await expect(section.getByLabel("City")).toHaveValue("Wien");
+  await expect(section.getByLabel("Country")).toHaveValue("AUT");
+  await section.getByLabel("Postal code").fill("1010");
+  await section.getByRole("button", { name: "Show to partners", exact: true }).click();
+  await expect(section.getByText("Partners see this site.")).toBeVisible();
+  await page.reload();
+  await expect(section.getByLabel("Country")).toHaveValue("AUT");
+  await section.getByRole("button", { name: "Don't show it to partners any more" }).click();
+  await expect(section.getByRole("button", { name: "Show to partners", exact: true })).toBeVisible();
+});
