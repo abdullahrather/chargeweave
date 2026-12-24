@@ -47,6 +47,11 @@ export default async function StationsPage({ params, searchParams }: Props) {
         {sites.length > 0 && <Views t={t} stations={page("stations")} current="list" />}
         {operator && sites.length > 0 && (
           <div className="ml-auto flex flex-wrap gap-2">
+            {total > 0 && (
+              <Link href={page("stations/firmware")} className={buttonClass("secondary", "sm")}>
+                {t.firmware.title}
+              </Link>
+            )}
             {total > 1 && (
               <Link href={page("stations/bulk")} className={buttonClass("secondary", "sm")}>
                 {t.bulk.title}

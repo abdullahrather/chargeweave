@@ -67,7 +67,7 @@ test("a technician sees the stations and the work, and nothing about money", asy
       await expect(page.getByRole("heading", { name: "This page doesn't exist" }), path).toHaveCount(0);
     }
   }
-  for (const closed of ["vehicles", "price-lists", "revenue", "cards", "stations/bulk", "sites/new", `vehicles/${van.id}`]) {
+  for (const closed of ["vehicles", "price-lists", "revenue", "cards", "stations/bulk", "stations/firmware", "stations/firmware/new", "sites/new", `vehicles/${van.id}`]) {
     await page.goto(`${base}/${closed}`);
     await expect(page.getByText("This page doesn't exist"), closed).toBeVisible();
   }
