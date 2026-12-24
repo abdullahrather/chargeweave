@@ -4,6 +4,8 @@ A technician's tickets on the phone, also where there is no signal, such as in a
 
 The technician signs in with the account of the website and sees the tickets given to them, the most urgent first. A ticket shows where it is, what is wrong, its checklists and what has happened so far. They answer the steps, take photos, add notes and change the state.
 
+They can also scan the code on a station, or type it, and see the station, everything that is open there and who does it. A ticket of somebody else can be taken over; that needs a connection, because others may want it too. The phone knows the organisation's stations, so it finds them without a signal and then shows the technician's own tickets.
+
 ## Without a signal
 
 The phone keeps a copy of the technician's open tickets, and of those that they finished in the last week. Whatever they do is saved on the phone first, and sent as soon as the server can be reached, in the order it was done. Photos are made smaller first, to 2000 pixels. Text that was typed but not saved yet also outlives closing the app. It works like this:
@@ -16,7 +18,7 @@ The app sends and asks when it is opened, when there is a connection again, and 
 
 The token is in the phone's secure storage. The tickets and the photos that wait are in files that only the app can read, and that Android leaves out of its backups. Signing out deletes all of it. Photos that the server has are loaded from there when somebody looks at them, so they need a signal.
 
-Not in the app yet: finding a station by its code, and messages about new tickets. Tickets are made on the website.
+Not in the app yet: messages about new tickets. Tickets are made on the website.
 
 ## Run it
 
