@@ -77,6 +77,7 @@ def _send(method: str, url: str, token: str, body: Any, private: bool) -> tuple[
     try:
         if secure:
             context = ssl.create_default_context()
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             connection.sock = context.wrap_socket(connection.sock, server_hostname=host)
         encoded = base64.b64encode(token.encode()).decode()
         headers = {"Authorization": f"Token {encoded}", "Accept": "application/json"}
