@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text as Plain, View, type TextProps } from 'react-native';
+import { Pressable, StyleSheet, Text as Plain, TextInput, View, type TextInputProps, type TextProps } from 'react-native';
 import Svg, { Path, G } from 'react-native-svg';
 
 import type { PointState } from '@/lib/api/client';
@@ -27,17 +27,50 @@ export function Text({
   );
 }
 
-export function Button({ label, onPress, disabled }: { label: string; onPress(): void; disabled?: boolean }) {
+export function Button({
+  label,
+  onPress,
+  disabled,
+  kind = 'plain',
+}: {
+  label: string;
+  onPress(): void;
+  disabled?: boolean;
+  kind?: 'plain' | 'primary' | 'danger';
+}) {
   const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}
+      style={({ pressed }) => [styles.button, kind === 'primary' && styles.chosen, pressed && (kind === 'primary' ? styles.dimmed : styles.pressed), disabled && styles.disabled]}
     >
-      <Text weight="medium">{label}</Text>
+      <Text weight="medium" tone={({ plain: 'text', primary: 'onPrimary', danger: 'danger' } as const)[kind]}>
+        {label}
+      </Text>
     </Pressable>
+  );
+}
+
+/** Something to write into, with its name above and what to know about it below. */
+export function Field({ label, hint, problem, style, ...props }: TextInputProps & { label: string; hint: string; problem?: string }) {
+  const colors = useColors();
+  const styles = useStyles();
+  return (
+    <View style={styles.field}>
+      <Text weight="medium">{label}</Text>
+      <TextInput
+        {...props}
+        accessibilityLabel={label}
+        accessibilityHint={problem ?? hint}
+        style={[styles.input, props.multiline && styles.tall, problem !== undefined && { borderColor: colors.danger }, style]}
+      />
+      <Text size="small" tone={problem ? 'danger' : 'muted'} accessibilityRole={problem ? 'alert' : undefined}>
+        {problem ?? hint}
+      </Text>
+    </View>
   );
 }
 
@@ -105,6 +138,21 @@ const useStyles = themedStyles((c) =>
     },
     chosen: { backgroundColor: c.primary, borderColor: c.primary },
     pressed: { backgroundColor: c.pressed },
+    dimmed: { opacity: 0.85 },
     disabled: { opacity: 0.6 },
+    field: { gap: 6 },
+    input: {
+      minHeight: 48,
+      paddingHorizontal: 14,
+      paddingVertical: 10,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.line,
+      backgroundColor: c.background,
+      color: c.text,
+      fontFamily: fonts.text,
+      fontSize: sizes.body,
+    },
+    tall: { minHeight: 108, textAlignVertical: 'top' },
   }),
 );

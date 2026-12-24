@@ -1,28 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 
-import { api, type SiteDetails, type Sites } from './api/client';
+import { api, type Point, type SiteDetails, type Sites } from './api/client';
 import { sectionOf, type Bounds } from './map';
+import { useAgain } from './use-again';
 
 /** Milliseconds between two looks, because what is free changes all the time. */
 const AGAIN = 20_000;
-
-/** Runs at once, every so often while the app is in front, and when somebody comes back to it. */
-function useAgain(read: () => void) {
-  useEffect(() => {
-    read();
-    const timer = setInterval(() => {
-      if (AppState.currentState === 'active') read();
-    }, AGAIN);
-    const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') read();
-    });
-    return () => {
-      clearInterval(timer);
-      listener.remove();
-    };
-  }, [read]);
-}
 
 /** The sites in a section of the map. What was found last stays while there is no connection. */
 export function useSites(bounds: Bounds | undefined) {
@@ -44,25 +27,37 @@ export function useSites(bounds: Bounds | undefined) {
       if (!signal.aborted) setFailed(true);
     }
   }, [west, south, east, north]);
-  useAgain(read);
+  useAgain(read, AGAIN);
   useEffect(() => () => asked.current?.abort(), []);
   return { found, failed };
 }
 
-/** One site with its prices and points. `null`: guests can't pay there. */
-export function useSite(id: string) {
-  const [site, setSite] = useState<SiteDetails | null>();
+type Answer<T> = { data?: T; response: Response };
+
+/** What the server says about one thing. `null`: there is no such thing for guests. */
+function useOne<T>(ask: () => Promise<Answer<T>>) {
+  const [found, setFound] = useState<T | null>();
   const [failed, setFailed] = useState(false);
   const read = useCallback(async () => {
     try {
-      const { data, response } = await api.GET('/guests/sites/{site_id}', { params: { path: { site_id: id } } });
+      const { data, response } = await ask();
       if (!data && response.status !== 404 && response.status !== 422) throw new Error(`The API answered ${response.status}`);
-      setSite(data ?? null);
+      setFound(data ?? null);
       setFailed(false);
     } catch {
       setFailed(true);
     }
-  }, [id]);
-  useAgain(read);
-  return { site, failed, read };
+  }, [ask]);
+  useAgain(read, AGAIN);
+  return { found, failed, read };
+}
+
+/** One site with its prices and points. */
+export function useSite(id: string) {
+  return useOne<SiteDetails>(useCallback(() => api.GET('/guests/sites/{site_id}', { params: { path: { site_id: id } } }), [id]));
+}
+
+/** One charging point, by what its QR code says. */
+export function usePoint(code: string, evse: number) {
+  return useOne<Point>(useCallback(() => api.GET('/guests/points/{code}/{evse}', { params: { path: { code, evse } } }), [code, evse]));
 }

@@ -3200,6 +3200,12 @@ export interface components {
              * @description A name and address for the invoice, if the guest needs that.
              */
             bill_to?: string | null;
+            /**
+             * App
+             * @description Paid from the app. The website then shows the way back to it.
+             * @default false
+             */
+            app: boolean;
         };
         /** PayOut */
         PayOut: {
@@ -3208,6 +3214,11 @@ export interface components {
              * @description Where the guest pays.
              */
             url: string;
+            /**
+             * Token
+             * @description Stands for the payment from now on. Whoever has it can stop the car.
+             */
+            token: string;
         };
         /** PaymentOut */
         PaymentOut: {

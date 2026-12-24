@@ -390,6 +390,7 @@ export type Dictionary = {
     cancelTitle: string;
     cancelText: string;
     goOn: string;
+    backToApp: string;
   };
   invoices: {
     title: string;
@@ -1411,6 +1412,7 @@ export const en: Dictionary = {
     cancelTitle: "Don't charge after all?",
     cancelText: "The amount is released, and you pay nothing.",
     goOn: "Go on",
+    backToApp: "Back to the app",
   },
   invoices: {
     title: "Invoice",

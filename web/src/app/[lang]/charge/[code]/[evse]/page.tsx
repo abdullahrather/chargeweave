@@ -3,6 +3,7 @@ import { fill, getDictionary } from "@/i18n/dictionaries";
 import { getGuestPoint } from "@/lib/guests";
 import { money } from "@/lib/units";
 import { Again } from "../../../again";
+import { BackToApp } from "../../../back-to-app";
 import { PayButton } from "../../../guest-forms";
 import { TONES } from "../../../guest-tones";
 import { localeOf } from "../../../locale";
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** What the QR code at a charging point leads to. */
-export default async function ChargePage({ params }: Props) {
+export default async function ChargePage({ params, searchParams }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const g = t.guests;
@@ -38,6 +39,7 @@ export default async function ChargePage({ params }: Props) {
         <p className="font-medium wrap-anywhere">
           {point.station} · {fill(t.stations.point, { number: String(point.evse) })}
         </p>
+        <BackToApp t={t} searchParams={searchParams} />
       </div>
       {point.prices && (
         <section aria-labelledby="prices" className={`${cardClass} flex flex-col gap-2 p-5`}>

@@ -133,6 +133,10 @@ class PayIn(BaseModel):
     bill_to: Address | None = Field(
         default=None, description="A name and address for the invoice, if the guest needs that."
     )
+    app: bool = Field(
+        default=False,
+        description="Paid from the app. The website then shows the way back to it.",
+    )
 
 
 class SendTo(BaseModel):
@@ -141,6 +145,9 @@ class SendTo(BaseModel):
 
 class PayOut(BaseModel):
     url: str = Field(description="Where the guest pays.")
+    token: str = Field(
+        description="Stands for the payment from now on. Whoever has it can stop the car."
+    )
 
 
 class GuestSession(BaseModel):
@@ -300,6 +307,7 @@ async def pay_as_guest(
         db.add(payment)
     # Without a transaction, because Stripe may take its time.
     web = f"{request.app.state.web_url.rstrip('/')}/{body.language}"
+    came_from = "?app=1" if body.app else ""
     try:
         checkout = await stripe.open(
             payment.id,
@@ -308,8 +316,8 @@ async def pay_as_guest(
             name=f"{payment.site}, {payment.station}",
             language=body.language,
             until=until,
-            paid_url=f"{web}/guest/{token}",
-            back_url=f"{web}/charge/{code}/{evse}",
+            paid_url=f"{web}/guest/{token}{came_from}",
+            back_url=f"{web}/charge/{code}/{evse}{came_from}",
         )
     except PaymentError as error:
         log.error("payment %s can't be opened: %s", payment.id, error)
@@ -319,7 +327,7 @@ async def pay_as_guest(
         payment = await db.get_one(Payment, payment.id)
         payment.reference = checkout.reference
         payment.look_at = func.now() + timedelta(minutes=1)
-    return PayOut(url=checkout.url)
+    return PayOut(url=checkout.url, token=token)
 
 
 @router.get(
