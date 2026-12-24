@@ -16,6 +16,8 @@ from chargeweave.models import (
     ChargingPlan,
     ChargingSession,
     MeterReading,
+    Partner,
+    PartnerPermission,
     PowerReason,
     SessionCost,
     Site,
@@ -91,6 +93,7 @@ class ChargingSessionOut(BaseModel):
     vehicle_id: UUID | None = Field(description="The vehicle the card belonged to then.")
     vehicle: str | None = Field(description="The vehicle's name.")
     person: str | None = Field(description="Who started it on the website.")
+    partner: str | None = Field(description="The roaming partner whose driver it is.")
     started_at: datetime
     ended_at: datetime | None = Field(description="Null while it goes on.")
     stop_reason: str | None = Field(description="In the words of OCPP, such as EVDisconnected.")
@@ -196,8 +199,14 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             Vehicle.timetable,
             Vehicle.battery_kwh,
             User.name.label("person"),
+            Partner.name.label("partner"),
             case(
-                (Card.id.is_(None) & StationCommand.id.is_(None), ChargingSession.card_number)
+                (
+                    Card.id.is_(None)
+                    & StationCommand.id.is_(None)
+                    & ChargingSession.partner_permission_id.is_(None),
+                    ChargingSession.card_number,
+                )
             ).label("card_number"),
             ChargingSession.started_at,
             ENDED_AT.label("ended_at"),
@@ -237,6 +246,8 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             & (StationCommand.card_number == ChargingSession.card_number),
         )
         .outerjoin(User, User.id == StationCommand.asked_by)
+        .outerjoin(PartnerPermission, PartnerPermission.id == ChargingSession.partner_permission_id)
+        .outerjoin(Partner, Partner.id == PartnerPermission.partner_id)
         .where(ChargingSession.organisation_id == organisation_id)
     )
 
@@ -280,7 +291,8 @@ def _shown(row: Any, role: str) -> ChargingSessionOut:
     if role not in {"owner", "operator"}:
         session.card_number = None
     if role == "technician":
-        session.cost = session.card = session.vehicle_id = session.vehicle = None
+        session.cost = session.card = session.partner = None
+        session.vehicle_id = session.vehicle = None
     return session
 
 

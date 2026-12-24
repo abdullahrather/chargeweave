@@ -3094,6 +3094,11 @@ export interface components {
              */
             person: string | null;
             /**
+             * Partner
+             * @description The roaming partner whose driver it is.
+             */
+            partner: string | null;
+            /**
              * Started At
              * Format: date-time
              */

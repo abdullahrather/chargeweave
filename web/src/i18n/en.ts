@@ -1025,6 +1025,7 @@ export type Dictionary = {
       string
     >;
     unknownCard: string;
+    partner: string;
     addCard: string;
     end_unknown: string;
     reports_missing: string;
@@ -2199,7 +2200,7 @@ export const en: Dictionary = {
   },
   roaming: {
     share: "Roaming partners",
-    shareText: "Partners see the site with its prices and which charging points are free: those of stations that have connected before and whose plug and power are set. Their drivers can't charge here yet.",
+    shareText: "Partners see the site with its prices and which charging points are free: those of stations that have connected before and whose plug and power are set. Their drivers charge here with the card of their network, and the partner gets the bill at your prices.",
     street: "Street and number",
     postalCode: "Postal code",
     city: "City",
@@ -2208,7 +2209,7 @@ export const en: Dictionary = {
     unshare: "Don't show it to partners any more",
     unreachable: "Can't be reached right now. What changes is sent as soon as it can be.",
     title: "Roaming",
-    intro: "Connect with other networks over OCPI, so that drivers can charge beyond one network. Partners can already see the sites that you share, with their prices. Their drivers can't charge there yet.",
+    intro: "Connect with other networks over OCPI, so that drivers can charge beyond one network. Partners see the sites that you share, with their prices. Their drivers charge there with the card of their network, and the partner gets the bill.",
     open: "Partners",
     unavailable: "This server isn't set up for roaming. Whoever runs it has to set ROAMING_KEY.",
     partners: "Partners",
@@ -2458,6 +2459,7 @@ export const en: Dictionary = {
       TimeLimitReached: "The time limit was reached",
     },
     unknownCard: "Unknown card",
+    partner: "{name}, roaming partner",
     addCard: "Add the card {number}",
     end_unknown: "The station never reported the end.",
     reports_missing: "Some of the station's reports are missing.",

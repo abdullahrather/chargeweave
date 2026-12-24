@@ -161,9 +161,9 @@ export function Sessions({
   );
 }
 
-/** The card a session was started with, or the person who pressed start. */
+/** The card a session was started with, the person who pressed start, or the partner whose driver it is. */
 export function StartedBy({ t, lang, organisation, session }: { t: Dictionary; lang: Locale; organisation: string; session: ChargingSession }) {
-  const name = session.card ?? session.person;
+  const name = session.card ?? session.person ?? (session.partner && fill(t.sessions.partner, { name: session.partner }));
   if (name) return <span className="block text-sm text-muted">{name}</span>;
   if (!session.card_number) return null;
   return (

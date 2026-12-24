@@ -17389,6 +17389,18 @@
             "title": "Person",
             "description": "Who started it on the website."
           },
+          "partner": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partner",
+            "description": "The roaming partner whose driver it is."
+          },
           "started_at": {
             "type": "string",
             "format": "date-time",
@@ -17519,6 +17531,7 @@
           "vehicle_id",
           "vehicle",
           "person",
+          "partner",
           "started_at",
           "ended_at",
           "stop_reason",

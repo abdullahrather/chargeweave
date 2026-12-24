@@ -111,7 +111,7 @@ export default async function SessionPage({ params }: Props) {
                   </Link>
                 ),
               ],
-              [s.startedBy, (session.card || session.person || session.card_number) && <StartedBy key="by" {...{ t, lang, organisation: id, session }} />],
+              [s.startedBy, (session.card || session.person || session.partner || session.card_number) && <StartedBy key="by" {...{ t, lang, organisation: id, session }} />],
               [s.startedAt, <LocalTime key="start" lang={lang} at={session.started_at} />],
               [s.endedAt, session.ended_at && <LocalTime key="end" lang={lang} at={session.ended_at} />],
               [s.reason, reason],
