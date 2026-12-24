@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
@@ -25,6 +26,7 @@ export default async function WhatIfPage({ params, searchParams }: Props) {
   const t = getDictionary(lang);
   const w = t.whatIf;
   const [{ organisation: id, site: siteId }, asked] = await Promise.all([params, searchParams]);
+  await connection();
   const days = pastDays(new Date(), DAYS);
   const day = days.find((one) => one === asked.day) ?? days[0];
   const amps = wholeNumber(asked.amps, 6, 10_000);

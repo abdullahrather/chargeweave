@@ -29,10 +29,12 @@ export function Live({ station }: { station?: string }) {
       last = Date.now();
       router.refresh();
     };
+    const readSoon = () => {
+      waiting ??= setTimeout(read, Math.max(0, last + PAUSE - Date.now()));
+    };
     const hear = ({ data }: MessageEvent<string>) => {
       const { stations } = JSON.parse(data) as { stations: string[] };
-      if (station && !stations.includes(station)) return;
-      waiting ??= setTimeout(read, Math.max(0, last + PAUSE - Date.now()));
+      if (!station || stations.includes(station)) readSoon();
     };
     const follow = () => {
       source?.close();
@@ -42,6 +44,8 @@ export function Live({ station }: { station?: string }) {
       if (document.visibilityState !== "visible") return;
       source = new EventSource(`${organisation}/changes`);
       source.addEventListener("message", hear);
+      // Nobody told of what happened after the page was made and before this, or while it was away.
+      source.addEventListener("open", readSoon);
     };
     const comeBack = () => {
       follow();
