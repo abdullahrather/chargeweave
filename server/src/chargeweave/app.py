@@ -24,6 +24,7 @@ from chargeweave import (
     messages,
     organisations,
     power,
+    price_lists,
     prices,
     readiness,
     reservations,
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(power.router)
     app.include_router(what_if.router)
     app.include_router(prices.router)
+    app.include_router(price_lists.router)
     app.include_router(cards.router)
     app.include_router(vehicles.router)
     app.include_router(readiness.router)

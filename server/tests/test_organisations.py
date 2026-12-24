@@ -175,6 +175,9 @@ MEMBERS_MAY = {
     "listVehicles",
     "getVehicle",
     "getReadiness",
+    "listPriceLists",
+    "getPriceList",
+    "workOutPrice",
 }
 OPERATORS_MAY = {
     "createSite",
@@ -208,6 +211,14 @@ OPERATORS_MAY = {
     "changeVehicle",
     "deleteVehicle",
     "setTimetable",
+    "addPriceList",
+    "renamePriceList",
+    "deletePriceList",
+    "changePrices",
+    "withdrawPrices",
+    "setUsualPriceList",
+    "setPriceListOfSite",
+    "setPriceListOfStation",
     "takeAlarm",
     "emailMeAlarms",
     "commandStations",
@@ -228,7 +239,19 @@ OWNERS_MAY = {
 }
 # Meters have a key of their own. Nobody's sign-in is good for it.
 METERS_MAY = {"measureBuilding", "reportBattery"}
+PRICES = {"currency": "EUR", "tax_percent": 19, "parts": [{"kind": "energy", "price": 0.49}]}
 BODIES: dict[str, Any] = {
+    "addPriceList": {"name": "Another one", "prices": PRICES},
+    "renamePriceList": {"name": "Taken over"},
+    "changePrices": {"prices": PRICES},
+    "setPriceListOfSite": {"price_list_id": None},
+    "setPriceListOfStation": {"price_list_id": None},
+    "workOutPrice": {
+        "prices": PRICES,
+        "begins_at": "2027-01-08T18:00:00",
+        "kwh": 40,
+        "charging_minutes": 60,
+    },
     "setBuilding": {"amps": 20},
     "measureBuilding": {"amps": [1, 2, 3]},
     "setBattery": {"battery": {"kwh": 10, "kw": 5}},
@@ -273,6 +296,8 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "reserve":
         until = datetime.now(UTC) + timedelta(hours=1)
         return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
+    if name == "setUsualPriceList":
+        return {"price_list_id": ids["price_list_id"]}
     return BODIES.get(name)
 
 
@@ -327,12 +352,18 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
                 "station": station["id"],
             },
         )
+    prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
+    later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    path = f"{base}/price-lists/{prices['id']}/versions"
+    version = api.post(path, 201, owner, prices=PRICES, valid_from=later)["versions"][0]
     assert command
     assert session
     assert bulk
     assert alarm
     return {
         "session_id": session,
+        "price_list_id": prices["id"],
+        "version_id": version["id"],
         "alarm_id": alarm,
         "bulk_id": bulk,
         "command_id": command,

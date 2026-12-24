@@ -26,6 +26,10 @@ export type Dictionary = {
     battery_size_unknown: string;
     card_refused: string;
     card_too_long: string;
+    price_list_known: string;
+    price_list_usual: string;
+    prices_known: string;
+    in_the_past: string;
   };
   signUp: { title: string; done: string; haveAccount: string };
   resend: { question: string; submit: string; done: string };
@@ -260,6 +264,77 @@ export type Dictionary = {
     isOff: string;
     taken: string;
     save: string;
+  };
+  priceLists: {
+    title: string;
+    intro: string;
+    none: string;
+    add: string;
+    name: string;
+    prices: string;
+    order: string;
+    kind: string;
+    price: string;
+    part: string;
+    up: string;
+    down: string;
+    remove: string;
+    removePart: string;
+    addPart: string;
+    sometimes: string;
+    fromTime: string;
+    untilTime: string;
+    quarters: string;
+    days: string;
+    fromDay: string;
+    untilDay: string;
+    day: string;
+    anyMonth: string;
+    currency: string;
+    tax: string;
+    idleFree: string;
+    from: string;
+    fromHint: string;
+    wrong: string;
+    wrongPart: string;
+    save: string;
+    saved: string;
+    example: string;
+    at: string;
+    kwh: string;
+    chargingMinutes: string;
+    idleMinutes: string;
+    exampleLater: string;
+    total: string;
+    ofThat: string;
+    free: string;
+    taxIn: string;
+    freeIdle: string;
+    usual: string;
+    chosenAt: string;
+    nowTitle: string;
+    since: string;
+    change: string;
+    comes: string;
+    withdraw: string;
+    past: string;
+    pastText: string;
+    whereTitle: string;
+    whereText: string;
+    usualText: string;
+    where: string;
+    sites: string;
+    stations: string;
+    choose: string;
+    unchoose: string;
+    makeUsual: string;
+    rename: string;
+    deleteList: string;
+    deleteTitle: string;
+    deleteText: string;
+    kinds: Record<Schemas["PartKind"], string>;
+    per: Record<Schemas["PartKind"], string>;
+    units: Record<Schemas["PartKind"], string>;
   };
   reservations: {
     reserve: string;
@@ -684,6 +759,10 @@ export const en: Dictionary = {
     plate_known: "Another vehicle has this licence plate already.",
     card_refused: "This card is blocked or has expired.",
     card_too_long: "This station takes no card numbers longer than 20 characters.",
+    price_list_known: "Another price list has this name already.",
+    price_list_usual: "Make another price list the usual one first.",
+    prices_known: "There are new prices for that moment already.",
+    in_the_past: "Prices can't be changed for the past.",
   },
   signUp: {
     title: "Create your account",
@@ -984,6 +1063,77 @@ export const en: Dictionary = {
     isOff: "{name} is off the plan.",
     taken: "There is another station already.",
     save: "Save the plan",
+  },
+  priceLists: {
+    title: "Price lists",
+    intro: "What drivers pay. Prices contain the tax. The usual list counts everywhere, unless a site or a station has another one.",
+    none: "There are no price lists yet, so nothing says what charging costs.",
+    add: "Add a price list",
+    name: "Name",
+    prices: "Prices",
+    order: "If several prices of a kind fit, the first one counts. So put the ones for certain times at the top.",
+    kind: "What it is for",
+    price: "Price",
+    part: "price {number}",
+    up: "Move price {number} up",
+    down: "Move price {number} down",
+    remove: "Remove",
+    removePart: "Remove price {number}",
+    addPart: "Add a price",
+    sometimes: "Only at certain times",
+    fromTime: "From",
+    untilTime: "Until",
+    quarters: "By the clock in Germany, in quarters of an hour",
+    days: "Days",
+    fromDay: "First month",
+    untilDay: "Last month",
+    day: "Day",
+    anyMonth: "All year",
+    currency: "Currency",
+    tax: "Tax in the prices, in %",
+    idleFree: "Free minutes without charging",
+    from: "They count from",
+    fromHint: "Leave it empty for right now. The prices until then stay as they are.",
+    wrong: "Something isn't right yet. Look at the marked fields.",
+    wrongPart: "It needs a price with at most four decimals. Times go together in pairs, at full quarters of an hour, and at least one day has to be chosen.",
+    save: "Save the prices",
+    saved: "Saved.",
+    example: "What a stop would cost",
+    at: "Plugged in at",
+    kwh: "Energy in kWh",
+    chargingMinutes: "Minutes of charging",
+    idleMinutes: "Minutes after that",
+    exampleLater: "It appears here as soon as the prices are complete.",
+    total: "Together",
+    ofThat: "{tax} of that is tax",
+    free: "Charging is free.",
+    taxIn: "With {percent} % tax.",
+    freeIdle: "{minutes} minutes without charging are free.",
+    usual: "Usual",
+    chosenAt: "Chosen at {places}",
+    nowTitle: "Right now",
+    since: "Since",
+    change: "Set new prices",
+    comes: "From",
+    withdraw: "Take back",
+    past: "Before",
+    pastText: "Nobody can change these any more, so every bill can be explained later.",
+    whereTitle: "Where it counts",
+    whereText: "Only where it is chosen. A station's own list comes before its site's.",
+    usualText: "Everywhere where no other list is chosen.",
+    where: "Site or station",
+    sites: "Sites",
+    stations: "Stations",
+    choose: "Use it there",
+    unchoose: "Don't use it at {name} any more",
+    makeUsual: "Make it the usual one",
+    rename: "Rename",
+    deleteList: "Delete the price list",
+    deleteTitle: "Delete {name}?",
+    deleteText: "Where it was chosen, the usual list counts from then on.",
+    kinds: { start: "Start", energy: "Energy", charging: "Charging time", idle: "Standing without charging" },
+    per: { start: "", energy: " / kWh", charging: " / h", idle: " / h" },
+    units: { start: "", energy: "kWh", charging: "h", idle: "h" },
   },
   reservations: {
     reserve: "Reserve",
@@ -1421,6 +1571,14 @@ export const en: Dictionary = {
       "timetable.changed": "{actor} changed the timetable of {name}",
       "timetable.removed": "{actor} deleted the timetable of {name}",
       "vehicle.deleted": "{actor} deleted the vehicle {name}",
+      "price_list.added": "{actor} added the price list {name}",
+      "price_list.renamed": "{actor} renamed the price list {before} to {after}",
+      "price_list.deleted": "{actor} deleted the price list {name}",
+      "price_list.usual": "{actor} made {name} the usual price list",
+      "price_list.chosen": "{actor} chose the price list {name} for {where}",
+      "price_list.unchosen": "{actor} chose no price list of its own for {where} any more",
+      "prices.changed": "{actor} set new prices in the price list {name}",
+      "prices.withdrawn": "{actor} took back new prices in the price list {name}",
       "unknown_cards.accepted": "{actor} let every card charge",
       "unknown_cards.refused": "{actor} let only known cards charge",
       "alarms.changed": "{actor} changed when something becomes an alarm",

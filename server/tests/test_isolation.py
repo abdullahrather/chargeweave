@@ -107,6 +107,11 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " VALUES (:organisation, '04A1', 'Mira')",
                 "INSERT INTO vehicles (organisation_id, name) VALUES (:organisation, 'Van 1')",
                 "INSERT INTO bulk_commands (organisation_id, command) VALUES (:organisation, '{}')",
+                "INSERT INTO price_lists (organisation_id, name) VALUES (:organisation, 'Usual')",
+                "INSERT INTO price_list_versions"
+                " (organisation_id, price_list_id, valid_from, prices)"
+                " SELECT organisation_id, id, now() + interval '1 day', '{}' FROM price_lists"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO circuits (organisation_id, site_id, name, amps)"
                 " SELECT organisation_id, id, 'Main', 63 FROM sites"
                 " WHERE organisation_id = :organisation",
@@ -171,6 +176,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), '{}')",
         "INSERT INTO cards (organisation_id, number, label) VALUES (:theirs, 'x', 'x')",
         "INSERT INTO bulk_commands (organisation_id, command) VALUES (:theirs, '{}')",
+        "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
+        "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
+        " VALUES (:theirs, uuidv7(), now(), '{}')",
         "INSERT INTO circuits (organisation_id, site_id, name, amps)"
         " VALUES (:theirs, uuidv7(), 'x', 1)",
         "INSERT INTO building_readings (organisation_id, circuit_id, amps)"
@@ -267,6 +275,18 @@ def test_the_audit_log_can_not_be_changed(api: Api, app_db: Connection) -> None:
             enter(app_db, ours)
             with pytest.raises(ProgrammingError, match="permission denied"):
                 app_db.execute(text(statement))
+
+
+def test_prices_that_counted_can_not_be_changed_or_deleted(api: Api, app_db: Connection) -> None:
+    mira = api.account("mira@example.com")
+    ours = api.organisation(mira)
+    prices = {"currency": "EUR", "tax_percent": 19, "parts": []}
+    api.post(f"/organisations/{ours}/price-lists", 201, mira, name="Usual", prices=prices)
+    with app_db.begin():
+        enter(app_db, ours)
+        assert app_db.execute(text("DELETE FROM price_list_versions")).rowcount == 0
+        with pytest.raises(ProgrammingError, match="permission denied"):
+            app_db.execute(text("UPDATE price_list_versions SET prices = '{}'"))
 
 
 def test_the_server_does_not_start_as_a_role_that_sees_everything(owner: Engine) -> None:
