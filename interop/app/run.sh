@@ -13,6 +13,9 @@ adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check'
 adb shell am set-debug-app --persistent com.android.chrome
 adb install -r "$apk"
 
+# Maestro keeps the pictures in a hidden folder. Also those of a run that fails are wanted.
+trap 'find "$pictures/log" "$HOME/.maestro/tests" -name "*.png" -exec cp {} "$pictures" \; 2>/dev/null || true' EXIT
+
 cd "$pictures"
 adb shell cmd uimode night no
 maestro test --debug-output "$pictures/log" "$here/visit.yaml"
