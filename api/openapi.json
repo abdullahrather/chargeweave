@@ -15275,7 +15275,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RoamingParty"
+                "$ref": "#/components/schemas/NewRoamingParty"
               }
             }
           }
@@ -20547,6 +20547,28 @@
           "name"
         ],
         "title": "NewPartner"
+      },
+      "NewRoamingParty": {
+        "properties": {
+          "country": {
+            "type": "string",
+            "pattern": "^[A-Za-z]{2}$",
+            "title": "Country",
+            "description": "As in ISO 3166, such as DE."
+          },
+          "party": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9]{3}$",
+            "title": "Party",
+            "description": "Three letters or digits, such as NLD."
+          }
+        },
+        "type": "object",
+        "required": [
+          "country",
+          "party"
+        ],
+        "title": "NewRoamingParty"
       },
       "NewStation": {
         "properties": {

@@ -177,6 +177,13 @@ def test_who_we_are_stays_while_there_are_partners(one: Network, two: Network) -
     }
 
 
+def test_who_we_are_is_from_a_country_that_there_is(one: Network) -> None:
+    # Found by the software of others, which refused all that came from one that there isn't.
+    refused = one.call("PUT", "/roaming", 422, country="UK", party="ONE")
+    assert list(refused["fields"]) == ["country"]
+    one.call("PUT", "/roaming", 200, country="gb", party="ONE")
+
+
 def test_partners_need_to_know_who_we_are(api: Api) -> None:
     mira = api.account("mira@example.com")
     base = f"/organisations/{api.organisation(mira)}"

@@ -39,6 +39,23 @@ node --test interop/roaming.test.ts
 
 It runs on every pull request. Both sides come from the same hands, so it finds what goes wrong between servers, not what both misread.
 
+## Roaming with the OCPI of others
+
+[IZIVIA's OCPI toolkit](https://github.com/IZIVIA/ocpi-toolkit) (MIT) is a library for networks that speak OCPI 2.2.1. [`ocpi-toolkit/`](ocpi-toolkit) is a small network around it, with one driver and one station. The toolkit is unchanged: it registers, reads and writes all messages, and checks those that come from Chargeweave. The program adds only HTTP, a memory and what the driver and the station do.
+
+- **They register with us:** they learn of the site, its price and the state of its charging point. Their driver's card is shown at our station, and they are asked whether it may charge. Then their app starts and stops a second session. Both bills arrive with the right amount. They read everything once more in pages, and ask about our cards.
+- **We register with them:** we see their station and its price, start and stop a session there for our card, and find nothing wrong with the bill.
+
+At the end, the toolkit must not have refused a single message.
+
+```bash
+docker compose up -d --build
+docker build -t chargeweave-interop-ocpi-toolkit interop/ocpi-toolkit
+node --test interop/ocpi-toolkit.test.ts
+```
+
+It runs every night, and on pull requests that change roaming. OCPI 2.3.0 was only tried between two servers of Chargeweave, because the toolkit doesn't speak it. Neither was tried with a network in operation.
+
 ## The apps on a device
 
 [`app/`](app) tries the [app for drivers](../app/README.md) on an Android emulator, with [Maestro](https://maestro.dev): somebody finds a site, pays, charges, closes the app in between, stops and gets the receipt. The website, the servers and the payment page are the real ones; the station is a small program, and the payment page belongs to the pretended Stripe. GitHub does this after each build of the app and keeps the pictures for seven days.

@@ -12,6 +12,9 @@ on:
       - '!interop/app/**'
       - '!interop/technician/**'
       - '!interop/roaming*'
+      - '!interop/network.ts'
+      - '!interop/ocpi-toolkit*'
+      - '!interop/ocpi-toolkit/**'
       - .github/workflows/everest.yml
 
 permissions:
