@@ -87,11 +87,12 @@ def huge() -> bytes:
         (b"", 422, "no_photo"),
         (b"<svg xmlns='http://www.w3.org/2000/svg'/>", 422, "no_photo"),
         (picture(kind="GIF"), 422, "no_photo"),
+        (picture(kind="TIFF"), 422, "no_photo"),
         (picture(400, 300)[:900], 422, "no_photo"),
         (huge(), 413, "photo_too_large"),
         (b"x" * 8_000_001, 413, "photo_too_large"),
     ],
-    ids=["nothing", "svg", "gif", "cut off", "too many pixels", "too many bytes"],
+    ids=["nothing", "svg", "gif", "tiff", "cut off", "too many pixels", "too many bytes"],
 )
 def test_what_is_no_photo(network: Network, body: bytes, status: int, code: str) -> None:
     ticket = add(network)
