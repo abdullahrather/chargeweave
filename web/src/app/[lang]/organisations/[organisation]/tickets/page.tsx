@@ -6,7 +6,7 @@ import { mayWork } from "@/lib/stations";
 import { listTickets, TICKETS_PAGE } from "@/lib/tickets";
 import { Live } from "../../../live";
 import { localeOf, queryValue } from "../../../locale";
-import { buttonClass, cardClass } from "../../../styles";
+import { buttonClass, cardClass, linkClass } from "../../../styles";
 import { Tickets } from "../../ticket-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/tickets">;
@@ -54,7 +54,12 @@ export default async function TicketsPage({ params, searchParams }: Props) {
           </Link>
         )}
       </div>
-      <p className="-mt-3 text-muted">{w.intro}</p>
+      <p className="-mt-3 text-muted">
+        {w.intro}{" "}
+        <Link href={`${path}/checklists`} className={linkClass}>
+          {t.checklists.title}
+        </Link>
+      </p>
       {tickets.length > 0 ? (
         <Tickets t={t} lang={lang} organisation={id} tickets={tickets} />
       ) : (

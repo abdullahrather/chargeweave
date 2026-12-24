@@ -184,6 +184,7 @@ MEMBERS_MAY = {
     "listAlarms",
     "listTickets",
     "getTicket",
+    "listChecklists",
     "countAlarms",
     "getAlarmSettings",
     "search",
@@ -216,6 +217,7 @@ TECHNICIANS_SEE = {
     "getStationCommand",
     "listTickets",
     "getTicket",
+    "listChecklists",
     "search",
     "followChanges",
 }
@@ -224,6 +226,9 @@ WORKERS_MAY = {
     "emailMeAlarms",
     "addTicket",
     "changeTicket",
+    "useChecklist",
+    "dropChecklist",
+    "answerStep",
     "commandStation",
     "listMessages",
 }
@@ -259,6 +264,9 @@ OPERATORS_MAY = {
     "changeVehicle",
     "deleteVehicle",
     "setTimetable",
+    "addChecklist",
+    "changeChecklist",
+    "deleteChecklist",
     "addPriceList",
     "renamePriceList",
     "deletePriceList",
@@ -331,6 +339,9 @@ BODIES: dict[str, Any] = {
     "setTimetable": {"timetable": {"leaves_at": ["06:30"] * 7, "kwh": 20}},
     "emailMeAlarms": {"email_me": False},
     "changeTicket": {"note": "Taken over"},
+    "addChecklist": {"name": "Another one", "steps": [{"text": "Look"}]},
+    "changeChecklist": {"name": "Taken over", "steps": [{"text": "Look"}]},
+    "answerStep": {"value": True},
     "setAlarmRules": {
         "offline_minutes": 1,
         "fault_minutes": 1,
@@ -357,6 +368,8 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
         return {"evse": 1, "card_id": ids["card_id"], "until": until.isoformat()}
     if name == "addTicket":
         return {"title": "Another one", "site_id": ids["site_id"]}
+    if name == "useChecklist":
+        return {"checklist_id": ids["checklist_id"]}
     if name == "setUsualPriceList":
         return {"price_list_id": ids["price_list_id"]}
     return BODIES.get(name)
@@ -452,6 +465,10 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         )
     assert invoice
     assert statement
+    steps = [{"text": "Look"}]
+    checklist = api.post(f"{base}/checklists", 201, owner, name="Check", steps=steps)["id"]
+    work = {"title": "Broken", "site_id": site, "checklist_id": checklist}
+    ticket = api.post(f"{base}/tickets", 201, owner, **work)
     prices = api.post(f"{base}/price-lists", 201, owner, name="Usual", prices=PRICES)
     later = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     path = f"{base}/price-lists/{prices['id']}/versions"
@@ -479,7 +496,10 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             "id"
         ],
         "station_id": station["id"],
-        "ticket_id": api.post(f"{base}/tickets", 201, owner, title="Broken", site_id=site)["id"],
+        "checklist_id": checklist,
+        "ticket_id": ticket["id"],
+        "copy_id": ticket["checklists"][0]["id"],
+        "step_id": ticket["checklists"][0]["steps"][0]["id"],
     }
 
 

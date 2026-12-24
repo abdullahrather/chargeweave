@@ -14,6 +14,11 @@ export type Dictionary = {
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
     ticket_known: string;
+    steps_missing: string;
+    ticket_done: string;
+    checklist_used: string;
+    checklist_begun: string;
+    checklist_known: string;
     last_owner: string;
     already_member: string;
     site_not_empty: string;
@@ -273,9 +278,50 @@ export type Dictionary = {
     renamed: string;
     described: string;
     dueGone: string;
+    listed: string;
+    unlisted: string;
     kinds: Record<Schemas["TicketOut"]["kind"], string>;
     priorities: Record<Schemas["TicketOut"]["priority"], string>;
     states: Record<Schemas["TicketOut"]["state"], string>;
+  };
+  checklists: {
+    title: string;
+    intro: string;
+    none: string;
+    add: string;
+    change: string;
+    changeText: string;
+    name: string;
+    steps: string;
+    step: string;
+    ofStep: string;
+    example: string;
+    answer: string;
+    unit: string;
+    required: string;
+    optional: string;
+    up: string;
+    down: string;
+    remove: string;
+    removeStep: string;
+    addStep: string;
+    incomplete: string;
+    save: string;
+    delete: string;
+    deleteTitle: string;
+    deleteText: string;
+    progress: string;
+    found: string;
+    fine: string;
+    wrong: string;
+    unanswered: string;
+    saveOf: string;
+    drop: string;
+    give: string;
+    giveSubmit: string;
+    ofTicket: string;
+    noneFor: string;
+    answers: Record<Schemas["TicketStepOut"]["answer"], string>;
   };
   statuses: Record<Schemas["Status"], string>;
   commands: {
@@ -981,6 +1027,11 @@ export const en: Dictionary = {
   },
   conflicts: {
     ticket_known: "This alarm already has a ticket. Reload the page to see it.",
+    steps_missing: "Some required steps of the checklist have no answer yet.",
+    ticket_done: "This ticket is done. Open it again to change its checklists.",
+    checklist_used: "The ticket has this checklist already.",
+    checklist_begun: "Somebody has begun with this checklist. Take the answers back first.",
+    checklist_known: "Another checklist has this name already.",
     last_owner: "An organisation needs at least one owner. Make someone else an owner first.",
     already_member: "This address already belongs to a member.",
     site_not_empty: "Remove the stations at this site first.",
@@ -1296,9 +1347,50 @@ export const en: Dictionary = {
     renamed: "New title: {title}",
     described: "Changed the details",
     dueGone: "No longer due on a certain day",
+    listed: "Added the checklist {name}",
+    unlisted: "Took off the checklist {name}",
     kinds: { repair: "Repair", maintenance: "Maintenance", installation: "Installation" },
     priorities: { urgent: "Urgent", high: "High", normal: "Normal", low: "Low" },
     states: { open: "Open", in_progress: "In progress", waiting: "Waiting", done: "Done" },
+  },
+  checklists: {
+    title: "Checklists",
+    intro: "What has to be checked, measured or written down. A ticket gets its own copy, which nobody can finish with a required answer missing.",
+    none: "There are no checklists yet.",
+    add: "New checklist",
+    change: "Change",
+    changeText: "Tickets that have this checklist already keep it as it was.",
+    name: "Name of the checklist",
+    steps: "Steps",
+    step: "What is to be checked",
+    ofStep: "{label}, step {number}",
+    example: "Housing and cable undamaged",
+    answer: "Kind of answer",
+    unit: "Unit",
+    required: "Required",
+    optional: "optional",
+    up: "Move step {number} up",
+    down: "Move step {number} down",
+    remove: "Remove",
+    removeStep: "Remove step {number}",
+    addStep: "Add a step",
+    incomplete: "The checklist needs a name, and each step needs a text.",
+    save: "Save the checklist",
+    delete: "Delete the checklist",
+    deleteTitle: "Delete {name}?",
+    deleteText: "Tickets that have it already keep it.",
+    progress: "{answered} of {all} answered",
+    found: "Not fine: {count}",
+    fine: "Fine",
+    wrong: "Not fine",
+    unanswered: "No answer",
+    saveOf: "Save: {step}",
+    drop: "Take this checklist off",
+    give: "Add a checklist",
+    giveSubmit: "Add",
+    ofTicket: "Checklist",
+    noneFor: "No checklist",
+    answers: { check: "Fine or not", number: "Number", text: "Text" },
   },
   statuses: {
     available: "Free",
@@ -2083,6 +2175,9 @@ export const en: Dictionary = {
       "timetable.changed": "{actor} changed the timetable of {name}",
       "timetable.removed": "{actor} deleted the timetable of {name}",
       "vehicle.deleted": "{actor} deleted the vehicle {name}",
+      "checklist.added": "{actor} added the checklist {name}",
+      "checklist.changed": "{actor} changed the checklist {name}",
+      "checklist.deleted": "{actor} deleted the checklist {name}",
       "price_list.added": "{actor} added the price list {name}",
       "price_list.renamed": "{actor} renamed the price list {before} to {after}",
       "price_list.deleted": "{actor} deleted the price list {name}",

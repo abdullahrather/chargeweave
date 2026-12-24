@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
+import { listChecklists } from "@/lib/checklists";
 import { organisationPath } from "@/lib/organisations";
 import { listSites, listStations, mayWork } from "@/lib/stations";
 import { listWorkers } from "@/lib/tickets";
@@ -20,7 +21,7 @@ export default async function NewTicketPage({ params, searchParams }: Props) {
   const w = t.tickets;
   const { organisation: id } = await params;
   const [alarm, station, name] = await Promise.all(["alarm", "station", "for"].map((name) => queryValue(searchParams, name)));
-  const [worker, workers, sites, stations] = await Promise.all([mayWork(lang, id), listWorkers(lang, id), listSites(lang, id), listStations(lang, id)]);
+  const [worker, workers, sites, stations, checklists] = await Promise.all([mayWork(lang, id), listWorkers(lang, id), listSites(lang, id), listStations(lang, id), listChecklists(lang, id)]);
   if (!worker) notFound();
   const places: Place[] = alarm
     ? [{ value: `alarm:${alarm}`, name: name ?? "" }]
@@ -35,7 +36,7 @@ export default async function NewTicketPage({ params, searchParams }: Props) {
         <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{alarm && name ? fill(w.addFor, { name }) : w.add}</h1>
       </div>
       {places.length > 0 ? (
-        <NewTicketForm t={t} lang={lang} organisation={id} workers={workers} places={places} place={station ? `station:${station}` : undefined} />
+        <NewTicketForm t={t} lang={lang} organisation={id} workers={workers} checklists={checklists} places={places} place={station ? `station:${station}` : undefined} />
       ) : (
         <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{t.stations.none}</p>
       )}

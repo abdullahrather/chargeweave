@@ -25,6 +25,8 @@ export function describeChanges(t: Dictionary, lang: Locale, changes: Record<str
         return after ? fill(words.given, { name: after }) : fill(words.taken, { name: before ?? "" });
       case "due_on":
         return after ? fill(words.dueOn, { day: day(lang, after) }) : words.dueGone;
+      case "checklist":
+        return after ? fill(words.listed, { name: after }) : fill(words.unlisted, { name: before ?? "" });
       case "title":
         return fill(words.renamed, { title: after ?? "" });
       case "description":

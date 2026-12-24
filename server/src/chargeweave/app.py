@@ -17,6 +17,7 @@ from chargeweave import (
     cashier,
     changes,
     charging,
+    checklists,
     circuits,
     commands,
     costs,
@@ -138,6 +139,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(messages.router)
     app.include_router(changes.router)
     app.include_router(alarms.router)
+    app.include_router(checklists.router)
     app.include_router(tickets.router)
     app.include_router(bulk.router)
     app.include_router(search.router)

@@ -17,6 +17,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave import emails
 from chargeweave.alarms import Kind as AlarmKind
 from chargeweave.alarms import announce_at, detail_for, find_alarm, take
+from chargeweave.checklists import (
+    Answer,
+    TicketChecklistOut,
+    checklists_of,
+    copy_to,
+    missing,
+    take_from,
+    write_answer,
+)
 from chargeweave.inventory import find_site, find_station
 from chargeweave.models import (
     Alarm,
@@ -52,6 +61,7 @@ class NewTicket(BaseModel):
     alarm_id: UUID | None = Field(
         None, description="Then it is about the station or site of the alarm, and takes it."
     )
+    checklist_id: UUID | None = Field(None, description="The ticket gets a copy of it.")
 
     @model_validator(mode="after")
     def _one_place(self) -> Self:
@@ -71,6 +81,16 @@ class TicketChange(BaseModel):
     due_on: date | None = None
     assigned_to: UUID | None = Field(None, description="A member who isn't a viewer.")
     note: Text | None = Field(None, description="Said about it, as part of the same entry.")
+
+
+class ChecklistChoice(BaseModel):
+    checklist_id: UUID
+
+
+class StepAnswer(BaseModel):
+    value: Answer | None = Field(
+        description="True or false for a check, a number, or text. Null takes the answer back."
+    )
 
 
 class TicketOut(BaseModel):
@@ -113,6 +133,7 @@ class TicketEntryOut(BaseModel):
 
 class TicketStory(TicketOut):
     alarm: TicketAlarm | None = Field(description="The one it was made for.")
+    checklists: list[TicketChecklistOut]
     entries: list[TicketEntryOut] = Field(
         description="What happened to it, the oldest first. The first is its beginning."
     )
@@ -188,13 +209,15 @@ async def add_ticket(tenant: InOrganisation, body: NewTicket, request: Request) 
         ticket = Ticket(
             organisation_id=tenant.id,
             number=(last or 0) + 1,
-            **body.model_dump(exclude={"site_id", "station_id"}),
+            **body.model_dump(exclude={"site_id", "station_id", "checklist_id"}),
             site_id=site,
             station_id=station,
         )
         db.add(ticket)
         await db.flush()
         _write(db, tenant, ticket)
+        if body.checklist_id:
+            await copy_to(db, ticket, body.checklist_id)
         await announce_at(db, tenant.id, ticket.site_id, ticket.station_id)
         organisation = await db.get_one(Organisation, tenant.id)
         story = await _story(db, tenant, ticket.id)
@@ -217,19 +240,14 @@ async def get_ticket(tenant: InOrganisation, ticket_id: UUID) -> TicketStory:
     "/{ticket_id}",
     operation_id="changeTicket",
     summary="Change a ticket or say something about it (everyone but viewers)",
-    responses=problems(401, 403, 404, 422),
+    description="It can't be done while a required step of its checklists has no answer.",
+    responses=problems(401, 403, 404, 409, 422),
 )
 async def change_ticket(
     tenant: InOrganisation, ticket_id: UUID, body: TicketChange, request: Request
 ) -> TicketStory:
     async with tenant.as_worker() as db:
-        ticket = await db.scalar(
-            select(Ticket)
-            .where(Ticket.organisation_id == tenant.id, Ticket.id == ticket_id)
-            .with_for_update()
-        )
-        if ticket is None:
-            raise not_found()
+        ticket = await _locked(db, tenant.id, ticket_id)
         wanted = body.model_dump(exclude_unset=True, exclude={"note"})
         for name in ("title", "kind", "priority", "state"):
             if wanted.get(name, "") is None:
@@ -237,6 +255,8 @@ async def change_ticket(
         changed = {name: new for name, new in wanted.items() if getattr(ticket, name) != new}
         if not changed and not body.note:
             return await _story(db, tenant, ticket.id)
+        if changed.get("state") == "done" and await missing(db, ticket):
+            raise Problem(409, "steps_missing", "Some required steps have no answer yet.")
         said = {
             name: [_said(getattr(ticket, name)), _said(new)]
             for name, new in changed.items()
@@ -262,6 +282,81 @@ async def change_ticket(
         story = await _story(db, tenant, ticket.id)
     _tell(request, tenant, organisation, story, worker)
     return story
+
+
+@router.post(
+    "/{ticket_id}/checklists",
+    status_code=201,
+    operation_id="useChecklist",
+    summary="Give a ticket a copy of a checklist (everyone but viewers)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def use_checklist(
+    tenant: InOrganisation, ticket_id: UUID, body: ChecklistChoice
+) -> TicketStory:
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        name = await copy_to(db, ticket, body.checklist_id)
+        _write(db, tenant, ticket, changes={"checklist": [None, name]})
+        return await _touched(db, tenant, ticket)
+
+
+@router.delete(
+    "/{ticket_id}/checklists/{copy_id}",
+    operation_id="dropChecklist",
+    summary="Take a checklist without answers from a ticket (everyone but viewers)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def drop_checklist(tenant: InOrganisation, ticket_id: UUID, copy_id: UUID) -> TicketStory:
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        name = await take_from(db, ticket, copy_id)
+        _write(db, tenant, ticket, changes={"checklist": [name, None]})
+        return await _touched(db, tenant, ticket)
+
+
+@router.put(
+    "/{ticket_id}/steps/{step_id}",
+    operation_id="answerStep",
+    summary="Answer a step of a ticket's checklists (everyone but viewers)",
+    responses=problems(401, 403, 404, 409, 422),
+)
+async def answer_step(
+    tenant: InOrganisation, ticket_id: UUID, step_id: UUID, body: StepAnswer
+) -> TicketStory:
+    async with tenant.as_worker() as db:
+        ticket = await _still_open(db, tenant.id, ticket_id)
+        if await write_answer(db, ticket, step_id, body.value, tenant.user.id):
+            return await _touched(db, tenant, ticket)
+        return await _story(db, tenant, ticket.id)
+
+
+async def _locked(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> Ticket:
+    """The ticket, which nobody else can change until this is over."""
+    ticket = await db.scalar(
+        select(Ticket)
+        .where(Ticket.organisation_id == organisation_id, Ticket.id == ticket_id)
+        .with_for_update()
+    )
+    if ticket is None:
+        raise not_found()
+    return ticket
+
+
+async def _still_open(db: AsyncSession, organisation_id: UUID, ticket_id: UUID) -> Ticket:
+    """What was checked stays as it was once the work is done."""
+    ticket = await _locked(db, organisation_id, ticket_id)
+    if ticket.state == "done":
+        raise Problem(409, "ticket_done", "The ticket is done. Open it again to change this.")
+    return ticket
+
+
+async def _touched(db: AsyncSession, tenant: Tenant, ticket: Ticket) -> TicketStory:
+    """Says that something about the ticket has changed, and what it is like now."""
+    ticket.changed_at = func.now()
+    await db.flush()
+    await announce_at(db, ticket.organisation_id, ticket.site_id, ticket.station_id)
+    return await _story(db, tenant, ticket.id)
 
 
 def _tell(
@@ -370,6 +465,7 @@ async def _story(db: AsyncSession, tenant: Tenant, ticket_id: UUID) -> TicketSto
         )
         if alarm
         else None,
+        checklists=await checklists_of(db, organisation_id, ticket_id),
         entries=[
             TicketEntryOut.model_validate(
                 {

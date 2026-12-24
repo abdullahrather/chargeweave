@@ -13,7 +13,7 @@ type Worker = { id: string; name: string };
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 export type Place = { value: string; name: string };
 
-export function NewTicketForm({ t, lang, organisation, workers, places, place }: Props & { workers: Worker[]; places: Place[]; place?: string }) {
+export function NewTicketForm({ t, lang, organisation, workers, places, place, checklists }: Props & { workers: Worker[]; places: Place[]; place?: string; checklists: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(addTicket, {});
   const w = t.tickets;
   return (
@@ -32,6 +32,15 @@ export function NewTicketForm({ t, lang, organisation, workers, places, place }:
         <Assignee {...{ w, state, workers }} initial="" />
         <Field name="due_on" label={w.due} type="date" optional state={state} />
       </div>
+      {checklists.length > 0 && (
+        <Pick
+          name="checklist_id"
+          label={t.checklists.ofTicket}
+          state={state}
+          initial=""
+          options={[["", t.checklists.noneFor], ...checklists.map(({ id, name }): [string, string] => [id, name])]}
+        />
+      )}
       <ErrorMessage state={state} />
       <Submit pending={pending}>{w.submit}</Submit>
     </form>
