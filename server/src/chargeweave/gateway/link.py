@@ -13,7 +13,7 @@ from ocpp.charge_point import ChargePoint
 from ocpp.exceptions import OCPPError
 from websockets.asyncio.server import ServerConnection
 
-from chargeweave.commands import ANSWER_SECONDS, Command
+from chargeweave.commands import ANSWER_SECONDS, Command, UpdateFirmware
 from chargeweave.gateway.station import ConnectedStation
 from chargeweave.limits import Kind, Limit
 from chargeweave.models import Card
@@ -70,7 +70,7 @@ class Link(ChargePoint):
             self.changed()
 
     @abstractmethod
-    async def command(self, command_id: UUID, command: Command) -> str:
+    async def command(self, command_id: UUID, command: Command | UpdateFirmware) -> str:
         """Tells the station to do something, and returns its answer."""
 
     @abstractmethod

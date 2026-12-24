@@ -246,6 +246,12 @@ WORKERS_MAY = {
     "listMessages",
 }
 OPERATORS_MAY = {
+    "listFirmware",
+    "startFirmwareCampaign",
+    "listFirmwareCampaigns",
+    "getFirmwareCampaign",
+    "listFirmwareUpdates",
+    "changeFirmwareCampaign",
     "addPart",
     "changePart",
     "deletePart",
@@ -317,6 +323,13 @@ OWNERS_MAY = {
 METERS_MAY = {"measureBuilding", "reportBattery"}
 PRICES = {"currency": "EUR", "tax_percent": 19, "parts": [{"kind": "energy", "price": 0.49}]}
 BODIES: dict[str, Any] = {
+    "startFirmwareCampaign": {
+        "vendor": "x",
+        "model": "x",
+        "version": "2.0",
+        "address": "https://files.example.com/x.bin",
+    },
+    "changeFirmwareCampaign": {"do": "pause"},
     "setAgreement": {"name": "x", "address": "x", "percent": 10, "per_kwh": 0},
     "setInvoiceDetails": {"name": "x", "address": "x", "tax_number": "x", "prefix": ""},
     "addPriceList": {"name": "Another one", "prices": PRICES},
@@ -460,6 +473,14 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             ),
             {"organisation": base.split("/")[-1], "command": '{"kind": "restart"}'},
         )
+        campaign = db.scalar(
+            text(
+                "INSERT INTO firmware_campaigns (organisation_id, vendor, model, version, address,"
+                " waves, wait_hours, most_failures) VALUES (:organisation, 'a', 'b', '2', 'x',"
+                " '{100}', 1, 1) RETURNING id::text"
+            ),
+            {"organisation": base.split("/")[-1]},
+        )
         db.execute(
             text(
                 "INSERT INTO reservations (id, organisation_id, station_id, evse, until)"
@@ -512,6 +533,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
     assert command
     assert session
     assert bulk
+    assert campaign
     assert alarm
     return {
         "session_id": session,
@@ -521,6 +543,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
         "version_id": version["id"],
         "alarm_id": alarm,
         "bulk_id": bulk,
+        "campaign_id": campaign,
         "command_id": command,
         "reservation_id": command,
         "card_id": api.post(f"{base}/cards", 201, owner, number="04A1", label="Van 1")["id"],

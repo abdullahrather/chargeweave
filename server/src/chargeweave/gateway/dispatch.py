@@ -39,6 +39,8 @@ log = logging.getLogger(__name__)
 STATUSES: dict[str, CommandStatus] = {
     "Accepted": "accepted",
     "Unlocked": "accepted",
+    # Instead of an update that it was asked for before.
+    "AcceptedCanceled": "accepted",
     "Scheduled": "scheduled",
     "NotSupported": "not_supported",
 }

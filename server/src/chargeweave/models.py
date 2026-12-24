@@ -1330,6 +1330,96 @@ class BulkCommand(Base):
     finished_at: Mapped[datetime | None]
 
 
+class FirmwareCampaign(Base):
+    """A new firmware for all stations of a model, in waves."""
+
+    __tablename__ = "firmware_campaigns"
+    __table_args__ = (
+        CheckConstraint("wait_hours >= 0", name="firmware_campaigns_wait_hours_check"),
+        CheckConstraint("most_failures > 0", name="firmware_campaigns_most_failures_check"),
+        CheckConstraint(
+            "paused_for IN ('person', 'failures')", name="firmware_campaigns_paused_for_check"
+        ),
+        CheckConstraint(
+            "(paused_at IS NULL) = (paused_for IS NULL)", name="firmware_campaigns_paused_check"
+        ),
+        UniqueConstraint("organisation_id", "id"),
+        Index(
+            "firmware_campaigns_running_idx",
+            "organisation_id",
+            "vendor",
+            "model",
+            unique=True,
+            postgresql_where=text("finished_at IS NULL"),
+        ),
+        Index("firmware_campaigns_started_by_idx", "started_by"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    vendor: Mapped[str]
+    model: Mapped[str]
+    # What a station says it has once it is done.
+    version: Mapped[str]
+    address: Mapped[str]
+    # The share of the stations that have had their turn at the end of each, in percent.
+    waves: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+    wait_hours: Mapped[int]
+    most_failures: Mapped[int]
+    wave: Mapped[int] = mapped_column(server_default="0")
+    wave_ended_at: Mapped[datetime | None]
+    # Those that somebody has seen and gone on in spite of.
+    known_failures: Mapped[int] = mapped_column(server_default="0")
+    started_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    paused_at: Mapped[datetime | None]
+    paused_for: Mapped[str | None]
+    stopped_at: Mapped[datetime | None]
+    finished_at: Mapped[datetime | None]
+
+
+class FirmwareUpdate(Base):
+    """How far a station is with the firmware of a campaign."""
+
+    __tablename__ = "firmware_updates"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('waiting', 'asked', 'downloading', 'installing', 'done', 'failed',"
+            " 'cancelled')",
+            name="firmware_updates_status_check",
+        ),
+        CheckConstraint(
+            "(status = 'failed') = (failure IS NOT NULL)", name="firmware_updates_failure_check"
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "campaign_id"],
+            ["firmware_campaigns.organisation_id", "firmware_campaigns.id"],
+            ondelete="CASCADE",
+        ),
+        _of_station(),
+        Index("firmware_updates_campaign_id_place_idx", "campaign_id", "place"),
+        Index("firmware_updates_organisation_id_station_id_idx", "organisation_id", "station_id"),
+        Index("firmware_updates_command_id_idx", "command_id"),
+    )
+
+    campaign_id: Mapped[UUID] = mapped_column(primary_key=True)
+    station_id: Mapped[UUID] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID]
+    # Its turn, by chance.
+    place: Mapped[int]
+    status: Mapped[str] = mapped_column(server_default="waiting")
+    failure: Mapped[str | None]
+    # The station's own word for it.
+    answer: Mapped[str | None]
+    command_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("station_commands.id", ondelete="SET NULL")
+    )
+    asked_at: Mapped[datetime | None]
+    ended_at: Mapped[datetime | None]
+
+
 class Alarm(Base):
     """Something that is wrong at a station, or at a whole site. The server closes it once it is
     over."""

@@ -108,6 +108,12 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " VALUES (:organisation, '04A1', 'Mira')",
                 "INSERT INTO vehicles (organisation_id, name) VALUES (:organisation, 'Van 1')",
                 "INSERT INTO bulk_commands (organisation_id, command) VALUES (:organisation, '{}')",
+                "INSERT INTO firmware_campaigns (organisation_id, vendor, model, version, address,"
+                " waves, wait_hours, most_failures)"
+                " VALUES (:organisation, 'x', 'x', 'x', 'x', '{100}', 1, 1)",
+                "INSERT INTO firmware_updates (organisation_id, campaign_id, station_id, place)"
+                " SELECT organisation_id, id, :station, 0 FROM firmware_campaigns"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO price_lists (organisation_id, name) VALUES (:organisation, 'Usual')",
                 "INSERT INTO price_list_versions"
                 " (organisation_id, price_list_id, valid_from, prices)"
@@ -233,6 +239,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         " VALUES (:theirs, uuidv7(), '{}')",
         "INSERT INTO cards (organisation_id, number, label) VALUES (:theirs, 'x', 'x')",
         "INSERT INTO bulk_commands (organisation_id, command) VALUES (:theirs, '{}')",
+        "INSERT INTO firmware_campaigns (organisation_id, vendor, model, version, address,"
+        " waves, wait_hours, most_failures) VALUES (:theirs, 'x', 'x', 'x', 'x', '{100}', 1, 1)",
+        "INSERT INTO firmware_updates (organisation_id, campaign_id, station_id, place)"
+        " VALUES (:theirs, uuidv7(), uuidv7(), 0)",
         "INSERT INTO price_lists (organisation_id, name) VALUES (:theirs, 'x')",
         "INSERT INTO price_list_versions (organisation_id, price_list_id, valid_from, prices)"
         " VALUES (:theirs, uuidv7(), now(), '{}')",

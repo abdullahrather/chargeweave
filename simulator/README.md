@@ -28,7 +28,9 @@ Stations keep the limits that the server sets for them as a `TxDefaultProfile`: 
 
 A charging point can be kept for a card: others are turned away, and the reservation ends when its card charges, when it is cancelled or when its time is over.
 
-It doesn't simulate limits that change by the time of day, or firmware updates yet.
+When the server has new firmware for a station, it says that it loads and installs it, and starts again with the version in the file's name: `1.1` for `…/simulator-1.1.bin`. Nothing is really loaded.
+
+It doesn't simulate limits that change by the time of day yet.
 
 ## A whole city
 
@@ -72,6 +74,14 @@ uv run chargeweave-simulator check <organisation id> --stations 10 --seconds 60
 This runs stations with trouble and writes down what really happened at each of them. When all reports have arrived, it asks Chargeweave for every session and every meter reading and compares: start, end, energy, card, reason, and the whole curve. For sessions with a price it also works out its own bill from its own meter, with code of its own, and compares every line with the server's to the cent, and the total with the ledger. What a guest paid has to be what the session costs, or at most what was reserved. It prints what differs and exits with 1, or removes the stations again. Restart the gateway while it runs to make it harder. `--seed` brings the same cars and trouble again, though the network's timing still varies. A driver with a card nobody added is always among them and must not get to charge.
 
 It signs in like the load test does, and the organisation has to refuse unknown cards.
+
+## Does new firmware reach every station?
+
+```sh
+uv run chargeweave-simulator update <organisation id> --stations 30 --bad 3
+```
+
+This adds stations, three of which can't take new firmware: one refuses it, one can't load it, one can't install it. It starts a campaign in three waves, lets it go on whenever failures have paused it, and in the end compares each station with what Chargeweave says about it. It takes about a minute.
 
 ## Checks
 

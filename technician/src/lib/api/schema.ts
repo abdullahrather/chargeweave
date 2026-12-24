@@ -2042,6 +2042,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/firmware": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which models there are, and which firmware their stations have (owners and operators)
+         * @description Only stations that have been connected once.
+         */
+        get: operations["listFirmware"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/firmware-campaigns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last 20 firmware campaigns (owners and operators) */
+        get: operations["listFirmwareCampaigns"];
+        put?: never;
+        /**
+         * Give all stations of a model a new firmware (owners and operators)
+         * @description In waves, and to each station only while nobody charges there. Stations that have this version already are left out.
+         */
+        post: operations["startFirmwareCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/firmware-campaigns/{campaign_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How far a firmware campaign is (owners and operators) */
+        get: operations["getFirmwareCampaign"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/firmware-campaigns/{campaign_id}/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What became of a firmware campaign at each station (owners and operators) */
+        get: operations["listFirmwareUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/firmware-campaigns/{campaign_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause a firmware campaign, let it go on, or stop it (owners and operators) */
+        post: operations["changeFirmwareCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/search": {
         parameters: {
             query?: never;
@@ -2074,7 +2166,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AgreementIn */
         AgreementIn: {
             /**
@@ -2260,7 +2352,7 @@ export interface components {
             /** Content */
             content: string;
         };
-        AnyCommand: components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"] | components["schemas"]["Reserve"] | components["schemas"]["CancelReservation"];
+        AnyCommand: components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"] | components["schemas"]["Reserve"] | components["schemas"]["CancelReservation"] | components["schemas"]["UpdateFirmware"];
         /** AuditEntryOut */
         AuditEntryOut: {
             /**
@@ -2437,6 +2529,116 @@ export interface components {
              * @description The station's own word for it.
              */
             answer: string | null;
+        };
+        /** CampaignChange */
+        CampaignChange: {
+            /**
+             * Do
+             * @description `try_again` goes on too, and gives those that failed another turn, also once it has finished, unless the model has had a newer campaign. After `stop` it can't go on. Stations that were asked already finish in any case.
+             * @enum {string}
+             */
+            do: "pause" | "go_on" | "try_again" | "stop";
+        };
+        /** CampaignIn */
+        CampaignIn: {
+            /**
+             * Vendor
+             * @description As its stations say it.
+             */
+            vendor: string;
+            /** Model */
+            model: string;
+            /**
+             * Version
+             * @description What a station says once it has the new firmware, to the letter.
+             */
+            version: string;
+            /**
+             * Address
+             * Format: uri
+             * @description Where the stations get the file. They have to reach it themselves.
+             */
+            address: string;
+            /**
+             * Waves
+             * @description How many percent of the stations have had their turn after each wave.
+             * @default [
+             *       1,
+             *       10,
+             *       50,
+             *       100
+             *     ]
+             */
+            waves: number[];
+            /**
+             * Wait Hours
+             * @description Between two waves, to see whether the stations work well.
+             * @default 24
+             */
+            wait_hours: number;
+            /**
+             * Most Failures
+             * @description With so many failures it pauses by itself.
+             * @default 3
+             */
+            most_failures: number;
+        };
+        /** CampaignOut */
+        CampaignOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Vendor */
+            vendor: string;
+            /** Model */
+            model: string;
+            /** Version */
+            version: string;
+            /** Address */
+            address: string;
+            /** Waves */
+            waves: number[];
+            /** Wait Hours */
+            wait_hours: number;
+            /** Most Failures */
+            most_failures: number;
+            /**
+             * Wave
+             * @description The wave that is going on. The first one is 0.
+             */
+            wave: number;
+            /**
+             * Next Wave At
+             * @description If it waits for the next wave.
+             */
+            next_wave_at: string | null;
+            /**
+             * Started By
+             * @description Null once their account is deleted.
+             */
+            started_by: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Paused At */
+            paused_at: string | null;
+            /** Paused For */
+            paused_for: ("person" | "failures") | null;
+            /** Stopped At */
+            stopped_at: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Counts
+             * @description How many stations are how far.
+             */
+            counts: {
+                [key: string]: number;
+            };
         };
         /** CancelReservation */
         CancelReservation: {
@@ -2925,6 +3127,8 @@ export interface components {
             leaves_at: string | null;
         };
         /** @enum {string} */
+        Failure: "refused" | "not_supported" | "unanswered" | "download" | "install" | "signature" | "gone" | "old_version";
+        /** @enum {string} */
         FieldProblem: "required" | "invalid" | "too_short" | "too_long";
         ForMany: components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
         /** GuestPayment */
@@ -3381,6 +3585,15 @@ export interface components {
              * @description For the meter's settings. It can't be shown again.
              */
             key: string;
+        };
+        /** ModelOut */
+        ModelOut: {
+            /** Vendor */
+            vendor: string;
+            /** Model */
+            model: string;
+            /** Versions */
+            versions: components["schemas"]["VersionCount"][];
         };
         /** Money */
         Money: {
@@ -5159,6 +5372,49 @@ export interface components {
              */
             connector: number;
         };
+        /**
+         * UpdateFirmware
+         * @description Has the station get and install a new firmware. See firmware.py.
+         */
+        UpdateFirmware: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "update_firmware";
+            /** Address */
+            address: string;
+        };
+        /** UpdateOut */
+        UpdateOut: {
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /** Name */
+            name: string;
+            /** Site */
+            site: string;
+            /**
+             * Firmware Version
+             * @description What it says it has now.
+             */
+            firmware_version: string | null;
+            status: components["schemas"]["UpdateStatus"];
+            failure: components["schemas"]["Failure"] | null;
+            /**
+             * Answer
+             * @description The station's own word for it.
+             */
+            answer: string | null;
+            /** Asked At */
+            asked_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+        };
+        /** @enum {string} */
+        UpdateStatus: "waiting" | "asked" | "downloading" | "installing" | "done" | "failed" | "cancelled";
         /** UsedAt */
         UsedAt: {
             /**
@@ -5257,6 +5513,16 @@ export interface components {
             leaves_at: string | null;
             /** @description Null while it doesn't charge. */
             charging: components["schemas"]["VehicleCharging"] | null;
+        };
+        /** VersionCount */
+        VersionCount: {
+            /**
+             * Version
+             * @description Null if the stations don't say.
+             */
+            version: string | null;
+            /** Stations */
+            stations: number;
         };
         /** VersionIn */
         VersionIn: {
@@ -13920,6 +14186,388 @@ export interface operations {
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listFirmware: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listFirmwareCampaigns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    startFirmwareCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getFirmwareCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listFirmwareUpdates: {
+        parameters: {
+            query?: {
+                /** @description Only those that are so far. */
+                status?: components["schemas"]["UpdateStatus"][] | null;
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                campaign_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdateOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    changeFirmwareCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaign_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CampaignChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CampaignOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

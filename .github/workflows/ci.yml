@@ -157,6 +157,10 @@ jobs:
           wait
           # And in a city that starts in the middle of a working day.
           uv run --project simulator chargeweave-simulator city "$ORGANISATION" --size 8 --seconds 30 --meter 5 --check --at 2027-01-08T11:00
+      - name: New firmware reaches every station that can take it
+        run: |
+          eval "$(node interop/account.ts)"
+          uv run --project simulator chargeweave-simulator update "$ORGANISATION"
       - if: failure()
         run: docker compose logs
 

@@ -34,6 +34,7 @@ from chargeweave.commands import (
     SetAvailability,
     StartCharging,
     Unlock,
+    UpdateFirmware,
     card_number,
 )
 from chargeweave.gateway.events import (
@@ -43,6 +44,7 @@ from chargeweave.gateway.events import (
     SessionReport,
     StationStatus,
     Status,
+    firmware_news,
 )
 from chargeweave.gateway.link import (
     LEVELS,
@@ -192,7 +194,9 @@ class Link16(Link, ChargePoint):
         return call_result.DataTransfer(status=DataTransferStatus.unknown_vendor_id)
 
     @on(Action.firmware_status_notification)
-    def firmware(self, **_: Any) -> call_result.FirmwareStatusNotification:
+    async def firmware(self, status: str) -> call_result.FirmwareStatusNotification:
+        if news := firmware_news(status):
+            await self.station.apply(news)
         return call_result.FirmwareStatusNotification()
 
     @on(Action.diagnostics_status_notification)
@@ -203,7 +207,7 @@ class Link16(Link, ChargePoint):
     def security_event(self, **_: Any) -> call_result.SecurityEventNotification:
         return call_result.SecurityEventNotification()
 
-    async def command(self, command_id: UUID, command: Command) -> str:
+    async def command(self, command_id: UUID, command: Command | UpdateFirmware) -> str:
         match command:
             case StartCharging():
                 return await self._ask(
@@ -223,6 +227,12 @@ class Link16(Link, ChargePoint):
                         connector_id=command.evse or 0, type=on if command.available else off
                     )
                 )
+            case UpdateFirmware():
+                # The answer is empty: 1.6 knows no way to refuse.
+                await self._request(
+                    call.UpdateFirmware(location=command.address, retrieve_date=now())
+                )
+                return "Accepted"
             case _:
                 raise AssertionError(f"stop() stops sessions, not {command_id}")
 

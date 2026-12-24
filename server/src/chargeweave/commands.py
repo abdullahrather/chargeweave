@@ -89,6 +89,18 @@ class CancelReservation(BaseModel):
     reservation_id: UUID
 
 
+class UpdateFirmware(BaseModel):
+    """Has the station get and install a new firmware. See firmware.py."""
+
+    kind: Literal["update_firmware"]
+    address: str
+
+
+def firmware_number(command_id: UUID) -> int:
+    """What OCPP 2.0.1 calls the update, so that its reports aren't taken for another one's."""
+    return command_id.int & 0x7FFFFFFF
+
+
 def card_number(command_id: UUID) -> str:
     """Stands in for a card when someone presses start: 20 characters are what OCPP 1.6 takes."""
     return command_id.hex[-20:].upper()
@@ -99,7 +111,14 @@ type Command = Annotated[
 ]
 # Also those that have a request of their own.
 type AnyCommand = Annotated[
-    StartCharging | StopCharging | Unlock | Restart | SetAvailability | Reserve | CancelReservation,
+    StartCharging
+    | StopCharging
+    | Unlock
+    | Restart
+    | SetAvailability
+    | Reserve
+    | CancelReservation
+    | UpdateFirmware,
     Field(discriminator="kind"),
 ]
 COMMAND: TypeAdapter[AnyCommand] = TypeAdapter(AnyCommand)

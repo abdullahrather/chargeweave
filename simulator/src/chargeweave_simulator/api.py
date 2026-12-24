@@ -345,6 +345,45 @@ class Api:
         reasons = self._call("GET", f"{self._base}/charging-sessions/{session}/reasons")
         return any(reason["least_amps"] == 0 for reason in reasons)
 
+    def with_firmware(self, model: str) -> int:
+        """How many stations of the model the server knows the firmware of."""
+        return sum(
+            version["stations"]
+            for one in self._call("GET", f"{self._base}/firmware")
+            if one["model"] == model
+            for version in one["versions"]
+        )
+
+    def start_campaign(self, model: str, version: str, address: str) -> dict[str, Any]:
+        """New firmware for all stations of the model, without a wait between the waves."""
+        body = {
+            "vendor": "Chargeweave",
+            "model": model,
+            "version": version,
+            "address": address,
+            "waves": [10, 50, 100],
+            "wait_hours": 0,
+            "most_failures": 2,
+        }
+        return dict(self._call("POST", f"{self._base}/firmware-campaigns", body))
+
+    def campaign(self, id: str) -> dict[str, Any]:
+        return dict(self._call("GET", f"{self._base}/firmware-campaigns/{id}"))
+
+    def go_on(self, id: str) -> dict[str, Any]:
+        path = f"{self._base}/firmware-campaigns/{id}/changes"
+        return dict(self._call("POST", path, {"do": "go_on"}))
+
+    def updates(self, id: str) -> list[dict[str, Any]]:
+        """What became of each station."""
+        found: list[dict[str, Any]] = []
+        while True:
+            path = f"{self._base}/firmware-campaigns/{id}/stations?skip={len(found)}"
+            page = self._call("GET", path)
+            found += page
+            if len(page) < 100:
+                return found
+
     def _call(self, method: str, path: str, body: Any = None) -> Any:
         request = urllib.request.Request(  # noqa: S310  # the address is the user's own
             self._url + path,
