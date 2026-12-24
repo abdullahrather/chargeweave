@@ -135,6 +135,7 @@ async def cancel_reservation(tenant: InOrganisation, reservation_id: UUID) -> Co
 )
 async def list_reservations(
     tenant: InOrganisation,
+    site_id: Annotated[UUID | None, Query(description="Only those at this site.")] = None,
     station_id: Annotated[UUID | None, Query(description="Only those of this station.")] = None,
     vehicle_id: Annotated[UUID | None, Query(description="Only those for this vehicle.")] = None,
 ) -> list[ReservationOut]:
@@ -152,6 +153,8 @@ async def list_reservations(
         )
         .order_by(Reservation.until, Reservation.id)
     )
+    if site_id:
+        query = query.where(Station.site_id == site_id)
     if station_id:
         query = query.where(Reservation.station_id == station_id)
     if vehicle_id:

@@ -351,6 +351,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say where the stations are on the plan of the site (owners and operators) */
+        put: operations["arrangeSite"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/sites/{site_id}/tariff": {
         parameters: {
             query?: never;
@@ -787,7 +804,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Charging sessions, newest first, of all stations and vehicles or one */
+        /** Charging sessions, newest first, of everything or one site, station or vehicle */
         get: operations["listChargingSessions"];
         put?: never;
         post?: never;
@@ -1190,7 +1207,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -1986,6 +2003,8 @@ export interface components {
             keeps_cards: boolean;
             /** @description Null while it hangs on no circuit. */
             wiring: components["schemas"]["Wiring"] | null;
+            /** @description Where it is on the plan of the site, if it is there. */
+            spot: components["schemas"]["Spot"] | null;
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
         };
@@ -2036,6 +2055,18 @@ export interface components {
         };
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
+        /** Placed */
+        Placed: {
+            /** Column */
+            column: number;
+            /** Row */
+            row: number;
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+        };
         /** PointPower */
         PointPower: {
             /**
@@ -2444,6 +2475,14 @@ export interface components {
             /** @description In cents for a kWh. */
             tariff: components["schemas"]["Tariff"];
         };
+        /** SitePlan */
+        SitePlan: {
+            /**
+             * Stations
+             * @description Those of the site that aren't here are on the plan no longer.
+             */
+            stations: components["schemas"]["Placed"][];
+        };
         /** SitePower */
         SitePower: {
             /** Circuits */
@@ -2476,6 +2515,16 @@ export interface components {
         };
         /** @enum {string} */
         Source: "hand" | "timetable" | "site";
+        /**
+         * Spot
+         * @description A square on the plan of a site, counted from zero at the top left.
+         */
+        Spot: {
+            /** Column */
+            column: number;
+            /** Row */
+            row: number;
+        };
         /** StartCharging */
         StartCharging: {
             /**
@@ -2542,6 +2591,8 @@ export interface components {
             keeps_cards: boolean;
             /** @description Null while it hangs on no circuit. */
             wiring: components["schemas"]["Wiring"] | null;
+            /** @description Where it is on the plan of the site, if it is there. */
+            spot: components["schemas"]["Spot"] | null;
             /** Connectors */
             connectors: components["schemas"]["ConnectorOut"][];
         };
@@ -4253,6 +4304,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SiteOut"];
                 };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    arrangeSite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SitePlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {
@@ -6239,6 +6351,7 @@ export interface operations {
             query?: {
                 station_id?: string | null;
                 vehicle_id?: string | null;
+                site_id?: string | null;
                 /** @description Only those that go on right now. */
                 ongoing?: boolean;
                 /** @description The last session of the page before, for the next one. */
@@ -6779,6 +6892,8 @@ export interface operations {
     listReservations: {
         parameters: {
             query?: {
+                /** @description Only those at this site. */
+                site_id?: string | null;
                 /** @description Only those of this station. */
                 station_id?: string | null;
                 /** @description Only those for this vehicle. */

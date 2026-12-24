@@ -264,13 +264,14 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Charging"])
 @router.get(
     "/charging-sessions",
     operation_id="listChargingSessions",
-    summary="Charging sessions, newest first, of all stations and vehicles or one",
+    summary="Charging sessions, newest first, of everything or one site, station or vehicle",
     responses=problems(401, 404, 422),
 )
 async def list_charging_sessions(
     tenant: InOrganisation,
     station_id: UUID | None = None,
     vehicle_id: UUID | None = None,
+    site_id: UUID | None = None,
     ongoing: Annotated[bool, Query(description="Only those that go on right now.")] = False,
     before: Annotated[
         UUID | None, Query(description="The last session of the page before, for the next one.")
@@ -282,6 +283,8 @@ async def list_charging_sessions(
         query = query.where(ChargingSession.station_id == station_id)
     if vehicle_id:
         query = query.where(ChargingSession.vehicle_id == vehicle_id)
+    if site_id:
+        query = query.where(Station.site_id == site_id)
     if ongoing:
         query = query.where(GOES_ON)
     if before:

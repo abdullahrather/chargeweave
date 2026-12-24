@@ -77,6 +77,48 @@ def test_names_are_sorted_as_people_read_them(api: Api, mira: str, base: str) ->
         assert [row["name"] for row in api.call("GET", f"{base}/{path}", token=mira)[1]] == names
 
 
+def test_the_plan_of_a_site(api: Api, mira: str, base: str) -> None:
+    site, other = (
+        f"{base}/sites/{api.post(f'{base}/sites', 201, mira, name=name, address='Kiel')['id']}"
+        for name in ("Depot", "Harbour")
+    )
+    one, two, away = (
+        api.post(f"{place}/stations", 201, mira, name=name, identity=name)["id"]
+        for name, place in (("One", site), ("Two", site), ("Away", other))
+    )
+
+    def arrange(**where: tuple[int, int]) -> int:
+        ids = {"one": one, "two": two, "away": away}
+        stations = [
+            {"station_id": ids[name], "column": column, "row": row}
+            for name, (column, row) in where.items()
+        ]
+        return api.call("PUT", f"{site}/plan", {"stations": stations}, mira)[0]
+
+    def spots() -> list[Any]:
+        stations = api.call("GET", f"{base}/stations?site_id={site.split('/')[-1]}", token=mira)[1]
+        return [
+            station["spot"] and tuple(station["spot"][name] for name in ("column", "row"))
+            for station in stations
+        ]
+
+    assert spots() == [None, None]
+    assert arrange(one=(0, 0), two=(3, 1)) == 204
+    assert spots() == [(0, 0), (3, 1)]
+    assert arrange(one=(3, 1), two=(0, 0)) == 204
+    assert spots() == [(3, 1), (0, 0)], "they changed places"
+    assert arrange(one=(3, 1)) == 204
+    assert spots() == [(3, 1), None]
+    assert arrange(one=(1, 1), two=(1, 1)) == 422
+    assert arrange(one=(40, 0)) == 422
+    assert arrange(one=(0, 0), away=(1, 0)) == 404
+    assert spots() == [(3, 1), None]
+    # What changes nothing isn't worth a line in the history.
+    assert arrange(one=(3, 1)) == 204
+    log = api.call("GET", f"{base}/audit-log", token=mira)[1]
+    assert sum(entry["action"] == "site.arranged" for entry in log) == 3
+
+
 def test_a_site_has_a_position_on_the_map(api: Api, mira: str, base: str) -> None:
     kiel = {"latitude": 54.3233, "longitude": 10.1394}
     site = api.post(f"{base}/sites", 201, mira, name="Depot", address="Kiel", position=kiel)

@@ -242,6 +242,25 @@ export type Dictionary = {
     not_supported: string;
     unanswered: string;
   };
+  sitePlan: {
+    title: string;
+    of: string;
+    intro: string;
+    none: string;
+    noStations: string;
+    arrange: string;
+    how: string;
+    board: string;
+    tray: string;
+    trayEmpty: string;
+    rest: string;
+    takeOff: string;
+    chosen: string;
+    isAt: string;
+    isOff: string;
+    taken: string;
+    save: string;
+  };
   reservations: {
     reserve: string;
     title: string;
@@ -947,6 +966,25 @@ export const en: Dictionary = {
     not_supported: "The station can't do this.",
     unanswered: "The station didn't answer.",
   },
+  sitePlan: {
+    title: "Site plan",
+    of: "Plan of {name}",
+    intro: "The stations where they really are, and what goes on there right now.",
+    none: "Nobody has arranged the stations of this site yet.",
+    noStations: "This site has no stations yet.",
+    arrange: "Arrange the stations",
+    how: "Drag each station to where it is. Or choose one and then a square. With the keyboard, the arrow keys move it and Delete takes it off the plan.",
+    board: "Plan, {columns} by {rows} squares",
+    tray: "Not on the plan",
+    trayEmpty: "All stations are on the plan.",
+    rest: "Place them all in rows",
+    takeOff: "Take {name} off the plan",
+    chosen: "{name} is chosen. Now choose a square.",
+    isAt: "{name}: column {column}, row {row}",
+    isOff: "{name} is off the plan.",
+    taken: "There is another station already.",
+    save: "Save the plan",
+  },
   reservations: {
     reserve: "Reserve",
     title: "Reserve charging point {number}",
@@ -1354,6 +1392,7 @@ export const en: Dictionary = {
       "stay.changed": "{actor} set that cars at {name} stay {hours} hours and need {kwh} kWh",
       "stay.removed": "{actor} set that cars at {name} always charge at once",
       "tariff.changed": "{actor} set that electricity at {name} costs {on_top} ct/kWh on top and solar power earns {fed_in}",
+      "site.arranged": "{actor} arranged the stations of the site {name}",
       "site.deleted": "{actor} deleted the site {name}",
       "station.created": "{actor} added the station {name}",
       "station.renamed": "{actor} renamed the station from {before} to {after}",

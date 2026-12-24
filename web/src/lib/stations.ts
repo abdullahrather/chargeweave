@@ -104,7 +104,7 @@ export async function listPowerReasons(lang: Locale, id: string, session: string
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions/{session_id}/reasons", options));
 }
 
-type SessionQuery = { station_id?: string; vehicle_id?: string; ongoing?: boolean; before?: string; limit?: number };
+type SessionQuery = { site_id?: string; station_id?: string; vehicle_id?: string; ongoing?: boolean; before?: string; limit?: number };
 
 export async function listSessions(lang: Locale, id: string, query: SessionQuery) {
   const back = organisationPath(lang, id, "sessions");
@@ -112,8 +112,18 @@ export async function listSessions(lang: Locale, id: string, query: SessionQuery
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/charging-sessions", options));
 }
 
+/** All sessions that go on at a site right now, however many. */
+export async function listOngoing(lang: Locale, id: string, site: string) {
+  const all: Awaited<ReturnType<typeof listSessions>> = [];
+  for (;;) {
+    const page = await listSessions(lang, id, { site_id: site, ongoing: true, before: all.at(-1)?.id, limit: 100 });
+    all.push(...page);
+    if (page.length < 100) return all;
+  }
+}
+
 /** The charging points that are kept for a card right now. */
-export async function listReservations(lang: Locale, id: string, query: { station_id?: string; vehicle_id?: string }) {
+export async function listReservations(lang: Locale, id: string, query: { site_id?: string; station_id?: string; vehicle_id?: string }) {
   const back = organisationPath(lang, id, "stations");
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query } };
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/reservations", options));

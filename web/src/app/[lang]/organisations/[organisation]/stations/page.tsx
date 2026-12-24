@@ -83,6 +83,9 @@ export default async function StationsPage({ params, searchParams }: Props) {
                 <p className="text-sm text-muted wrap-anywhere">{site.address}</p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <Link href={page(`sites/${site.id}/plan`)} aria-label={`${t.sitePlan.title}: ${site.name}`} className={buttonClass("secondary", "sm")}>
+                  {t.sitePlan.title}
+                </Link>
                 <Link
                   href={page(`sites/${site.id}/circuits`)}
                   aria-label={`${t.circuits.title}: ${site.name}`}
