@@ -95,6 +95,26 @@ def test_it_is_paid_to_take_power_but_not_more_than_it_needs() -> None:
     assert plan["car"] == [near(0), near(8)]
 
 
+def test_cars_that_cost_the_same_do_not_take_turns() -> None:
+    """There is room for one of two, now or later."""
+    small: dict[Hashable, Circuit] = {"main": Circuit(16)}
+    for charges in "ab":
+        stays = {
+            name: Stay("main", ALL, 16, 16 * KWH, hours=2, charging=name == charges)
+            for name in "ab"
+        }
+        now = {id: amps[0] for id, amps in optimise(small, [], stays, [0.1, 0.1], slot=1).items()}
+        assert now == {"a": near(0), "b": near(0)} | {charges: near(16)}
+
+
+def test_a_charging_car_stops_when_that_saves_enough() -> None:
+    """It can't go on with the least and only say that it doesn't need it."""
+    car = Stay("main", ALL, 16, kwh=16 * KWH, hours=3, charging=True)
+    assert optimise(SITE, [], {"car": car}, [0.11, 0.10, 0.3], slot=1)["car"][0] == near(0)
+    # For six amps in an hour, about four kWh, that is a fifth of a cent for each.
+    assert optimise(SITE, [], {"car": car}, [0.101, 0.10, 0.3], slot=1)["car"][0] == near(LEAST)
+
+
 stays_of = st.builds(
     Stay,
     st.sampled_from(["main", "garage"]),

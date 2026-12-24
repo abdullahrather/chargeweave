@@ -11,6 +11,7 @@ from sqlalchemy import (
     ForeignKey,
     ForeignKeyConstraint,
     Index,
+    Integer,
     LargeBinary,
     Numeric,
     SQLColumnExpression,
@@ -493,6 +494,34 @@ class ChargingSession(Base):
     # When this driver leaves, and what the car should have got by then. Else as usual at the site.
     leaves_at: Mapped[datetime | None]
     wanted_kwh: Mapped[int | None]
+
+
+class ChargingPlan(Base):
+    """When the car of a session should charge. waiting.py works it out every few minutes."""
+
+    __tablename__ = "charging_plans"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "session_id"],
+            ["charging_sessions.organisation_id", "charging_sessions.id"],
+            ondelete="CASCADE",
+        ),
+        Index("charging_plans_organisation_id_session_id_idx", "organisation_id", "session_id"),
+    )
+
+    session_id: Mapped[UUID] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID]
+    planned_at: Mapped[datetime]
+    # Then it doesn't count any more.
+    until: Mapped[datetime]
+    # The most that the car should get from each phase now. Null for all there is.
+    amps: Mapped[int | None]
+    # The most it has shown to take, and from which phases of the circuit.
+    car_amps: Mapped[int]
+    car_phases: Mapped[str]
+    # What it should get in each quarter of an hour, from this one on.
+    starts_at: Mapped[datetime]
+    quarters: Mapped[list[int]] = mapped_column(ARRAY(Integer))
 
 
 class MeterReading(Base):

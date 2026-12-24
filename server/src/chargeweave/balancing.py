@@ -23,7 +23,14 @@ from chargeweave.building import buildings
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
 from chargeweave.limits import UNLIMITED, Kind, Limit, ask
-from chargeweave.models import ChargingLimit, ChargingSession, Circuit, Connector, Station
+from chargeweave.models import (
+    ChargingLimit,
+    ChargingPlan,
+    ChargingSession,
+    Circuit,
+    Connector,
+    Station,
+)
 from chargeweave.planning import MARGIN, Now, Point, Want, plan
 from chargeweave.sharing import LEAST, Phase
 from chargeweave.sharing import Circuit as Fuse
@@ -212,6 +219,7 @@ async def _points(
             if connector.status == "suspended_by_car":
                 done.add((connector.station_id, connector.evse))
     sessions = await running_sessions(db, ids)
+    plans = await current_plans(db, [session.id for session in sessions.values()], now)
 
     points = {}
     for station in stations:
@@ -224,11 +232,11 @@ async def _points(
                 continue
             session = sessions.get(place)
             point = _point(station, known, now)
-            points[place] = (
-                point
-                if session is None
-                else _with_car(point, session, known, now, done=place in done)
-            )
+            if session:
+                point = _with_car(point, session, known, now, done=place in done)
+                if session.id in plans:
+                    point = _as_planned(point, plans[session.id].amps)
+            points[place] = point
     return points
 
 
@@ -252,6 +260,16 @@ async def running_sessions(
         ChargingSession.abandoned.is_(False),
     )
     return {(session.station_id, session.evse): session for session in await db.scalars(query)}
+
+
+async def current_plans(
+    db: AsyncSession, sessions: Iterable[UUID], now: datetime
+) -> dict[UUID, ChargingPlan]:
+    """The plans that count, by session. waiting.py makes them."""
+    query = select(ChargingPlan).where(
+        ChargingPlan.session_id.in_(list(sessions)), ChargingPlan.until > now
+    )
+    return {plan.session_id: plan for plan in await db.scalars(query)}
 
 
 def ignores(session: ChargingSession, limits: Limits) -> bool:
@@ -364,6 +382,16 @@ def _with_car(
     since = max((now - max(turned)).total_seconds(), 0) if turned else 0
     most = LEAST if done else needs(taken, agreed) if charging and agreed else None
     return replace(point, want=Want(since, charging, most=most))
+
+
+def _as_planned(point: Point, amps: int | None) -> Point:
+    """The car gets no more than it should now. None: all that there is for it."""
+    if point.want is None or amps is None:
+        return point
+    if amps < LEAST:
+        return replace(point, want=None)
+    most = amps if point.want.most is None else min(amps, point.want.most)
+    return replace(point, want=replace(point.want, most=most))
 
 
 def needs(taken: float | None, may: int) -> int | None:

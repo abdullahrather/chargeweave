@@ -373,6 +373,7 @@ export type Dictionary = {
     wantedHint: string;
     save: string;
     asUsual: string;
+    waits: string;
   };
   prices: {
     title: string;
@@ -610,6 +611,7 @@ export const en: Dictionary = {
     states: {
       asked: "No limit yet",
       waits: "Waits for its turn",
+      saves: "Waits for cheaper electricity",
       offline: "Not connected",
       refuses: "Refuses limits",
       ignores: "Takes more than its limit",
@@ -919,6 +921,7 @@ export const en: Dictionary = {
     wantedHint: "Counted from its start.",
     save: "Save",
     asUsual: "As usual here",
+    waits: "Probably until",
   },
   prices: {
     title: "Prices",

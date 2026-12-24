@@ -1,0 +1,362 @@
+"""Lets cars wait for cheap electricity, as long as they still get what they need.
+
+When to charge is worked out in optimising.py. Load management takes it as the most that a car
+should get now, and still decides itself what the circuits allow. A plan is good for a few minutes
+only. When no new one comes, because this process or the prices are gone, cars charge as if there
+were none.
+"""
+
+import asyncio
+import contextlib
+import logging
+import math
+import time
+from collections.abc import Hashable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import cast
+from uuid import UUID
+
+from sqlalchemy import func, select, text, update
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from chargeweave.balancing import current_plans, running_sessions
+from chargeweave.building import PHASES, buildings, own_phases
+from chargeweave.changes import POWER, announce
+from chargeweave.database import UNREACHABLE, Sessions
+from chargeweave.models import (
+    ChargingPlan,
+    ChargingSession,
+    Circuit,
+    Connector,
+    ExchangePrice,
+    Site,
+    Station,
+)
+from chargeweave.optimising import VOLTS, Stay, optimise
+from chargeweave.prices import expected, quarter
+from chargeweave.sharing import LEAST, Load, Phase
+from chargeweave.sharing import Circuit as Fuse
+from chargeweave.tenancy import enter
+
+log = logging.getLogger(__name__)
+
+# Each site is planned this often, in seconds, and when a new quarter of an hour begins.
+EVERY = 300
+# How often to see whether it is time, in seconds.
+LOOK = 15
+AT_ONCE = 4
+# How long a plan is good: one may be missed.
+GOOD_FOR = timedelta(seconds=2 * EVERY + 60)
+
+# A car first charges for so long, to see what it takes.
+FIRST = timedelta(minutes=3)
+# Cars should have enough some time before their drivers want to leave, and a building is expected
+# to take this share of its most later. Both were found with bench/, on weeks for tuning.
+RESERVE = timedelta(minutes=45)
+BUILDING = 0.5
+# Nobody plans further ahead.
+MOST_QUARTERS = 2 * 96
+# Prices of so many days are enough to guess those that aren't published yet.
+KNOWN = timedelta(days=10)
+
+type Place = tuple[UUID, UUID]
+
+
+@dataclass(frozen=True)
+class Seen:
+    """What a car takes, as far as its meter has shown it."""
+
+    amps: int
+    phases: tuple[Phase, ...]
+
+
+@dataclass(frozen=True)
+class Going:
+    """A car that waits, and its session."""
+
+    session: ChargingSession
+    seen: Seen
+    stay: Stay
+
+
+class Planner:
+    def __init__(self, sessions: Sessions) -> None:
+        self._sessions = sessions
+        # When each site was planned: in which quarter of an hour, and by the clock of `time`.
+        self._planned: dict[Place, tuple[datetime, float]] = {}
+        self._asked: set[Place] = set()
+        self._news = asyncio.Event()
+
+    def hear(self, names: str) -> None:
+        organisation_id, site_id = names.split()
+        self._asked.add((UUID(organisation_id), UUID(site_id)))
+        self._news.set()
+
+    async def run(self) -> None:
+        while True:
+            try:
+                self._news.clear()
+                await self._look()
+            except UNREACHABLE as error:
+                log.error("nothing was planned, trying again: %r", error)
+            except Exception:  # whatever it was, it must go on
+                log.exception("nothing was planned, trying again")
+            with contextlib.suppress(TimeoutError):
+                async with asyncio.timeout(LOOK):
+                    await self._news.wait()
+
+    async def _look(self) -> None:
+        now = datetime.now(UTC)
+        async with self._sessions.begin() as db:
+            rows = await db.execute(text("SELECT organisation_id, site_id FROM sites_to_plan()"))
+            sites: set[Place] = {(row.organisation_id, row.site_id) for row in rows}
+            prices = await known_prices(db, now)
+        self._planned = {site: at for site, at in self._planned.items() if site in sites}
+        asked, self._asked = self._asked, set()
+        # Also those where nobody waits any more.
+        due = [*asked, *(site for site in sites - asked if self._is_due(site, now))]
+        free = asyncio.Semaphore(AT_ONCE)
+
+        async def one(site: Place) -> None:
+            async with free:
+                self._planned[site] = quarter(now), time.monotonic()
+                try:
+                    await self.plan(*site, prices)
+                except Exception:  # one site must not stop the others
+                    log.exception("the cars of site %s were not planned", site[1])
+
+        async with asyncio.TaskGroup() as group:
+            for site in due:
+                group.create_task(one(site))
+
+    def _is_due(self, site: Place, now: datetime) -> bool:
+        if site not in self._planned:
+            return True
+        planned_in, at = self._planned[site]
+        return planned_in != quarter(now) or time.monotonic() - at >= EVERY
+
+    async def plan(
+        self, organisation_id: UUID, site_id: UUID, prices: Mapping[datetime, float]
+    ) -> None:
+        """Works out for the cars of a site when they should charge, and saves it."""
+        async with self._sessions.begin() as db:
+            await enter(db, organisation_id)
+            found = await _read(db, organisation_id, site_id)
+        if found is None:
+            return
+        now, circuits, going, building, others = found
+        plans: dict[UUID, list[float]] = {}
+        if going and prices:
+            stays = {id: one.stay for id, one in going.items()}
+            ahead = math.ceil(max(stay.hours for stay in stays.values()) * 4) + 1
+            slots = min(ahead, MOST_QUARTERS)
+            loads = [[*building, *others]]
+            later = [
+                Load(load.circuit, load.phases, round(load.amps * BUILDING))
+                for load in _at_most(circuits)
+            ]
+            loads += [[*later, *others]] * (slots - 1)
+            fuses: dict[Hashable, Fuse] = {c.id: Fuse(c.amps, c.parent_id) for c in circuits}
+            # Seconds, at worst, in which this process should still hear the others.
+            plans = await asyncio.to_thread(
+                optimise, fuses, loads, stays, expected(prices, now, slots)
+            )
+        async with self._sessions.begin() as db:
+            await enter(db, organisation_id)
+            await _save(db, organisation_id, site_id, now, going, plans)
+
+
+async def known_prices(db: AsyncSession, now: datetime) -> dict[datetime, float]:
+    """In euros for a kWh."""
+    rows = await db.execute(
+        select(ExchangePrice.starts_at, ExchangePrice.euros_per_mwh).where(
+            ExchangePrice.starts_at > now - KNOWN
+        )
+    )
+    return {at.astimezone(UTC): float(euros) / 1000 for at, euros in rows}
+
+
+async def _read(
+    db: AsyncSession, organisation_id: UUID, site_id: UUID
+) -> tuple[datetime, Sequence[Circuit], dict[UUID, Going], list[Load], list[Load]] | None:
+    now = (await db.execute(select(func.now()))).scalar_one()
+    site = await db.scalar(
+        select(Site).where(Site.organisation_id == organisation_id, Site.id == site_id)
+    )
+    if site is None:
+        return None
+    circuits = (
+        await db.scalars(
+            select(Circuit).where(
+                Circuit.organisation_id == organisation_id, Circuit.site_id == site_id
+            )
+        )
+    ).all()
+    stations = {
+        station.id: station
+        for station in await db.scalars(
+            select(Station).where(
+                Station.organisation_id == organisation_id,
+                Station.site_id == site_id,
+                Station.circuit_id.is_not(None),
+            )
+        )
+    }
+    sessions = await running_sessions(db, stations)
+    ids = [session.id for session in sessions.values()]
+    before = {
+        plan.session_id: plan
+        for plan in await db.scalars(select(ChargingPlan).where(ChargingPlan.session_id.in_(ids)))
+    }
+    # These have stopped by themselves. Nobody knows when they want more.
+    full = {
+        (connector.station_id, connector.evse)
+        for connector in await db.scalars(
+            select(Connector).where(
+                Connector.station_id.in_(stations), Connector.status == "suspended_by_car"
+            )
+        )
+    }
+    going, others = {}, []
+    for place, session in sessions.items():
+        station = stations[place[0]]
+        seen = _seen(station, session, before.get(session.id))
+        stay = None
+        if seen and place not in full:
+            stay = _stay(site, station, session, seen, now)
+        if seen and stay:
+            going[session.id] = Going(session, seen, stay)
+        else:
+            others += _taken(station, session)
+    return now, circuits, going, (await buildings(db, circuits)).now, others
+
+
+def _amps(station: Station, session: ChargingSession) -> dict[Phase, float]:
+    """What the car takes from each phase of the circuit, by the last reading."""
+    phases = own_phases(station)
+    if session.amps:
+        return {
+            phase: float(amps) for phase, amps in zip(phases, session.amps, strict=False) if amps
+        }
+    if session.power_w:
+        return dict.fromkeys(phases, float(session.power_w) / VOLTS / len(phases))
+    return {}
+
+
+def _taken(station: Station, session: ChargingSession) -> list[Load]:
+    assert station.circuit_id  # noqa: S101  # only those were asked for
+    return [
+        Load(station.circuit_id, frozenset({phase}), math.ceil(amps))
+        for phase, amps in _amps(station, session).items()
+    ]
+
+
+def _seen(station: Station, session: ChargingSession, plan: ChargingPlan | None) -> Seen | None:
+    """What the car takes at most, once that has shown."""
+    before = None
+    if plan:
+        before = Seen(plan.car_amps, tuple(p for p in PHASES if p in plan.car_phases))
+    if not session.measured_at or session.measured_at - session.started_at < FIRST:
+        return before
+    # What is left flows for lamps and heating, not into the battery.
+    taken = {phase: amps for phase, amps in _amps(station, session).items() if amps > 1}
+    amps = math.ceil(max(taken.values(), default=0))
+    if amps < LEAST or (before and amps <= before.amps):
+        return before
+    return Seen(min(amps, cast(int, station.amps)), tuple(taken))
+
+
+def _stay(
+    site: Site, station: Station, session: ChargingSession, seen: Seen, now: datetime
+) -> Stay | None:
+    """What the car needs, or none if it doesn't have to wait."""
+    if session.leaves_at:
+        leaves_at, wanted = session.leaves_at, session.wanted_kwh
+    elif site.stay_hours:
+        leaves_at = session.started_at + timedelta(hours=site.stay_hours)
+        wanted = site.stay_kwh
+    else:
+        return None
+    if session.meter_wh is None or session.meter_start_wh is None or wanted is None:
+        return None
+    kwh = wanted - float(session.meter_wh - session.meter_start_wh) / 1000
+    if kwh <= 0:
+        return None
+    # When it is time to leave, it takes all it can get.
+    hours = max((leaves_at - RESERVE - now) / timedelta(hours=1), 0.25)
+    charging = any(amps >= LEAST for amps in _amps(station, session).values())
+    return Stay(station.circuit_id, frozenset(seen.phases), seen.amps, kwh, hours, charging)
+
+
+def _at_most(circuits: Iterable[Circuit]) -> list[Load]:
+    return [Load(c.id, frozenset(PHASES), c.building_amps) for c in circuits if c.building_amps]
+
+
+async def _save(
+    db: AsyncSession,
+    organisation_id: UUID,
+    site_id: UUID,
+    now: datetime,
+    going: Mapping[UUID, Going],
+    plans: Mapping[UUID, Sequence[float]],
+) -> None:
+    station_of = {
+        row.id: row.station_id
+        for row in await db.execute(
+            select(ChargingSession.id, ChargingSession.station_id)
+            .join(Station, Station.id == ChargingSession.station_id)
+            .where(Station.organisation_id == organisation_id, Station.site_id == site_id)
+            .where(ChargingSession.ended_at.is_(None))
+        )
+    }
+    before = {
+        plan.session_id: plan.amps for plan in (await current_plans(db, station_of, now)).values()
+    }
+    # Who has enough by now, or can't be planned any more, doesn't wait.
+    over = before.keys() - plans.keys()
+    await db.execute(
+        update(ChargingPlan).where(ChargingPlan.session_id.in_(over)).values(until=now)
+    )
+    rows = []
+    after: dict[UUID, int | None] = {}
+    for id, amps in plans.items():
+        if id not in station_of:  # it ended meanwhile
+            continue
+        most = going[id].seen.amps
+        after[id] = _to_give(amps[0], most)
+        rows.append(
+            {
+                "session_id": id,
+                "organisation_id": organisation_id,
+                "planned_at": now,
+                "until": now + GOOD_FOR,
+                "amps": after[id],
+                "car_amps": most,
+                "car_phases": "".join(sorted(going[id].seen.phases)),
+                "starts_at": quarter(now),
+                "quarters": [round(one) for one in amps],
+            }
+        )
+    if rows:
+        new = insert(ChargingPlan).values(rows)
+        columns = {name: new.excluded[name] for name in rows[0] if name != "session_id"}
+        await db.execute(new.on_conflict_do_update(index_elements=["session_id"], set_=columns))
+    # No plan and one without a limit are the same for load management.
+    changed = {
+        (organisation_id, station_of[id])
+        for id in before.keys() | after.keys()
+        if before.get(id) != after.get(id)
+    }
+    await announce(db, changed, POWER)
+    await announce(db, changed)
+
+
+def _to_give(amps: float, most: int) -> int | None:
+    """The most that load management should give. None for all it can: maybe the car takes more
+    than it has shown."""
+    whole = round(amps)
+    if whole >= most:
+        return None
+    return whole if whole >= LEAST else 0

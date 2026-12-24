@@ -1,7 +1,7 @@
 """What the circuits of a site carry right now, and what each charging point makes of its limit."""
 
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Literal, cast
 from uuid import UUID
@@ -10,15 +10,22 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from chargeweave.balancing import AFTER_REFUSAL, Limits, ignores, known_limits, running_sessions
-from chargeweave.building import PHASES, buildings, last_measured
+from chargeweave.balancing import (
+    AFTER_REFUSAL,
+    Limits,
+    current_plans,
+    ignores,
+    known_limits,
+    running_sessions,
+)
+from chargeweave.building import PHASES, buildings, last_measured, own_phases
 from chargeweave.inventory import find_site, is_online
 from chargeweave.models import ChargingSession, Circuit, Connector, Station
 from chargeweave.problems import problems
-from chargeweave.sharing import LEAST, Phase
+from chargeweave.sharing import LEAST
 from chargeweave.tenancy import InOrganisation
 
-type State = Literal["follows", "asked", "waits", "offline", "refuses", "ignores"]
+type State = Literal["follows", "asked", "waits", "saves", "offline", "refuses", "ignores"]
 
 
 class CircuitPower(BaseModel):
@@ -38,8 +45,8 @@ class PointPower(BaseModel):
     evse: int
     state: State = Field(
         description="`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn"
-        " later. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can"
-        " take."
+        " later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it"
+        " doesn't keep limits, so it counts with all it can take."
     )
     limit: int | None = Field(
         description="The amps it may take from each phase. Null without a limit it agreed to."
@@ -90,6 +97,8 @@ async def get_site_power(tenant: InOrganisation, site_id: UUID) -> SitePower:
         ids = [station.id for station in stations]
         limits = await known_limits(db, ids)
         sessions = await running_sessions(db, ids)
+        plans = await current_plans(db, [session.id for session in sessions.values()], now)
+        saving = {id for id, plan in plans.items() if plan.amps == 0}
         evses: defaultdict[UUID, set[int]] = defaultdict(set)
         connectors = select(Connector.station_id, Connector.evse).where(
             Connector.station_id.in_(ids), Connector.evse > 0
@@ -104,12 +113,13 @@ async def get_site_power(tenant: InOrganisation, site_id: UUID) -> SitePower:
             assert station.circuit_id and station.amps  # noqa: S101  # the table wants both
             for evse in sorted(evses[station.id] or {1}):
                 place = (station.id, evse)
-                point = _point(station, evse, limits.get(place, {}), sessions.get(place), now)
+                known, session = limits.get(place, {}), sessions.get(place)
+                point = _point(station, evse, known, session, saving, now)
                 points.append(point)
                 _add(used, fed_by, station.circuit_id, point.amps or [0, 0, 0])
                 keeps = point.limit is not None and point.state not in {"refuses", "ignores"}
                 most = point.limit if keeps and point.limit is not None else station.amps
-                may = [most if phase in _phases(station) else 0 for phase in PHASES]
+                may = [most if phase in own_phases(station) else 0 for phase in PHASES]
                 _add(given, fed_by, station.circuit_id, may)
         measured = await last_measured(db, fed_by)
         for load in (await buildings(db, circuits)).now:
@@ -145,17 +155,12 @@ def _add(
         at = fed_by[at]
 
 
-def _phases(station: Station) -> list[Phase]:
-    """The circuit's phases that the station's own L1, L2 and L3 are on."""
-    wiring = station.phases or ""
-    return sorted((phase for phase in PHASES if phase in wiring), key=wiring.index)
-
-
 def _point(
     station: Station,
     evse: int,
     limits: Limits,
     session: ChargingSession | None,
+    saving: Collection[UUID],
     now: datetime,
 ) -> PointPower:
     limit = limits.get("now")
@@ -176,10 +181,10 @@ def _point(
     elif amps is None:
         state = "asked"
     elif session and amps < LEAST:
-        state = "waits"
+        state = "saves" if session.id in saving else "waits"
     taken = None
     if session and session.amps:
-        own = dict(zip(_phases(station), session.amps, strict=False))
+        own = dict(zip(own_phases(station), session.amps, strict=False))
         taken = [float(own.get(phase, 0)) for phase in PHASES]
     return PointPower(
         station_id=station.id,

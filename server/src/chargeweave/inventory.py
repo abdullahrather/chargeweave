@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import Line
+from chargeweave.changes import plan_soon
 from chargeweave.gateway.events import HEARTBEAT_SECONDS, Status
 from chargeweave.models import Connector, Organisation, Site, Station, sorted_as_read
 from chargeweave.organisations import Name
@@ -271,6 +272,7 @@ async def set_stay(tenant: InOrganisation, site_id: UUID, body: StayIn) -> SiteO
                 tenant.record(db, "stay.changed", name=site.name, **numbers)
             else:
                 tenant.record(db, "stay.removed", name=site.name)
+            await plan_soon(db, tenant.id, site_id)
         return _describe_site(site)
 
 

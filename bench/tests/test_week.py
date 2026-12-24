@@ -4,9 +4,10 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
+from chargeweave.prices import QUARTER
 from chargeweave_simulator.city import SCENARIO, Site, read
 
-from chargeweave_bench.prices import HERE, JUDGED, QUARTER, TUNING, Prices
+from chargeweave_bench.prices import HERE, JUDGED, TUNING, Prices
 from chargeweave_bench.week import RULES, Week
 
 CITY = read(SCENARIO)

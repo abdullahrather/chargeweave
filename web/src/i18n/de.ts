@@ -166,6 +166,7 @@ export const de: Dictionary = {
     states: {
       asked: "Noch keine Grenze",
       waits: "Wartet, bis es an der Reihe ist",
+      saves: "Wartet auf günstigeren Strom",
       offline: "Nicht verbunden",
       refuses: "Lehnt Grenzen ab",
       ignores: "Zieht mehr als seine Grenze",
@@ -475,6 +476,7 @@ export const de: Dictionary = {
     wantedHint: "Gezählt ab dem Beginn.",
     save: "Speichern",
     asUsual: "Wie hier üblich",
+    waits: "Voraussichtlich bis",
   },
   prices: {
     title: "Preise",

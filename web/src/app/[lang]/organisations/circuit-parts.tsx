@@ -58,6 +58,7 @@ export function Legend({ t }: { t: Dictionary }) {
 const tones: Record<Exclude<PointPower["state"], "follows">, Tone> = {
   asked: "off",
   waits: "busy",
+  saves: "busy",
   offline: "off",
   refuses: "danger",
   ignores: "danger",
@@ -72,7 +73,7 @@ export function PointLimit({ t, lang, point, several }: { t: Dictionary; lang: L
       {several && <span className="text-muted">{fill(t.stations.point, { number: String(point.evse) })}</span>}
       {point.state !== "follows" && <State tone={tones[point.state]}>{c.states[point.state]}</State>}
       {point.state === "follows" && !point.in_use && <span className="text-muted">{c.noCar}</span>}
-      {point.in_use && point.limit !== null && point.state !== "waits" && (
+      {point.in_use && point.limit !== null && point.state !== "waits" && point.state !== "saves" && (
         <span className="tabular-nums">
           {taken === null ? fill(c.may, { limit: amps(lang, point.limit) }) : fill(c.takes, { amps: amps(lang, taken), limit: amps(lang, point.limit) })}
         </span>

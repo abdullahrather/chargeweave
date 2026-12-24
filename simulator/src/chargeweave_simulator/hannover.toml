@@ -45,6 +45,10 @@ grid = 0.5
 # How much of that the building takes at most, for lights, lifts and everything else. Its meter
 # reports it, and the cars get what is left. Without this line there is no building.
 building = 0.3
+# Cars usually stay so many hours at least and need so much energy at most, in kWh. With that they
+# can wait for cheap electricity. Without these two lines they charge at once.
+stay_hours = 6
+stay_kwh = 40
 
 [[place]]
 name = "Office park"
@@ -57,6 +61,8 @@ sites = 5
 stations = 4
 grid = 0.4
 building = 0.4
+stay_hours = 5
+stay_kwh = 40
 
 [[place]]
 name = "Market"
@@ -92,3 +98,5 @@ sites = 2
 stations = 10
 grid = 0.35
 points = 1
+stay_hours = 10
+stay_kwh = 60

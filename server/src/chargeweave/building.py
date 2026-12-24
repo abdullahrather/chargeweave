@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.models import BuildingReading, Circuit
+from chargeweave.models import BuildingReading, Circuit, Station
 from chargeweave.sharing import Load, Phase
 
 # The building counts with the highest reading of this time. It is also how long a reading is good.
@@ -25,6 +25,12 @@ RESERVE = 1
 KEPT = timedelta(days=1)
 
 PHASES: tuple[Phase, ...] = ("L1", "L2", "L3")
+
+
+def own_phases(station: Station) -> list[Phase]:
+    """The circuit's phases that the station's own L1, L2 and L3 are on."""
+    wiring = station.phases or ""
+    return sorted((phase for phase in PHASES if phase in wiring), key=wiring.index)
 
 
 @dataclass(frozen=True)

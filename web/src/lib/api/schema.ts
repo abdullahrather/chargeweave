@@ -1286,6 +1286,11 @@ export interface components {
             doubt: ("end_unknown" | "reports_missing") | null;
             /** @description Null when it is over, or when the car doesn't wait for cheap electricity. */
             wish: components["schemas"]["WishOut"] | null;
+            /**
+             * Waits Until
+             * @description When it is expected to go on, while it waits for cheap electricity.
+             */
+            waits_until: string | null;
         };
         /** CircuitChange */
         CircuitChange: {
@@ -1643,7 +1648,7 @@ export interface components {
             station_id: string;
             /** Evse */
             evse: number;
-            /** @description `asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take. */
+            /** @description `asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take. */
             state: components["schemas"]["State"];
             /**
              * Limit
@@ -1888,7 +1893,7 @@ export interface components {
             evse: number;
         };
         /** @enum {string} */
-        State: "follows" | "asked" | "waits" | "offline" | "refuses" | "ignores";
+        State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
         /** StationIn */
         StationIn: {
             /** Name */
