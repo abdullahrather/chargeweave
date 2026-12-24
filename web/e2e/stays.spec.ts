@@ -9,7 +9,7 @@ test("how long cars stay, and one that leaves at another time", async ({ page, b
   const added = await call<{ password: string }>("POST", `/organisations/${id}/sites/${site.id}/stations`, { name: "Deck 1", identity: "CW-1" }, token);
   await call("POST", `/organisations/${id}/sites/${site.id}/circuits`, { name: "Main", amps: 63 }, token);
   const charger = await Charger.connect(id, "CW-1", added.password);
-  await charger.charge(1);
+  await charger.charge(1, { watts: 11_000 });
   const [session] = await call<{ id: string }[]>("GET", `/organisations/${id}/charging-sessions`, undefined, token);
   await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
   const row = (name: string) => page.getByRole("main").locator("dt", { hasText: name }).locator("..");

@@ -13,6 +13,7 @@ from collections import defaultdict
 from collections.abc import Hashable, Iterable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import cast
 from uuid import UUID
 
@@ -34,6 +35,7 @@ from chargeweave.models import (
     PowerReason,
     Station,
 )
+from chargeweave.optimising import VOLTS
 from chargeweave.planning import MARGIN, Now, Point, Want, plan
 from chargeweave.reasons import Why, why
 from chargeweave.sharing import LEAST, Phase
@@ -61,6 +63,8 @@ SETTLED = timedelta(seconds=10)
 IGNORES = 3
 # What a car may take is written down for no less than this. What changes sooner replaces it.
 AT_LEAST = timedelta(minutes=1)
+# A car that takes less than this share of what it may couldn't use more either.
+CLEARLY = Decimal("0.8")
 
 type Place = tuple[UUID, UUID]
 type Limits = dict[Kind, ChargingLimit]
@@ -291,6 +295,8 @@ async def _remember(
         # What is left flows for lamps and heating, not into the battery.
         used = sum(amps > 1 for amps in session.amps or ())
         phases = used or (before.phases if before else len(own_phases(station)))
+        if reason.amps and _takes_less(session, reason.amps * phases):
+            reason = Why("car", reason.amps)
         now_so = {
             "reason": reason.reason,
             "amps": reason.amps,
@@ -308,6 +314,14 @@ async def _remember(
         for name, value in now_so.items():
             setattr(before, name, value)
         before.others = reason.others
+
+
+def _takes_less(session: ChargingSession, amps: int) -> bool:
+    """Whether the car takes clearly less than these amps of all phases, where the station only
+    says how much power it takes. Otherwise `needs` has found out already."""
+    if session.amps or session.power_w is None:
+        return False
+    return session.power_w < CLEARLY * VOLTS * amps
 
 
 async def known_limits(

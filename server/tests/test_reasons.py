@@ -131,6 +131,15 @@ def test_a_car_that_uses_one_phase(site: Site) -> None:
     assert reasons(site)[-1]["phases"] == 1
 
 
+@pytest.mark.parametrize(("watts", "reason"), [(9_000, "car"), (21_500, "station")])
+def test_a_station_that_only_reports_power(site: Site, watts: int, reason: str) -> None:
+    site.station("a")
+    site.car("a")
+    site.sql("UPDATE charging_sessions SET power_w = :watts, measured_at = now()", watts=watts)
+    site.settle()
+    assert (reasons(site)[-1]["reason"], reasons(site)[-1]["most_amps"]) == (reason, 32)
+
+
 def test_a_car_that_waits_for_cheap_electricity(waiting: Waiting) -> None:
     waiting.site.station("a")
     waiting.car("a")
