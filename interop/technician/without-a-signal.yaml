@@ -1,0 +1,55 @@
+# The server can't be reached. The technician opens the app, does the work, and closes the app.
+appId: com.abdullahrather.chargeweave.field
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "No connection.*"
+    timeout: 90000
+- takeScreenshot: 03-tickets-offline
+- tapOn: "Cable is torn"
+- extendedWaitUntil:
+    visible: "At the left socket.*"
+    timeout: 30000
+- takeScreenshot: 04-ticket-offline
+- scrollUntilVisible:
+    element: "Housing and cable undamaged: Fine"
+    centerElement: true
+- tapOn: "Housing and cable undamaged: Fine"
+- scrollUntilVisible:
+    element: "MΩ"
+    centerElement: true
+- tapOn:
+    text: "Insulation resistance"
+    index: 1
+- inputText: "2.5"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Save"
+    centerElement: true
+- tapOn: "Save"
+- takeScreenshot: 05-checklist
+- scrollUntilVisible:
+    element: "Add the note"
+- tapOn:
+    text: "Note"
+    index: 1
+- inputText: "New cable fitted"
+- hideKeyboard
+- scrollUntilVisible:
+    element: "Add the note"
+- tapOn: "Add the note"
+- scrollUntilVisible:
+    element: "Done"
+    direction: UP
+    centerElement: true
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "4 changes wait to be sent"
+    direction: UP
+- takeScreenshot: 06-not-sent-yet
+- stopApp
+# It is all still there.
+- launchApp
+- extendedWaitUntil:
+    visible: "4 changes wait to be sent"
+    timeout: 90000

@@ -1,0 +1,27 @@
+# A technician signs in and gets the tickets.
+appId: com.abdullahrather.chargeweave.field
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Email address"
+    timeout: 90000
+- takeScreenshot: 01-sign-in
+# The first with this text is the name above the field.
+- tapOn:
+    text: "Email address"
+    index: 1
+- inputText: ${EMAIL}
+- hideKeyboard
+- tapOn:
+    text: "Password"
+    index: 1
+- inputText: ${PASSWORD}
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Cable is torn"
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "Up to date.*"
+    timeout: 30000
+- takeScreenshot: 02-tickets

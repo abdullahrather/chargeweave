@@ -28,13 +28,19 @@ EVEREST=1 node --test interop/chargers.test.ts
 
 On GitHub, Solidstudio's program runs on every pull request, and EVerest every night.
 
-## The app on a device
+## The apps on a device
 
 [`app/`](app) tries the [app for drivers](../app/README.md) on an Android emulator, with [Maestro](https://maestro.dev): somebody finds a site, pays, charges, closes the app in between, stops and gets the receipt. The website, the servers and the payment page are the real ones; the station is a small program, and the payment page belongs to the pretended Stripe. GitHub does this after each build of the app and keeps the pictures for seven days.
 
 ```bash
 node interop/app/station.ts &              # the sites, and a station that charges whoever has paid
 interop/app/run.sh app-release.apk pictures
+```
+
+[`technician/`](technician) does the same with the [app for technicians](../technician/README.md): somebody signs in, loses the connection, does the work, closes the app, and gets the connection back. Then it asks the server whether everything arrived once and in order.
+
+```bash
+interop/technician/run.sh app-release.apk pictures
 ```
 
 ## What they don't show

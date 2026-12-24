@@ -38,6 +38,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Guests who pay by card:** scan the code on the station, see the price, pay with [Stripe](https://stripe.com) and plug in. An amount is reserved first and only what the session costs is taken. The guest sees the energy and the amount while the car charges and can stop it there. No account and no app needed. On your computer a stand-in answers in place of Stripe, so you can try all of it without money ([how that works](docs/costs.md#guests-at-the-charging-point)).
 - **Public map:** drivers find the sites where they can pay by card, without an account: what is free right now, which plugs there are and how fast they are, and what it costs. They can look for a plug or a power, or for what is near them.
 - **Compared with Stripe:** once an hour the server reads what Stripe itself has booked and compares it with the ledger, payment by payment. A refund that failed later or a payment that was disputed shows up as a difference ([how that works](docs/costs.md#does-stripe-say-the-same)).
+- **App for technicians**, for Android and iOS: their tickets with the checklists, also without a signal. What they answer, note or finish is saved on the phone and sent once there is a connection, in order and never twice. If the server refuses something, the ticket says why, and the technician decides ([how it works](technician/README.md)).
 - **App for drivers**, for Android and iOS: the public map with its filters, and each site with its prices and free charging points. Drivers scan the code, pay with Stripe in the phone's browser, follow the car while it charges, stop it and get the receipt and the invoice. It needs no account, asks for the position only when you want to see what is near you, and finds the car again after it was closed or without a signal ([how to run it](app/README.md)). With a Firebase project of your own, the phone also says when the car is full.
 - **Invoices:** each payment has its invoice as a PDF, for download or by email, with numbers that have no gaps. If something is given back, the invoice is cancelled and replaced, never changed ([how that works](docs/costs.md#invoices)).
 - **Shares for site owners:** a hotel or a landlord gets a part of the revenue, an amount for each kWh, or both. Once a month is over, the statement is written, booked and ready as a PDF ([how that works](docs/costs.md#shares-of-site-owners)).
@@ -106,11 +107,12 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 
 | Folder | What |
 |---|---|
-| `brand/` | the logo; `npm run brand` in `web/` draws the icons of the website and the app, the picture for shared links and the logo in emails from it |
+| `brand/` | the logo; `npm run brand` in `web/` draws the icons of the website and the apps, the picture for shared links and the logo in emails from it |
 | `api/` | the API contract (OpenAPI 3.1), generated from the server's code |
 | `server/` | the API server, the gateway for charging stations, load management and the planner, each a process of its own, in Python with FastAPI and PostgreSQL |
 | `web/` | the website, in Next.js and TypeScript |
 | `app/` | [the app for drivers](app/README.md), for Android and iOS, in Expo and TypeScript |
+| `technician/` | [the app for technicians](technician/README.md), for Android and iOS, also in Expo and TypeScript |
 | `simulator/` | charging stations and cars to try it with, in Python |
 | `interop/` | charging sessions with charger software written by others |
 | `bench/` | [what the optimiser saves](bench/README.md), compared with simpler rules on real prices |
@@ -143,6 +145,7 @@ docker compose up -d postgres   # the server's tests use it
 (cd simulator && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 (cd bench && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 (cd app && npm run lint && npm run typecheck && npm test)
+(cd technician && npm run lint && npm run typecheck && npm test)
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
