@@ -8,7 +8,7 @@ from chargeweave.prices import QUARTER
 from chargeweave_simulator.city import SCENARIO, Site, read
 
 from chargeweave_bench.prices import HERE, JUDGED, TUNING, Prices
-from chargeweave_bench.week import RULES, SOLAR_RULES, Week
+from chargeweave_bench.week import BATTERY_RULES, RULES, SOLAR_RULES, Week
 
 CITY = read(SCENARIO)
 PRICES = Prices.read()
@@ -72,3 +72,13 @@ def test_cars_use_the_roof_when_the_planner_knows_of_it() -> None:
     # Without panels there is nothing to use.
     dark = replace(week, site=replace(week.site, solar_kw=0), _took={})
     assert dark.run(RULES["optimised"], days=1).own == 0
+
+
+def test_a_battery_saves_money_and_no_circuit_carries_more_for_it() -> None:
+    week = Week(CITY, site("Office park 1"), TUNING[2], PRICES, solar=True, battery=True)
+    found = {rule: week.run(BATTERY_RULES[rule], days=3) for rule in ("unused", "optimised")}
+    unused, optimised = found["unused"], found["optimised"]
+    assert unused.stored == 0 < optimised.stored
+    assert optimised.euros < unused.euros
+    assert optimised.kwh == pytest.approx(unused.kwh, rel=0.02)
+    assert optimised.too_much == 0

@@ -355,6 +355,25 @@ export type Dictionary = {
     older: string;
     newest: string;
   };
+  battery: {
+    size: string;
+    full: string;
+    takes: string;
+    gives: string;
+    rests: string;
+    silent: string;
+    kwh: string;
+    kwhHint: string;
+    kw: string;
+    kwHint: string;
+    save: string;
+    controllerText: string;
+    address: string;
+    newKey: string;
+    newKeyTitle: string;
+    newKeyText: string;
+    newKeyDone: string;
+  };
   solar: {
     title: string;
     text: string;
@@ -913,6 +932,25 @@ export const en: Dictionary = {
     older: "Older sessions",
     newest: "Back to the newest",
   },
+  battery: {
+    size: "Battery: {kwh} kWh",
+    full: "{percent} full",
+    takes: "charging with {power}",
+    gives: "giving {power}",
+    rests: "resting",
+    silent: "hasn't reported yet",
+    kwh: "Battery, in kWh",
+    kwhHint: "What it holds. Leave both empty if there is none.",
+    kw: "Battery's power, in kW",
+    kwHint: "The most that it takes or gives, on all three phases.",
+    save: "Save the battery",
+    controllerText: "Its controller reports how full it is every ten seconds and hears what to do. It fills up when electricity is cheap and gives power when it is dear, but only what the cars leave free.",
+    address: "Address for the controller",
+    newKey: "New key for the battery",
+    newKeyTitle: "Make a new key for the battery?",
+    newKeyText: "The old one stops working at once. The battery rests until you enter the new one in its controller.",
+    newKeyDone: "Key of the battery",
+  },
   solar: {
     title: "Solar power",
     text: "When a roof gives more than the building takes, the building's meter goes below zero. Cars then use what is left over, if that costs less than electricity from the grid.",
@@ -1017,6 +1055,9 @@ export const en: Dictionary = {
       "building.changed": "{actor} set the building on the circuit {name} to at most {amps} A",
       "building.removed": "{actor} took the building off the circuit {name}",
       "building.key_replaced": "{actor} made a new key for the meter on the circuit {name}",
+      "battery.changed": "{actor} set the battery on the circuit {name} to {kwh} kWh and {kw} kW",
+      "battery.removed": "{actor} took the battery off the circuit {name}",
+      "battery.key_replaced": "{actor} made a new key for the battery on the circuit {name}",
       "stations.commanded": "{actor} told {count} stations: {command}",
       "card.added": "{actor} added the card {label}",
       "card.changed": "{actor} changed the card {after}",

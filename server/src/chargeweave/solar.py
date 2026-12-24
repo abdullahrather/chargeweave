@@ -34,6 +34,7 @@ async def left_over(
     unmeasured: float,
 ) -> list[float]:
     """The kWh in each quarter of an hour from now on, when `others` take what they take now too.
+    Below zero is what the site has to buy for all that.
 
     A building of which nothing is known at some time takes the share `unmeasured` of its most.
     """
@@ -65,7 +66,7 @@ async def left_over(
         expected = usual(known[id], quarter(now) + slot * QUARTER, now)
         return most[id] if expected is None else expected
 
-    return [max(-cars - sum(taken(id, slot) for id in most), 0) * KWH for slot in range(slots)]
+    return [(-cars - sum(taken(id, slot) for id in most)) * KWH for slot in range(slots)]
 
 
 def usual(known: Mapping[datetime, float], at: datetime, now: datetime) -> float | None:

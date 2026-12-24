@@ -155,6 +155,7 @@ MEMBERS_MAY = {
     "listSites",
     "getSite",
     "listCircuits",
+    "listBatteries",
     "getSitePower",
     "listStations",
     "getStation",
@@ -180,6 +181,8 @@ OPERATORS_MAY = {
     "deleteCircuit",
     "setBuilding",
     "replaceMeterKey",
+    "setBattery",
+    "replaceBatteryKey",
     "wireStation",
     "createStation",
     "renameStation",
@@ -210,10 +213,12 @@ OWNERS_MAY = {
     "setAlarmRules",
 }
 # Meters have a key of their own. Nobody's sign-in is good for it.
-METERS_MAY = {"measureBuilding"}
+METERS_MAY = {"measureBuilding", "reportBattery"}
 BODIES: dict[str, Any] = {
     "setBuilding": {"amps": 20},
     "measureBuilding": {"amps": [1, 2, 3]},
+    "setBattery": {"battery": {"kwh": 10, "kw": 5}},
+    "reportBattery": {"percent": 50, "watts": 0},
     "changeOrganisation": {"name": "Taken over"},
     "setMemberRole": {"role": "owner"},
     "invite": {"email": "someone@example.com", "role": "owner"},

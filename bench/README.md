@@ -48,7 +48,7 @@ What counts as success was written down before the first run: at least 10 % chea
 - **The exchange price is what a supplier pays,** not what a site pays. It matters to those whose contract follows it.
 - **Shops and fast chargers are left out.** Nobody there has time to wait.
 - **Cars are known from the start.** The server lets a new car charge for a few minutes first, to see what it takes.
-- **There is no battery** in it yet, and solar power is only in the comparison below.
+- **Solar power and batteries** are only in the comparisons below.
 
 ## With a solar roof
 
@@ -63,13 +63,29 @@ The same four weeks at the 16 homes with 20 kW of panels each and the 5 offices 
 
 **Knowing of the roof adds little:** when the sun shines, electricity is cheap at the exchange too, so cars charge then anyway. It shows in summer, with 17 % from the roof instead of 15 % in July. Nothing was tuned for this, and it wasn't part of what counted as success. What will be left over is expected to be the mean of the seven days before at the same time. The weather is made up, with bright and dull days.
 
+## With a battery
+
+The same weeks at the 5 offices, with 60 kWh and 30 kW each and the solar roof from above, and at the 2 depots, with 100 kWh and 50 kW. What counts is what the site pays more than without cars and battery, spread over the kWh that the cars got.
+
+| Rule | Offices | Depots | Together | Compared with equal shares |
+|---|---|---|---|---|
+| Equal shares, battery not used | 26.68 ct | 29.57 ct | 28.08 ct | |
+| Cheapest quarters first, battery not used | 21.91 ct | 26.44 ct | 24.10 ct | −14.2 % |
+| Optimiser, battery not used | 21.13 ct | 26.34 ct | 23.65 ct | −15.8 % |
+| **Optimiser** | **17.58 ct** | **25.37 ct** | **21.35 ct** | **−24.0 %** |
+
+- **Most of it comes from the building,** not from the cars: the battery also saves what lights and lifts would have cost in the evening. Depots have no building here and charge at night, when electricity is cheap anyway, so it does little there.
+- **Wear isn't in the prices.** The batteries gave 8,277 kWh and saved 1,045 €. At the 4 ct for each kWh that the optimiser expects them to age, 714 € remain, for all seven sites in the four weeks. That is before anybody has paid for a battery.
+- They begin empty, and what is left in them at the end counts for nothing. 5 % is lost when they are charged and again when they give power. No limit was exceeded.
+
 ## Run it
 
 ```sh
 cd bench
 uv run chargeweave-bench            # the weeks for tuning, about a minute and a half on 24 cores
 uv run chargeweave-bench --judge    # the four weeks above
-uv run chargeweave-bench --judge --solar
+uv run chargeweave-bench --judge --more solar
+uv run chargeweave-bench --judge --more battery
 ```
 
 The same version gives the same numbers every time.

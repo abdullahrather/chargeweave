@@ -29,6 +29,8 @@ log = logging.getLogger(__name__)
 CHANNEL = "changes"
 # Only what matters for sharing power, for balancing.py: most news are just meter readings.
 POWER = "power"
+# Sites whose power has to be shared again at once, for balancing.py.
+SITES = "sites"
 # Sites whose cars have to be planned again at once, for waiting.py.
 PLANS = "plans"
 EVERY = 1.0
@@ -43,6 +45,14 @@ async def announce(
     for part in batched(changed, AT_ONCE, strict=False):
         names = " ".join(f"{organisation}:{station}" for organisation, station in part)
         await db.execute(select(func.pg_notify(channel, names)))
+
+
+async def balance_soon(
+    db: AsyncSession, organisation_id: UUID, site_id: UUID, *, rewired: bool = False
+) -> None:
+    """Has the power of the site shared again. `rewired` if other stations hang on it now."""
+    names = f"{organisation_id} {site_id}{' rewired' if rewired else ''}"
+    await db.execute(select(func.pg_notify(SITES, names)))
 
 
 async def plan_soon(db: AsyncSession, organisation_id: UUID, site_id: UUID) -> None:

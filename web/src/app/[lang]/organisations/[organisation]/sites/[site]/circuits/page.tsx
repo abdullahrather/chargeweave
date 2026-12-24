@@ -3,7 +3,7 @@ import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { circuitTree, phasesOf } from "@/lib/circuits";
 import { organisationPath } from "@/lib/organisations";
-import { getSite, getSitePower, listCircuits, listStations, mayOperate } from "@/lib/stations";
+import { getSite, getSitePower, listBatteries, listCircuits, listStations, mayOperate } from "@/lib/stations";
 import { amps, power as kilowatts } from "@/lib/units";
 import { Fresh } from "../../../../../fresh";
 import { Live } from "../../../../../live";
@@ -12,7 +12,7 @@ import { localeOf } from "../../../../../locale";
 import { cardClass, linkClass } from "../../../../../styles";
 import { AddCircuitForm, ChangeCircuit } from "../../../../circuit-forms";
 import { StayForm, TariffForm } from "../../../../stay-forms";
-import { Legend, Phases, PointLimit } from "../../../../circuit-parts";
+import { BatteryLine, Legend, Phases, PointLimit } from "../../../../circuit-parts";
 import { Back } from "../../../../station-parts";
 
 const VOLTS = 230;
@@ -34,13 +34,15 @@ export default async function CircuitsPage({ params }: Props) {
   const t = getDictionary(lang);
   const c = t.circuits;
   const { organisation: id, site: siteId } = await params;
-  const [site, circuits, stations, power, operator] = await Promise.all([
+  const [site, circuits, batteries, stations, power, operator] = await Promise.all([
     getSite(lang, id, siteId),
     listCircuits(lang, id, siteId),
+    listBatteries(lang, id, siteId),
     listStations(lang, id, [siteId]),
     getSitePower(lang, id, siteId),
     mayOperate(lang, id),
   ]);
+  const batteryOn = new Map(batteries.map((battery) => [battery.circuit_id, battery]));
   const carries = new Map(power.circuits.map((one) => [one.circuit_id, one]));
   const points = Map.groupBy(power.points, (point) => point.station_id);
   const at = Map.groupBy(stations, ({ wiring }) => wiring?.circuit_id);
@@ -110,10 +112,11 @@ export default async function CircuitsPage({ params }: Props) {
                       {circuit.measured && leftOver(circuit.measured.amps) > 0 && (
                         <p className="text-sm font-medium tabular-nums">{fill(t.solar.leftOver, { power: kilowatts(lang, leftOver(circuit.measured.amps)) })}</p>
                       )}
+                      {batteryOn.has(circuit.id) && <BatteryLine t={t} lang={lang} battery={batteryOn.get(circuit.id)!} />}
                       {at.has(circuit.id) && names(at.get(circuit.id)!)}
                       {operator && (
                         <Fresh>
-                          <ChangeCircuit {...common} circuit={circuit} />
+                          <ChangeCircuit {...common} circuit={circuit} battery={batteryOn.get(circuit.id)} />
                         </Fresh>
                       )}
                     </section>

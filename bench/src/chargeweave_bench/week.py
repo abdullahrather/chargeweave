@@ -11,11 +11,12 @@ from datetime import UTC, date, datetime, timedelta
 from functools import partial
 
 from chargeweave.balancing import needs
-from chargeweave.optimising import Stay, optimise
+from chargeweave.optimising import Battery, Stay, optimise
 from chargeweave.prices import QUARTER, quarter
 from chargeweave.sharing import LEAST, Circuit, Load, Phase, carried, overloaded, share
 from chargeweave.sharing import Car as Sharer
 from chargeweave.solar import usual
+from chargeweave_simulator.battery import Battery as RealBattery
 from chargeweave_simulator.building import measured, taken
 from chargeweave_simulator.car import CONVERTED, STORED, VOLTS, Car
 from chargeweave_simulator.city import City, Site
@@ -38,6 +39,8 @@ LONG_AGO = datetime.min.replace(tzinfo=UTC)
 
 # The charging point, and which of its cars.
 type Place = tuple[str, int]
+# Not a car, but planned like one.
+BATTERY: Place = ("battery", 0)
 
 
 @dataclass(frozen=True)
@@ -95,6 +98,8 @@ class Result:
     lacked: float = 0
     # The kWh that came from the roof.
     own: float = 0
+    # And those that the battery gave.
+    stored: float = 0
     # How often cars began to charge.
     starts: int = 0
     # Plans and limits that would have been too much for a circuit.
@@ -108,6 +113,7 @@ class Result:
             self.short + other.short,
             self.lacked + other.lacked,
             self.own + other.own,
+            self.stored + other.stored,
             self.starts + other.starts,
             self.too_much + other.too_much,
         )
@@ -129,6 +135,7 @@ class Moment:
     own: Sequence[float] = ()
     sold: float = 0
     on_top: float = 0
+    battery: RealBattery | None = None
 
 
 # The most that each car should take now. Load management then says what it may.
@@ -175,7 +182,19 @@ def optimised(moment: Moment) -> dict[Place, int]:
     }
     circuits: dict[Hashable, Circuit] = {"main": Circuit(moment.limit)}
     building = [moment.building, *[[later]] * (AHEAD - 1)]
-    plan = optimise(circuits, building, stays, prices, own=moment.own, sold=moment.sold)
+    batteries: dict[Place, Battery] = {}
+    if one := moment.battery:
+        most = one.kw * 1000 / 3 / VOLTS
+        batteries[BATTERY] = Battery("main", most, one.kwh, one.full * one.kwh)
+    plan = optimise(
+        circuits,
+        building,
+        stays,
+        prices,
+        own=moment.own,
+        sold=moment.sold,
+        batteries=batteries,
+    )
     _check(circuits, building, stays, plan)
     return {id: round(amps[0]) for id, amps in plan.items()}
 
@@ -194,6 +213,8 @@ def _check(
             Load(stay.circuit, stay.phases, round(plan[id][number] * 1000))
             for id, stay in stays.items()
         ]
+        if BATTERY in plan:
+            loads.append(Load("main", frozenset(ALL), round(max(plan[BATTERY][number], 0) * 1000)))
         for (circuit, phase), amps in carried(circuits, loads).items():
             if amps > circuits[circuit].amps * 1000 + len(stays):
                 raise ArithmeticError(
@@ -215,6 +236,13 @@ SOLAR_RULES: dict[str, Rule] = {
     "roofless": lambda moment: optimised(replace(moment, own=())),
     "optimised": optimised,
 }
+# At sites with a battery.
+BATTERY_RULES: dict[str, Rule] = {
+    "equal": equal,
+    "cheapest": cheapest,
+    "unused": lambda moment: optimised(replace(moment, battery=None)),
+    "optimised": optimised,
+}
 
 
 @dataclass
@@ -226,6 +254,9 @@ class Week:
     settings: Settings = field(default_factory=Settings)
     # Whether the panels count. Then what is paid on top of the exchange price does too.
     solar: bool = False
+    # Whether there is a battery, where the city has one.
+    battery: bool = False
+    _battery: RealBattery | None = None
     # What the building took in each quarter of the days before, on all phases.
     _took: dict[datetime, float] = field(default_factory=dict)
 
@@ -236,6 +267,9 @@ class Week:
         ends = _midnight(self.monday + timedelta(days=days))
         coming = self._visits(now, ends)
         guests: dict[Place, Guest] = {}
+        if self.battery and self.site.battery:
+            # Empty at first, and what is in it at the end counts for nothing.
+            self._battery = RealBattery(*self.site.battery, full=0, _at=now.timestamp())
         while now < ends or guests:
             for id, guest in list(guests.items()):
                 if guest.leaves <= now:
@@ -246,7 +280,7 @@ class Week:
                     guests[id] = guest
                     guest.turned = now
                     del coming[id]
-            if guests:
+            if guests or self._battery:
                 self._step(rule, now, guests, result)
             now += STEP
         return result
@@ -274,6 +308,7 @@ class Week:
                 left,
                 sold / 100,
                 on_top / 100,
+                self._battery,
             )
         )
         sharers = {
@@ -307,12 +342,27 @@ class Week:
             result.euros += kwh * price
         if left:
             # The part of this quarter that is one step.
-            own = min(left[0] * STEP / QUARTER, result.kwh - before)
+            own = min(max(left[0], 0) * STEP / QUARTER, result.kwh - before)
             result.own += own
             result.euros += own * (sold / 100 - price)
+        if self._battery:
+            net = sum(building_now) * VOLTS
+            cars = (result.kwh - before) / HOURS * 1000
+            full = max(carried(circuits, [*building, *loads]).values(), default=0)
+            amps = min(most.get(BATTERY, 0), self.site.grid_amps - full)
+            seconds = now.timestamp()
+            self._battery.hear(amps * 3 * VOLTS, math.ceil(STEP.total_seconds()), seconds)
+            self._battery.go_on(seconds, net + cars)
+            took = self._battery.watts
+            result.stored += max(-took, 0) / 1000 * HOURS
+
+            def bill(watts: float) -> float:
+                return watts / 1000 * HOURS * (price if watts > 0 else sold / 100)
+
+            result.euros += bill(net + cars + took) - bill(net + cars)
 
     def _left(self, now: datetime, building: float) -> list[float]:
-        """What the server's planner would expect to be left over."""
+        """What the server's planner would expect to be left over, or below zero to be bought."""
         if quarter(now) not in self._took:
             first = quarter(now) - 7 * timedelta(days=1)
             for at in (first + number * QUARTER for number in range(7 * 96 + 1)):
@@ -324,7 +374,7 @@ class Week:
             expected = usual(self._took, quarter(now) + number * QUARTER, now)
             assert expected is not None  # noqa: S101
             amps.append(expected)
-        return [max(-one, 0) * VOLTS / 1000 / 4 for one in amps]
+        return [-one * VOLTS / 1000 / 4 for one in amps]
 
     def _add(self, result: Result, guest: Guest) -> None:
         result.cars += 1

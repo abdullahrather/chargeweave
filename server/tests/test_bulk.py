@@ -40,8 +40,13 @@ class Fleet:
         return answer
 
     def go_on(self) -> None:
+        # The server looks every second too, and who comes second leaves it to the first. So this
+        # waits for one that began before, and for one that got ahead.
+        done = "SELECT FROM bulk_commands FOR UPDATE"
         work: Callable[[Any], Awaitable[None]] = lambda sessions: Runner(sessions).go_on()  # noqa: E731
+        self.sql(done)
         self.api.in_server(work)
+        self.sql(done)
 
     def get(self, path: str) -> Any:
         status, answer = self.api.call("GET", f"{self.base}/bulk-commands{path}", token=self.token)

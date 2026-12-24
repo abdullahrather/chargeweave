@@ -3,8 +3,8 @@
 import { useActionState, useId, useState, type ReactNode } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { Circuit, Station } from "@/lib/api/client";
-import { addCircuit, changeCircuit, deleteCircuit, replaceMeterKey, setBuilding, wireStation } from "@/lib/circuit-actions";
+import type { Battery, Circuit, Station } from "@/lib/api/client";
+import { addCircuit, changeCircuit, deleteCircuit, replaceBatteryKey, replaceMeterKey, setBattery, setBuilding, wireStation } from "@/lib/circuit-actions";
 import { circuitTree, PHASES, phasesOf } from "@/lib/circuits";
 import { Confirm } from "../confirm";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
@@ -63,7 +63,7 @@ export function AddCircuitForm({ t, lang, organisation, site, circuits }: AtSite
   );
 }
 
-export function ChangeCircuit({ t, lang, organisation, site, circuit }: AtSite & { circuit: Circuit }) {
+export function ChangeCircuit({ t, lang, organisation, site, circuit, battery }: AtSite & { circuit: Circuit; battery?: Battery }) {
   const [state, action, pending] = useActionState(changeCircuit, {});
   const [deleted, remove, removing] = useActionState(deleteCircuit, {});
   const c = t.circuits;
@@ -85,6 +85,7 @@ export function ChangeCircuit({ t, lang, organisation, site, circuit }: AtSite &
           {state.done && !pending && <Done>{t.sites.saved}</Done>}
         </form>
         <BuildingForm t={t} lang={lang} organisation={organisation} site={site} circuit={circuit} />
+        <BatteryForm t={t} lang={lang} organisation={organisation} site={site} circuit={circuit} battery={battery} />
         <Confirm button={c.remove} title={fill(t.sites.removeTitle, { name: circuit.name })} text={c.removeText} cancel={t.members.cancel} state={deleted}>
           <form action={remove}>
             {hidden}
@@ -140,6 +141,57 @@ function BuildingForm({ t, lang, organisation, site, circuit }: AtSite & { circu
           {made.key && (
             <div className="animate-enter">
               <Copy key={made.key} t={t} label={c.newKeyDone} value={made.key} />
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** A battery on the circuit, and the key for its controller. */
+function BatteryForm({ t, lang, organisation, site, circuit, battery }: AtSite & { circuit: Circuit; battery?: Battery }) {
+  const [state, action, pending] = useActionState(setBattery, {});
+  const [made, makeKey, making] = useActionState(replaceBatteryKey, {});
+  const b = t.battery;
+  const hidden = <Hidden lang={lang} organisation={organisation} site={site} circuit={circuit.id} />;
+  const keyButton = (
+    <form action={makeKey}>
+      {hidden}
+      <Submit pending={making} variant="secondary">
+        {b.newKey}
+      </Submit>
+    </form>
+  );
+  return (
+    <>
+      <form action={action} className={formClass} noValidate>
+        {hidden}
+        <Field name="kwh" label={b.kwh} hint={b.kwhHint} inputMode="numeric" initial={String(battery?.kwh ?? "")} state={state} />
+        <Field name="kw" label={b.kw} hint={b.kwHint} inputMode="numeric" initial={String(battery?.kw ?? "")} state={state} />
+        <ErrorMessage state={state} />
+        <Submit pending={pending} variant="secondary">
+          {b.save}
+        </Submit>
+        {state.done && !pending && <Done>{t.sites.saved}</Done>}
+      </form>
+      {battery && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted">{b.controllerText}</p>
+          <Copy t={t} label={b.address} value={`/organisations/${organisation}/circuits/${circuit.id}/battery/reports`} hint={t.circuits.meterAddressHint} />
+          {battery.has_key ? (
+            <Confirm button={b.newKey} title={b.newKeyTitle} text={b.newKeyText} cancel={t.members.cancel} state={made} variant="secondary">
+              {keyButton}
+            </Confirm>
+          ) : (
+            <>
+              {keyButton}
+              <ErrorMessage state={made} />
+            </>
+          )}
+          {made.key && (
+            <div className="animate-enter">
+              <Copy key={made.key} t={t} label={b.newKeyDone} value={made.key} />
             </div>
           )}
         </div>

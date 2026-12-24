@@ -228,15 +228,21 @@ PUBLIC = {
 }
 
 
+# What meters and batteries say, with keys of their own.
+REPORTS = {
+    "measureBuilding": {"amps": [1, 2, 3]},
+    "reportBattery": {"percent": 50, "watts": 0},
+}
+
+
 def test_everything_else_needs_a_sign_in(api: Api) -> None:
     contract = api.contract()
     checked = 0
     for path, methods in contract["paths"].items():
         for method, operation in methods.items():
             if operation["operationId"] not in PUBLIC:
-                # A meter's key is looked up together with saving what it says.
-                measured = operation["operationId"] == "measureBuilding"
-                body = {"amps": [1, 2, 3]} if measured else None
+                # Such a key is looked up together with saving what it says.
+                body = REPORTS.get(operation["operationId"])
                 for token in ("", "unknown"):
                     url = re.sub(r"{\w+}", str(uuid4()), path)
                     status, answer = api.call(method.upper(), url, body, token)

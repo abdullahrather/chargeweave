@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from chargeweave import (
     accounts,
     alarms,
+    batteries,
     bulk,
     cards,
     changes,
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(organisations.router)
     app.include_router(inventory.router)
     app.include_router(circuits.router)
+    app.include_router(batteries.router)
     app.include_router(power.router)
     app.include_router(prices.router)
     app.include_router(cards.router)

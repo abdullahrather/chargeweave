@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 
 from chargeweave.sharing import Car, Circuit, Load, Phase, carried, share
 
+ALL: frozenset[Phase] = frozenset({"L1", "L2", "L3"})
 # How wrong a station's clock may be, and how long a message is on its way.
 MARGIN = 120
 # How long limits above and below the fallback are good, and when they are renewed.
@@ -153,6 +154,39 @@ def plan[Id: Hashable](
         elif amps != point.worst_fallback:
             ask(id, amps, until)
     return asks
+
+
+def room_for_battery[Id: Hashable](
+    circuits: Mapping[Hashable, Circuit],
+    others: Iterable[Load],
+    points: Mapping[Id, Point],
+    circuit: Hashable,
+    at: float,
+    until: float,
+) -> tuple[int, int]:
+    """The amps per phase that a battery on this circuit may take, and those that are free for sure
+    until then, whatever the charging points make of what they were asked for.
+
+    Cars come first: it may take what they leave.
+    """
+    others = list(others)
+    given = _given(circuits, others, points, at)
+    cars = [
+        Load(point.circuit, point.phases, given[id] if id in given else point.worst(at))
+        for id, point in points.items()
+    ]
+    times = [at, *(time for point in points.values() for time in point.changes())]
+    worst = [
+        [Load(point.circuit, point.phases, point.worst(time)) for point in points.values()]
+        for time in {time for time in times if at <= time <= until}
+    ]
+    places = carried(circuits, [Load(circuit, ALL, 1)])
+
+    def room(loads: Iterable[Load]) -> int:
+        amps = carried(circuits, [*others, *loads])
+        return max(min(circuits[place[0]].amps - amps.get(place, 0) for place in places), 0)
+
+    return room(cars), min(room(loads) for loads in worst)
 
 
 def _fallbacks[Id: Hashable](

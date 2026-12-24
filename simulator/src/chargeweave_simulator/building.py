@@ -7,6 +7,7 @@ import urllib.request
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from chargeweave_simulator.city import City, Site
 from chargeweave_simulator.sun import roof
@@ -24,13 +25,17 @@ class Meter:
     key: str
 
     def report(self, amps: Sequence[float]) -> None:
+        self.send({"amps": amps})
+
+    def send(self, body: Any) -> Any:
         request = urllib.request.Request(  # noqa: S310  # the address is the user's own
             self.url,
-            json.dumps({"amps": amps}).encode(),
+            json.dumps(body).encode(),
             {"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"},
         )
-        with urllib.request.urlopen(request, timeout=REPORTS_EVERY):  # noqa: S310
-            pass
+        with urllib.request.urlopen(request, timeout=REPORTS_EVERY) as heard:  # noqa: S310
+            answer = heard.read()
+        return json.loads(answer) if answer else None
 
 
 def taken(city: City, site: Site, at: datetime) -> list[float]:

@@ -9,36 +9,48 @@ from functools import partial
 from chargeweave_simulator.city import SCENARIO, read
 
 from chargeweave_bench.prices import JUDGED, TUNING, Prices
-from chargeweave_bench.week import RULES, SOLAR_RULES, Result, Settings, Week
+from chargeweave_bench.week import BATTERY_RULES, RULES, SOLAR_RULES, Result, Rule, Settings, Week
 
 # Cars stay long enough there to wait for a better price. Fast chargers are left out: their
 # guests leave when they have enough.
 PLACES = {"Lindenhof": "Homes", "Office park": "Offices", "Van depot": "Depots"}
 # For the grid, taxes and everything else that is paid for each kWh, as an example.
 ON_TOP = 0.15
+# What is compared besides the plain sites, where nothing but the price at the exchange counts.
+MORE: dict[str | None, dict[str, Rule]] = {
+    None: RULES,
+    "solar": SOLAR_RULES,
+    "battery": BATTERY_RULES,
+}
 
 
-def one(seed: int, settings: Settings, solar: bool, job: tuple[str, str, date]) -> Result:
+def one(seed: int, settings: Settings, more: str | None, job: tuple[str, str, date]) -> Result:
     rule, name, monday = job
     city = replace(read(SCENARIO), seed=seed)
     [site] = [site for site in city.sites() if site.name == name]
-    rules = SOLAR_RULES if solar else RULES
-    return Week(city, site, monday, Prices.read(), settings, solar).run(rules[rule])
+    # Where there is a battery, the roof counts too.
+    solar, battery = more is not None, more == "battery"
+    week = Week(city, site, monday, Prices.read(), settings, solar, battery)
+    return week.run(MORE[more][rule])
 
 
 def compare(
-    weeks: list[date], seed: int, settings: Settings, solar: bool
+    weeks: list[date], seed: int, settings: Settings, more: str | None
 ) -> dict[tuple[str, str, date], Result]:
-    names = [site.name for site in read(SCENARIO).sites() if site.solar_kw or not solar]
+    names = [
+        site.name
+        for site in read(SCENARIO).sites()
+        if more is None or (site.solar_kw if more == "solar" else site.battery)
+    ]
     jobs = [
         (rule, name, monday)
         for monday in weeks
         for name in names
         if name.rpartition(" ")[0] in PLACES
-        for rule in (SOLAR_RULES if solar else RULES)
+        for rule in MORE[more]
     ]
     with ProcessPoolExecutor() as pool:
-        return dict(zip(jobs, pool.map(partial(one, seed, settings, solar), jobs), strict=True))
+        return dict(zip(jobs, pool.map(partial(one, seed, settings, more), jobs), strict=True))
 
 
 def table(title: str, results: dict[str, Result], on_top: float) -> list[str]:
@@ -57,6 +69,7 @@ def table(title: str, results: dict[str, Result], on_top: float) -> list[str]:
                 f" {(cost + on_top) / (usual + on_top) - 1:>6.1%}"
                 if on_top
                 else f"  from the roof {result.own / result.kwh:>4.0%}"
+                f"  from the battery {result.stored:>6,.0f} kWh"
             )
             + f"  same energy{same:>10,.2f} EUR {same / base_same - 1:>6.1%}"
             f"  short {result.short:>4} ({result.lacked:,.0f} kWh)"
@@ -68,7 +81,7 @@ def table(title: str, results: dict[str, Result], on_top: float) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="chargeweave-bench", description=__doc__)
     parser.add_argument("--judge", action="store_true", help="the weeks that weren't tuned on")
-    parser.add_argument("--solar", action="store_true", help="sites with panels on the roof")
+    parser.add_argument("--more", choices=["solar", "battery"], help="only sites that have that")
     parser.add_argument("--optimised", type=int, help="minutes of reserve", metavar="MINUTES")
     parser.add_argument("--cheapest", type=int, help="the same", metavar="MINUTES")
     parser.add_argument("--building", type=float, help="share of its most that it will take")
@@ -81,8 +94,8 @@ def main() -> None:
     if arguments.building is not None:
         settings = replace(settings, building=arguments.building)
     weeks, seed = (JUDGED, 2) if arguments.judge else (TUNING, 1)
-    results = compare(weeks, seed, settings, arguments.solar)
-    on_top = 0 if arguments.solar else ON_TOP
+    results = compare(weeks, seed, settings, arguments.more)
+    on_top = 0 if arguments.more else ON_TOP
 
     def total(place: str | None = None, week: date | None = None) -> dict[str, Result]:
         return {
@@ -96,7 +109,7 @@ def main() -> None:
                 ),
                 Result(),
             )
-            for rule in (SOLAR_RULES if arguments.solar else RULES)
+            for rule in MORE[arguments.more]
         }
 
     for place, title in PLACES.items():

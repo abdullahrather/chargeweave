@@ -100,6 +100,34 @@ export async function replaceMeterKey(_: MeterKeyForm, form: FormData): Promise<
   return { done: true, key: data.key };
 }
 
+/** A battery on a circuit. Both numbers empty: there is none. */
+export async function setBattery(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, id, back } = place(form);
+  const values = { kwh: text(form, "kwh"), kw: text(form, "kw") };
+  const battery = values.kwh.trim() || values.kw.trim() ? { kwh: numberIn(form, "kwh"), kw: numberIn(form, "kw") } : null;
+  const path = { organisation_id: id, circuit_id: text(form, "circuit") };
+  const { refused } = await send(
+    lang,
+    back,
+    (headers) => api.PUT("/organisations/{organisation_id}/circuits/{circuit_id}/battery", { headers, params: { path }, body: { battery } }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
+}
+
+export async function replaceBatteryKey(_: MeterKeyForm, form: FormData): Promise<MeterKeyForm> {
+  const { lang, id, back } = place(form);
+  const path = { organisation_id: id, circuit_id: text(form, "circuit") };
+  const { data, refused } = await send(lang, back, (headers) =>
+    api.POST("/organisations/{organisation_id}/circuits/{circuit_id}/battery/key", { headers, params: { path } }),
+  );
+  if (!data) return refused ?? {};
+  refresh();
+  return { done: true, key: data.key };
+}
+
 export async function wireStation(_: FormState, form: FormData): Promise<FormState> {
   const lang = localeOfForm(form);
   const path = { organisation_id: text(form, "organisation"), station_id: text(form, "station") };

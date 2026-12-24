@@ -3297,6 +3297,355 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/batteries": {
+      "get": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "The batteries at a site",
+        "operationId": "listBatteries",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BatteryOut"
+                  },
+                  "title": "Response Listbatteries"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/circuits/{circuit_id}/battery": {
+      "put": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Say what battery hangs on a circuit, if any (owners and operators)",
+        "operationId": "setBattery",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatteryIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/circuits/{circuit_id}/battery/key": {
+      "post": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Make a key for the battery's controller; the last one stops working (owners and operators)",
+        "operationId": "replaceBatteryKey",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatteryKey"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/circuits/{circuit_id}/battery/reports": {
+      "post": {
+        "tags": [
+          "Circuits"
+        ],
+        "summary": "Say how the battery is, and hear what it should do (its controller, every 10 seconds)",
+        "operationId": "reportBattery",
+        "security": [
+          {
+            "BatteryKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "circuit_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Circuit Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/sites/{site_id}/power": {
       "get": {
         "tags": [
@@ -5798,6 +6147,9 @@
           "building.changed",
           "building.removed",
           "building.key_replaced",
+          "battery.changed",
+          "battery.removed",
+          "battery.key_replaced",
           "stations.commanded",
           "card.added",
           "card.changed",
@@ -6166,6 +6518,140 @@
           "details"
         ],
         "title": "AuditEntryOut"
+      },
+      "BatteryIn": {
+        "properties": {
+          "battery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BatterySize"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if there is none."
+          }
+        },
+        "type": "object",
+        "required": [
+          "battery"
+        ],
+        "title": "BatteryIn"
+      },
+      "BatteryKey": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "For the controller's settings. It can't be shown again."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "BatteryKey"
+      },
+      "BatteryOut": {
+        "properties": {
+          "kwh": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Kwh",
+            "description": "How much it holds."
+          },
+          "kw": {
+            "type": "integer",
+            "maximum": 4000.0,
+            "minimum": 1.0,
+            "title": "Kw",
+            "description": "The most power that it takes or gives, on all three phases."
+          },
+          "circuit_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Circuit Id"
+          },
+          "has_key": {
+            "type": "boolean",
+            "title": "Has Key",
+            "description": "Whether there is a key for its controller."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "How full it is, if it ever reported."
+          },
+          "watts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watts",
+            "description": "What it takes. Below zero when it gives power."
+          },
+          "reported_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kwh",
+          "kw",
+          "circuit_id",
+          "has_key",
+          "percent",
+          "watts",
+          "reported_at"
+        ],
+        "title": "BatteryOut"
+      },
+      "BatterySize": {
+        "properties": {
+          "kwh": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Kwh",
+            "description": "How much it holds."
+          },
+          "kw": {
+            "type": "integer",
+            "maximum": 4000.0,
+            "minimum": 1.0,
+            "title": "Kw",
+            "description": "The most power that it takes or gives, on all three phases."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kwh",
+          "kw"
+        ],
+        "title": "BatterySize",
+        "description": "It hangs on this circuit itself, and the meter of the building there doesn't count it."
       },
       "BuildingIn": {
         "properties": {
@@ -6812,7 +7298,7 @@
             },
             "type": "array",
             "title": "Used",
-            "description": "What L1, L2 and L3 carry, by the last readings: cars, buildings and all circuits further down."
+            "description": "What L1, L2 and L3 carry, by the last readings: cars, buildings, batteries and all circuits further down."
           },
           "given": {
             "items": {
@@ -7459,6 +7945,26 @@
         ],
         "title": "NewStation"
       },
+      "Order": {
+        "properties": {
+          "watts": {
+            "type": "integer",
+            "title": "Watts",
+            "description": "The most that it may take from now on, or give if below zero. When it gives more than the site uses, it should give less, so that nothing is fed into the grid."
+          },
+          "seconds": {
+            "type": "integer",
+            "title": "Seconds",
+            "description": "After so long without a new answer it has to stop."
+          }
+        },
+        "type": "object",
+        "required": [
+          "watts",
+          "seconds"
+        ],
+        "title": "Order"
+      },
       "OrganisationChange": {
         "properties": {
           "name": {
@@ -7774,6 +8280,30 @@
           "soc"
         ],
         "title": "ReadingOut"
+      },
+      "ReportIn": {
+        "properties": {
+          "percent": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Percent",
+            "description": "How full it is."
+          },
+          "watts": {
+            "type": "integer",
+            "maximum": 4000000.0,
+            "minimum": -4000000.0,
+            "title": "Watts",
+            "description": "What it takes right now. Below zero when it gives power."
+          }
+        },
+        "type": "object",
+        "required": [
+          "percent",
+          "watts"
+        ],
+        "title": "ReportIn"
       },
       "ResetPassword": {
         "properties": {
@@ -8663,6 +9193,11 @@
       "MeterKey": {
         "type": "http",
         "description": "The key of the building's meter.",
+        "scheme": "bearer"
+      },
+      "BatteryKey": {
+        "type": "http",
+        "description": "The key of the battery's controller.",
         "scheme": "bearer"
       }
     }

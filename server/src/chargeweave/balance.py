@@ -17,7 +17,7 @@ async def balance(settings: Settings, stop: asyncio.Event) -> None:
         balancer = balancing.Balancer(sessions)
         hearing = {
             changes.POWER: balancer.hear_of_stations,
-            balancing.CHANNEL: balancer.hear_of_site,
+            changes.SITES: balancer.hear_of_site,
         }
         return hearing, balancer.run()
 
