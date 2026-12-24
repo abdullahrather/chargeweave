@@ -13,10 +13,38 @@ permissions:
   contents: read
 
 jobs:
-  server:
-    name: Server
+  server-checks:
+    name: Server checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.14.0
+          enable-cache: true
+          cache-dependency-glob: server/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - name: The API contract is up to date
+        run: |
+          uv run python -m chargeweave.openapi > ../api/openapi.json
+          git diff --exit-code
+
+  # Four parts at once, each with a database of its own.
+  server-tests:
+    name: Server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     defaults:
       run:
         working-directory: server
@@ -41,14 +69,21 @@ jobs:
           enable-cache: true
           cache-dependency-glob: server/uv.lock
       - run: uv sync --locked
-      - run: uv run ruff check
-      - run: uv run ruff format --check
-      - run: uv run mypy
-      - name: The API contract is up to date
-        run: |
-          uv run python -m chargeweave.openapi > ../api/openapi.json
-          git diff --exit-code
-      - run: uv run pytest
+      - name: Every fourth file, sorted by size so that the parts take about as long
+        run: uv run pytest $(ls -S tests/test_*.py | awk 'NR % 4 == ${{ matrix.part }}')
+
+  # The one that has to pass before a merge.
+  server:
+    name: Server
+    if: always()
+    needs: [server-checks, server-tests]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$CHECKS $TESTS" = "success success"
+        env:
+          CHECKS: ${{ needs.server-checks.result }}
+          TESTS: ${{ needs.server-tests.result }}
 
   simulator:
     name: Simulator
