@@ -41,6 +41,12 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
   const more = [
     { href: page("stations/map"), label: t.map.title },
     { href: page("stations/uptime"), label: t.uptime.title },
+    ...(!organisation.roaming || organisation.role === "technician"
+      ? []
+      : [
+          { href: page("sessions/partners"), label: t.elsewhere.title },
+          { href: page("sessions/partners/sites"), label: t.elsewhere.sites },
+        ]),
     ...(organisation.role === "viewer" ? [] : [{ href: page("tickets/new"), label: t.tickets.add }]),
     ...(!operator
       ? []

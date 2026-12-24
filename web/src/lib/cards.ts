@@ -6,7 +6,7 @@ import { authorization } from "./session";
 
 export const CARDS_PAGE = 50;
 
-export async function listCards(lang: Locale, id: string, query: { search?: string; before?: string; limit?: number }) {
+export async function listCards(lang: Locale, id: string, query: { search?: string; before?: string; limit?: number; at_partners?: boolean }) {
   const back = organisationPath(lang, id, "cards");
   const options = {
     headers: await authorization(lang, back),

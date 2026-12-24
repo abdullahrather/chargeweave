@@ -15,6 +15,8 @@ export type Dictionary = {
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
     no_roaming: string;
+    no_commands: string;
+    card_not_allowed: string;
     no_party: string;
     has_partners: string;
     party_taken: string;
@@ -836,6 +838,71 @@ export type Dictionary = {
     emsp: string;
     states: Record<"invited" | "connecting" | "connected" | "ended", string>;
   };
+  /** What our cards do at the stations of roaming partners. */
+  elsewhere: {
+    title: string;
+    intro: string;
+    sites: string;
+    sitesIntro: string;
+    search: string;
+    find: string;
+    all: string;
+    none: string;
+    notFound: string;
+    next: string;
+    previous: string;
+    of: string;
+    free: string;
+    points: string;
+    noPoints: string;
+    states: Record<Schemas["PartnerPointState"], string>;
+    prices: string;
+    pricesNumber: string;
+    noPrices: string;
+    ownWords: string;
+    net: string;
+    withoutTax: string;
+    atLeast: string;
+    atMost: string;
+    firstCounts: string;
+    from: string;
+    upTo: string;
+    until: string;
+    reserved: string;
+    start: string;
+    startText: string;
+    point: string;
+    card: string;
+    cardHint: string;
+    noCards: string;
+    started: string;
+    stop: string;
+    stopped: string;
+    refused: Partial<Record<string, string>>;
+    unanswered: string;
+    open: string;
+    openText: string;
+    noneOpen: string;
+    ongoing: string;
+    over: string;
+    unknownPlace: string;
+    unknownCard: string;
+    soFar: string;
+    bills: string;
+    billsText: string;
+    noBills: string;
+    noneWrong: string;
+    onlyWrong: string;
+    allBills: string;
+    older: string;
+    newest: string;
+    number: string;
+    problems: Record<Schemas["BillProblem"], string>;
+    expected: string;
+    unchecked: Record<NonNullable<Schemas["PartnerBillOut"]["unchecked"]>, string>;
+    takesBack: string;
+    takenBack: string;
+  };
   uptime: {
     title: string;
     intro: string;
@@ -1282,6 +1349,8 @@ export const en: Dictionary = {
     gone: "This has changed in the meantime. Please reload the page.",
   },
   conflicts: {
+    no_commands: "This partner takes no commands.",
+    card_not_allowed: "This card may not charge at partners' stations any more.",
     no_roaming: "This server isn't set up for roaming.",
     no_party: "Say first who you are to partners.",
     has_partners: "Your partners know you by the old party ID. End the partnerships first.",
@@ -2252,6 +2321,92 @@ export const en: Dictionary = {
       connected: "Connected",
       ended: "Ended",
     },
+  },
+  elsewhere: {
+    title: "At partners",
+    intro: "What your cards do at the stations of roaming partners, and the bills for it.",
+    sites: "Partners' stations",
+    sitesIntro: "Where the cards that you allow can charge, and what it costs there. Partners send this themselves.",
+    search: "City, street, name or partner",
+    find: "Search",
+    all: "Show all",
+    none: "No partner has told you of a station yet. After connecting, this takes a few minutes.",
+    notFound: "Nothing like that was found.",
+    next: "Next page",
+    previous: "Previous page",
+    of: "by {partner}",
+    free: "{free} of {points} free",
+    points: "Charging points",
+    noPoints: "The partner hasn't told you of a charging point here.",
+    states: { free: "Free", taken: "Taken", out_of_order: "Out of order", unknown: "Unknown" },
+    prices: "Prices",
+    pricesNumber: "Prices {number}",
+    noPrices: "The partner hasn't told you what it costs here.",
+    ownWords: "In the partner's words: {text}",
+    net: "{price} without tax",
+    withoutTax: "without tax",
+    atLeast: "At least {amount} without tax.",
+    atMost: "At most {amount} without tax.",
+    firstCounts: "For each kind, the first price that fits counts.",
+    from: "from {value}",
+    upTo: "up to {value}",
+    until: "until {value}",
+    reserved: "while it is reserved",
+    start: "Start charging for a card",
+    startText: "The partner has the station start as if the card had been held to it. The car has to be plugged in, or is plugged in right after.",
+    point: "Charging point",
+    card: "Card",
+    cardHint: "The {count} newest ones.",
+    noCards: "None of your cards may charge at partners' stations. You can allow it on the page of the cards.",
+    started: "The station starts charging.",
+    stop: "Stop charging",
+    stopped: "The station stops charging.",
+    refused: {
+      EVSE_OCCUPIED: "Another car charges there.",
+      EVSE_INOPERATIVE: "The charging point is out of order.",
+      NOT_SUPPORTED: "The partner or its station can't do this.",
+      UNKNOWN_SESSION: "The partner doesn't know this session.",
+    },
+    unanswered: "We weren't told whether it worked. If it did, it shows in the sessions soon.",
+    open: "Not billed yet",
+    openText: "How far each session is by the last word from the partner.",
+    noneOpen: "There is no session without a bill.",
+    ongoing: "Charging now",
+    over: "Waiting for the bill",
+    unknownPlace: "Place not known",
+    unknownCard: "Unknown card",
+    soFar: "{amount} so far, without tax",
+    bills: "Bills",
+    billsText: "Each one is worked out again from the prices and times in it. A bill stays as it came. If something is wrong with it, the partner has to take it back.",
+    noBills: "No partner has sent a bill yet.",
+    noneWrong: "Nothing is wrong with any bill, as far as it could be checked.",
+    onlyWrong: "Only those with a problem",
+    allBills: "All bills",
+    older: "Older bills",
+    newest: "Back to the newest",
+    number: "No. {number}",
+    problems: {
+      card: "It is for a card that you never allowed at partners.",
+      time: "It ends before it begins.",
+      energy: "The energy isn't the sum of its parts.",
+      prices: "The prices aren't those that the partner had told you before.",
+      total: "The amount isn't what its own prices come to.",
+      takes_back_nothing: "It takes back a bill that never came.",
+      twice: "Another bill is for the same session.",
+    },
+    expected: "It should be {amount} without tax.",
+    unchecked: {
+      currency: "Not checked: the prices are in another currency.",
+      limits: "Not checked: several prices with a least or most amount.",
+      no_prices: "Not checked: it has no prices.",
+      period: "Not checked: the price changes in the middle of a period.",
+      power: "Not checked: the price depends on the power.",
+      reservation: "Not checked: it is for a reservation as well.",
+      time_zone: "Not checked: the price depends on the time, and the place's time zone isn't known.",
+      which_prices: "Not checked: it doesn't say which of its prices count.",
+    },
+    takesBack: "Takes back no. {number}",
+    takenBack: "Taken back",
   },
   uptime: {
     title: "Uptime",
