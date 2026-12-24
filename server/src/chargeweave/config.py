@@ -18,3 +18,7 @@ class Settings(BaseSettings):
     # With a username, the server signs in, and only over an encrypted connection.
     smtp_username: str = ""
     smtp_password: SecretStr = SecretStr("")
+    # Without a key, guests can't pay.
+    stripe_key: SecretStr = SecretStr("")
+    stripe_webhook_secret: SecretStr = SecretStr("")
+    stripe_url: str = "https://api.stripe.com"

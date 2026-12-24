@@ -32,6 +32,25 @@ In the ledger the first booking is taken back by its opposite, and the new amoun
 
 Every booking adds up to zero. PostgreSQL checks that itself at the end of each transaction. It also refuses changes, entries added later, and a second booking of the same result. The server's login can only read and add.
 
+## Payments by card
+
+A guest lets an amount be reserved on a card, through [Stripe](https://stripe.com). When the session is over, what it costs is taken and the rest is let go.
+
+- Never more than was reserved is taken. If the session costs more, the rest stays on `drivers`.
+- If a later report makes it cheaper, the difference is given back. If it makes it dearer, nobody is charged again.
+- Below the least amount that Stripe charges (0.50 €), nothing is taken.
+- What should happen is written down first and then done. The server asks until it gets an answer, and looks at what Stripe has already done before it does anything again. So each amount is taken and given back once, whatever crashes in between.
+- What Stripe tells the server by itself is only a reason to ask Stripe. It does no harm if it comes twice, late or never.
+- The card number is typed on Stripe's page. It never reaches this server.
+
+| Account | 17.60 € paid, 0.51 € fee | 2.00 € given back |
+|---|---|---|
+| `drivers` | −17.60 € | +2.00 € |
+| `provider`: what lies with Stripe | +17.09 € | −2.00 € |
+| `fees` | +0.51 € | |
+
+On your computer a small stand-in answers in place of Stripe, with a page at http://localhost:8402. No money moves there. With a Stripe account, set `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_URL` and let Stripe send its events to `/payments/stripe-events`.
+
 ## Is it right?
 
 The [simulator](../simulator/README.md) works out a bill of its own for every session, from what its meters really counted and with code of its own. Then it compares every line with the server's, and the total with the ledger.
@@ -44,4 +63,6 @@ For these runs the price lists were dated back in the database, so that cars tha
 
 - When a station itself pauses a car, and not load management, that counts as standing.
 - Sessions that began before the first price list cost nothing.
-- A price list has one currency. There are no payments and no invoices yet.
+- A price list has one currency. There is no page yet on which guests can pay, and there are no invoices.
+- Payments have been tried with the stand-in only, not with Stripe itself.
+- A refund that Stripe accepts and that fails later on is not noticed yet.

@@ -7044,6 +7044,126 @@
         }
       }
     },
+    "/organisations/{organisation_id}/payments": {
+      "get": {
+        "tags": [
+          "Ledger"
+        ],
+        "summary": "What guests have paid, newest first",
+        "operationId": "listPayments",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The last one of the page before, for the next one.",
+              "title": "Before"
+            },
+            "description": "The last one of the page before, for the next one."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentOut"
+                  },
+                  "title": "Response Listpayments"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
       "post": {
         "tags": [
@@ -8936,7 +9056,9 @@
         "enum": [
           "drivers",
           "revenue",
-          "tax"
+          "tax",
+          "provider",
+          "fees"
         ]
       },
       "Action": {
@@ -9024,7 +9146,7 @@
             "title": "Id"
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind",
+            "$ref": "#/components/schemas/chargeweave__alarms__Kind",
             "description": "Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves."
           },
           "site_id": {
@@ -9429,7 +9551,7 @@
           },
           "account": {
             "$ref": "#/components/schemas/Account",
-            "description": "`drivers`: what they owe."
+            "description": "`drivers`: what they still owe. `provider`: what lies with Stripe."
           },
           "amount": {
             "type": "integer",
@@ -10839,21 +10961,16 @@
         ],
         "title": "Invite"
       },
-      "Kind": {
-        "type": "string",
-        "enum": [
-          "offline",
-          "fault",
-          "unused",
-          "at_risk"
-        ]
-      },
       "LedgerTransactionOut": {
         "properties": {
           "id": {
             "type": "string",
             "format": "uuid",
             "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/chargeweave__ledger__Kind",
+            "description": "What a session costs, or money that was paid or given back."
           },
           "booked_at": {
             "type": "string",
@@ -10894,16 +11011,21 @@
           "total": {
             "type": "integer",
             "title": "Total",
-            "description": "What the driver owes, in hundredths. Below zero if it takes a booking back."
+            "description": "What the driver owes, in hundredths. Below zero if it takes a booking back, and for what was paid."
           },
           "revenue": {
             "type": "integer",
             "title": "Revenue",
-            "description": "What of that is left without the tax."
+            "description": "What of that is left without the tax. 0 for payments."
           },
           "tax": {
             "type": "integer",
             "title": "Tax"
+          },
+          "fee": {
+            "type": "integer",
+            "title": "Fee",
+            "description": "What the payment provider kept of what was paid."
           },
           "takes_back": {
             "anyOf": [
@@ -10927,6 +11049,7 @@
         "type": "object",
         "required": [
           "id",
+          "kind",
           "booked_at",
           "charged_at",
           "session_id",
@@ -10936,6 +11059,7 @@
           "total",
           "revenue",
           "tax",
+          "fee",
           "takes_back",
           "taken_back"
         ],
@@ -11476,6 +11600,113 @@
           "energy",
           "charging",
           "idle"
+        ]
+      },
+      "PaymentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PaymentState",
+            "description": "`open`: the guest hasn't paid yet. `failed`: nothing could be taken."
+          },
+          "site": {
+            "type": "string",
+            "title": "Site",
+            "description": "As it was called then, like the station."
+          },
+          "station": {
+            "type": "string",
+            "title": "Station"
+          },
+          "evse": {
+            "type": "integer",
+            "title": "Evse"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id",
+            "description": "Null before it begins, or if it was deleted."
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "reserved": {
+            "type": "integer",
+            "title": "Reserved",
+            "description": "In hundredths, like all amounts."
+          },
+          "captured": {
+            "type": "integer",
+            "title": "Captured",
+            "description": "What was taken of it."
+          },
+          "refunded": {
+            "type": "integer",
+            "title": "Refunded",
+            "description": "What was given back of that."
+          },
+          "fee": {
+            "type": "integer",
+            "title": "Fee",
+            "description": "What the payment provider kept."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "What went wrong last, in the provider's words."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "state",
+          "site",
+          "station",
+          "evse",
+          "session_id",
+          "currency",
+          "reserved",
+          "captured",
+          "refunded",
+          "fee",
+          "problem"
+        ],
+        "title": "PaymentOut"
+      },
+      "PaymentState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "expired",
+          "reserved",
+          "released",
+          "captured",
+          "failed"
         ]
       },
       "Phases": {
@@ -13961,6 +14192,23 @@
           "level_unknown"
         ],
         "title": "WishOut"
+      },
+      "chargeweave__alarms__Kind": {
+        "type": "string",
+        "enum": [
+          "offline",
+          "fault",
+          "unused",
+          "at_risk"
+        ]
+      },
+      "chargeweave__ledger__Kind": {
+        "type": "string",
+        "enum": [
+          "session",
+          "payment",
+          "refund"
+        ]
       },
       "chargeweave__power__State": {
         "type": "string",

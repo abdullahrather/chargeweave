@@ -1127,6 +1127,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What guests have paid, newest first */
+        get: operations["listPayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations/{station_id}/commands": {
         parameters: {
             query?: never;
@@ -1446,7 +1463,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Account: "drivers" | "revenue" | "tax";
+        Account: "drivers" | "revenue" | "tax" | "provider" | "fees";
         /** @enum {string} */
         Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
@@ -1467,7 +1484,7 @@ export interface components {
              */
             id: string;
             /** @description Not connected, faulty, connected but without a charging session for days, or a vehicle there won't have enough when it leaves. */
-            kind: components["schemas"]["Kind"];
+            kind: components["schemas"]["chargeweave__alarms__Kind"];
             /**
              * Site Id
              * Format: uuid
@@ -1618,7 +1635,7 @@ export interface components {
          */
         Balance: {
             currency: components["schemas"]["Currency"];
-            /** @description `drivers`: what they owe. */
+            /** @description `drivers`: what they still owe. `provider`: what lies with Stripe. */
             account: components["schemas"]["Account"];
             /**
              * Amount
@@ -2225,8 +2242,6 @@ export interface components {
             email: string;
             role: components["schemas"]["Role"];
         };
-        /** @enum {string} */
-        Kind: "offline" | "fault" | "unused" | "at_risk";
         /** LedgerTransactionOut */
         LedgerTransactionOut: {
             /**
@@ -2234,6 +2249,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** @description What a session costs, or money that was paid or given back. */
+            kind: components["schemas"]["chargeweave__ledger__Kind"];
             /**
              * Booked At
              * Format: date-time
@@ -2260,16 +2277,21 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /**
              * Total
-             * @description What the driver owes, in hundredths. Below zero if it takes a booking back.
+             * @description What the driver owes, in hundredths. Below zero if it takes a booking back, and for what was paid.
              */
             total: number;
             /**
              * Revenue
-             * @description What of that is left without the tax.
+             * @description What of that is left without the tax. 0 for payments.
              */
             revenue: number;
             /** Tax */
             tax: number;
+            /**
+             * Fee
+             * @description What the payment provider kept of what was paid.
+             */
+            fee: number;
             /**
              * Takes Back
              * @description The booking that this one is the opposite of.
@@ -2499,6 +2521,63 @@ export interface components {
         };
         /** @enum {string} */
         PartKind: "start" | "energy" | "charging" | "idle";
+        /** PaymentOut */
+        PaymentOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** @description `open`: the guest hasn't paid yet. `failed`: nothing could be taken. */
+            state: components["schemas"]["PaymentState"];
+            /**
+             * Site
+             * @description As it was called then, like the station.
+             */
+            site: string;
+            /** Station */
+            station: string;
+            /** Evse */
+            evse: number;
+            /**
+             * Session Id
+             * @description Null before it begins, or if it was deleted.
+             */
+            session_id: string | null;
+            currency: components["schemas"]["Currency"];
+            /**
+             * Reserved
+             * @description In hundredths, like all amounts.
+             */
+            reserved: number;
+            /**
+             * Captured
+             * @description What was taken of it.
+             */
+            captured: number;
+            /**
+             * Refunded
+             * @description What was given back of that.
+             */
+            refunded: number;
+            /**
+             * Fee
+             * @description What the payment provider kept.
+             */
+            fee: number;
+            /**
+             * Problem
+             * @description What went wrong last, in the provider's words.
+             */
+            problem: string | null;
+        };
+        /** @enum {string} */
+        PaymentState: "open" | "expired" | "reserved" | "released" | "captured" | "failed";
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
         /** Placed */
@@ -3568,6 +3647,10 @@ export interface components {
              */
             level_unknown: boolean;
         };
+        /** @enum {string} */
+        chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
+        /** @enum {string} */
+        chargeweave__ledger__Kind: "session" | "payment" | "refund";
         /** @enum {string} */
         chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
         /** @enum {string} */
@@ -8190,6 +8273,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Revenue"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listPayments: {
+        parameters: {
+            query?: {
+                session_id?: string | null;
+                /** @description The last one of the page before, for the next one. */
+                before?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentOut"][];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

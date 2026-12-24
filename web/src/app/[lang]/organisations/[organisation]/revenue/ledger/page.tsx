@@ -80,7 +80,7 @@ export default async function LedgerPage({ params, searchParams }: Props) {
               {booked.map((one) => (
                 <tr key={one.id}>
                   <td className={`${cell} wrap-anywhere`}>
-                    {one.takes_back ? r.takesBack : r.charged}{" "}
+                    {one.takes_back ? r.takesBack : { session: r.charged, payment: r.paid, refund: r.refunded }[one.kind]}{" "}
                     {one.session_id ? (
                       <Link href={organisationPath(lang, id, `sessions/${one.session_id}`)} className={linkClass}>
                         <LocalTime lang={lang} at={one.charged_at} />
@@ -98,7 +98,10 @@ export default async function LedgerPage({ params, searchParams }: Props) {
                   </td>
                   <td className={`${cell} text-right tabular-nums`}>
                     <span className={one.taken_back ? "text-muted line-through" : "font-medium"}>{money(lang, one.total, one.currency)}</span>
-                    <span className="block text-sm text-muted">{fill(r.split, { net: money(lang, one.revenue, one.currency), tax: money(lang, one.tax, one.currency) })}</span>
+                    {one.kind === "session" && (
+                      <span className="block text-sm text-muted">{fill(r.split, { net: money(lang, one.revenue, one.currency), tax: money(lang, one.tax, one.currency) })}</span>
+                    )}
+                    {one.fee > 0 && <span className="block text-sm text-muted">{fill(r.fee, { fee: money(lang, one.fee, one.currency) })}</span>}
                   </td>
                 </tr>
               ))}

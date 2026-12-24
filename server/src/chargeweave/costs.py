@@ -32,6 +32,7 @@ from chargeweave.models import (
     PriceListVersion,
     SessionCost,
 )
+from chargeweave.payments import settle
 from chargeweave.price_lists import CostLine, CostOut, UsedAt, shown
 from chargeweave.prices import MARKET
 from chargeweave.pricing import Currency, Piece, Prices, cost
@@ -216,8 +217,10 @@ class Biller:
             if session is None:
                 return
             session.cost_due = False
-            goes_on = session.ended_at is None and not session.abandoned
-            if session.price_version_id is None or goes_on:
+            if session.ended_at is None and not session.abandoned:
+                return
+            if session.price_version_id is None:
+                await settle(db, session_id)
                 return
             version = await db.get_one(PriceListVersion, session.price_version_id)
             found = await work_out(db, session, Prices.model_validate(version.prices))
@@ -241,6 +244,7 @@ class Biller:
                 db.add(last)
                 await db.flush()
             await book(db, session, last)
+            await settle(db, session_id)
             await announce(db, [(organisation_id, session.station_id)])
 
 

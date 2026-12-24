@@ -125,6 +125,12 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO ledger_entries (organisation_id, transaction_id, account, amount)"
                 " SELECT :organisation, current_setting('test.booked')::uuid, account, amount"
                 " FROM (VALUES ('drivers', 1), ('revenue', -1)) AS entries (account, amount)",
+                "INSERT INTO payments (organisation_id, site_id, site, station_id, station, evse,"
+                " currency, reserved, expires_at) VALUES (:organisation, uuidv7(), 'x', uuidv7(),"
+                " 'x', 1, 'EUR', 100, now())",
+                "INSERT INTO payment_orders (organisation_id, payment_id, kind, amount)"
+                " SELECT organisation_id, id, 'release', 100 FROM payments"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO circuits (organisation_id, site_id, name, amps)"
                 " SELECT organisation_id, id, 'Main', 63 FROM sites"
                 " WHERE organisation_id = :organisation",
@@ -197,6 +203,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
         "INSERT INTO ledger_transactions (organisation_id, session_id, cost_id, charged_at,"
         " site_id, site, station, currency)"
         " VALUES (:theirs, uuidv7(), uuidv7(), now(), uuidv7(), 'x', 'x', 'EUR')",
+        "INSERT INTO payments (organisation_id, site_id, site, station_id, station, evse, currency,"
+        " reserved, expires_at) VALUES (:theirs, uuidv7(), 'x', uuidv7(), 'x', 1, 'EUR', 1, now())",
+        "INSERT INTO payment_orders (organisation_id, payment_id, kind, amount)"
+        " VALUES (:theirs, uuidv7(), 'release', 1)",
         "INSERT INTO circuits (organisation_id, site_id, name, amps)"
         " VALUES (:theirs, uuidv7(), 'x', 1)",
         "INSERT INTO building_readings (organisation_id, circuit_id, amps)"

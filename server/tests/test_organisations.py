@@ -166,6 +166,7 @@ MEMBERS_MAY = {
     "listReadings",
     "getSessionCosts",
     "listLedger",
+    "listPayments",
     "listBalances",
     "exportLedger",
     "listRevenue",

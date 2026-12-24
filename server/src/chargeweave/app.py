@@ -25,6 +25,7 @@ from chargeweave import (
     ledger,
     messages,
     organisations,
+    payments,
     power,
     price_lists,
     prices,
@@ -40,6 +41,7 @@ from chargeweave.database import connect
 from chargeweave.mail import Mailer, SmtpMailer
 from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
+from chargeweave.stripe import Stripe, over_http
 from chargeweave.tenancy import check_isolation
 
 
@@ -50,6 +52,8 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     background = Background()
     followed = changes.Changes()
     mailer = mailer or SmtpMailer(settings)
+    stripe_key = settings.stripe_key.get_secret_value()
+    stripe = Stripe(over_http(settings.stripe_url, stripe_key)) if stripe_key else None
     watch = alarms.Watch(sessions, mailer, str(settings.web_url))
 
     @contextlib.asynccontextmanager
@@ -67,6 +71,8 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
                 asyncio.create_task(costs.Biller(sessions).run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
+            if stripe:
+                working.append(asyncio.create_task(payments.Cashier(sessions, stripe).run()))
             yield
             for task in working:
                 task.cancel()
@@ -86,6 +92,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.state.sessions = sessions
     app.state.background = background
     app.state.changes = followed
+    app.state.stripe_webhook_secret = settings.stripe_webhook_secret.get_secret_value()
     app.state.account_mail = accounts.AccountMail(sessions, mailer, background, settings.web_url)
     app.add_exception_handler(Problem, answer_problem)
     app.add_exception_handler(RequestValidationError, answer_invalid)
@@ -105,6 +112,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(charging.router)
     app.include_router(costs.router)
     app.include_router(ledger.router)
+    app.include_router(payments.router)
     app.include_router(commands.router)
     app.include_router(reservations.router)
     app.include_router(messages.router)
