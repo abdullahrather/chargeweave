@@ -82,6 +82,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 | `web/` | the website, in Next.js and TypeScript |
 | `simulator/` | charging stations and cars to try it with, in Python |
 | `interop/` | charging sessions with charger software written by others |
+| `bench/` | [what the optimiser saves](bench/README.md), compared with simpler rules on real prices |
 
 ## Settings
 
@@ -106,6 +107,7 @@ The website reads `API_URL`, where it reaches the API (default `http://localhost
 docker compose up -d postgres   # the server's tests use it
 (cd server && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 (cd simulator && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
+(cd bench && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 

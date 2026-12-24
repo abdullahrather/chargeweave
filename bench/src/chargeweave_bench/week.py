@@ -1,0 +1,308 @@
+"""A week at a site: cars come, are given their share by a rule, and leave.
+
+Cars and buildings are the simulator's. What the cars may take is worked out by the server's code.
+"""
+
+import math
+import random
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from datetime import UTC, date, datetime, timedelta
+from functools import partial
+
+from chargeweave.balancing import needs
+from chargeweave.optimising import Stay, optimise
+from chargeweave.sharing import LEAST, Circuit, Load, Phase, carried, overloaded, share
+from chargeweave.sharing import Car as Sharer
+from chargeweave_simulator.building import taken
+from chargeweave_simulator.car import CONVERTED, STORED, VOLTS, Car
+from chargeweave_simulator.city import City, Site
+from chargeweave_simulator.grid import ROTATIONS
+
+from chargeweave_bench.prices import HERE, Prices
+
+# Limits change this often.
+STEP = timedelta(minutes=5)
+HOURS = STEP.total_seconds() / 3600
+# A car lacks something if it is more than this.
+ENOUGH_KWH = 0.5
+# How wrong drivers are about when they leave.
+LATE = timedelta(minutes=30)
+# Quarters that are looked ahead. Nobody stays longer than 16 hours.
+AHEAD = 66
+ALL: tuple[Phase, ...] = ("L1", "L2", "L3")
+LONG_AGO = datetime.min.replace(tzinfo=UTC)
+
+
+# The charging point, and which of its cars.
+type Place = tuple[str, int]
+
+
+@dataclass(frozen=True)
+class Settings:
+    """What was found on the weeks for tuning.
+
+    Cars should have enough some time before their drivers want to leave. For both rules it is the
+    shortest, in steps of 15 minutes, with which no more cars left short than with equal sharing.
+    """
+
+    optimised: timedelta = timedelta(minutes=45)
+    cheapest: timedelta = timedelta(minutes=90)
+    # What the building is expected to take later, as a share of the most it can.
+    building: float = 0.5
+
+
+@dataclass
+class Guest:
+    """A car at a charging point."""
+
+    car: Car
+    phases: frozenset[Phase]
+    # The most amps that it can take from each phase, by what is written on it.
+    most: int
+    leaves: datetime
+    # When its driver said it would leave.
+    said: datetime
+    # Amps that it was given, and took.
+    given: int = 0
+    took: float | None = None
+    # When it last started or stopped charging.
+    turned: datetime = LONG_AGO
+    kwh: float = 0
+
+    @property
+    def lacks(self) -> float:
+        """The kWh it still needs from the station."""
+        missing = max(self.car.wanted_soc - self.car.soc, 0) / 100 * self.car.model.battery_wh
+        return missing / STORED / CONVERTED / 1000
+
+    @property
+    def can_take(self) -> int:
+        """As the server finds out: a car that takes less than it may has reached its most."""
+        limit = needs(self.took, self.given) if self.given >= LEAST else None
+        return self.most if limit is None else min(self.most, limit)
+
+
+@dataclass
+class Result:
+    cars: int = 0
+    kwh: float = 0
+    euros: float = 0
+    # Cars that left without what they wanted, and what they lacked together.
+    short: int = 0
+    lacked: float = 0
+    # Plans and limits that would have been too much for a circuit.
+    too_much: int = 0
+
+    def __add__(self, other: Result) -> Result:
+        return Result(
+            self.cars + other.cars,
+            self.kwh + other.kwh,
+            self.euros + other.euros,
+            self.short + other.short,
+            self.lacked + other.lacked,
+            self.too_much + other.too_much,
+        )
+
+
+@dataclass(frozen=True)
+class Moment:
+    """What a rule knows."""
+
+    now: datetime
+    limit: int
+    # What the building takes, and the most it could.
+    building: Sequence[Load]
+    building_most: int
+    guests: Mapping[Place, Guest]
+    prices: Prices
+    settings: Settings
+
+
+# The most that each car should take now. Load management then says what it may.
+type Rule = Callable[[Moment], dict[Place, int]]
+
+
+def equal(moment: Moment) -> dict[Place, int]:
+    """Everyone at once, as much as there is."""
+    return {id: guest.can_take for id, guest in moment.guests.items()}
+
+
+def cheapest(moment: Moment, *, early: timedelta | None = None) -> dict[Place, int]:
+    """Each car takes the cheapest quarters before it leaves, at full power.
+
+    Not knowing of the others, many choose the same ones, and there isn't enough for all of them.
+    """
+    found = {}
+    early = moment.settings.cheapest if early is None else early
+    for id, guest in moment.guests.items():
+        stays = guest.said - early - moment.now
+        slots = max(math.ceil(stays / timedelta(minutes=15)), 1)
+        prices = moment.prices.expected(moment.now, slots)
+        kwh = guest.can_take * VOLTS * len(guest.phases) / 1000 / 4
+        needed = math.ceil(guest.lacks / kwh) if kwh else 0
+        # Of quarters at the same price the first.
+        best = sorted(range(slots), key=lambda number: (prices[number], number))[:needed]
+        found[id] = guest.can_take if 0 in best else 0
+    return found
+
+
+def optimised(moment: Moment) -> dict[Place, int]:
+    prices = moment.prices.expected(moment.now, AHEAD)
+    later = Load("main", frozenset(ALL), round(moment.building_most * moment.settings.building))
+    stays = {
+        id: Stay(
+            "main",
+            guest.phases,
+            guest.can_take,
+            guest.lacks,
+            max((guest.said - moment.settings.optimised - moment.now) / timedelta(hours=1), 0.25),
+        )
+        for id, guest in moment.guests.items()
+    }
+    circuits: dict[Hashable, Circuit] = {"main": Circuit(moment.limit)}
+    building = [moment.building, *[[later]] * (AHEAD - 1)]
+    plan = optimise(circuits, building, stays, prices)
+    _check(circuits, building, stays, plan)
+    return {id: round(amps[0]) for id, amps in plan.items()}
+
+
+def _check(
+    circuits: Mapping[Hashable, Circuit],
+    building: Sequence[Sequence[Load]],
+    stays: Mapping[Place, Stay],
+    plan: Mapping[Place, Sequence[float]],
+) -> None:
+    """No plan may be above a limit, now or later. It shares no code with the optimiser."""
+    for number, others in enumerate(building):
+        # In thousandths of an amp, because loads are whole numbers.
+        loads = [replace(load, amps=load.amps * 1000) for load in others]
+        loads += [
+            Load(stay.circuit, stay.phases, round(plan[id][number] * 1000))
+            for id, stay in stays.items()
+        ]
+        for (circuit, phase), amps in carried(circuits, loads).items():
+            if amps > circuits[circuit].amps * 1000 + len(stays):
+                raise ArithmeticError(
+                    f"{amps / 1000} A planned on {phase}, {number} quarters ahead"
+                )
+
+
+RULES: dict[str, Rule] = {
+    "equal": equal,
+    "cheapest": cheapest,
+    # Cheaper still, because many cars leave without what they wanted.
+    "no reserve": partial(cheapest, early=timedelta()),
+    "optimised": optimised,
+}
+
+
+@dataclass
+class Week:
+    city: City
+    site: Site
+    monday: date
+    prices: Prices
+    settings: Settings = field(default_factory=Settings)
+
+    def run(self, rule: Rule, days: int = 7) -> Result:
+        assert self.site.grid_amps  # noqa: S101  # places without a limit aren't compared
+        result = Result()
+        now = _midnight(self.monday)
+        ends = _midnight(self.monday + timedelta(days=days))
+        coming = self._visits(now, ends)
+        guests: dict[Place, Guest] = {}
+        while now < ends or guests:
+            for id, guest in list(guests.items()):
+                if guest.leaves <= now:
+                    del guests[id]
+                    self._add(result, guest)
+            for id, (arrives, guest) in list(coming.items()):
+                if arrives <= now and id[0] not in {point for point, _ in guests}:
+                    guests[id] = guest
+                    guest.turned = now
+                    del coming[id]
+            if guests:
+                self._step(rule, now, guests, result)
+            now += STEP
+        return result
+
+    def _step(self, rule: Rule, now: datetime, guests: dict[Place, Guest], result: Result) -> None:
+        assert self.site.grid_amps  # noqa: S101
+        circuits: dict[Hashable, Circuit] = {"main": Circuit(self.site.grid_amps)}
+        building = [
+            Load("main", frozenset({phase}), math.ceil(amps))
+            for phase, amps in zip(ALL, taken(self.city, self.site, now), strict=True)
+        ]
+        most = rule(
+            Moment(
+                now,
+                self.site.grid_amps,
+                building,
+                self.site.building_amps,
+                guests,
+                self.prices,
+                self.settings,
+            )
+        )
+        sharers = {
+            id: Sharer(
+                "main",
+                guest.phases,
+                most[id],
+                (now - guest.turned).total_seconds(),
+                guest.given >= LEAST,
+            )
+            for id, guest in guests.items()
+        }
+        given = share(circuits, building, sharers)
+        loads = [Load("main", guests[id].phases, amps) for id, amps in given.items()]
+        result.too_much += bool(overloaded(circuits, [*building, *loads]))
+        price = self.prices.at(now)
+        for id, guest in guests.items():
+            if (given[id] >= LEAST) != (guest.given >= LEAST):
+                guest.turned = now
+            guest.given = given[id]
+            watts = given[id] * VOLTS * len(guest.phases)
+            wh = guest.car.charge(
+                STEP.total_seconds(), watts, dc=False, outside_c=self.city.outside_c
+            )
+            kwh = wh / 1000
+            guest.took = kwh / HOURS * 1000 / VOLTS / len(guest.phases)
+            guest.kwh += kwh
+            result.kwh += kwh
+            result.euros += kwh * price
+
+    def _add(self, result: Result, guest: Guest) -> None:
+        result.cars += 1
+        if guest.lacks > ENOUGH_KWH:
+            result.short += 1
+            result.lacked += guest.lacks
+
+    def _visits(self, begins: datetime, ends: datetime) -> dict[Place, tuple[datetime, Guest]]:
+        found = {}
+        for number, station in enumerate(self.site.stations):
+            rotation = ROTATIONS[number % len(ROTATIONS)]
+            wires: tuple[Phase, ...] = tuple(
+                phase for i in range(0, 6, 2) for phase in ALL if phase == rotation[i : i + 2]
+            )
+            for evse in range(1, self.site.points + 1):
+                chance = random.Random(f"{self.city.seed}-said-{station}-{evse}")  # noqa: S311
+                visits = self.city.visits(self.site.kind, station, evse, begins)
+                for count, visit in enumerate(visits):
+                    if visit.arrives >= ends:
+                        break
+                    model = visit.car.model
+                    most = min(self.site.station_amps, round(model.ac_w / VOLTS / model.phases))
+                    said = visit.leaves + LATE * chance.uniform(-1, 1)
+                    found[f"{station}-{evse}", count] = (
+                        max(visit.arrives, begins),
+                        Guest(
+                            visit.car, frozenset(wires[: model.phases]), most, visit.leaves, said
+                        ),
+                    )
+        return found
+
+
+def _midnight(day: date) -> datetime:
+    return datetime.combine(day, datetime.min.time(), HERE).astimezone(UTC)

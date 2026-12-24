@@ -18,7 +18,7 @@ VOLTS = 230
 # What a missing kWh counts, in the currency of the prices. Far more than one can ever cost.
 MISSING = 100.0
 # What waiting an hour with a kWh has to save. Drivers also leave earlier than they said.
-SOONER = 0.001
+SOONER = 0.0001
 # Seconds. A site is planned again every few minutes, so a good plan now beats the best one later.
 TIME_LIMIT = 5.0
 
@@ -121,6 +121,7 @@ def _places(circuits: Mapping[Any, Circuit], what: Stay | Load) -> list[tuple[Ha
     places: list[tuple[Hashable, Phase]] = []
     circuit: Hashable | None = what.circuit
     while circuit is not None:
-        places += [(circuit, phase) for phase in what.phases]
+        # In the same order every time, or equally good plans would be picked by chance.
+        places += [(circuit, phase) for phase in sorted(what.phases)]
         circuit = circuits[circuit].parent
     return places
