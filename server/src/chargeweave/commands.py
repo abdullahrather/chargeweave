@@ -150,23 +150,32 @@ async def give(
     """Has the command sent when the transaction ends. `remember` saves what belongs to it."""
     if not is_online(station):
         raise Problem(409, "station_offline", "The station is not connected.")
+    command = await send(db, station, what, asked_by=tenant.user.id)
+    tenant.record(db, "station.commanded", name=station.name, command=what.kind)
+    if remember:
+        await remember(command)
+    await db.flush()
+    return _out(command)
+
+
+async def send(
+    db: AsyncSession, station: Station, what: AnyCommand, *, asked_by: UUID | None = None
+) -> StationCommand:
+    """The same without asking whether it may be."""
     command_id = uuid7()
     command = StationCommand(
         id=command_id,
-        organisation_id=tenant.id,
+        organisation_id=station.organisation_id,
         station_id=station.id,
         command=what.model_dump(mode="json"),
-        asked_by=tenant.user.id,
+        asked_by=asked_by,
         card_number=card_number(command_id) if isinstance(what, StartCharging) else None,
     )
     db.add(command)
-    tenant.record(db, "station.commanded", name=station.name, command=what.kind)
     await db.flush()
-    if remember:
-        await remember(command)
-        await db.flush()
-    await db.execute(select(func.pg_notify(CHANNEL, f"{tenant.id} {station.id} {command.id}")))
-    return _out(command)
+    names = f"{station.organisation_id} {station.id} {command_id}"
+    await db.execute(select(func.pg_notify(CHANNEL, names)))
+    return command
 
 
 @router.get(

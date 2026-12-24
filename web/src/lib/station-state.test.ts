@@ -20,6 +20,7 @@ function station(connectors: [evse: number, connector: number, status: Connector
     keeps_cards: false,
     wiring: null,
     spot: null,
+  guest_code: "a1b2c3d4e5",
     connectors: connectors.map(([evse, connector, status]) => ({ evse, connector, status, error: null, updated_at: "2027-01-01T10:00:00Z" })),
   };
 }

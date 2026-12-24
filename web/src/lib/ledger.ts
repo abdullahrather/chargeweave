@@ -24,6 +24,12 @@ export async function listLedger(lang: Locale, id: string, query: { month?: stri
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/ledger", options));
 }
 
+export async function listPayments(lang: Locale, id: string, query: { before?: string; session_id?: string }) {
+  const back = organisationPath(lang, id, "revenue/payments");
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id }, query: { ...query, limit: LEDGER_PAGE } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/payments", options));
+}
+
 /** A month as a file. */
 export async function exportLedger(organisation: string, month: string): Promise<Response> {
   const token = await sessionToken();

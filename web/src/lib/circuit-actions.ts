@@ -182,6 +182,23 @@ export async function setTariff(_: FormState, form: FormData): Promise<FormState
   return { done: true, values };
 }
 
+/** Whether guests can pay at a site, and how much they have to reserve for it. */
+export async function setGuests(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, id, site } = place(form);
+  const values = { reserve: text(form, "reserve") };
+  // The API says no to nothing at all.
+  const reserve = readLimit(values.reserve) === undefined ? 0 : readLimit(values.reserve)!;
+  const { refused } = await send(
+    lang,
+    organisationPath(lang, id, `sites/${site}`),
+    (headers) => api.PUT("/organisations/{organisation_id}/sites/{site_id}/guests", { headers, params: { path: { organisation_id: id, site_id: site } }, body: { reserve } }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
+}
+
 /** When the car of a session leaves and what it needs, or nothing: then it is as usual at the site. */
 export async function setWish(_: FormState, form: FormData): Promise<FormState> {
   const lang = localeOfForm(form);

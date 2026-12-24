@@ -38,6 +38,7 @@ _DESCRIPTIONS = {
     409: "It conflicts with how things are now.",
     422: "Some fields are missing or not valid.",
     429: "Too many tries.",
+    503: "Something that it needs can't be reached. Try again soon.",
 }
 
 

@@ -40,9 +40,14 @@ export default async function RevenuePage({ params, searchParams }: Props) {
           <h1 className="text-xl font-semibold tracking-tight">{r.title}</h1>
           <p className="max-w-2xl text-muted">{r.intro}</p>
         </div>
-        <Link href={`${path}/ledger`} className={buttonClass("secondary", "sm")}>
-          {r.ledger}
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`${path}/payments`} className={buttonClass("secondary", "sm")}>
+            {t.payments.title}
+          </Link>
+          <Link href={`${path}/ledger`} className={buttonClass("secondary", "sm")}>
+            {r.ledger}
+          </Link>
+        </div>
       </div>
       <nav aria-label={r.year} className="flex items-center gap-2">
         <Link href={`${path}?year=${year - 1}`} className={buttonClass("secondary", "sm")} aria-label={String(year - 1)}>

@@ -1,0 +1,358 @@
+"""For drivers without an account: what charging costs here, paying, and what became of it.
+
+A station has a code in the address of its pages, which is what its QR codes say. Whoever has paid
+gets a token, and with it sees the session and can stop it.
+"""
+
+import logging
+from datetime import UTC, datetime, timedelta
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Path, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from chargeweave.cashier import PLUG_IN, find_session, is_free
+from chargeweave.commands import Evse
+from chargeweave.costs import work_out
+from chargeweave.database import Database
+from chargeweave.inventory import is_online
+from chargeweave.models import (
+    ChargingSession,
+    Connector,
+    Organisation,
+    Payment,
+    PriceListVersion,
+    SessionCost,
+    Site,
+    Station,
+)
+from chargeweave.price_lists import CostLine, CostOut, prices_now
+from chargeweave.pricing import Currency, Prices
+from chargeweave.problems import Problem, not_found, problems
+from chargeweave.rate_limits import Limit, network, require
+from chargeweave.security import hash_token, new_token
+from chargeweave.stripe import PaymentError, Stripe
+from chargeweave.tenancy import enter
+
+log = logging.getLogger(__name__)
+
+# Stripe wants half an hour at least.
+PAY_WITHIN = timedelta(minutes=31)
+# A whole car park may come from one address.
+PAYING = Limit("guest-payment", 60, timedelta(hours=1))
+
+type PointState = Literal["free", "in_use", "out_of_order", "offline"]
+type GuestStep = Literal[
+    "paying",  # on Stripe's page, or gone from there
+    "expired",  # not paid in time
+    "starting",  # paid, and the car can be plugged in
+    "charging",
+    "stopping",
+    "settling",  # over, and the cost is being taken
+    "paid",
+    "not_charged",  # everything was released
+    "failed",  # nothing could be taken, and nobody has to do anything
+]
+
+
+class GuestPoint(BaseModel):
+    """A charging point as a guest sees it."""
+
+    organisation: str = Field(description="Who runs it.")
+    site: str
+    address: str
+    station: str
+    evse: int
+    state: PointState
+    prices: Prices | None = Field(description="Null if there are none.")
+    reserve: int | None = Field(
+        description="What has to be reserved on the card, in hundredths. Null if guests can't pay."
+    )
+
+
+class PayIn(BaseModel):
+    language: Literal["en", "de"]
+
+
+class PayOut(BaseModel):
+    url: str = Field(description="Where the guest pays.")
+
+
+class GuestSession(BaseModel):
+    started_at: datetime
+    ended_at: datetime | None
+    kwh: float
+    power_w: float | None = Field(description="Null once it is over.")
+    soc: float | None = Field(description="How full the car's battery is, in percent.")
+    cost: CostOut | None = Field(description="So far, while it goes on. Null without prices.")
+
+
+class GuestPayment(BaseModel):
+    step: GuestStep
+    site: str
+    address: str | None = Field(description="Null if the site is gone.")
+    station: str
+    evse: int
+    code: str | None = Field(description="For the page of the station. Null if it is gone.")
+    created_at: datetime
+    currency: Currency
+    reserved: int = Field(description="In hundredths, like the other amounts.")
+    captured: int = Field(description="What was taken.")
+    refunded: int = Field(description="What was given back of that.")
+    plug_in_until: datetime | None = Field(description="While it is `starting`.")
+    session: GuestSession | None
+
+
+router = APIRouter(prefix="/guests", tags=["Guests"])
+
+Code = Annotated[str, Path(max_length=20)]
+Token = Annotated[str, Path(max_length=100)]
+
+
+@router.get(
+    "/points/{code}/{evse}",
+    operation_id="getGuestPoint",
+    summary="A charging point, for those who stand in front of it",
+    responses=problems(404, 422),
+)
+async def get_guest_point(
+    request: Request, sessions: Database, code: Code, evse: Evse
+) -> GuestPoint:
+    async with sessions.begin() as db:
+        site, station = await _enter_station(db, code)
+        return await _describe_point(db, site, station, evse, _stripe(request) is not None)
+
+
+@router.post(
+    "/points/{code}/{evse}/payments",
+    status_code=201,
+    operation_id="payAsGuest",
+    summary="Have an amount reserved, so that charging can begin",
+    responses=problems(404, 409, 422, 429, 503),
+)
+async def pay_as_guest(
+    request: Request, sessions: Database, code: Code, evse: Evse, body: PayIn
+) -> PayOut:
+    await require(sessions, PAYING, network(request))
+    stripe = _stripe(request)
+    token, token_hash = new_token()
+    until = datetime.now(UTC) + PAY_WITHIN
+    async with sessions.begin() as db:
+        site, station = await _enter_station(db, code)
+        point = await _describe_point(db, site, station, evse, stripe is not None)
+        if stripe is None or point.prices is None or point.reserve is None:
+            raise Problem(409, "guests_refused", "Guests can't pay here.")
+        if point.state != "free":
+            raise Problem(409, "point_not_free", "The charging point isn't free.")
+        payment = Payment(
+            organisation_id=station.organisation_id,
+            site_id=site.id,
+            site=site.name,
+            station_id=station.id,
+            station=station.name,
+            evse=evse,
+            currency=point.prices.currency,
+            reserved=point.reserve,
+            expires_at=until,
+            token_hash=token_hash,
+            # If it never gets further than this.
+            look_at=until,
+        )
+        db.add(payment)
+    # Without a transaction, because Stripe may take its time.
+    web = f"{request.app.state.web_url.rstrip('/')}/{body.language}"
+    try:
+        checkout = await stripe.open(
+            payment.id,
+            amount=payment.reserved,
+            currency=payment.currency,
+            name=f"{payment.site}, {payment.station}",
+            language=body.language,
+            until=until,
+            paid_url=f"{web}/guest/{token}",
+            back_url=f"{web}/charge/{code}/{evse}",
+        )
+    except PaymentError as error:
+        log.error("payment %s can't be opened: %s", payment.id, error)
+        raise Problem(503, "payments_unreachable", "Paying doesn't work right now.") from error
+    async with sessions.begin() as db:
+        await enter(db, payment.organisation_id)
+        payment = await db.get_one(Payment, payment.id)
+        payment.reference = checkout.reference
+        payment.look_at = func.now() + timedelta(minutes=1)
+    return PayOut(url=checkout.url)
+
+
+@router.get(
+    "/payments/{token}",
+    operation_id="getGuestPayment",
+    summary="What became of a payment, and of the car",
+    responses=problems(404, 422),
+)
+async def get_guest_payment(sessions: Database, token: Token) -> GuestPayment:
+    async with sessions.begin() as db:
+        return await _describe_payment(db, await _enter_payment(db, token))
+
+
+@router.post(
+    "/payments/{token}/stop",
+    status_code=202,
+    operation_id="stopAsGuest",
+    summary="Stop charging, or don't begin at all",
+    responses=problems(404, 409, 422),
+)
+async def stop_as_guest(sessions: Database, token: Token) -> GuestPayment:
+    async with sessions.begin() as db:
+        payment = await _enter_payment(db, token, lock=True)
+        if payment.state != "reserved":
+            raise Problem(409, "session_over", "There is nothing to stop.")
+        if not payment.stop_wanted:
+            payment.stop_wanted = True
+            # The cashier tells the station, also if it isn't connected right now.
+            payment.look_at = func.now()
+            await db.flush()
+        return await _describe_payment(db, payment)
+
+
+def _stripe(request: Request) -> Stripe | None:
+    stripe: Stripe | None = request.app.state.stripe
+    return stripe
+
+
+async def _enter_station(db: AsyncSession, code: str) -> tuple[Site, Station]:
+    found = (await db.execute(select("*").select_from(func.find_guest_station(code)))).first()
+    if found is None:
+        raise not_found()
+    organisation_id, station_id = found
+    await enter(db, organisation_id)
+    station = await db.get_one(Station, station_id)
+    return await db.get_one(Site, station.site_id), station
+
+
+async def _enter_payment(db: AsyncSession, token: str, *, lock: bool = False) -> Payment:
+    query = select("*").select_from(func.find_guest_payment(hash_token(token)))
+    found = (await db.execute(query)).first()
+    if found is None:
+        raise not_found()
+    organisation_id, payment_id = found
+    await enter(db, organisation_id)
+    return await db.get_one(Payment, payment_id, with_for_update=lock)
+
+
+async def _describe_point(
+    db: AsyncSession, site: Site, station: Station, evse: int, payments_work: bool
+) -> GuestPoint:
+    points = {
+        point: set(states)
+        for point, states in await db.execute(
+            select(Connector.evse, func.array_agg(Connector.status))
+            .where(Connector.station_id == station.id)
+            .group_by(Connector.evse)
+        )
+    }
+    if evse not in points:
+        raise not_found()
+    state: PointState
+    if not is_online(station):
+        state = "offline"
+    elif points[evse] <= {"faulted", "unavailable"}:
+        state = "out_of_order"
+    else:
+        state = "free" if await is_free(db, station, evse) else "in_use"
+    prices = await prices_now(db, site, station)
+    name = await db.scalar(
+        select(Organisation.name).where(Organisation.id == station.organisation_id)
+    )
+    can_pay = payments_work and prices and site.guest_reserve
+    return GuestPoint(
+        organisation=name or "",
+        site=site.name,
+        address=site.address,
+        station=station.name,
+        evse=evse,
+        state=state,
+        prices=prices,
+        reserve=site.guest_reserve * 100 if can_pay and site.guest_reserve else None,
+    )
+
+
+async def _describe_payment(db: AsyncSession, payment: Payment) -> GuestPayment:
+    session = await find_session(db, payment)
+    goes_on = session is not None and session.ended_at is None and not session.abandoned
+    step: GuestStep
+    match payment.state:
+        case "open":
+            step = "paying"
+        case "captured":
+            step = "paid"
+        case "released":
+            step = "not_charged"
+        case "reserved" if session is None:
+            step = "settling" if payment.stop_wanted else "starting"
+        case "reserved" if goes_on:
+            step = "stopping" if payment.stop_wanted else "charging"
+        case "reserved":
+            step = "settling"
+        case "expired":
+            step = "expired"
+        case _:
+            step = "failed"
+    station = await db.get(Station, payment.station_id)
+    site = await db.get(Site, payment.site_id)
+    until = (payment.reserved_at or payment.created_at) + PLUG_IN
+    return GuestPayment.model_validate(
+        {
+            "step": step,
+            "site": payment.site,
+            "address": site and site.address,
+            "station": payment.station,
+            "evse": payment.evse,
+            "code": station and station.guest_code,
+            "created_at": payment.created_at,
+            "currency": payment.currency,
+            "reserved": payment.reserved,
+            "captured": payment.captured,
+            "refunded": payment.refunded,
+            "plug_in_until": until if step == "starting" else None,
+            "session": session and await _describe_session(db, session, goes_on),
+        }
+    )
+
+
+async def _describe_session(
+    db: AsyncSession, session: ChargingSession, goes_on: bool
+) -> GuestSession:
+    wh = (session.meter_wh or 0) - (session.meter_start_wh or 0)
+    return GuestSession(
+        started_at=session.started_at,
+        ended_at=None if goes_on else session.ended_at or session.measured_at,
+        kwh=float(max(wh, 0)) / 1000,
+        power_w=float(session.power_w) if goes_on and session.power_w is not None else None,
+        soc=None if session.soc is None else float(session.soc),
+        cost=await _cost_of(db, session),
+    )
+
+
+async def _cost_of(db: AsyncSession, session: ChargingSession) -> CostOut | None:
+    """The newest result, or what it costs so far."""
+    if session.price_version_id is None:
+        return None
+    result = await db.scalar(
+        select(SessionCost)
+        .where(SessionCost.session_id == session.id)
+        .order_by(SessionCost.id.desc())
+        .limit(1)
+    )
+    if result:
+        return CostOut.model_validate(
+            {
+                "currency": result.currency,
+                "total": result.total,
+                "tax": result.tax,
+                "lines": [CostLine.model_validate(line) for line in result.lines],
+            }
+        )
+    version = await db.get_one(PriceListVersion, session.price_version_id)
+    return await work_out(db, session, Prices.model_validate(version.prices))

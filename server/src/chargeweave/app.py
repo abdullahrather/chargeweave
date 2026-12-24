@@ -14,12 +14,14 @@ from chargeweave import (
     batteries,
     bulk,
     cards,
+    cashier,
     changes,
     charging,
     circuits,
     commands,
     costs,
     gateways,
+    guests,
     health,
     inventory,
     ledger,
@@ -72,7 +74,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
             if stripe:
-                working.append(asyncio.create_task(payments.Cashier(sessions, stripe).run()))
+                working.append(asyncio.create_task(cashier.Cashier(sessions, stripe).run()))
             yield
             for task in working:
                 task.cancel()
@@ -92,6 +94,8 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.state.sessions = sessions
     app.state.background = background
     app.state.changes = followed
+    app.state.stripe = stripe
+    app.state.web_url = str(settings.web_url)
     app.state.stripe_webhook_secret = settings.stripe_webhook_secret.get_secret_value()
     app.state.account_mail = accounts.AccountMail(sessions, mailer, background, settings.web_url)
     app.add_exception_handler(Problem, answer_problem)
@@ -113,6 +117,7 @@ def create_app(settings: Settings | None = None, mailer: Mailer | None = None) -
     app.include_router(costs.router)
     app.include_router(ledger.router)
     app.include_router(payments.router)
+    app.include_router(guests.router)
     app.include_router(commands.router)
     app.include_router(reservations.router)
     app.include_router(messages.router)

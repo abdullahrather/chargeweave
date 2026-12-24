@@ -114,6 +114,11 @@ export default async function StationPage({ params }: Props) {
                 {t.messages.title}
               </Link>
             )}
+            {points.length > 0 && (
+              <Link href={organisationPath(lang, id, `stations/${station.id}/codes`)} className={`${linkClass} self-start text-sm`}>
+                {t.guests.codes}
+              </Link>
+            )}
           </section>
           {operator && (
             <section className="flex flex-col gap-4">

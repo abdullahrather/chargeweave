@@ -51,6 +51,16 @@ A guest lets an amount be reserved on a card, through [Stripe](https://stripe.co
 
 On your computer a small stand-in answers in place of Stripe, with a page at http://localhost:8402. No money moves there. With a Stripe account, set `STRIPE_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_URL` and let Stripe send its events to `/payments/stripe-events`.
 
+## Guests at the charging point
+
+Someone without an account scans the code on the station, sees the price and pays by card. An operator allows this for each site and sets how much is reserved (20 € to 5,000 €). The station's page then has the codes to print, one for each connector.
+
+- Once the amount is reserved, the station is told to start. If no car is plugged in within 10 minutes, the whole amount is let go.
+- The guest's page shows the energy and the amount so far, and has a button to stop.
+- Charging is stopped shortly before the cost reaches what was reserved. How close it gets depends on how often the station reports.
+- The address of the guest's page is the only key to it. The server keeps a hash of it, not the address itself.
+- Two guests can't pay for the same connector at once: the second one's amount is let go.
+
 ## Is it right?
 
 The [simulator](../simulator/README.md) works out a bill of its own for every session, from what its meters really counted and with code of its own. Then it compares every line with the server's, and the total with the ledger.
@@ -63,6 +73,6 @@ For these runs the price lists were dated back in the database, so that cars tha
 
 - When a station itself pauses a car, and not load management, that counts as standing.
 - Sessions that began before the first price list cost nothing.
-- A price list has one currency. There is no page yet on which guests can pay, and there are no invoices.
+- A price list has one currency. There are no invoices yet.
 - Payments have been tried with the stand-in only, not with Stripe itself.
 - A refund that Stripe accepts and that fails later on is not noticed yet.

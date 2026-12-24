@@ -11,9 +11,9 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import text
 
-from chargeweave import payments
+from chargeweave import cashier
+from chargeweave.cashier import Cashier
 from chargeweave.database import Sessions
-from chargeweave.payments import Cashier
 from chargeweave.pretend_stripe import Book, PretendSettings, create_app, fee_on
 from chargeweave.stripe import Stripe, sign
 
@@ -46,9 +46,10 @@ class Desk:
             payment_id = db.scalar(
                 text(
                     "INSERT INTO payments (organisation_id, site_id, site, station_id, station,"
-                    " evse, currency, reserved, expires_at, look_at)"
+                    " evse, currency, reserved, expires_at, look_at, token_hash)"
                     " SELECT stations.organisation_id, sites.id, sites.name, stations.id,"
-                    " stations.name, 1, :currency, :reserved, now() + interval '31 minutes', now()"
+                    " stations.name, 1, :currency, :reserved, now() + interval '31 minutes', now(),"
+                    " 'x'"
                     " FROM stations JOIN sites ON sites.id = site_id RETURNING payments.id"
                 ),
                 {"currency": currency, "reserved": reserved},
@@ -69,10 +70,10 @@ class Desk:
     def reserve(self, reserved: int = 5000) -> None:
         """A guest who has paid, and whose car charges now."""
         self.begin(reserved)
+        self.change("session_id = (SELECT id FROM charging_sessions)")
         pay(self.line, self.page)
         self.work()
         assert self.payment()["state"] == "reserved"
-        self.change("session_id = (SELECT id FROM charging_sessions)")
 
     def work(self, rounds: int = 3) -> None:
         async def look(sessions: Sessions) -> None:
@@ -257,7 +258,7 @@ def test_a_server_that_dies_before_it_has_written_it_down(
         raise RuntimeError("the power is gone")
 
     with monkeypatch.context() as broken:
-        broken.setattr(payments, "book_payment", die)
+        broken.setattr(cashier, "book_payment", die)
         desk.work()
     assert desk.at_stripe() == (535, 0)
     assert desk.money() == ("reserved", 0, 0)
@@ -326,7 +327,8 @@ def test_stripe_tells_that_someone_has_paid(desk: Desk) -> None:
     for _ in range(3):
         assert tell(desk, body, sign("whsec", body, now)) == 204
     desk.work()
-    assert desk.payment()["state"] == "reserved"
+    # It was paid, but the station isn't connected.
+    assert desk.payment()["state"] == "released"
 
     for other in (b"{}", b'{"data": {"object": {"metadata": {"payment": "x"}}}}', b"[]"):
         assert tell(desk, other, sign("whsec", other, now)) == 204

@@ -8,7 +8,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chargeweave.models import Card, Organisation, StationCommand
+from chargeweave.models import Card, Organisation, Payment, StationCommand
 
 # After someone pressed start, the driver has this long to plug in.
 START_LIFETIME = timedelta(hours=1)
@@ -38,10 +38,17 @@ async def permission(
     )
     if card is not None:
         return judge(card)
+    # For a guest only as long as the money is reserved.
+    given_up = select(Payment.id).where(
+        Payment.organisation_id == organisation_id,
+        Payment.command_id == StationCommand.id,
+        (Payment.state != "reserved") | Payment.stop_wanted,
+    )
     pressed = select(StationCommand.id).where(
         StationCommand.station_id == station_id,
         StationCommand.card_number == number,
         StationCommand.created_at > func.now() - START_LIFETIME,
+        ~given_up.exists(),
     )
     if await db.scalar(pressed) or await db.scalar(
         select(Organisation.accept_unknown_cards).where(Organisation.id == organisation_id)

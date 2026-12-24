@@ -2,7 +2,9 @@ import { randomInt } from "node:crypto";
 
 const api = process.env.API_URL ?? "http://localhost:8400";
 const mailpit = process.env.MAILPIT_URL ?? "http://localhost:8027";
-const visitor = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
+
+/** Another one for each call, because the server allows only so many tries from one address. */
+const visitor = () => `10.${randomInt(256)}.${randomInt(256)}.${randomInt(1, 255)}`;
 
 export const password = "a long pass phrase";
 
@@ -16,7 +18,7 @@ export async function call<T>(method: string, path: string, body?: unknown, toke
     method,
     headers: {
       "Content-Type": "application/json",
-      "X-Forwarded-For": visitor,
+      "X-Forwarded-For": visitor(),
       ...(token && { Authorization: `Bearer ${token}` }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -39,6 +41,13 @@ export async function linkFromMail(address: string, page: string): Promise<strin
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   throw new Error(`no email to ${address} with a link to ${page}`);
+}
+
+/** Pays at a charging point like someone who has scanned its code. Gives the path of the page that follows. */
+export async function payAsGuest(code: string, evse: number, language: "en" | "de"): Promise<string> {
+  const { url } = await call<{ url: string }>("POST", `/guests/points/${code}/${evse}/payments`, { language });
+  const answer = await fetch(url, { method: "POST", body: new URLSearchParams({ card: "works" }), redirect: "manual" });
+  return new URL(answer.headers.get("location")!).pathname;
 }
 
 /** Makes a confirmed account through the API and gives its session token. */
