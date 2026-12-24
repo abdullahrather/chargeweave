@@ -154,7 +154,12 @@ async function refresh(token: string) {
   const others = copies.filter((copy) => copy.organisation === organisation && !there.has(copy.ticket.id) && stays(copy.ticket));
   saveTickets(organisation, [...tickets, ...others.map(({ ticket }) => ticket)]);
   const { stations } = phone();
-  if (stations?.organisation !== organisation || Date.now() - Date.parse(stations.at) > HOUR) await refreshStations(token, organisation);
+  if (stations?.organisation !== organisation || Date.now() - Date.parse(stations.at) > HOUR) await refreshStations(token, organisation).catch(asBefore);
+}
+
+/** What only helps can stay as it was. The tickets have arrived, so the phone is up to date. */
+function asBefore(problem: unknown) {
+  if (!(problem instanceof NoAnswer)) throw problem;
 }
 
 /** Stations hardly ever change, and there can be thousands. */

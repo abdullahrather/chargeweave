@@ -90,3 +90,11 @@ test('asks for the stations only once an hour', async () => {
   await act(async () => sync());
   expect(server.asked.filter(({ url }) => url.pathname.endsWith('/stations'))).toHaveLength(1);
 });
+
+test('is up to date although the stations couldn’t be asked for', async () => {
+  await signedIn();
+  await open();
+  await act(async () => sync());
+  expect(server.asked.some(({ url }) => url.pathname.endsWith('/sites'))).toBe(true);
+  expect(await screen.findByText(/^Up to date/)).toBeOnTheScreen();
+});
