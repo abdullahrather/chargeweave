@@ -80,6 +80,8 @@ test.beforeAll(async () => {
   paid = (await call<{ session_id: string }[]>("GET", `/organisations/${organisation}/ledger`, undefined, token))[0].session_id;
   await charger.status(2, "Faulted", "GroundFailure");
   await charger.status(3, "Unavailable");
+  const maintenance = { site_id: site, ends_at: new Date(Date.now() + 36e5).toISOString(), reason: "Isolationsüberwachungseinrichtungen austauschen" };
+  await call("POST", `/organisations/${organisation}/maintenance`, maintenance, token);
   const work = { title: "Isolationsüberwachungseinrichtung austauschen", description: "Der zweite Ladepunkt meldet einen Erdschluss.", priority: "urgent", due_on: "2020-01-01", station_id: station };
   const steps = [
     { text: "Isolationsüberwachungseinrichtung ausgelöst und zurückgesetzt" },
@@ -116,7 +118,7 @@ test.afterAll(() => charger.close());
 const publicPages = ["", "/sign-in", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/map", "/map/{site}", "/charge/{code}/1", "/charge/{code}/5", "{guest}", "/nowhere"];
 const memberPages = [
   "/organisations",
-  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/firmware", "stations/firmware/new", "stations/firmware/{campaign}", "stations/settings", "stations/settings/model?vendor=Voltavia&model=Duo+22", "stations/settings/model?vendor=Voltavia&model=Duo+22&change=yes", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "history", "settings"].map(
+  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/firmware", "stations/firmware/new", "stations/firmware/{campaign}", "stations/settings", "stations/uptime", "stations/uptime/plan", "stations/uptime/{site}", "stations/{station}/uptime", "stations/settings/model?vendor=Voltavia&model=Duo+22", "stations/settings/model?vendor=Voltavia&model=Duo+22&change=yes", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "history", "settings"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];

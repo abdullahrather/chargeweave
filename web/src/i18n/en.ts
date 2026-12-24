@@ -14,6 +14,9 @@ export type Dictionary = {
   reasons: Record<Schemas["FieldProblem"], string>;
   errors: { generic: string; rateLimited: string; gone: string };
   conflicts: {
+    not_planned_ahead: string;
+    ends_too_early: string;
+    over: string;
     nothing_to_update: string;
     nothing_to_set_back: string;
     unknown_model: string;
@@ -781,6 +784,45 @@ export type Dictionary = {
     statuses: Record<Schemas["UpdateOut"]["status"], string>;
     failures: Record<NonNullable<Schemas["UpdateOut"]["failure"]>, string>;
   };
+  uptime: {
+    title: string;
+    intro: string;
+    none: string;
+    up: string;
+    down: string;
+    planned: string;
+    now: string;
+    bySite: string;
+    byPoint: string;
+    points: string;
+    onePoint: string;
+    export: string;
+    exportDowntimes: string;
+    maintenance: string;
+    maintenanceText: string;
+    nonePlanned: string;
+    plan: string;
+    where: string;
+    begins: string;
+    beginsHint: string;
+    ends: string;
+    reason: string;
+    reasonHint: string;
+    endNow: string;
+    endTitle: string;
+    endText: string;
+    callOff: string;
+    callOffTitle: string;
+    callOffText: string;
+    downFor: string;
+    plannedFor: string;
+    since: string;
+    reported: string;
+    reportedText: string;
+    noneReported: string;
+    connector: string;
+    states: Record<"offline" | "faulted" | "unavailable", string>;
+  };
   stationSettings: {
     title: string;
     intro: string;
@@ -1182,6 +1224,9 @@ export const en: Dictionary = {
     gone: "This has changed in the meantime. Please reload the page.",
   },
   conflicts: {
+    not_planned_ahead: "Maintenance can only be planned ahead. Choose a later beginning, or leave it empty for now.",
+    ends_too_early: "Maintenance has to end after it begins.",
+    over: "This maintenance is over already.",
     nothing_to_set_back: "Everything is as it should be already.",
     unknown_model: "No station is of this model any more.",
     nothing_to_update: "All stations of this model have this version already.",
@@ -2091,6 +2136,49 @@ export const en: Dictionary = {
       signature: "The station doesn't trust the file's signature.",
       gone: "Nothing was heard of it for too long.",
       old_version: "The station came back with another version.",
+    },
+  },
+  uptime: {
+    title: "Uptime",
+    intro: "How much of the month your charging points could be used. The database notes each time that a station is offline, faulty or out of service, and nothing on this website can change that.",
+    none: "Nothing was measured in this month. It begins once a station has reported its charging points.",
+    up: "Up",
+    down: "Down",
+    planned: "Planned maintenance",
+    now: "now",
+    bySite: "Site",
+    byPoint: "Charging point",
+    points: "{count} charging points",
+    onePoint: "1 charging point",
+    export: "Figures as CSV",
+    exportDowntimes: "What was reported as CSV",
+    maintenance: "Planned maintenance",
+    maintenanceText: "What is down during planned maintenance doesn't count as down. That's why it can only be planned ahead.",
+    nonePlanned: "No maintenance is planned.",
+    plan: "Plan maintenance",
+    where: "Where",
+    begins: "Begins",
+    beginsHint: "Empty: now",
+    ends: "Ends",
+    reason: "What is done",
+    reasonHint: "Everybody in the organisation sees this.",
+    endNow: "End now",
+    endTitle: "End the maintenance of {name}?",
+    endText: "From now on, what is down counts as down again. This can't be undone.",
+    callOff: "Call off",
+    callOffTitle: "Call off the maintenance of {name}?",
+    callOffText: "It is taken off the list. What is down then counts as down.",
+    downFor: "Down for {down}",
+    plannedFor: "{planned} during planned maintenance",
+    since: "Measured since",
+    reported: "What was reported",
+    reportedText: "The figures are made of this. A charging point counts as down while its station is, or while none of its connectors can be used.",
+    noneReported: "Nothing was wrong in this month.",
+    connector: "Charging point {point}, connector {connector}",
+    states: {
+      offline: "Offline",
+      faulted: "Faulty",
+      unavailable: "Out of service",
     },
   },
   stationSettings: {

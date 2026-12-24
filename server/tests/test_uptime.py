@@ -283,7 +283,7 @@ def test_maintenance_is_planned_ahead(network: Network) -> None:
         assert answer[0] == status, answer
         return answer[1]
 
-    assert plan(409, -1, 1, site_id=site)["code"] == "in_the_past"
+    assert plan(409, -1, 1, site_id=site)["code"] == "not_planned_ahead"
     assert plan(409, 2, 1, site_id=site)["code"] == "ends_too_early"
     plan(422, 1, 2)
     plan(422, 1, 2, site_id=site, station_id=station)

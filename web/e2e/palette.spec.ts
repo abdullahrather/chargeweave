@@ -100,7 +100,7 @@ test("viewers find what they may see", async ({ context, baseURL }) => {
   await page.goto(`/en${base}/members`);
   await expect(page.getByRole("heading", { name: "Members" })).toBeVisible();
   await open(page);
-  await expect(page.getByRole("dialog").getByRole("option")).toHaveText(["Stations", "Alarms", "Tickets", "Charging sessions", "Vehicles", "Prices", "Price lists", "Revenue", "Members", "Stations on the map", "All organisations"]);
+  await expect(page.getByRole("dialog").getByRole("option")).toHaveText(["Stations", "Alarms", "Tickets", "Charging sessions", "Vehicles", "Prices", "Price lists", "Revenue", "Members", "Stations on the map", "Uptime", "All organisations"]);
   await page.getByRole("dialog").getByRole("combobox").fill("04a1");
   await expect(page.getByText("Nothing has all these words.")).toBeVisible();
 });

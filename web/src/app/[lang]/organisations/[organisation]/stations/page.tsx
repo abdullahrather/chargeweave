@@ -45,24 +45,29 @@ export default async function StationsPage({ params, searchParams }: Props) {
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-xl font-semibold tracking-tight">{t.stations.title}</h1>
         {sites.length > 0 && <Views t={t} stations={page("stations")} current="list" />}
-        {operator && sites.length > 0 && (
+        {sites.length > 0 && (
           <div className="ml-auto flex flex-wrap gap-2">
             {total > 0 && (
+              <Link href={page("stations/uptime")} className={buttonClass("secondary", "sm")}>
+                {t.uptime.title}
+              </Link>
+            )}
+            {operator && total > 0 && (
               <Link href={page("stations/firmware")} className={buttonClass("secondary", "sm")}>
                 {t.firmware.title}
               </Link>
             )}
-            {total > 0 && (
+            {operator && total > 0 && (
               <Link href={page("stations/settings")} className={buttonClass("secondary", "sm")}>
                 {t.stationSettings.title}
               </Link>
             )}
-            {total > 1 && (
+            {operator && total > 1 && (
               <Link href={page("stations/bulk")} className={buttonClass("secondary", "sm")}>
                 {t.bulk.title}
               </Link>
             )}
-            {addSite("secondary")}
+            {operator && addSite("secondary")}
           </div>
         )}
       </div>

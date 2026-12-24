@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { day, duration, energy, percent, power, powerRange, price } from "./units";
+import { day, duration, energy, percent, power, powerRange, price, spent, uptimePercent } from "./units";
 
 const plain = (text: string) => text.replaceAll("\u00a0", " ");
 
@@ -13,6 +13,14 @@ it("writes numbers the way each language does", () => {
   expect(plain(percent("de", 62.4))).toBe("62 %");
   expect(plain(price("en", 81.25))).toBe("8.13 ct/kWh");
   expect(plain(price("de", -5.5))).toBe("-0,55 ct/kWh");
+});
+
+it("writes how much of the time something was up", () => {
+  expect(plain(uptimePercent("en", "99.99"))).toBe("99.99%");
+  expect(plain(uptimePercent("de", "100.00"))).toBe("100,00 %");
+  expect(uptimePercent("en", null)).toBe("–");
+  // Never more than it was.
+  expect([0, 30, 119, 93_900].map((seconds) => plain(spent(seconds)))).toEqual(["0 min", "< 1 min", "1 min", "26 h 5 min"]);
 });
 
 it("writes how long something took", () => {
