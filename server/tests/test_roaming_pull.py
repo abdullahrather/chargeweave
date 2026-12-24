@@ -220,3 +220,22 @@ def test_sharing_a_site(one: Network) -> None:
     one.call("PUT", f"/sites/{here}/roaming", 200, address=None)
     log = one.call("GET", "/audit-log", 200)
     assert [entry["action"] for entry in log][:2] == ["site.unshared", "site.shared"]
+
+
+def test_an_answer_says_which_question_it_is_for(api: Api, reader: Reader) -> None:
+    shown = base64.b64encode(reader.token.encode()).decode()
+    asked = {
+        "X-Request-ID": "r",
+        "X-Correlation-ID": "c",
+        "OCPI-from-country-code": "DE",
+        "OCPI-from-party-id": "TWO",
+        "OCPI-to-country-code": "DE",
+        "OCPI-to-party-id": "ONE",
+    }
+    for token, status in ((shown, 200), ("wrong", 401)):
+        headers = {**asked, "Authorization": f"Token {token}"}
+        answer = api._client.get("/ocpi/2.2.1/locations", headers=headers)
+        assert answer.status_code == status
+        assert (answer.headers["X-Request-ID"], answer.headers["X-Correlation-ID"]) == ("r", "c")
+        assert answer.headers["OCPI-from-party-id"] == "ONE"
+        assert answer.headers["OCPI-to-party-id"] == "TWO"

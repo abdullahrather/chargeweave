@@ -1934,6 +1934,15 @@ class Partner(Base):
     roles: Mapped[list[dict[str, str]]] = mapped_column(JSONB, server_default=text("'[]'"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     connected_at: Mapped[datetime | None]
+    # What changed until then was sent to it. Before the first time, it fetches everything itself.
+    pushed_until: Mapped[datetime | None]
+    # When it gets the next news, and how often it couldn't be reached since the last time.
+    push_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    push_failures: Mapped[int] = mapped_column(server_default=text("0"))
+
+    @property
+    def reachable(self) -> bool:
+        return self.state != "connected" or not self.push_failures
 
 
 class RoamingObject(Base):
@@ -1953,6 +1962,7 @@ class RoamingObject(Base):
             "location_id",
             postgresql_where=text("location_id IS NOT NULL"),
         ),
+        Index("roaming_objects_updated_idx", "organisation_id", "updated_at"),
     )
 
     organisation_id: Mapped[UUID] = mapped_column(

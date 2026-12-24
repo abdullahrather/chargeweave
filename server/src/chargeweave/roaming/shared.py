@@ -5,6 +5,7 @@ time, so a partner that asks for what changed since yesterday gets that and noth
 """
 
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import datetime
 from itertools import batched, pairwise
 from typing import Any
@@ -30,8 +31,10 @@ from chargeweave.pricing import Prices
 from chargeweave.roaming import shown
 
 AT_ONCE = 1000
+ORDER = ("tariff", "location", "evse")
 
 type Key = tuple[str, UUID]
+type Json = dict[str, Any]
 
 
 async def refresh(db: AsyncSession, organisation_id: UUID) -> None:
@@ -57,6 +60,9 @@ async def refresh(db: AsyncSession, organisation_id: UUID) -> None:
         elif new is not None and (removed or new[1] != body):
             changed.append((kind, id_, *new, False))
     changed += [(*key, *new, False) for key, new in now.items()]
+    # They are sent in this order: prices before the charging points that have them, and prices that
+    # are gone after them.
+    changed.sort(key=lambda one: 3 if one[0] == "tariff" and one[4] else ORDER.index(one[0]))
     columns = ("kind", "id", "location_id", "body", "removed")
     for part in batched(changed, AT_ONCE, strict=False):
         rows = [
@@ -184,3 +190,54 @@ async def _prices(
             ones.clear()
         ones.append(version)
     return usual, versions
+
+
+def tariff_of(one: RoamingObject, ours: Json) -> Json:
+    """`ours` is the country and the party, as in all objects."""
+    return {
+        **ours,
+        "id": str(one.id),
+        **one.body,
+        "last_updated": shown.moment(one.updated_at),
+    }
+
+
+async def locations_of(
+    db: AsyncSession,
+    found: Sequence[RoamingObject],
+    ours: Json,
+    *,
+    gone_too: bool,
+) -> list[Json]:
+    """Whole ones, with their charging points and connectors."""
+    points: dict[UUID | None, list[RoamingObject]] = defaultdict(list)
+    query = (
+        select(RoamingObject)
+        .where(RoamingObject.location_id.in_([one.id for one in found]))
+        .order_by(RoamingObject.created_at, RoamingObject.id)
+    )
+    for point in await db.scalars(query):
+        points[point.location_id].append(point)
+    return [
+        {
+            **ours,
+            "id": str(one.id),
+            **one.body,
+            "evses": [evse_of(point) for point in points[one.id] if gone_too or not point.removed],
+            "last_updated": shown.moment(
+                max([one.updated_at, *(point.updated_at for point in points[one.id])])
+            ),
+        }
+        for one in found
+    ]
+
+
+def evse_of(point: RoamingObject) -> Json:
+    body = dict(point.body)
+    if point.removed:
+        # The number on the station may be at another location by now.
+        body.pop("evse_id")
+        body["status"] = "REMOVED"
+    at = shown.moment(point.updated_at)
+    connectors = [{**one, "last_updated": at} for one in body["connectors"]]
+    return {"uid": str(point.id), **body, "connectors": connectors, "last_updated": at}

@@ -48,6 +48,7 @@ export default async function RoamingPage({ params }: Props) {
                     {r.states[partner.state]}
                     {partner.state === "connected" && partner.connected_at && ` · ${day(lang, partner.connected_at)} · OCPI ${partner.version}`}
                   </span>
+                  {!partner.reachable && <span className="text-sm text-danger">{r.unreachable}</span>}
                   {partner.roles.map((one) => (
                     <span key={`${one.role} ${one.country_code} ${one.party_id}`} className="text-sm text-muted wrap-anywhere">
                       {one.country_code}*{one.party_id} · {{ CPO: r.cpo, EMSP: r.emsp }[one.role] ?? one.role} · {one.name}

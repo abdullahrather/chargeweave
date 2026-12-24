@@ -965,6 +965,7 @@ export const de: Dictionary = {
     shareNow: "Partnern zeigen",
     isShared: "Partner sehen diesen Standort.",
     unshare: "Partnern nicht mehr zeigen",
+    unreachable: "Ist gerade nicht erreichbar. Was sich ändert, wird gesendet, sobald es wieder geht.",
     title: "Roaming",
     intro: "Verbinden Sie sich über OCPI mit anderen Netzen, damit Fahrer nicht nur in einem Netz laden können. Partner sehen schon die Standorte, die Sie teilen, mit ihren Preisen. Laden können ihre Fahrer dort noch nicht.",
     open: "Partner",

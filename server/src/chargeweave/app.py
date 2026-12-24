@@ -53,7 +53,7 @@ from chargeweave.mail import Mailer, SmtpMailer
 from chargeweave.notifications import listen
 from chargeweave.problems import Problem, answer_invalid, answer_problem
 from chargeweave.push import Phones
-from chargeweave.roaming import ocpi, partners, pull
+from chargeweave.roaming import ocpi, partners, pull, pushing
 from chargeweave.roaming.handshake import Roaming
 from chargeweave.roaming.outside import Ask, partners_over_http
 from chargeweave.stripe import Stripe, over_http
@@ -99,6 +99,8 @@ def create_app(
             if stripe:
                 working.append(asyncio.create_task(cashier.Cashier(sessions, stripe, phones).run()))
                 working.append(asyncio.create_task(reconciliation.Reader(sessions, stripe).run()))
+            if roaming:
+                working.append(asyncio.create_task(pushing.Pusher(sessions, roaming).run()))
             yield
             for task in working:
                 task.cancel()

@@ -800,6 +800,7 @@ export type Dictionary = {
     shareNow: string;
     isShared: string;
     unshare: string;
+    unreachable: string;
     title: string;
     intro: string;
     open: string;
@@ -2205,6 +2206,7 @@ export const en: Dictionary = {
     shareNow: "Show to partners",
     isShared: "Partners see this site.",
     unshare: "Don't show it to partners any more",
+    unreachable: "Can't be reached right now. What changes is sent as soon as it can be.",
     title: "Roaming",
     intro: "Connect with other networks over OCPI, so that drivers can charge beyond one network. Partners can already see the sites that you share, with their prices. Their drivers can't charge there yet.",
     open: "Partners",
