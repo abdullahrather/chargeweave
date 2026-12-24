@@ -25,7 +25,7 @@ export function Field({
   state: FormState;
   initial?: string;
   optional?: boolean;
-  inputMode?: "numeric";
+  inputMode?: "numeric" | "decimal";
   /** For a field that something else fills in too. */
   value?: string;
   onChange?: (value: string) => void;

@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { api } from "./api/client";
+import { readCents } from "./cents";
 import { PHASES } from "./circuits";
 import { localeOfForm, readLimit, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
@@ -129,6 +130,23 @@ export async function setStay(_: FormState, form: FormData): Promise<FormState> 
     lang,
     back,
     (headers) => api.PUT("/organisations/{organisation_id}/sites/{site_id}/stay", { headers, params: { path: { organisation_id: id, site_id: site } }, body: { stay } }),
+    values,
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true, values };
+}
+
+/** What electricity costs a site besides the exchange price, and what its solar power earns. */
+export async function setTariff(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, id, site, back } = place(form);
+  const values = { on_top: text(form, "on_top"), fed_in: text(form, "fed_in") };
+  // The API says no to less than nothing.
+  const body = { on_top: readCents(values.on_top) ?? -1, fed_in: readCents(values.fed_in) ?? -1 };
+  const { refused } = await send(
+    lang,
+    back,
+    (headers) => api.PUT("/organisations/{organisation_id}/sites/{site_id}/tariff", { headers, params: { path: { organisation_id: id, site_id: site } }, body }),
     values,
   );
   if (refused) return refused;

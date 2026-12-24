@@ -351,6 +351,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/tariff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Say what electricity costs besides, and what solar power earns (owners and operators) */
+        put: operations["setTariff"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/stations": {
         parameters: {
             query?: never;
@@ -934,7 +951,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "site.created" | "site.changed" | "site.deleted" | "stay.changed" | "stay.removed" | "tariff.changed" | "station.created" | "station.renamed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "stations.commanded" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed";
         /** AlarmCount */
         AlarmCount: {
             /** Open */
@@ -1213,6 +1230,7 @@ export interface components {
              */
             created_at: string;
         };
+        Cents: number | string;
         /** ChargingSessionOut */
         ChargingSessionOut: {
             /**
@@ -1853,6 +1871,8 @@ export interface components {
             position: components["schemas"]["Position"] | null;
             /** @description Null if cars don't wait for cheap electricity. */
             stay: components["schemas"]["Stay"] | null;
+            /** @description In cents for a kWh. */
+            tariff: components["schemas"]["Tariff"];
         };
         /** SitePower */
         SitePower: {
@@ -1875,6 +1895,8 @@ export interface components {
             position: components["schemas"]["Position"] | null;
             /** @description Null if cars don't wait for cheap electricity. */
             stay: components["schemas"]["Stay"] | null;
+            /** @description In cents for a kWh. */
+            tariff: components["schemas"]["Tariff"];
             /**
              * Stations
              * @description How many stations are there.
@@ -1996,6 +2018,23 @@ export interface components {
              * Format: uuid
              */
             session_id: string;
+        };
+        /** Tariff */
+        Tariff: {
+            /** On Top */
+            on_top: number;
+            /** Fed In */
+            fed_in: number;
+        };
+        /**
+         * TariffIn
+         * @description What counts besides the exchange price when a site has solar power, in cents for a kWh.
+         */
+        TariffIn: {
+            /** @description Paid on top for grid, taxes and everything else. */
+            on_top: components["schemas"]["Cents"];
+            /** @description Earned with solar power that is fed into the grid. */
+            fed_in: components["schemas"]["Cents"];
         };
         /** TokenOnly */
         TokenOnly: {
@@ -3454,6 +3493,69 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["StayIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setTariff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TariffIn"];
             };
         };
         responses: {

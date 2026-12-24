@@ -48,7 +48,20 @@ What counts as success was written down before the first run: at least 10 % chea
 - **The exchange price is what a supplier pays,** not what a site pays. It matters to those whose contract follows it.
 - **Shops and fast chargers are left out.** Nobody there has time to wait.
 - **Cars are known from the start.** The server lets a new car charge for a few minutes first, to see what it takes.
-- **There is no solar power and no battery** in it yet.
+- **There is no battery** in it yet, and solar power is only in the comparison below.
+
+## With a solar roof
+
+The same four weeks at the 16 homes with 20 kW of panels each and the 5 offices with 60 kW. A kWh from the grid costs 15 ct on top of the exchange price here, and one from the roof what it would have earned, 8 ct.
+
+| Rule | Price of a kWh | Compared with equal shares | From the roof | Cars that left short |
+|---|---|---|---|---|
+| Equal shares | 26.17 ct | | 5 % | 180 |
+| Cheapest quarters first, ready 90 minutes early | 23.08 ct | −11.8 % | 6 % | 168 |
+| Optimiser that doesn't know of the roof | 22.71 ct | −13.2 % | 6 % | 159 |
+| **Optimiser** | **22.65 ct** | **−13.5 %** | **7 %** | **159** |
+
+**Knowing of the roof adds little:** when the sun shines, electricity is cheap at the exchange too, so cars charge then anyway. It shows in summer, with 17 % from the roof instead of 15 % in July. Nothing was tuned for this, and it wasn't part of what counted as success. What will be left over is expected to be the mean of the seven days before at the same time. The weather is made up, with bright and dull days.
 
 ## Run it
 
@@ -56,6 +69,7 @@ What counts as success was written down before the first run: at least 10 % chea
 cd bench
 uv run chargeweave-bench            # the weeks for tuning, about a minute and a half on 24 cores
 uv run chargeweave-bench --judge    # the four weeks above
+uv run chargeweave-bench --judge --solar
 ```
 
 The same version gives the same numbers every time.

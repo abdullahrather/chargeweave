@@ -4,16 +4,21 @@ import { fill, getDictionary } from "@/i18n/dictionaries";
 import { circuitTree, phasesOf } from "@/lib/circuits";
 import { organisationPath } from "@/lib/organisations";
 import { getSite, getSitePower, listCircuits, listStations, mayOperate } from "@/lib/stations";
-import { amps } from "@/lib/units";
+import { amps, power as kilowatts } from "@/lib/units";
 import { Fresh } from "../../../../../fresh";
 import { Live } from "../../../../../live";
 import { LocalTime } from "../../../../../local-time";
 import { localeOf } from "../../../../../locale";
 import { cardClass, linkClass } from "../../../../../styles";
 import { AddCircuitForm, ChangeCircuit } from "../../../../circuit-forms";
-import { StayForm } from "../../../../stay-forms";
+import { StayForm, TariffForm } from "../../../../stay-forms";
 import { Legend, Phases, PointLimit } from "../../../../circuit-parts";
 import { Back } from "../../../../station-parts";
+
+const VOLTS = 230;
+
+/** What a roof gives beyond what the building takes, in watts. */
+const leftOver = (amps: number[]) => -VOLTS * amps.reduce((sum, one) => sum + one, 0);
 
 /** A circuit that was added a moment ago. */
 const nothing = { circuit_id: "", used: [0, 0, 0], given: [0, 0, 0] };
@@ -102,6 +107,9 @@ export default async function CircuitsPage({ params }: Props) {
                           </span>
                         </p>
                       )}
+                      {circuit.measured && leftOver(circuit.measured.amps) > 0 && (
+                        <p className="text-sm font-medium tabular-nums">{fill(t.solar.leftOver, { power: kilowatts(lang, leftOver(circuit.measured.amps)) })}</p>
+                      )}
                       {at.has(circuit.id) && names(at.get(circuit.id)!)}
                       {operator && (
                         <Fresh>
@@ -137,6 +145,15 @@ export default async function CircuitsPage({ params }: Props) {
                   <p className="text-sm text-muted">{t.stays.text}</p>
                 </div>
                 <StayForm {...common} stay={site.stay} />
+              </section>
+            )}
+            {circuits.some((circuit) => circuit.building_amps !== null) && (
+              <section className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-lg font-semibold tracking-tight">{t.solar.title}</h2>
+                  <p className="text-sm text-muted">{t.solar.text}</p>
+                </div>
+                <TariffForm {...common} tariff={site.tariff} />
               </section>
             )}
           </div>

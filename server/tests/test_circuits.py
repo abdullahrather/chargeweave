@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
@@ -136,6 +137,9 @@ def test_a_meter_reports_what_the_building_takes(
 
     # Old readings go when a new one comes, and all of them when there is no building any more.
     count = text("SELECT count(*) FROM building_readings")
+    quarters = text("SELECT sum(amps), sum(readings) FROM building_quarters")
+    with owner.connect() as db:
+        assert tuple(db.execute(quarters).one()) == (Decimal("14.3"), 2)
     with owner.begin() as db:
         db.execute(text("UPDATE building_readings SET at = at - interval '25 hours'"))
     api.post(report, 204, key, amps=[1, 2, 3])
@@ -145,6 +149,7 @@ def test_a_meter_reports_what_the_building_takes(
     assert api.call("POST", report, {"amps": [1, 2, 3]}, key)[0] == 401
     with owner.connect() as db:
         assert db.scalar(count) == 0
+        assert db.scalar(text("SELECT count(*) FROM building_quarters")) == 0
     log = api.call("GET", f"{base}/audit-log", token=mira)[1]
     assert [entry["action"] for entry in log[:4]] == [
         "building.removed",

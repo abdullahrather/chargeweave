@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Site, Wish } from "@/lib/api/client";
-import { setStay, setWish } from "@/lib/circuit-actions";
+import { writeCents } from "@/lib/cents";
+import { setStay, setTariff, setWish } from "@/lib/circuit-actions";
 import { nextTime, timeHere } from "@/lib/next-time";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 
@@ -18,6 +19,23 @@ export function StayForm({ t, lang, organisation, site, stay }: Props & { site: 
       <Hidden lang={lang} organisation={organisation} site={site} />
       <Field name="hours" label={s.hours} hint={s.hoursHint} inputMode="numeric" optional initial={String(stay?.hours ?? "")} state={state} />
       <Field name="kwh" label={s.kwh} hint={s.kwhHint} inputMode="numeric" optional initial={String(stay?.kwh ?? "")} state={state} />
+      <ErrorMessage state={state} />
+      <Submit pending={pending} variant="secondary">
+        {s.save}
+      </Submit>
+      {state.done && !pending && <Done>{t.sites.saved}</Done>}
+    </form>
+  );
+}
+
+export function TariffForm({ t, lang, organisation, site, tariff }: Props & { site: string; tariff: Site["tariff"] }) {
+  const [state, action, pending] = useActionState(setTariff, {});
+  const s = t.solar;
+  return (
+    <form action={action} className="flex flex-col gap-4" noValidate>
+      <Hidden lang={lang} organisation={organisation} site={site} />
+      <Field name="on_top" label={s.onTop} hint={s.onTopHint} inputMode="decimal" initial={writeCents(lang, tariff.on_top)} state={state} />
+      <Field name="fed_in" label={s.fedIn} hint={s.fedInHint} inputMode="decimal" initial={writeCents(lang, tariff.fed_in)} state={state} />
       <ErrorMessage state={state} />
       <Submit pending={pending} variant="secondary">
         {s.save}

@@ -10,6 +10,9 @@ timezone = "Europe/Berlin"
 outside_c = 6
 # How many cards there are.
 drivers = 400
+# In cents for a kWh: what sites pay besides the exchange price, and get for solar power.
+on_top = 15
+fed_in = 8
 
 # What goes wrong. Without this part, nothing does.
 [trouble]
@@ -45,6 +48,8 @@ grid = 0.5
 # How much of that the building takes at most, for lights, lifts and everything else. Its meter
 # reports it, and the cars get what is left. Without this line there is no building.
 building = 0.3
+# What the panels on its roof give at most, in kW. Without this line there are none.
+solar_kw = 20
 # Cars usually stay so many hours at least and need so much energy at most, in kWh. With that they
 # can wait for cheap electricity. Without these two lines they charge at once.
 stay_hours = 6
@@ -61,6 +66,7 @@ sites = 5
 stations = 4
 grid = 0.4
 building = 0.4
+solar_kw = 60
 stay_hours = 5
 stay_kwh = 40
 

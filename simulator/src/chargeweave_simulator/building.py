@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from chargeweave_simulator.city import City, Site
+from chargeweave_simulator.sun import roof
 
 # Something is switched on or off this often, all at once.
 SWITCHED = timedelta(minutes=3)
@@ -49,6 +50,12 @@ def taken(city: City, site: Site, at: datetime) -> list[float]:
     return [round(most * chance.uniform(0.1, 1), 1) for _ in range(3)]
 
 
+def measured(city: City, site: Site, at: datetime) -> list[float]:
+    """What the meter says: below zero when the roof gives more than the building takes."""
+    given = roof(city, site, at)
+    return [round(amps - given, 1) for amps in taken(city, site, at)]
+
+
 async def report(city: City, site: Site, meter: Meter, shift: timedelta, unheard: set[str]) -> None:
     """Until it is cancelled. What doesn't get through is gone: the next reading counts.
 
@@ -58,7 +65,7 @@ async def report(city: City, site: Site, meter: Meter, shift: timedelta, unheard
     await asyncio.sleep(random.uniform(0, REPORTS_EVERY))  # noqa: S311
     while True:
         try:
-            amps = taken(city, site, datetime.now(UTC) + shift)
+            amps = measured(city, site, datetime.now(UTC) + shift)
             await asyncio.to_thread(meter.report, amps)
             unheard.discard(site.name)
         except OSError:

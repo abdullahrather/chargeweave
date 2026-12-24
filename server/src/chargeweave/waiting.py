@@ -38,6 +38,7 @@ from chargeweave.optimising import VOLTS, Stay, optimise
 from chargeweave.prices import expected, quarter
 from chargeweave.sharing import LEAST, Load, Phase
 from chargeweave.sharing import Circuit as Fuse
+from chargeweave.solar import left_over
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -144,24 +145,25 @@ class Planner:
         async with self._sessions.begin() as db:
             await enter(db, organisation_id)
             found = await _read(db, organisation_id, site_id)
-        if found is None:
-            return
-        now, circuits, going, building, others = found
-        plans: dict[UUID, list[float]] = {}
-        if going and prices:
+            if found is None:
+                return
+            now, site, circuits, going, building, others = found
             stays = {id: one.stay for id, one in going.items()}
-            ahead = math.ceil(max(stay.hours for stay in stays.values()) * 4) + 1
-            slots = min(ahead, MOST_QUARTERS)
-            loads = [[*building, *others]]
+            hours = max((stay.hours for stay in stays.values()), default=0)
+            slots = min(math.ceil(hours * 4) + 1, MOST_QUARTERS)
+            own = await left_over(db, circuits, others, now, slots, BUILDING) if stays else []
+        plans: dict[UUID, list[float]] = {}
+        if stays and prices:
             later = [
                 Load(load.circuit, load.phases, round(load.amps * BUILDING))
                 for load in _at_most(circuits)
             ]
-            loads += [[*later, *others]] * (slots - 1)
+            loads = [[*building, *others], *[[*later, *others]] * (slots - 1)]
             fuses: dict[Hashable, Fuse] = {c.id: Fuse(c.amps, c.parent_id) for c in circuits}
+            costs = [price + float(site.on_top) / 100 for price in expected(prices, now, slots)]
             # Seconds, at worst, in which this process should still hear the others.
             plans = await asyncio.to_thread(
-                optimise, fuses, loads, stays, expected(prices, now, slots)
+                optimise, fuses, loads, stays, costs, own=own, sold=float(site.fed_in) / 100
             )
         async with self._sessions.begin() as db:
             await enter(db, organisation_id)
@@ -180,7 +182,7 @@ async def known_prices(db: AsyncSession, now: datetime) -> dict[datetime, float]
 
 async def _read(
     db: AsyncSession, organisation_id: UUID, site_id: UUID
-) -> tuple[datetime, Sequence[Circuit], dict[UUID, Going], list[Load], list[Load]] | None:
+) -> tuple[datetime, Site, Sequence[Circuit], dict[UUID, Going], list[Load], list[Load]] | None:
     now = (await db.execute(select(func.now()))).scalar_one()
     site = await db.scalar(
         select(Site).where(Site.organisation_id == organisation_id, Site.id == site_id)
@@ -230,7 +232,7 @@ async def _read(
             going[session.id] = Going(session, seen, stay)
         else:
             others += _taken(station, session)
-    return now, circuits, going, (await buildings(db, circuits)).now, others
+    return now, site, circuits, going, (await buildings(db, circuits)).now, others
 
 
 def _amps(station: Station, session: ChargingSession) -> dict[Phase, float]:

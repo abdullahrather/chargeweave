@@ -22,6 +22,24 @@ test("how long cars stay, and one that leaves at another time", async ({ page, b
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("The changes are saved.")).toBeVisible();
 
+  // Solar power is only asked for where a building is measured.
+  await expect(page.getByText("Solar power")).toHaveCount(0);
+  const [circuit] = await call<{ id: string }[]>("GET", `/organisations/${id}/sites/${site.id}/circuits`, undefined, token);
+  await call("PUT", `/organisations/${id}/circuits/${circuit.id}/building`, { amps: 20 }, token);
+  const { key } = await call<{ key: string }>("POST", `/organisations/${id}/circuits/${circuit.id}/meter-key`, undefined, token);
+  await call("POST", `/organisations/${id}/circuits/${circuit.id}/measurements`, { amps: [-10, -10, -12.5] }, key);
+  await page.goto(`/de/organisations/${id}/sites/${site.id}/circuits`);
+  await expect(page.getByText("7,5 kW Solarstrom übrig")).toBeVisible();
+  await page.getByLabel("Aufschlag auf den Börsenpreis").fill("viel");
+  await page.getByRole("button", { name: "Preise speichern" }).click();
+  await expect(page.getByLabel("Aufschlag auf den Börsenpreis")).toHaveAttribute("aria-invalid", "true");
+  await page.getByLabel("Aufschlag auf den Börsenpreis").fill("15,25");
+  await page.getByLabel("Vergütung für Solarstrom").fill("8,1");
+  await page.getByRole("button", { name: "Preise speichern" }).click();
+  await expect(page.getByText("Die Änderungen sind gespeichert.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Aufschlag auf den Börsenpreis")).toHaveValue("15,25");
+
   await page.goto(`/en/organisations/${id}/sessions/${session.id}`);
   await expect(row("Leaves at")).toContainText("as usual here");
   await expect(row("Needs until then")).toContainText("20 kWh");

@@ -39,6 +39,7 @@ type Action = Literal[
     "site.deleted",
     "stay.changed",
     "stay.removed",
+    "tariff.changed",
     "station.created",
     "station.renamed",
     "station.password_replaced",

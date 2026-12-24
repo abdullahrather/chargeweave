@@ -8,7 +8,7 @@ from chargeweave.prices import QUARTER
 from chargeweave_simulator.city import SCENARIO, Site, read
 
 from chargeweave_bench.prices import HERE, JUDGED, TUNING, Prices
-from chargeweave_bench.week import RULES, Week
+from chargeweave_bench.week import RULES, SOLAR_RULES, Week
 
 CITY = read(SCENARIO)
 PRICES = Prices.read()
@@ -59,3 +59,16 @@ def test_with_room_for_everyone_all_rules_give_the_same_energy() -> None:
     week = Week(CITY, wide, TUNING[0], PRICES)
     kwh = [week.run(RULES[rule], days=1).kwh for rule in ("equal", "cheapest", "optimised")]
     assert kwh == pytest.approx([kwh[0]] * len(kwh), rel=0.02)
+
+
+def test_cars_use_the_roof_when_the_planner_knows_of_it() -> None:
+    week = Week(CITY, site("Office park 1"), TUNING[2], PRICES, solar=True)
+    found = {rule: week.run(SOLAR_RULES[rule], days=3) for rule in ("roofless", "optimised")}
+    roofless, optimised = found["roofless"], found["optimised"]
+    assert 0 < roofless.own < optimised.own < optimised.kwh
+    assert optimised.euros < roofless.euros
+    assert optimised.kwh == pytest.approx(roofless.kwh, rel=0.02)
+    assert optimised.too_much == 0
+    # Without panels there is nothing to use.
+    dark = replace(week, site=replace(week.site, solar_kw=0), _took={})
+    assert dark.run(RULES["optimised"], days=1).own == 0

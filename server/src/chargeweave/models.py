@@ -215,6 +215,10 @@ class Site(Base):
     # How long cars usually stay at least, and what they need then. Without it nobody waits.
     stay_hours: Mapped[int | None]
     stay_kwh: Mapped[int | None]
+    # In cents for a kWh: what the site pays besides the exchange price, and what it gets for its
+    # own solar power.
+    on_top: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
+    fed_in: Mapped[Decimal] = mapped_column(Numeric(5, 2), server_default="0")
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -270,6 +274,23 @@ class BuildingReading(Base):
     )
     at: Mapped[datetime] = mapped_column(primary_key=True, server_default=func.now())
     amps: Mapped[list[Decimal]] = mapped_column(ARRAY(Numeric(7, 1)))
+
+
+class BuildingQuarter(Base):
+    """The readings of a quarter of an hour, added up over all phases. Kept for ten days."""
+
+    __tablename__ = "building_quarters"
+    __table_args__ = (Index("building_quarters_organisation_id_idx", "organisation_id"),)
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    circuit_id: Mapped[UUID] = mapped_column(
+        ForeignKey("circuits.id", ondelete="CASCADE"), primary_key=True
+    )
+    starts_at: Mapped[datetime] = mapped_column(primary_key=True)
+    amps: Mapped[Decimal] = mapped_column(Numeric(12, 1))
+    readings: Mapped[int]
 
 
 class Gateway(Base):

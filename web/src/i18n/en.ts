@@ -355,6 +355,16 @@ export type Dictionary = {
     older: string;
     newest: string;
   };
+  solar: {
+    title: string;
+    text: string;
+    onTop: string;
+    onTopHint: string;
+    fedIn: string;
+    fedInHint: string;
+    save: string;
+    leftOver: string;
+  };
   stays: {
     title: string;
     text: string;
@@ -903,6 +913,16 @@ export const en: Dictionary = {
     older: "Older sessions",
     newest: "Back to the newest",
   },
+  solar: {
+    title: "Solar power",
+    text: "When a roof gives more than the building takes, the building's meter goes below zero. Cars then use what is left over, if that costs less than electricity from the grid.",
+    onTop: "Paid on top of the exchange price, in ct/kWh",
+    onTopHint: "For the grid, taxes and everything else.",
+    fedIn: "Earned for solar power, in ct/kWh",
+    fedInHint: "When it is fed into the grid instead.",
+    save: "Save prices",
+    leftOver: "{power} of solar power left over",
+  },
   stays: {
     title: "Wait for cheap electricity",
     text: "Cars here can wait for hours when electricity costs less, if it is clear how long they stay. Leave both empty if they should always charge at once.",
@@ -982,6 +1002,7 @@ export const en: Dictionary = {
       "site.changed": "{actor} changed the site {name}",
       "stay.changed": "{actor} set that cars at {name} stay {hours} hours and need {kwh} kWh",
       "stay.removed": "{actor} set that cars at {name} always charge at once",
+      "tariff.changed": "{actor} set that electricity at {name} costs {on_top} ct/kWh on top and solar power earns {fed_in}",
       "site.deleted": "{actor} deleted the site {name}",
       "station.created": "{actor} added the station {name}",
       "station.renamed": "{actor} renamed the station from {before} to {after}",

@@ -68,6 +68,21 @@ def test_cars_want_what_is_usual_at_the_site(car: Car) -> None:
     ]
 
 
+def test_what_electricity_costs_besides(car: Car) -> None:
+    path = f"{car.site}/tariff"
+    status, site = car.put(path, {"on_top": 15.25, "fed_in": "8.1"})
+    assert (status, site["tariff"]) == (200, {"on_top": 15.25, "fed_in": 8.1})
+    for wrong in (-1, 101, 1.234, "NaN", None):
+        status, problem = car.put(path, {"on_top": 15, "fed_in": wrong})
+        assert (status, problem["fields"]) == (422, {"fed_in": "invalid"})
+    [entry] = [
+        one
+        for one in car.api.call("GET", f"{car.base}/audit-log", token=car.token)[1]
+        if one["action"] == "tariff.changed"
+    ]
+    assert entry["details"] == {"name": "Office", "on_top": "15.25", "fed_in": "8.10"}
+
+
 def test_a_driver_can_want_something_else(car: Car, owner: Engine) -> None:
     car.put(f"{car.site}/stay", {"stay": {"hours": 8, "kwh": 20}})
     leaves_at = (datetime.now(UTC) + timedelta(hours=3)).replace(microsecond=0)
