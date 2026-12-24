@@ -28,11 +28,14 @@ export function Text({
 
 export function Button({
   label,
+  name,
   onPress,
   disabled,
   kind = 'plain',
 }: {
   label: string;
+  /** What a screen reader says, if several have the same label. */
+  name?: string;
   onPress(): void;
   disabled?: boolean;
   kind?: 'plain' | 'primary' | 'danger';
@@ -41,6 +44,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={name}
       accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}

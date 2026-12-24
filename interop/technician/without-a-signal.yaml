@@ -28,6 +28,22 @@ appId: com.abdullahrather.chargeweave.field
     centerElement: true
 - tapOn: "Save"
 - takeScreenshot: 05-checklist
+# The app's own icon is the photo: 1024 pixels wide.
+- addMedia:
+    - "../../technician/assets/images/icon.png"
+- scrollUntilVisible:
+    element: "Choose photos: The new cable"
+    centerElement: true
+- tapOn: "Choose photos: The new cable"
+- waitForAnimationToEnd:
+    timeout: 10000
+- takeScreenshot: 06-library
+- tapOn: "Photo taken on.*"
+- tapOn: "(Add|Done).*"
+- extendedWaitUntil:
+    visible: "Open photo 1: The new cable"
+    timeout: 30000
+- takeScreenshot: 07-photo
 - scrollUntilVisible:
     element: "Add the note"
 - tapOn:
@@ -44,12 +60,12 @@ appId: com.abdullahrather.chargeweave.field
     centerElement: true
 - tapOn: "Done"
 - scrollUntilVisible:
-    element: "4 changes wait to be sent"
+    element: "5 changes wait to be sent"
     direction: UP
-- takeScreenshot: 06-not-sent-yet
+- takeScreenshot: 08-not-sent-yet
 - stopApp
 # It is all still there.
 - launchApp
 - extendedWaitUntil:
-    visible: "4 changes wait to be sent"
+    visible: "5 changes wait to be sent"
     timeout: 90000

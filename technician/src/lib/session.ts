@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 
 import { api, type Organisation, type User } from './api/client';
+import { sweepPhotos } from './photo-files';
 import { clearPhone, phone, saveAccount } from './phone';
 
 const KEY = 'token';
@@ -81,6 +82,7 @@ export async function sessionOver(): Promise<void> {
 export async function signOut(): Promise<void> {
   const old = token;
   clearPhone();
+  sweepPhotos();
   await sessionOver();
   // Without a connection the token runs out on its own.
   if (old) void api.POST('/auth/sign-out', { headers: authorized(old) }).catch(() => undefined);

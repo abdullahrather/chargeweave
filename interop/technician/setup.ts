@@ -21,6 +21,7 @@ const station = await call<Made>("POST", `/organisations/${id}/sites/${site.id}/
 const steps = [
   { text: "Housing and cable undamaged", answer: "check" },
   { text: "Insulation resistance", answer: "number", unit: "MΩ" },
+  { text: "The new cable", answer: "photo" },
 ];
 const checklist = await call<Made>("POST", `/organisations/${id}/checklists`, { name: "After a repair", steps }, owner);
 const ticket = await call<Made>(
