@@ -33,7 +33,7 @@ const en = {
     remove: 'Remove from favourites',
   },
   yours: {
-    title: 'Yours',
+    title: 'Your charging',
     favourites: 'Favourites',
     noFavourites: 'Add a site on its page to find it again here.',
     sessions: 'Where you charged',

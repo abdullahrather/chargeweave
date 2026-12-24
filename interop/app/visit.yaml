@@ -30,6 +30,8 @@ appId: com.abdullahrather.chargeweave
 - extendedWaitUntil:
     visible: "Pay with a card that works"
     timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
 - takeScreenshot: 05-card
 - tapOn: "Pay with a card that works"
 - extendedWaitUntil:
@@ -68,5 +70,5 @@ appId: com.abdullahrather.chargeweave
 - assertVisible: "Receipt"
 - takeScreenshot: 09-receipt
 - scrollUntilVisible:
-    element: "Share the invoice"
+    element: "Remove from this phone"
 - takeScreenshot: 10-invoice
