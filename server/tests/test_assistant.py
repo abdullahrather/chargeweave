@@ -1,6 +1,7 @@
 """Questions about the network. The model is a script, everything around it is real."""
 
 import json
+import re
 from typing import Any
 from uuid import uuid4
 
@@ -280,6 +281,17 @@ def test_times_are_those_of_the_market() -> None:
     assert lookups.by_our_clock(said) == said.replace("18:59:20Z", "19:59:20+01:00")
     for nonsense in ("2026-13-45T99:00:00Z", "0001-01-01T00:00:00+14:00"):
         assert lookups.by_our_clock(f"at {nonsense}") == f"at {nonsense}"
+
+
+def test_a_model_gets_kilowatt_hours(api: Api) -> None:
+    # One wrote "3,624,651.7 kWh" for a site that had used 3,624.7.
+    found = {"sites": [{"energy_wh": 3624651.7, "returned_wh": 0.0, "power_w": None, "kwh": 5}]}
+    assert lookups._public(found) == {
+        "sites": [{"energy_kwh": 3624.652, "returned_kwh": 0.0, "power_kw": None, "kwh": 5}]
+    }
+    described = " ".join(one.tool.description for one in lookups._read(api.contract()).values())
+    assert "energy_kwh" in described
+    assert not re.search(r"_wh?\b", described)
 
 
 def test_every_lookup_only_reads_and_explains_itself(api: Api) -> None:

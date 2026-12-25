@@ -73,6 +73,8 @@ An open-source platform for running electric-car charging networks: from the mes
 
 ## Screenshots
 
+[**Watch the video**](https://abdullahrather.github.io/chargeweave/#video): two minutes, recorded from the real pages while a simulated city runs.
+
 ![Hanover in dark colours with 5,000 simulated charging stations: rings on the map show how many are free, charging or not connected, beside a list of the sites](docs/screenshots/11-city.webp)
 
 A simulated city of 5,000 stations, while it runs.
@@ -100,6 +102,12 @@ A simulated city of 5,000 stations, while it runs.
 | ![Three phones: the map with free charging points, the car while it charges with energy and amount, and the receipt in German and in dark colours](docs/screenshots/22-app.webp) | ![Sites around Hanover where drivers can pay by card: rings show what is free, beside a list with plugs and power](docs/screenshots/23-public-map.webp) |
 | **Uptime of a station** | **The app for technicians** |
 | ![A month of a station: two strips show when each charging point was offline, faulty or out of service, with 98.94 and 89.27 percent, above the list of what was reported](docs/screenshots/24-uptime.webp) | ![Three phones: a checklist, six changes that wait for a connection, and the finished ticket in German and in dark colours](docs/screenshots/25-technician.webp) |
+| **Analytics** | **A question in your own words** |
+| ![Thirty days of a network: 121,413 kWh in 5,515 charging sessions, revenue, 99.48 percent uptime, and bars for each day](docs/screenshots/27-analytics.webp) | ![The assistant names the three sites with the most energy in seven days, and says that it looked at the analytics](docs/screenshots/28-assistant.webp) |
+| **Why is this station faulty?** | **What a site needs if more cars come** |
+| ![A report in dark colours about a station that became too hot: what it rests on, each point with the messages that show it, and what isn't known](docs/screenshots/29-why-faulty.webp) | ![Half as many cars again in dark colours: seven charging points and a fuse of 100 A are enough](docs/screenshots/30-growth.webp) |
+| **Plug and Charge** | |
+| ![Stations in dark colours, each ready with a certificate until March 2027](docs/screenshots/31-plug-and-charge.webp) | |
 | **The start page** | **On a phone, in German** |
 | ![The start page: what Chargeweave is for, beside a weave of cables with one lit up](docs/screenshots/1-start.webp) | ![The same station in German on a phone](docs/screenshots/4-phone.webp) |
 

@@ -21,8 +21,12 @@ const parts = [
     editUrl: false,
   }}
 >
+  <h2 id="video">In two minutes</h2>
+  <video src={`${base}/demo.mp4`} poster={`${base}/screenshots/1-start.webp`} width="1280" height="800" controls muted playsinline preload="none" aria-describedby="told"></video>
+  <p id="told">Recorded from the real pages while a simulated city runs, without sound: 100 stations on a map, a site whose cars share its fuses, vans that wait for cheap electricity, why a car gets this much power, a month in figures, a question to the assistant, and what it finds out about a faulty station. The model is a small one on the same computer, shown three times as fast.</p>
+
   <h2 id="results">Measured, not promised</h2>
-  <p>It is in early development and hasn't run a real network yet. What could be tried without one was, and every page says what it doesn't show.</p>
+  <p>It has never run a real network, and no physical charger has been connected yet. What could be tried without one was, and every page says what it doesn't show.</p>
   <Headlines />
 
   <h2 id="screens">A city of 5,000 stations, while it runs</h2>
@@ -43,7 +47,10 @@ const parts = [
 </StarlightPage>
 
 <style>
-  img {
+  img,
+  video {
+    width: 100%;
+    height: auto;
     border: 1px solid var(--line);
     border-radius: 0.9rem;
   }
