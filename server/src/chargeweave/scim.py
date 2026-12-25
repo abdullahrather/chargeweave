@@ -159,7 +159,7 @@ class _Path:
 
 
 _PATH = re.compile(
-    r'(?P<attribute>\w+)(?:\[\s*(?P<by>\w+)\s+eq\s+"?(?P<wanted>[^"\]]*)"?\s*\])?(?:\.(?P<part>\w+))?',
+    r'(?P<attribute>\w+)(?:\[\s*(?P<by>\w+)\s+eq\s+(?P<wanted>"[^"]*"|\w+)\s*\])?(?:\.(?P<part>\w+))?',
     re.IGNORECASE,
 )
 
@@ -179,7 +179,7 @@ def _path(written: str) -> _Path | None:
     by, part = (one and _NAMES.get(one.lower(), one) for one in (found["by"], found["part"]))
     if (by and attribute not in _LISTS) or (part and attribute not in (*_LISTS, "name")):
         raise ScimError(400, f"No such path: {written[:200]}", "invalidPath")
-    return _Path(attribute, by, found["wanted"] or "", part)
+    return _Path(attribute, by, (found["wanted"] or "").strip('"'), part)
 
 
 def _chosen(items: list[dict[str, Any]], path: _Path) -> list[dict[str, Any]]:

@@ -1,5 +1,6 @@
 """An organisation's identity provider says who its members are."""
 
+import time
 from typing import Any
 
 import pytest
@@ -304,6 +305,14 @@ def test_the_token(api: Api, sso: str, mira: str, directory: Directory, owner: E
     assert (log[0], log.count("directory.on")) == ("directory.off", 2)
     with owner.connect() as db:
         assert db.scalar(text("SELECT count(*) FROM scim_users")) == 0
+
+
+def test_long_nonsense_is_read_quickly(directory: Directory) -> None:
+    lena = directory.add()
+    began = time.monotonic()
+    for path in ("emails[type eq " + " " * 5_000 + ".", 'emails[type eq "' + "a " * 100_000):
+        directory.change(lena, {"op": "replace", "path": path, "value": "x"}, want=400)
+    assert time.monotonic() - began < 2
 
 
 def test_another_organisation_sees_nothing(api: Api, mira: str, directory: Directory) -> None:
