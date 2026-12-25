@@ -50,6 +50,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
       : [
           { href: page("stations/bulk"), label: t.bulk.title },
           { href: page("stations/settings"), label: t.stationSettings.title },
+          { href: page("stations/plug-and-charge"), label: t.plugAndCharge.title },
           { href: page("sites/new"), label: t.sites.add },
         ]),
     ...(may("members.manage") ? [{ href: page("members/roles"), label: t.ownRoles.title }] : []),

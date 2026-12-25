@@ -1091,6 +1091,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/plug-and-charge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The certificates of the stations for ISO 15118 */
+        get: operations["getPlugAndCharge"];
+        put?: never;
+        /**
+         * Make a root for the organisation and give every station a certificate (owners and operators)
+         * @description For the organisation's own stations and cars, not for the public: the root has to be put into every car. The stations need OCPP 2.0.1 or 2.1. It takes a server with `SECRETS_KEY` (409 `no_plug_and_charge`), and is only done once (409 `plug_and_charge_is_on`).
+         */
+        post: operations["turnOnPlugAndCharge"];
+        /**
+         * Give up the root, for good (owners and operators)
+         * @description Nothing can be signed with it any more. The certificates that the stations have count until they end, and turning it on again makes another root.
+         */
+        delete: operations["turnOffPlugAndCharge"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/sites/{site_id}/circuits": {
         parameters: {
             query?: never;
@@ -3319,7 +3344,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "directory.on" | "directory.off" | "directory.added" | "directory.role_changed" | "directory.removed" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "branding.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "directory.on" | "directory.off" | "directory.added" | "directory.role_changed" | "directory.removed" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "plug_and_charge.turned_on" | "plug_and_charge.turned_off" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "branding.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
         /** AddedWebhook */
         AddedWebhook: {
             /**
@@ -6266,6 +6291,16 @@ export interface components {
         };
         /** @enum {string} */
         Plug: "type_2" | "ccs" | "chademo";
+        /** PlugAndCharge */
+        PlugAndCharge: {
+            /** @description Null while it is turned off. */
+            root: components["schemas"]["RootOut"] | null;
+            /**
+             * Stations
+             * @description Those that speak OCPP 2.0.1 or 2.1 and have been asked.
+             */
+            stations: components["schemas"]["StationCertificateOut"][];
+        };
         /** PointInList */
         PointInList: {
             /** Evse */
@@ -6690,6 +6725,8 @@ export interface components {
              */
             differences: components["schemas"]["Difference"][];
         };
+        /** @enum {string} */
+        Refused: "root" | "request" | "certificate" | "look";
         /** ReportIn */
         ReportIn: {
             /**
@@ -6941,6 +6978,24 @@ export interface components {
              * @description So many have it. API keys don't count.
              */
             members: number;
+        };
+        /** RootOut */
+        RootOut: {
+            /**
+             * Pem
+             * @description For the cars: they trust stations whose certificate it backs.
+             */
+            pem: string;
+            /**
+             * Fingerprint
+             * @description SHA-256, in hex.
+             */
+            fingerprint: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
         };
         /** SaidValue */
         SaidValue: {
@@ -7413,6 +7468,33 @@ export interface components {
             site: string;
             /** Owner */
             owner: string;
+        };
+        /** StationCertificateOut */
+        StationCertificateOut: {
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /** Station */
+            station: string;
+            /**
+             * Has Root
+             * @description Whether it has the root too.
+             */
+            has_root: boolean;
+            /**
+             * Until
+             * @description When its certificate ends. It gets a new one 30 days before. Null without one.
+             */
+            until: string | null;
+            /** @description What it didn't do. `look`: say what it has. `root`: take the root. `request`: ask for a certificate. `certificate`: take the one that was made for it, or ask for it so that it can be signed. */
+            refused: components["schemas"]["Refused"] | null;
+            /**
+             * Answer
+             * @description What it said to that, or what was wrong.
+             */
+            answer: string | null;
         };
         /** StationIn */
         StationIn: {
@@ -12871,6 +12953,178 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StationPassword"];
                 };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getPlugAndCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlugAndCharge"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    turnOnPlugAndCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RootOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    turnOffPlugAndCharge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {

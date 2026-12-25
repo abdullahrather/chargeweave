@@ -1,6 +1,6 @@
 import type { Who } from "@/lib/contract";
 import type { SettingState } from "@/lib/setting-state";
-import type { Delivery, EventType, Webhook } from "@/lib/api/client";
+import type { Delivery, EventType, StationCertificate, Webhook } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 type Schemas = components["schemas"];
@@ -86,6 +86,8 @@ export type Dictionary = {
     sso_not_tried: string;
     no_roaming: string;
     no_webhooks: string;
+    no_plug_and_charge: string;
+    plug_and_charge_is_on: string;
     too_many_webhooks: string;
     webhook_paused: string;
     no_commands: string;
@@ -1046,6 +1048,25 @@ export type Dictionary = {
     more: string;
     statuses: Record<Schemas["CommandStatus"], string>;
   };
+  plugAndCharge: {
+    title: string;
+    intro: string;
+    own: string;
+    turnOn: string;
+    turnOff: string;
+    turnOffTitle: string;
+    turnOffText: string;
+    stations: string;
+    none: string;
+    until: string;
+    states: { ready: string; waiting: string; refused: string };
+    refused: Record<NonNullable<StationCertificate["refused"]>, string>;
+    root: string;
+    rootText: string;
+    ends: string;
+    fingerprint: string;
+    download: string;
+  };
   firmware: {
     title: string;
     intro: string;
@@ -1737,6 +1758,8 @@ export const en: Dictionary = {
     card_not_allowed: "This card may not charge at partners' stations any more.",
     no_roaming: "This server isn't set up for roaming.",
     no_webhooks: "This server isn't set up for webhooks. Whoever runs it has to set SECRETS_KEY.",
+    no_plug_and_charge: "This server isn't set up for certificates. Whoever runs it has to set SECRETS_KEY.",
+    plug_and_charge_is_on: "Plug and Charge is on already.",
     too_many_webhooks: "There can be at most 10 webhooks. Delete one first.",
     webhook_paused: "The webhook is paused. Let it go on first.",
     no_party: "Say first who you are to partners.",
@@ -2857,6 +2880,30 @@ export const en: Dictionary = {
       cancelled: "Left out",
     },
   },
+  plugAndCharge: {
+    title: "Plug and Charge",
+    intro: "A car only trusts a station whose certificate it can check. Chargeweave makes a root certificate for your organisation, gives it to your stations, has each of them ask for a certificate of its own, and renews it in time.",
+    own: "This is for your own stations and cars, for example in a depot. Cars from outside don't know your root. The stations need OCPP 2.0.1 or 2.1.",
+    turnOn: "Turn on",
+    turnOff: "Turn off",
+    turnOffTitle: "Turn off Plug and Charge?",
+    turnOffText: "The root is given up for good. The certificates of the stations still count until they end. If you turn it on again, there is a new root, and every car needs it.",
+    stations: "Stations",
+    none: "No station has been asked yet. That happens when one with OCPP 2.0.1 or 2.1 is connected.",
+    until: "Certificate until {day}",
+    states: { ready: "Ready", waiting: "Waiting", refused: "Problem" },
+    refused: {
+      look: "The station doesn't say which certificates it has",
+      root: "The station didn't take the root",
+      request: "The station didn't want to ask for a certificate",
+      certificate: "The station didn't get its certificate",
+    },
+    root: "Root for your cars",
+    rootText: "Put it into every car that is to charge this way, as a V2G root certificate. The maker of the car says how.",
+    ends: "Ends on",
+    fingerprint: "Fingerprint (SHA-256)",
+    download: "Download the root",
+  },
   firmware: {
     title: "Firmware",
     intro: "Which firmware your stations have, and giving them a new one step by step.",
@@ -3520,6 +3567,8 @@ export const en: Dictionary = {
       "directory.added": "The identity provider added {email} as {role}",
       "directory.role_changed": "The identity provider changed the role of {email} from {before} to {after}",
       "directory.removed": "The identity provider took out {email}",
+      "plug_and_charge.turned_on": "{actor} turned on Plug and Charge",
+      "plug_and_charge.turned_off": "{actor} turned off Plug and Charge",
       "webhook.added": "{actor} added a webhook to {host} ({events})",
       "webhook.changed": "{actor} changed the webhook to {before} ({events_before}). Now: {after} ({events_after})",
       "webhook.paused": "{actor} paused the webhook to {host}",

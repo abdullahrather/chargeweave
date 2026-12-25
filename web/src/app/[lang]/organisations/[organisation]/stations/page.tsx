@@ -63,6 +63,11 @@ export default async function StationsPage({ params, searchParams }: Props) {
                 {t.stationSettings.title}
               </Link>
             )}
+            {managing && total > 0 && (
+              <Link href={page("stations/plug-and-charge")} className={buttonClass("secondary", "sm")}>
+                {t.plugAndCharge.title}
+              </Link>
+            )}
             {managing && total > 1 && (
               <Link href={page("stations/bulk")} className={buttonClass("secondary", "sm")}>
                 {t.bulk.title}
