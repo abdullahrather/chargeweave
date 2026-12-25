@@ -1469,7 +1469,7 @@ export const de: Dictionary = {
   },
   analytics: {
     title: "Auswertung",
-    intro: "Wie stark Ihre Ladestationen genutzt werden. Ein Ladevorgang zählt an dem Tag, an dem er begann, nach deutscher Zeit.",
+    intro: "Wie stark Ihre Ladestationen genutzt werden. Ein Ladevorgang zählt an dem Tag, an dem er begann, und Einnahmen an dem Tag, an dem sie gebucht wurden, nach deutscher Zeit.",
     period: "Zeitraum",
     lastDays: "Letzte {count} Tage",
     first: "Von",
@@ -1481,6 +1481,8 @@ export const de: Dictionary = {
     show: "Anzeigen",
     energy: "Geladene Energie",
     connected: "Autos angeschlossen",
+    revenue: "Einnahmen ohne Steuer",
+    uptimeBefore: "{percent} davor",
     change: "{change} zu den {count} Tagen davor",
     changeOneDay: "{change} zum Tag davor",
     none: "In diesem Zeitraum begann kein Ladevorgang.",

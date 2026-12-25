@@ -3015,7 +3015,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** How much the stations were used */
+        /** How the stations did: use, revenue and uptime */
         get: operations["getUsage"];
         put?: never;
         post?: never;
@@ -4695,6 +4695,46 @@ export interface components {
             began_at: string;
             /** Ended At */
             ended_at: string | null;
+        };
+        /** Earned */
+        Earned: {
+            /**
+             * Total
+             * @description In hundredths, with the tax.
+             * @default 0
+             */
+            total: number;
+            /**
+             * Tax
+             * @default 0
+             */
+            tax: number;
+        };
+        /** EarnedIn */
+        EarnedIn: {
+            /**
+             * Total
+             * @description In hundredths, with the tax.
+             * @default 0
+             */
+            total: number;
+            /**
+             * Tax
+             * @default 0
+             */
+            tax: number;
+            currency: components["schemas"]["Currency"];
+            before: components["schemas"]["Earned"];
+            /**
+             * Periods
+             * @description The same ones as for the sessions.
+             */
+            periods: components["schemas"]["PeriodEarned"][];
+            /**
+             * Sites
+             * @description What earned most comes first.
+             */
+            sites: components["schemas"]["SiteEarned"][];
         };
         /** EmailMe */
         EmailMe: {
@@ -6376,6 +6416,25 @@ export interface components {
         };
         /** @enum {string} */
         PaymentState: "open" | "expired" | "reserved" | "released" | "captured" | "failed";
+        /** PeriodEarned */
+        PeriodEarned: {
+            /**
+             * Total
+             * @description In hundredths, with the tax.
+             * @default 0
+             */
+            total: number;
+            /**
+             * Tax
+             * @default 0
+             */
+            tax: number;
+            /**
+             * Begins On
+             * Format: date
+             */
+            begins_on: string;
+        };
         /** PeriodUsage */
         PeriodUsage: {
             /**
@@ -7368,6 +7427,30 @@ export interface components {
              */
             expires_at: string;
             user: components["schemas"]["Me"];
+        };
+        /** SiteEarned */
+        SiteEarned: {
+            /**
+             * Total
+             * @description In hundredths, with the tax.
+             * @default 0
+             */
+            total: number;
+            /**
+             * Tax
+             * @default 0
+             */
+            tax: number;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /**
+             * Site
+             * @description Its name now, or one it had before it was deleted.
+             */
+            site: string;
         };
         /** SiteIn */
         SiteIn: {
@@ -8366,6 +8449,35 @@ export interface components {
         };
         /** @enum {string} */
         UpdateStatus: "waiting" | "asked" | "downloading" | "installing" | "done" | "failed" | "cancelled";
+        /** UptimeInReport */
+        UptimeInReport: {
+            /** Up Seconds */
+            up_seconds: number;
+            /** Down Seconds */
+            down_seconds: number;
+            /**
+             * Maintenance Seconds
+             * @description Down while maintenance was planned. Counts neither as up nor as down.
+             */
+            maintenance_seconds: number;
+            /**
+             * Percent
+             * @description Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured.
+             */
+            percent: string | null;
+            /**
+             * Points
+             * @description Charging points that were measured.
+             */
+            points: number;
+            /** Sites */
+            sites: components["schemas"]["SiteUptime"][];
+            /**
+             * Before
+             * @description In percent, in the same number of days before.
+             */
+            before: string | null;
+        };
         /** UptimeOut */
         UptimeOut: {
             /** Up Seconds */
@@ -8382,8 +8494,6 @@ export interface components {
              * @description Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured.
              */
             percent: string | null;
-            /** Month */
-            month: string;
             /**
              * Points
              * @description Charging points that were measured.
@@ -8391,6 +8501,8 @@ export interface components {
             points: number;
             /** Sites */
             sites: components["schemas"]["SiteUptime"][];
+            /** Month */
+            month: string;
         };
         /** Usage */
         Usage: {
@@ -8451,6 +8563,12 @@ export interface components {
              * @description Those of the week that the report has reached.
              */
             hours: components["schemas"]["BusyHour"][];
+            /**
+             * Revenue
+             * @description What was booked in the ledger on those days, for each currency, whenever the sessions began. Null without the permission business.see.
+             */
+            revenue: components["schemas"]["EarnedIn"][] | null;
+            uptime: components["schemas"]["UptimeInReport"];
         };
         /** UsedAt */
         UsedAt: {

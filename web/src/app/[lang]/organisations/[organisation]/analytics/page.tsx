@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
-import type { Locale } from "@/i18n/locales";
+import { fill, getDictionary } from "@/i18n/dictionaries";
 import type { Usage } from "@/lib/api/client";
 import { organisationPath } from "@/lib/organisations";
 import { todayInGermany } from "@/lib/price-days";
 import { listSites } from "@/lib/stations";
-import { dayRange, energy, shortDay, spent } from "@/lib/units";
+import { dayRange, energy, money, shortDay, spent, uptimePercent } from "@/lib/units";
 import { getUsage } from "@/lib/usage";
-import { change, chosenPeriod, daysIn, daysLater, endsOf, ticksOf } from "@/lib/usage-days";
+import { change, chosenPeriod, daysIn, daysLater, endsOf, sitesOf, ticksOf } from "@/lib/usage-days";
 import { localeOf, queryValue } from "../../../locale";
 import { buttonClass, cardClass, inputClass, linkClass } from "../../../styles";
 import { Bars } from "../../bars";
@@ -41,21 +40,28 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
   const ends = endsOf(usage.periods.map(({ begins_on }) => begins_on), usage.last);
   const ticks = ticksOf(usage.periods.length, period.step);
   const month = new Intl.DateTimeFormat(lang, { month: usage.periods.length > 6 ? "narrow" : "short", timeZone: "UTC" });
-  const barsOf = (value: (usage: Usage) => number, write: (usage: Usage) => string) =>
-    usage.periods.map((one, i) => ({
+  const barsOf = <T extends { begins_on: string }>(periods: T[], value: (one: T) => number, write: (one: T) => string) =>
+    periods.map((one, i) => ({
       value: value(one),
       written: write(one),
       name: dayRange(lang, one.begins_on, ends[i]),
       ...(ticks[i] && { tick: period.step === "month" ? month.format(Date.parse(one.begins_on)) : shortDay(lang, one.begins_on) }),
     }));
 
-  const { total, before } = usage;
+  const latest = usage.periods.length - 1;
+
+  const { total, before, uptime } = usage;
+  const earned = usage.revenue ?? [];
+  const ofSites = sitesOf(usage);
   const back = total.returned_wh > 0 || before.returned_wh > 0;
+  const used = [a.energy, t.sessions.title, a.connected, ...(back ? [t.sessions.returned] : [])];
+  const cellsOf = (one: Usage) => [energy(lang, one.energy_wh), count.format(one.sessions), spent(one.connected_seconds), ...(back ? [energy(lang, one.returned_wh)] : [])];
   const figures = [
     { label: a.energy, value: energy(lang, total.energy_wh), change: change(lang, total.energy_wh, before.energy_wh) },
     { label: t.sessions.title, value: count.format(total.sessions), change: change(lang, total.sessions, before.sessions) },
     { label: a.connected, value: spent(total.connected_seconds), change: change(lang, total.connected_seconds, before.connected_seconds) },
     ...(back ? [{ label: t.sessions.returned, value: energy(lang, total.returned_wh), change: change(lang, total.returned_wh, before.returned_wh) }] : []),
+    ...earned.map(({ currency, total, tax, before }) => ({ label: a.revenue, value: money(lang, total - tax, currency), change: change(lang, total - tax, before.total - before.tax) })),
   ];
   return (
     <div className="flex flex-col gap-8">
@@ -109,34 +115,59 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
       </div>
       <dl className="flex flex-wrap gap-x-12 gap-y-5">
         {figures.map(({ label, value, change }) => (
-          <div key={label} className="flex flex-col">
+          <div key={`${label} ${value}`} className="flex flex-col">
             <dt className="text-sm text-muted">{label}</dt>
             <dd className="text-2xl font-semibold tracking-tight">{value}</dd>
             {change && <dd className="text-sm text-muted">{fill(days === 1 ? a.changeOneDay : a.change, { change, count: String(days) })}</dd>}
           </div>
         ))}
+        {uptime.points > 0 && (
+          <div className="flex flex-col">
+            <dt className="text-sm text-muted">{t.uptime.title}</dt>
+            <dd className="text-2xl font-semibold tracking-tight">{uptimePercent(lang, uptime.percent)}</dd>
+            {uptime.before && <dd className="text-sm text-muted">{fill(a.uptimeBefore, { percent: uptimePercent(lang, uptime.before) })}</dd>}
+          </div>
+        )}
       </dl>
-      {total.sessions === 0 ? (
-        <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{a.none}</p>
-      ) : (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Bars lang={lang} title={a.energy} unit="kWh" first={usage.periods.length - 1} bars={barsOf((one) => one.energy_wh / 1000, (one) => energy(lang, one.energy_wh))} />
-          <Bars lang={lang} title={t.sessions.title} first={usage.periods.length - 1} least={4} bars={barsOf((one) => one.sessions, (one) => count.format(one.sessions))} />
+      {total.sessions === 0 && <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{a.none}</p>}
+      {(total.sessions > 0 || earned.length > 0) && (
+        // One that is left over takes the whole width.
+        <div className="grid gap-6 lg:grid-cols-2 lg:[&>:last-child:nth-child(odd)]:col-span-2">
+          {total.sessions > 0 && (
+            <>
+              <Bars lang={lang} title={a.energy} unit="kWh" first={latest} bars={barsOf(usage.periods, (one) => one.energy_wh / 1000, (one) => energy(lang, one.energy_wh))} />
+              <Bars lang={lang} title={t.sessions.title} first={latest} least={4} bars={barsOf(usage.periods, (one) => one.sessions, (one) => count.format(one.sessions))} />
+            </>
+          )}
+          {earned.map(({ currency, periods }) => (
+            <Bars key={currency} lang={lang} title={a.revenue} unit={currency} first={latest} bars={barsOf(periods, (one) => (one.total - one.tax) / 100, (one) => money(lang, one.total - one.tax, currency))} />
+          ))}
         </div>
       )}
       {usage.hours.some(({ cars }) => cars > 0) && <BusyHours t={t} lang={lang} hours={usage.hours} />}
+      {!site && ofSites.length > 0 && (
+        <Table
+          title={a.bySite}
+          columns={[a.site, ...used, ...(earned.length > 0 ? [a.revenue] : []), ...(uptime.points > 0 ? [t.uptime.title] : [])]}
+          rows={ofSites.map((one) => ({
+            key: one.id,
+            name: one.name,
+            // One that was deleted has no report of its own any more.
+            href: sites.some(({ id }) => id === one.id) ? `${path}?${new URLSearchParams({ ...period, site: one.id })}` : undefined,
+            cells: [
+              ...cellsOf(one.usage),
+              ...(earned.length > 0 ? [one.earned.map(({ net, currency }) => money(lang, net, currency)).join(" + ") || "–"] : []),
+              ...(uptime.points > 0 ? [uptimePercent(lang, one.uptime)] : []),
+            ],
+          }))}
+        />
+      )}
       {total.sessions > 0 && (
         <>
-          {!site && (
-            <UsageTable t={t} lang={lang} title={a.bySite} name={a.site} back={back} rows={usage.sites.map((one) => ({ ...one, name: one.site, href: organisationPath(lang, id, `sites/${one.site_id}`) }))} />
-          )}
-          <UsageTable
-            t={t}
-            lang={lang}
+          <Table
             title={a.topStations}
-            name={a.station}
-            back={back}
-            rows={usage.stations.map((one) => ({ ...one, name: one.station, href: organisationPath(lang, id, `stations/${one.station_id}`) }))}
+            columns={[a.station, ...used]}
+            rows={usage.stations.map((one) => ({ key: one.station_id, name: one.station, href: organisationPath(lang, id, `stations/${one.station_id}`), cells: cellsOf(one) }))}
           />
           <a href={`${path}/export?${query(period)}`} download className={`${linkClass} self-start`}>
             {a.export}
@@ -147,7 +178,9 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
   );
 }
 
-function UsageTable({ t, lang, title, name, back, rows }: { t: Dictionary; lang: Locale; title: string; name: string; back: boolean; rows: (Usage & { name: string; href: string })[] }) {
+type Row = { key: string; name: string; href?: string; cells: string[] };
+
+function Table({ title, columns, rows }: { title: string; columns: string[]; rows: Row[] }) {
   const cell = "px-4 py-3 whitespace-nowrap";
   return (
     <section className="flex flex-col gap-3">
@@ -156,28 +189,30 @@ function UsageTable({ t, lang, title, name, back, rows }: { t: Dictionary; lang:
         <table className="w-full text-right tabular-nums">
           <thead className="border-b border-line text-sm text-muted">
             <tr>
-              <th scope="col" className={`${cell} text-left font-medium`}>
-                {name}
-              </th>
-              {[t.analytics.energy, t.sessions.title, t.analytics.connected, ...(back ? [t.sessions.returned] : [])].map((label) => (
-                <th key={label} scope="col" className={`${cell} font-medium`}>
+              {columns.map((label, i) => (
+                <th key={label} scope="col" className={`${cell} font-medium ${i === 0 ? "text-left" : ""}`}>
                   {label}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {rows.map((row) => (
-              <tr key={row.href}>
+            {rows.map(({ key, name, href, cells }) => (
+              <tr key={key}>
                 <th scope="row" className="min-w-40 px-4 py-3 text-left font-normal wrap-anywhere">
-                  <Link href={row.href} className={linkClass}>
-                    {row.name}
-                  </Link>
+                  {href ? (
+                    <Link href={href} className={linkClass}>
+                      {name}
+                    </Link>
+                  ) : (
+                    name
+                  )}
                 </th>
-                <td className={`${cell} font-medium`}>{energy(lang, row.energy_wh)}</td>
-                <td className={cell}>{new Intl.NumberFormat(lang).format(row.sessions)}</td>
-                <td className={cell}>{spent(row.connected_seconds)}</td>
-                {back && <td className={cell}>{energy(lang, row.returned_wh)}</td>}
+                {cells.map((value, i) => (
+                  <td key={i} className={`${cell} ${i === 0 ? "font-medium" : ""}`}>
+                    {value}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>

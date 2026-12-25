@@ -133,10 +133,13 @@ class SiteUptime(Uptime):
     points: int
 
 
-class UptimeOut(Uptime):
-    month: str
+class UptimeOfSites(Uptime):
     points: int = Field(description="Charging points that were measured.")
     sites: list[SiteUptime]
+
+
+class UptimeOut(UptimeOfSites):
+    month: str
 
 
 class PointUptime(Uptime):
@@ -203,6 +206,19 @@ async def _ask(
     query: Any,
     organisation_id: UUID,
     month: str,
+    **more: Any,
+) -> Sequence[Row[Any]]:
+    return await _within(
+        db, query, organisation_id, begin_of(month), begin_of(after(month)), **more
+    )
+
+
+async def _within(
+    db: AsyncSession,
+    query: Any,
+    organisation_id: UUID,
+    begin: datetime,
+    end: datetime,
     *,
     site_id: UUID | None = None,
     station_id: UUID | None = None,
@@ -210,8 +226,8 @@ async def _ask(
 ) -> Sequence[Row[Any]]:
     values = {
         "organisation": organisation_id,
-        "begin": begin_of(month),
-        "end": begin_of(after(month)),
+        "begin": begin,
+        "end": end,
         "silence": SILENCE,
         "site": site_id,
         "station": station_id,
@@ -228,18 +244,33 @@ async def _ask(
 async def get_uptime(tenant: InOrganisation, month: Month) -> UptimeOut:
     async with tenant.as_anyone() as db:
         rows = await _ask(db, _POINTS, tenant.id, month)
+    return UptimeOut(month=month, **_by_site(rows))
+
+
+async def uptime_between(
+    db: AsyncSession,
+    organisation_id: UUID,
+    begin: datetime,
+    end: datetime,
+    site_id: UUID | None = None,
+) -> UptimeOfSites:
+    """The same for any time."""
+    rows = await _within(db, _POINTS, organisation_id, begin, end, site_id=site_id)
+    return UptimeOfSites(**_by_site(rows))
+
+
+def _by_site(rows: Sequence[Row[Any]]) -> dict[str, Any]:
     sites = defaultdict(list)
     for row in rows:
         sites[row.site_id].append(row)
-    return UptimeOut(
-        month=month,
-        points=len(rows),
-        sites=[
+    return {
+        "points": len(rows),
+        "sites": [
             SiteUptime(site_id=site_id, site=points[0].site, points=len(points), **_measure(points))
             for site_id, points in sites.items()
         ],
         **_measure(rows),
-    )
+    }
 
 
 @router.get(

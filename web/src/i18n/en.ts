@@ -1241,6 +1241,8 @@ export type Dictionary = {
     show: string;
     energy: string;
     connected: string;
+    revenue: string;
+    uptimeBefore: string;
     change: string;
     changeOneDay: string;
     none: string;
@@ -3155,7 +3157,7 @@ export const en: Dictionary = {
   },
   analytics: {
     title: "Analytics",
-    intro: "How much your stations are used. A session counts on the day it began, by the clock in Germany.",
+    intro: "How much your stations are used. A session counts on the day it began, and revenue on the day it was booked, by the clock in Germany.",
     period: "Period",
     lastDays: "Last {count} days",
     first: "From",
@@ -3167,6 +3169,8 @@ export const en: Dictionary = {
     show: "Show",
     energy: "Energy charged",
     connected: "Cars connected for",
+    revenue: "Revenue without tax",
+    uptimeBefore: "{percent} before",
     change: "{change} on the {count} days before",
     changeOneDay: "{change} on the day before",
     none: "No session began in this period.",
