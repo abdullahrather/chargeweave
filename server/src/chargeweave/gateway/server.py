@@ -24,6 +24,7 @@ from websockets import (
 from websockets.asyncio.server import Server, ServerConnection, serve
 from websockets.headers import parse_authorization_basic
 
+from chargeweave import watching
 from chargeweave.config import Settings
 from chargeweave.database import UNREACHABLE, Sessions, connect
 from chargeweave.gateway.dispatch import Dispatcher
@@ -174,6 +175,7 @@ async def _let_in(
 
     if not arrivals.admit(connection):
         response = connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "Try again later\n")
+        watching.refused.add(1, {"reason": "crowded"})
         response.headers["Retry-After"] = str(arrivals.BACK_WITHIN)
         return response
     credentials = _credentials(request.headers)
@@ -189,6 +191,7 @@ async def _let_in(
             return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "Try again later\n")
     if station is None:
         arrivals.settled(connection)
+        watching.refused.add(1, {"reason": "unknown"})
         # The same answer whether the station exists or not.
         log.warning("a station was refused: organisation %s", organisation_id)
         response = connection.respond(HTTPStatus.UNAUTHORIZED, "Unknown station or password\n")
@@ -219,6 +222,7 @@ async def _talk(
         dispatcher.ready(link)
 
     link.settled = first_settled
+    watching.connected.add(1)
     try:
         await station.connected(gateway_id, version)
         log.info("station %s connected, OCPP %s", station.id, version)
@@ -234,6 +238,7 @@ async def _talk(
         log.exception("database unreachable, station %s has to reconnect", station.id)
         await connection.close(1013, "try again later")
     finally:
+        watching.connected.add(-1)
         arrivals.settled(connection)
         dispatcher.disconnected(link)
         with contextlib.suppress(*UNREACHABLE):

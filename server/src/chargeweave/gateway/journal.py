@@ -5,6 +5,7 @@ most of the gateway's work. So while one batch is being saved, the next one gath
 """
 
 import asyncio
+import contextvars
 from dataclasses import dataclass, field
 from uuid import UUID
 
@@ -46,7 +47,8 @@ class Journal:
         """Returns once the entry is saved: whether the connection is still the station's."""
         self._waiting.append(entry)
         if self._saving is None:
-            self._saving = asyncio.create_task(self._save_all())
+            # It saves for all, so it doesn't belong to the message that happened to be first.
+            self._saving = asyncio.create_task(self._save_all(), context=contextvars.Context())
         return await entry.saved
 
     async def _save_all(self) -> None:

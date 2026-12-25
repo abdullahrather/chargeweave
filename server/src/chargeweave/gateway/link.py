@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import time
 from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
@@ -13,6 +14,7 @@ from ocpp.charge_point import ChargePoint
 from ocpp.exceptions import OCPPError
 from websockets.asyncio.server import ServerConnection
 
+from chargeweave import watching
 from chargeweave.commands import ANSWER_SECONDS, Command, UpdateFirmware
 from chargeweave.gateway.station import ConnectedStation
 from chargeweave.limits import Kind, Limit
@@ -72,7 +74,18 @@ class Link(ChargePoint):
 
     async def route_message(self, raw_msg: str | bytes) -> None:
         message = raw_msg if isinstance(raw_msg, str) else raw_msg.decode(errors="replace")
-        heartbeat = _heartbeat_id(message)
+        unique_id, action = _call(message)
+        # A station may write anything there, and each new name would be measured apart.
+        known = "answer" if action is None else action if action in self.route_map else "unknown"
+        began = time.perf_counter()
+        with watching.span(known) as span:
+            span.set_attribute("station.id", str(self.station.id))
+            await self._handle(message, unique_id if action == "Heartbeat" else None)
+        watching.message_seconds.record(
+            time.perf_counter() - began, {"action": known, "version": self._ocpp_version}
+        )
+
+    async def _handle(self, message: str, heartbeat: str | None) -> None:
         # Heartbeats say nothing but "I'm here", and would be most of what is saved.
         await self.station.received(None if heartbeat else message)
         self._heartbeat_answer = f"[3,{heartbeat}," if heartbeat else None
@@ -227,12 +240,12 @@ def items_at_once(value: object) -> int:
         return FEW_CARDS
 
 
-def _heartbeat_id(message: str) -> str | None:
-    """The id of a heartbeat, as it is written in the message; None for other messages."""
+def _call(message: str) -> tuple[str, str] | tuple[None, None]:
+    """The id of what a station asks, as it is written in the message, and what it asks for."""
     try:
         match json.loads(message):
-            case [2, str(unique_id), "Heartbeat", *_]:
-                return json.dumps(unique_id)
+            case [2, str(unique_id), str(action), *_]:
+                return json.dumps(unique_id), action
     except ValueError, RecursionError:
         pass
-    return None
+    return None, None

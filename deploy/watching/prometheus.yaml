@@ -1,0 +1,5 @@
+# The processes send their measures by themselves, so there is nothing to fetch.
+storage:
+  tsdb:
+    # They may come late or in another order.
+    out_of_order_time_window: 10m

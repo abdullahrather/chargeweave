@@ -24,6 +24,33 @@ docker compose up -d
 
 `docker compose logs -f server` shows what the API does. The other processes are `gateway`, `balancer`, `planner` and `web`.
 
+## Watch it
+
+With [watching.yaml](watching.yaml), every process of the server measures itself, and [Grafana](https://grafana.com/oss/grafana/) shows it and sends an email when something is wrong. Put this into `.env`, with a password made like the others, then run `docker compose up -d`:
+
+```sh
+COMPOSE_FILE=compose.yaml:watching.yaml
+GRAFANA_PASSWORD=…
+ALERTS_TO=you@charging.example
+```
+
+![A dashboard in dark colours: 300 stations connected, 166 charging sessions, and charts of the messages of stations, how long they wait for an answer and how late load management is](../docs/screenshots/26-watching.webp)
+
+Grafana listens on the server itself only. From your computer, `ssh -L 3210:localhost:3210 charging.example` brings it to <http://localhost:3210>, with the user `admin`. The password counts from the first start on; change it in Grafana after that.
+
+You get an email when
+
+- a process, or a fifth of the stations, has gone silent
+- load management is late, or stations wait too long for answers
+- requests fail, errors pile up in the log, or a process has too much to do
+- sessions stay without a cost, or webhooks aren't told
+
+The emails come from `no-reply@` your domain, or from `ALERTS_FROM`. If the whole server is down, nobody sends one, so let something outside look at `https://api.charging.example/healthz` too.
+
+Traces show what a request, a station's message or a round of load management spent its time on: *Explore*, then *Tempo*. One in ten is kept, for a week; `TRACED_SHARE=1` keeps all. Measures stay for 90 days. Neither says who did something or holds card numbers, names or email addresses, only the ids of stations and sites.
+
+You can send all this somewhere else instead, to anything that speaks [OpenTelemetry](https://opentelemetry.io) over HTTP: leave `watching.yaml` out and set `OTEL_EXPORTER_OTLP_ENDPOINT`.
+
 ## A new version
 
 Write its number into `.env` as `VERSION`, then:

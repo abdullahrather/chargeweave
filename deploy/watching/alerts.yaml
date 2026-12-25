@@ -1,0 +1,260 @@
+# What is wrong enough for an email, and who gets it.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Chargeweave
+    receivers:
+      - uid: chargeweave
+        type: email
+        settings:
+          addresses: $ALERTS_TO
+
+policies:
+  - orgId: 1
+    receiver: Chargeweave
+    group_by: [alertname]
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 12h
+
+groups:
+  - orgId: 1
+    name: Chargeweave
+    folder: Chargeweave
+    interval: 30s
+    rules:
+      - uid: chargeweave-silent
+        title: A process of Chargeweave is silent
+        condition: over
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            {{ $labels.job }} is silent. It sent measures in the last week and has stopped. See docker compose ps and docker compose logs.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                count by (job) (last_over_time(chargeweave_tick_delay_seconds_count[7d])) unless count by (job) (chargeweave_tick_delay_seconds_count)
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+      - uid: chargeweave-offline
+        title: Many stations have gone offline
+        condition: over
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            A fifth of the stations that were connected 15 minutes ago isn't any more.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                (1 - max(chargeweave_network_stations_online) / max(chargeweave_network_stations_online offset 15m)) and max(chargeweave_network_stations_online offset 15m) >= 5
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [0.2] }
+      - uid: chargeweave-late
+        title: Load management is late
+        condition: over
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            Sites wait too long until their power is shared. Stations keep to their last limits, and to the safe ones once those have ended.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                max(chargeweave_sharing_late_seconds)
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [30] }
+      - uid: chargeweave-messages
+        title: Stations wait for answers
+        condition: over
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            One in twenty messages of stations takes longer than two seconds to be answered.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                histogram_quantile(0.95, sum by (le) (rate(chargeweave_message_duration_seconds_bucket[5m])))
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [2] }
+      - uid: chargeweave-failing
+        title: Requests fail
+        condition: over
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            More than one in fifty requests to the API ends with an error of the server.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                sum(rate(chargeweave_request_duration_seconds_count{status=~"5.."}[5m])) / sum(rate(chargeweave_request_duration_seconds_count[5m]))
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [0.02] }
+      - uid: chargeweave-errors
+        title: Errors in the log
+        condition: over
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            Something goes wrong again and again. The dashboard says which part, and docker compose logs what.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                sum(increase(chargeweave_errors_total[15m]))
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [10] }
+      - uid: chargeweave-busy
+        title: A process has too much to do
+        condition: over
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            {{ $labels.job }} has too much to do. Work that is ready waits for more than a quarter of a second, one time in twenty.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                histogram_quantile(0.95, sum by (job, le) (rate(chargeweave_tick_delay_seconds_bucket[5m])))
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [0.25] }
+      - uid: chargeweave-unbilled
+        title: Sessions have no cost
+        condition: over
+        for: 10m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            A session has been over for half an hour, and what it costs isn't worked out yet.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                max(chargeweave_network_unbilled_for_seconds)
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [1800] }
+      - uid: chargeweave-untold
+        title: Webhooks wait
+        condition: over
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            News for a webhook has been due for ten minutes and wasn't sent. Webhooks of others that don't answer aren't counted.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                max(chargeweave_network_untold_for_seconds)
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [600] }

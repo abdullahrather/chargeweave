@@ -21,6 +21,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave import watching
 from chargeweave.batteries import allow, batteries_at, may_take
 from chargeweave.building import PHASES, RECENT, buildings, last_measured, own_phases
 from chargeweave.database import UNREACHABLE, Sessions
@@ -149,19 +150,25 @@ class Balancer:
         while not self._must_find_stations() and (site := self._take()):
             organisation_id, site_id = site
             self._looking.add(site)
+            began = time.monotonic()
             try:
-                quiet = await self.balance(organisation_id, site_id)
+                with watching.span("share power") as span:
+                    span.set_attribute("site.id", str(site_id))
+                    quiet = await self.balance(organisation_id, site_id)
             except Exception:  # one site must not stop the others
                 log.exception("the power of site %s was not shared", site_id)
                 quiet = False
             finally:
                 self._looking.discard(site)
+                watching.sharing_seconds.record(time.monotonic() - began)
             if site in self._next:
                 self._next[site] = time.monotonic() + (EVERY_QUIET if quiet else EVERY)
 
     def _take(self) -> Place | None:
         """The site to look at now. When there is too much to do, the regular looks wait."""
         now = time.monotonic()
+        late = max((now - at for at in self._next.values() if at > -math.inf), default=0)
+        watching.sharing_late.set(max(late, 0))
         overdue = sorted((at, site) for site, at in self._next.items() if now >= at)
         for site in (*self._urgent, *self._due, *(site for _, site in overdue)):
             # Something may have happened since that look began, so it stays for the next one.

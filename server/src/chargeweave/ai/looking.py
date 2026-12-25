@@ -15,6 +15,7 @@ from fastapi import Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from chargeweave import watching
 from chargeweave.ai.lookups import Lookups
 from chargeweave.ai.model import Call, Found, Garbled, Message, Model, NoAnswer, Reply, Tool, said
 from chargeweave.database import Sessions
@@ -140,6 +141,9 @@ class Looking:
         try:
             return await self._answer([*messages])
         finally:
+            model = self._model.name
+            watching.ai_tokens.add(self.input_tokens, {"kind": "input", "model": model})
+            watching.ai_tokens.add(self.output_tokens, {"kind": "output", "model": model})
             log.info(
                 "asked the AI: %d lookups, %d tokens in, %d out",
                 len(self.lookups),

@@ -21,4 +21,4 @@ async def plan(settings: Settings, stop: asyncio.Event) -> None:
 
 
 if __name__ == "__main__":
-    run(plan)
+    run("planner", plan)
