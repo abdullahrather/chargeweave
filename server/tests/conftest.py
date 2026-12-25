@@ -39,6 +39,11 @@ def _url(**changes: Any) -> str:
     return url.set(**changes).render_as_string(hide_password=False)
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--ask-the-model", action="store_true", help="See test_ai_answers.py.")
+    parser.addoption("--record", action="store_true", help="See test_ai_answers.py.")
+
+
 @pytest.fixture(scope="session")
 def owner() -> Iterator[Engine]:
     """A new, migrated database, connected as its owner."""

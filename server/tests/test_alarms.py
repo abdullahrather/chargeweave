@@ -31,12 +31,13 @@ class Network:
     stations: dict[str, str] = field(default_factory=dict)
     sites: dict[str, str] = field(default_factory=dict)
 
-    def station(self, name: str, site: str = "Harbour") -> None:
+    def station(self, name: str, site: str = "Harbour", identity: str = "") -> None:
         if site not in self.sites:
             made = self.api.post(f"{self.base}/sites", 201, self.token, name=site, address="Kiel")
             self.sites[site] = made["id"]
         path = f"{self.base}/sites/{self.sites[site]}/stations"
-        self.stations[name] = self.api.post(path, 201, self.token, name=name, identity=name)["id"]
+        body = {"name": name, "identity": identity or name}
+        self.stations[name] = self.api.post(path, 201, self.token, **body)["id"]
         self.online(name)
 
     def sql(self, statement: str, **values: Any) -> None:
