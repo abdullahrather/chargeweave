@@ -1271,6 +1271,38 @@ export type Dictionary = {
     tried: string;
     limits: string;
   };
+  growth: {
+    title: string;
+    of: string;
+    open: string;
+    intro: string;
+    more: string;
+    patience: string;
+    points: string;
+    asNeeded: string;
+    work: string;
+    tooEarly: string;
+    cars: string;
+    now: string;
+    pointsNeeded: string;
+    connection: string;
+    beyond: string;
+    peak: string;
+    byPoints: string;
+    byConnection: string;
+    byConnectionOne: string;
+    turnedAway: string;
+    waited: string;
+    wait: string;
+    fuse: string;
+    power: string;
+    short: string;
+    lacked: string;
+    enough: string;
+    how: string;
+    howText: string;
+    limits: string;
+  };
   uptime: {
     title: string;
     intro: string;
@@ -3217,6 +3249,38 @@ export const en: Dictionary = {
     },
     tried: "Two ways were tried on the last {weeks} weeks, knowing only what came before each of them. The mean of several weeks was off by {mean} in an average hour, the week before by {last}. The forecast uses the one that was closer.",
     limits: "It knows nothing about holidays, the weather or stations that you are about to add.",
+  },
+  growth: {
+    title: "Site planning",
+    of: "What {name} needs if more cars come",
+    open: "What if more cars came?",
+    intro: "The cars of the last four weeks come once more, and some of them several times. See how many charging points and how much power that takes.",
+    more: "More cars, in percent",
+    patience: "Minutes a car waits for a free point",
+    points: "Charging points",
+    asNeeded: "{count}, as needed",
+    work: "Work it out",
+    tooEarly: "This needs {needed} whole days since the first charging session here, and cars that have left again. So far there are {days} days.",
+    cars: "Cars per week",
+    now: "{value} now",
+    pointsNeeded: "Charging points needed",
+    connection: "Fuse needed, for charging alone",
+    beyond: "more than 4,000 A",
+    peak: "{power} at the busiest moment without a limit",
+    byPoints: "How many charging points?",
+    byConnection: "How much power for {points} charging points?",
+    byConnectionOne: "How much power for one charging point?",
+    turnedAway: "Drive on",
+    waited: "Wait",
+    wait: "How long",
+    fuse: "Fuse",
+    power: "Power",
+    short: "Leave short",
+    lacked: "Missing per week",
+    enough: "enough",
+    how: "How this is worked out",
+    howText: "It uses the cars of the past {days} days. Every car can use every charging point, charges at once, takes as much as it did and stays as long. All of them share the power equally. Enough means that at most 2% of the cars drive on, or leave with less than they would have got without a limit.",
+    limits: "Cars that found no free charging point back then are unknown. If the site is already full at times, it needs more than this. Buildings on the same connection come on top.",
   },
   uptime: {
     title: "Uptime",

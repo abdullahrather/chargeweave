@@ -166,6 +166,7 @@ MEMBERS_MAY = {
     "exportUptime",
     "getUsage",
     "getForecast",
+    "planGrowth",
     "exportUsage",
     "listMaintenance",
     "listStationSettings",
@@ -255,6 +256,7 @@ TECHNICIANS_SEE = {
     "exportUptime",
     "getUsage",
     "getForecast",
+    "planGrowth",
     "exportUsage",
     "listMaintenance",
 }

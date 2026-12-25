@@ -114,9 +114,14 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
         </form>
       </div>
       {site && (
-        <Link href={organisationPath(lang, id, `analytics/forecast/${site}`)} className={`${linkClass} self-start`}>
-          {t.forecast.open}
-        </Link>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <Link href={organisationPath(lang, id, `analytics/forecast/${site}`)} className={linkClass}>
+            {t.forecast.open}
+          </Link>
+          <Link href={organisationPath(lang, id, `analytics/growth/${site}`)} className={linkClass}>
+            {t.growth.open}
+          </Link>
+        </div>
       )}
       <dl className="flex flex-wrap gap-x-12 gap-y-5">
         {figures.map(({ label, value, change }) => (
