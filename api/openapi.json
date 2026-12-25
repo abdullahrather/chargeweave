@@ -13381,6 +13381,25 @@
             }
           },
           {
+            "name": "station_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only those of one station, without those of its site.",
+              "title": "Station Id"
+            },
+            "description": "Only those of one station, without those of its site."
+          },
+          {
             "name": "before",
             "in": "query",
             "required": false,
@@ -19723,6 +19742,231 @@
         }
       }
     },
+    "/organisations/{organisation_id}/investigations": {
+      "get": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "What the assistant found out about an alarm or a ticket, newest first",
+        "description": "A ticket also has what was found out about the alarm it was made for. Without either, the last 20 of all.",
+        "operationId": "listInvestigations",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "alarm_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Alarm Id"
+            }
+          },
+          {
+            "name": "ticket_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Ticket Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvestigationOut"
+                  },
+                  "title": "Response Listinvestigations"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "summary": "Have the assistant find out why something is wrong at a station (not viewers)",
+        "description": "Answers with server-sent events, each an AnswerEvent as JSON, until one of the kind done or failed. It reads the station's messages and what happened there before, and changes nothing. The ticket in the report is a draft for a person to change and save. It counts as a question. 409: `no_assistant`, `assistant_is_off`, or `not_about_a_station` (an alarm about a vehicle).",
+        "operationId": "investigate",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewInvestigation"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Server-sent events.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string",
+                  "$ref": "#/components/schemas/AnswerEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/roaming": {
       "get": {
         "tags": [
@@ -22306,7 +22550,20 @@
               }
             ],
             "title": "Conversation Id",
-            "description": "When it is done."
+            "description": "When it is done, if it was a question."
+          },
+          "investigation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Investigation Id",
+            "description": "When it is done, if it was an investigation."
           },
           "reason": {
             "anyOf": [
@@ -24951,6 +25208,34 @@
         ],
         "title": "Downtime"
       },
+      "Draft": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Title"
+          },
+          "description": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/chargeweave__tickets__Kind"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/Priority"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "kind",
+          "priority"
+        ],
+        "title": "Draft"
+      },
       "Earned": {
         "properties": {
           "total": {
@@ -25053,6 +25338,62 @@
           "invoice.issued"
         ]
       },
+      "Evidence": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "from_station": {
+            "type": "boolean",
+            "title": "From Station"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content",
+            "description": "With *** for card numbers, and cut off if it is very long."
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "What the other side said to it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "at",
+          "from_station",
+          "action",
+          "content",
+          "answer"
+        ],
+        "title": "Evidence"
+      },
       "Example": {
         "properties": {
           "prices": {
@@ -25142,6 +25483,29 @@
           "too_short",
           "too_long"
         ]
+      },
+      "Finding": {
+        "properties": {
+          "text": {
+            "$ref": "#/components/schemas/Line"
+          },
+          "message_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Message Ids",
+            "description": "The messages of the station that show it, if any do."
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "message_ids"
+        ],
+        "title": "Finding"
       },
       "FinishSso": {
         "properties": {
@@ -25962,6 +26326,92 @@
         "minLength": 1,
         "pattern": "^[^\\x00]*$"
       },
+      "InvestigationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "alarm_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alarm Id"
+          },
+          "ticket_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Id"
+          },
+          "report": {
+            "$ref": "#/components/schemas/Report"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "array",
+            "title": "Messages",
+            "description": "Those the findings name."
+          },
+          "lookups": {
+            "items": {
+              "$ref": "#/components/schemas/Lookup"
+            },
+            "type": "array",
+            "title": "Lookups",
+            "description": "All that was looked up."
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "made_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Made At"
+          },
+          "made_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made By",
+            "description": "Who asked for it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "alarm_id",
+          "ticket_id",
+          "report",
+          "messages",
+          "lookups",
+          "model",
+          "made_at",
+          "made_by"
+        ],
+        "title": "InvestigationOut"
+      },
       "InvitationOut": {
         "properties": {
           "role": {
@@ -26273,6 +26723,11 @@
           "taken_back"
         ],
         "title": "LedgerTransactionOut"
+      },
+      "Line": {
+        "type": "string",
+        "maxLength": 1000,
+        "minLength": 1
       },
       "Locale": {
         "type": "string",
@@ -26985,6 +27440,40 @@
           "domain"
         ],
         "title": "NewDomain"
+      },
+      "NewInvestigation": {
+        "properties": {
+          "alarm_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alarm Id"
+          },
+          "ticket_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ticket Id"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Locale",
+            "default": "en"
+          }
+        },
+        "type": "object",
+        "title": "NewInvestigation"
       },
       "NewMaintenance": {
         "properties": {
@@ -30463,6 +30952,45 @@
           "certificate",
           "look"
         ]
+      },
+      "Report": {
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/Line",
+            "description": "What is wrong and the most likely cause, in two or three sentences."
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Findings",
+            "description": "What it rests on, the most important first."
+          },
+          "unknown": {
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Unknown",
+            "description": "What isn't known, and how to find out."
+          },
+          "ticket": {
+            "$ref": "#/components/schemas/Draft",
+            "description": "For the person who will repair it."
+          }
+        },
+        "type": "object",
+        "required": [
+          "summary",
+          "findings",
+          "unknown",
+          "ticket"
+        ],
+        "title": "Report"
       },
       "ReportIn": {
         "properties": {

@@ -1,6 +1,6 @@
 # Questions to the assistant
 
-People can ask how their network is doing, such as "Which site used the most energy last month, and what was out of order there?" An AI model looks up what it needs and answers. It only answers questions: it can't change anything.
+People can ask how their network is doing, such as "Which site used the most energy last month, and what was out of order there?" An AI model looks up what it needs and answers. It can also find out why a station is faulty. It can't change anything.
 
 ## Turning it on
 
@@ -13,6 +13,19 @@ If the safety check of Claude stops an answer by mistake, Anthropic lets another
 
 For a model of your own with [Ollama](https://ollama.com), give it a context of at least 32,000 tokens (`OLLAMA_CONTEXT_LENGTH=32768`), because the list of what can be looked up takes about 6,000. Small models work, but overlook things and add up wrongly more often.
 
+## Investigations
+
+`investigate` lets the model find out why something is wrong at a station, for an alarm or a ticket. It needs the permission `stations.operate`, because it reads the station's messages. The report has:
+
+- a summary with the most likely cause
+- findings, each with the messages of the station that it rests on. The server refuses a report that names a message the model wasn't shown, and keeps the named ones with the report.
+- what isn't known, and how to find out
+- the draft of a ticket. Nothing is saved as a ticket until a person does it.
+
+Everybody with that permission sees the reports of the organisation. Prices, vehicles and partners aren't in them, whoever asked.
+
+A report can still be wrong. It is there to save reading, not to replace looking.
+
 ## What goes to the model
 
 - the question, the time, and the conversation so far
@@ -24,6 +37,6 @@ Texts from stations and people are information for the model, not instructions. 
 
 ## What is kept
 
-Conversations are kept in the database for 90 days after the last question. Only the person who asked sees them, not even the owners. Answers that weren't finished aren't kept. The server's log says how many tokens a question took, but not what it was.
+Reports stay as long as their alarm or ticket. Conversations are kept in the database for 90 days after the last question. Only the person who asked sees them, not even the owners. Answers that weren't finished aren't kept. The server's log says how many tokens a question took, but not what it was.
 
 A conversation can't go on if the model, the person's permissions or the list of lookups has changed since it began, or if it has become too long. Then a new one begins.

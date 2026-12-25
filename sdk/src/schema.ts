@@ -3160,6 +3160,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/investigations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the assistant found out about an alarm or a ticket, newest first
+         * @description A ticket also has what was found out about the alarm it was made for. Without either, the last 20 of all.
+         */
+        get: operations["listInvestigations"];
+        put?: never;
+        /**
+         * Have the assistant find out why something is wrong at a station (not viewers)
+         * @description Answers with server-sent events, each an AnswerEvent as JSON, until one of the kind done or failed. It reads the station's messages and what happened there before, and changes nothing. The ticket in the report is a draft for a person to change and save. It counts as a question. 409: `no_assistant`, `assistant_is_off`, or `not_about_a_station` (an alarm about a vehicle).
+         */
+        post: operations["investigate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/roaming": {
         parameters: {
             query?: never;
@@ -3755,9 +3779,14 @@ export interface components {
             lookup?: components["schemas"]["Lookup"] | null;
             /**
              * Conversation Id
-             * @description When it is done.
+             * @description When it is done, if it was a question.
              */
             conversation_id?: string | null;
+            /**
+             * Investigation Id
+             * @description When it is done, if it was an investigation.
+             */
+            investigation_id?: string | null;
             /**
              * Reason
              * @description Why it failed. refused: the model doesn't want to answer that. too_long: it took too long or too much. went_on: another question of the same conversation was answered meanwhile.
@@ -4921,6 +4950,14 @@ export interface components {
             /** Ended At */
             ended_at: string | null;
         };
+        /** Draft */
+        Draft: {
+            /** Title */
+            title: string;
+            description: components["schemas"]["Text"];
+            kind: components["schemas"]["chargeweave__tickets__Kind"];
+            priority: components["schemas"]["Priority"];
+        };
         /** Earned */
         Earned: {
             /**
@@ -4976,6 +5013,33 @@ export interface components {
         };
         /** @enum {string} */
         EventType: "session.started" | "session.ended" | "session.billed" | "alarm.raised" | "alarm.closed" | "ticket.added" | "ticket.changed" | "invoice.issued";
+        /** Evidence */
+        Evidence: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** From Station */
+            from_station: boolean;
+            /** Action */
+            action: string | null;
+            /**
+             * Content
+             * @description With *** for card numbers, and cut off if it is very long.
+             */
+            content: string;
+            /**
+             * Answer
+             * @description What the other side said to it.
+             */
+            answer: string | null;
+        };
         /** Example */
         Example: {
             prices: components["schemas"]["Prices-Input"];
@@ -5012,6 +5076,15 @@ export interface components {
         Failure: "refused" | "not_supported" | "unanswered" | "download" | "install" | "signature" | "gone" | "old_version";
         /** @enum {string} */
         FieldProblem: "required" | "invalid" | "too_short" | "too_long";
+        /** Finding */
+        Finding: {
+            text: components["schemas"]["Line"];
+            /**
+             * Message Ids
+             * @description The messages of the station that show it, if any do.
+             */
+            message_ids: string[];
+        };
         /** FinishSso */
         FinishSso: {
             /** State */
@@ -5374,6 +5447,41 @@ export interface components {
             about: string;
         };
         Id: string;
+        /** InvestigationOut */
+        InvestigationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Alarm Id */
+            alarm_id: string | null;
+            /** Ticket Id */
+            ticket_id: string | null;
+            report: components["schemas"]["Report"];
+            /**
+             * Messages
+             * @description Those the findings name.
+             */
+            messages: components["schemas"]["Evidence"][];
+            /**
+             * Lookups
+             * @description All that was looked up.
+             */
+            lookups: components["schemas"]["Lookup"][];
+            /** Model */
+            model: string;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /**
+             * Made By
+             * @description Who asked for it.
+             */
+            made_by: string | null;
+        };
         /** InvitationOut */
         InvitationOut: {
             role: components["schemas"]["Role"];
@@ -5532,6 +5640,7 @@ export interface components {
              */
             taken_back: boolean;
         };
+        Line: string;
         /** @enum {string} */
         Locale: "en" | "de";
         /** LogoOut */
@@ -5863,6 +5972,15 @@ export interface components {
              * @description What comes after the @ in people's addresses.
              */
             domain: string;
+        };
+        /** NewInvestigation */
+        NewInvestigation: {
+            /** Alarm Id */
+            alarm_id?: string | null;
+            /** Ticket Id */
+            ticket_id?: string | null;
+            /** @default en */
+            language: components["schemas"]["Locale"];
         };
         /** NewMaintenance */
         NewMaintenance: {
@@ -7354,6 +7472,23 @@ export interface components {
         };
         /** @enum {string} */
         Refused: "root" | "request" | "certificate" | "look";
+        /** Report */
+        Report: {
+            /** @description What is wrong and the most likely cause, in two or three sentences. */
+            summary: components["schemas"]["Line"];
+            /**
+             * Findings
+             * @description What it rests on, the most important first.
+             */
+            findings: components["schemas"]["Finding"][];
+            /**
+             * Unknown
+             * @description What isn't known, and how to find out.
+             */
+            unknown: components["schemas"]["Line"][];
+            /** @description For the person who will repair it. */
+            ticket: components["schemas"]["Draft"];
+        };
         /** ReportIn */
         ReportIn: {
             /**
@@ -18296,6 +18431,8 @@ export interface operations {
         parameters: {
             query?: {
                 open?: boolean | null;
+                /** @description Only those of one station, without those of its site. */
+                station_id?: string | null;
                 /** @description The last alarm of the page before, for the next one. */
                 before?: string | null;
                 limit?: number;
@@ -22285,6 +22422,147 @@ export interface operations {
             };
             /** @description Not signed in, or the sign-in details are wrong. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Too many tries. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listInvestigations: {
+        parameters: {
+            query?: {
+                alarm_id?: string | null;
+                ticket_id?: string | null;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    investigate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewInvestigation"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["AnswerEvent"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

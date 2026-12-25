@@ -5,8 +5,10 @@ from the AI what they couldn't see themselves. All of it only reads.
 """
 
 import json
+import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from urllib.parse import quote
 from uuid import UUID
@@ -15,7 +17,9 @@ import httpx2
 from fastapi import FastAPI
 
 from chargeweave.ai.model import Tool
+from chargeweave.messages import without_cards
 from chargeweave.permissions import Permission, Permissions
+from chargeweave.prices import MARKET
 
 # Operations of the API. Who doesn't have the permission isn't offered them.
 OFFERED: dict[str, Permission | None] = {
@@ -24,6 +28,7 @@ OFFERED: dict[str, Permission | None] = {
     "listStations": None,
     "getStation": None,
     "listStationSettings": None,
+    "listMessages": "stations.operate",
     "listFirmware": "firmware.manage",
     "getUsage": None,
     "getForecast": None,
@@ -66,6 +71,10 @@ KEPT_BACK = frozenset(
 MOST = 60_000
 
 
+# Models overlook that a time is in UTC.
+_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)")
+
+
 @dataclass(frozen=True)
 class _Operation:
     path: str
@@ -88,8 +97,8 @@ class Lookups:
 
     async def look_up(
         self, name: str, arguments: Any, organisation_id: UUID, authorization: str
-    ) -> tuple[bool, str]:
-        """Whether it worked, and what the model gets to read."""
+    ) -> tuple[bool, Any]:
+        """Whether it worked, and what was found, or what was wrong."""
         operation = self._operations.get(name)
         if operation is None:
             return False, f"There is no {name}."
@@ -113,11 +122,21 @@ class Lookups:
             answer = await client.get(path, params=query, headers={"Authorization": authorization})
         if answer.status_code != 200:
             return False, answer.text[:2000]
-        return _shortened(_public(answer.json()))
+        found = answer.json()
+        if name == "listMessages":
+            found = [_without_numbers(message) for message in found]
+        return _shortened(_public(found))
 
 
 def _written(value: Any) -> str:
     return json.dumps(value) if isinstance(value, bool) else str(value)
+
+
+def _without_numbers(message: dict[str, Any]) -> dict[str, Any]:
+    """Whoever asks: in what stations say, card numbers are in the middle of the text."""
+    answer = message["answer"]
+    asked, answered = without_cards(message["content"], answer and answer["content"])
+    return message | {"content": asked, "answer": answer and answer | {"content": answered}}
 
 
 def _public(value: Any) -> Any:
@@ -130,6 +149,8 @@ def _public(value: Any) -> Any:
         ]
     if isinstance(value, dict):
         return {key: _public(one) for key, one in value.items() if key not in KEPT_BACK}
+    if isinstance(value, str) and _TIME.fullmatch(value):
+        return datetime.fromisoformat(value).astimezone(MARKET).isoformat(timespec="seconds")
     return value
 
 
@@ -137,17 +158,18 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
 
-def _shortened(value: Any) -> tuple[bool, str]:
-    text = _json(value)
-    if len(text) <= MOST:
-        return True, text
+def _shortened(value: Any) -> tuple[bool, Any]:
+    if (length := len(_json(value))) <= MOST:
+        return True, value
     if not isinstance(value, list):
         return False, "That is too much to read at once. Ask for less, such as fewer days."
     shown = value
-    while len(text) > MOST:
+    cut: dict[str, Any] = {}
+    while length > MOST:
         shown = shown[: len(shown) // 2]
-        text = _json({"first": shown, "left_out": len(value) - len(shown)})
-    return True, text
+        cut = {"first": shown, "left_out": len(value) - len(shown)}
+        length = len(_json(cut))
+    return True, cut
 
 
 def _read(contract: Mapping[str, Any]) -> dict[str, _Operation]:
@@ -194,6 +216,24 @@ def _read(contract: Mapping[str, Any]) -> dict[str, _Operation]:
             ),
         )
     return found
+
+
+def resolved(schema: dict[str, Any]) -> dict[str, Any]:
+    """With everything where it is used: small models don't follow references."""
+    definitions = schema.get("$defs", {})
+
+    def put_in(value: Any) -> Any:
+        if isinstance(value, list):
+            return [put_in(one) for one in value]
+        if not isinstance(value, dict):
+            return value
+        if reference := value.get("$ref"):
+            rest = {key: one for key, one in value.items() if key != "$ref"}
+            return put_in(definitions[reference.rsplit("/", 1)[-1]]) | put_in(rest)
+        return {key: put_in(one) for key, one in value.items() if key != "$defs"}
+
+    whole: dict[str, Any] = put_in(schema)
+    return whole
 
 
 def _simple(schema: Mapping[str, Any], schemas: Mapping[str, Any]) -> dict[str, Any]:

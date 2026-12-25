@@ -329,6 +329,44 @@ class Question(Base):
     asked_at: Mapped[datetime]
 
 
+class Investigation(Base):
+    """What the AI found out about an alarm or a ticket."""
+
+    __tablename__ = "investigations"
+    __table_args__ = (
+        CheckConstraint("num_nonnulls(alarm_id, ticket_id) = 1", name="investigations_check"),
+        ForeignKeyConstraint(
+            ["organisation_id", "alarm_id"],
+            ["alarms.organisation_id", "alarms.id"],
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["organisation_id", "ticket_id"],
+            ["tickets.organisation_id", "tickets.id"],
+            ondelete="CASCADE",
+        ),
+        Index("investigations_organisation_id_alarm_id_idx", "organisation_id", "alarm_id"),
+        Index("investigations_organisation_id_ticket_id_idx", "organisation_id", "ticket_id"),
+        Index("investigations_made_by_idx", "made_by"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE")
+    )
+    alarm_id: Mapped[UUID | None]
+    ticket_id: Mapped[UUID | None]
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # Those the report rests on. Kept here, because stations' messages are deleted earlier.
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    lookups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    model: Mapped[str]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    made_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    made_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class ApiKey(Base):
     """For a program. It acts as a user of its own. Only a hash of the key is stored."""
 
