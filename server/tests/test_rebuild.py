@@ -30,7 +30,9 @@ def run(setup: Setup, *, apply: bool = False) -> list[Difference]:
 
 def stored(owner: Engine) -> list[Any]:
     """Everything about the sessions and their readings."""
-    with owner.connect() as db:
+    with owner.begin() as db:
+        # The server does it too, but nobody knows when.
+        db.execute(text("UPDATE charging_sessions SET cost_due = false"))
         return [
             list(db.execute(text(query)))
             for query in (
@@ -81,8 +83,8 @@ async def charge_16(setup: Setup) -> None:
         await stop(second, 40, 1500)
 
 
-async def charge_201(setup: Setup) -> None:
-    async with setup.connect("ocpp2.0.1") as socket:
+async def charge_2(setup: Setup, version: str = "ocpp2.0.1", **more: str) -> None:
+    async with setup.connect(version) as socket:
         for sequence, kind in enumerate(("Started", "Updated", "Ended")):
             at = f"2026-12-23T11:0{sequence}:00Z"
             await Charger(socket).call(
@@ -92,7 +94,7 @@ async def charge_201(setup: Setup) -> None:
                     "timestamp": at,
                     "triggerReason": "MeterValuePeriodic",
                     "seqNo": sequence,
-                    "transactionInfo": {"transactionId": "tx-1"},
+                    "transactionInfo": {"transactionId": f"tx-{version}", **more},
                     "evse": {"id": 1, "connectorId": 1},
                     "meterValue": [{"timestamp": at, "sampledValue": [{"value": sequence * 500}]}],
                 },
@@ -103,7 +105,9 @@ async def charge_201(setup: Setup) -> None:
 def charged(setup: Setup) -> Setup:
     async def scenario() -> None:
         await charge_16(setup)
-        await charge_201(setup)
+        await charge_2(setup)
+        # 2.0.1 has no such thing.
+        await charge_2(setup, "ocpp2.1", operationMode="ChargingOnly")
 
     setup.run(scenario)
     return setup
@@ -111,7 +115,7 @@ def charged(setup: Setup) -> Setup:
 
 def test_nothing_differs_when_nothing_is_wrong(charged: Setup) -> None:
     before = stored(charged.owner)
-    assert len(before[0]) == 3
+    assert len(before[0]) == 4
     assert run(charged) == []
     assert run(charged, apply=True) == []
     assert stored(charged.owner) == before
@@ -137,7 +141,7 @@ def test_wrong_and_missing_sessions_are_put_right(charged: Setup) -> None:
     wrong = stored(charged.owner)
 
     found = {difference.transaction_id: difference.changes for difference in run(charged)}
-    assert found.keys() == {"1", "2", "tx-1"}
+    assert found.keys() == {"1", "2", "tx-ocpp2.0.1", "tx-ocpp2.1"}
     assert {name: str(new) for name, (_, new) in found["1"].items()} == {
         "end_wh": "900.000",
         "meter_wh": "900.000",
