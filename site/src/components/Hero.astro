@@ -1,22 +1,29 @@
 ---
+import NotFound from "@astrojs/starlight/components/Hero.astro";
 import weave from "./weave.svg?raw";
-const { data } = Astro.locals.starlightRoute.entry;
+const { id, data } = Astro.locals.starlightRoute.entry;
 const base = import.meta.env.BASE_URL.replace(/\/$/, "");
 ---
 
-<div class="hero">
-  <div class="weave" aria-hidden="true" set:html={weave} />
-  <div class="copy">
-    <p class="kind">Documentation</p>
-    <h1 id="_top" data-page-title>How Chargeweave works, and how to run it</h1>
-    <p>{data.description}</p>
-    <p class="note">The app itself isn't online here. It runs on your own computer or server.</p>
-    <div class="actions">
-      <a class="main" href={`${base}/run-locally/`}>Run it on your computer</a>
-      <a href={`${base}/results/`}>See what was measured</a>
+{
+  id === "404" ? (
+    <NotFound />
+  ) : (
+    <div class="hero">
+      <div class="weave" aria-hidden="true" set:html={weave} />
+      <div class="copy">
+        <p class="kind">Documentation</p>
+        <h1 id="_top" data-page-title>How Chargeweave works, and how to run it</h1>
+        <p>{data.description}</p>
+        <p class="note">The app itself isn't online here. It runs on your own computer or server.</p>
+        <div class="actions">
+          <a class="main" href={`${base}/run-locally/`}>Run it on your computer</a>
+          <a href={`${base}/results/`}>See what was measured</a>
+        </div>
+      </div>
     </div>
-  </div>
-</div>
+  )
+}
 
 <style>
   .hero {
