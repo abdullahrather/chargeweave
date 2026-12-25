@@ -56,6 +56,9 @@ class CardOut(BaseModel):
     vehicle_id: UUID | None
     vehicle: str | None = Field(description="The vehicle's name.")
     at_partners: bool
+    contract_ends_at: datetime | None = Field(
+        description="When the certificate of a car's contract ends. Null for other cards."
+    )
     created_at: datetime
 
 
@@ -100,7 +103,7 @@ async def list_cards(
     if before:
         query = query.where(Card.id < before)
     async with tenant.may("fleet.manage") as db:
-        return [_out(card, vehicle) for card, vehicle in await db.execute(query)]
+        return [out(card, vehicle) for card, vehicle in await db.execute(query)]
 
 
 @router.post(
@@ -112,7 +115,7 @@ async def list_cards(
 )
 async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
     async with tenant.may("fleet.manage") as db:
-        vehicle = await _vehicle_name(db, tenant.id, body.vehicle_id)
+        vehicle = await vehicle_name(db, tenant.id, body.vehicle_id)
         card = Card(organisation_id=tenant.id, **body.model_dump())
         db.add(card)
         tenant.record(db, "card.added", label=body.label)
@@ -120,22 +123,24 @@ async def add_card(tenant: InOrganisation, body: CardIn) -> CardOut:
             await db.flush()
         except IntegrityError as error:
             raise Problem(409, "card_known", "A card with this number is there already.") from error
-        await _tell_stations(db, tenant.id)
+        await tell_stations(db, tenant.id)
         if card.vehicle_id:
             await card_moved(db, card)
-        return _out(card, vehicle)
+        return out(card, vehicle)
 
 
 @router.put(
     "/{card_id}",
     operation_id="changeCard",
     summary="Change, block or unblock a card (owners and operators)",
-    responses=problems(401, 403, 404, 422),
+    responses=problems(401, 403, 404, 409, 422),
 )
 async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -> CardOut:
     async with tenant.may("fleet.manage") as db:
-        card = await _card(db, tenant.id, card_id)
-        vehicle = await _vehicle_name(db, tenant.id, body.vehicle_id)
+        card = await find_card(db, tenant.id, card_id)
+        if card.contract_serial and body.at_partners:
+            raise Problem(409, "contract_stays", "Partners' stations don't know our contracts.")
+        vehicle = await vehicle_name(db, tenant.id, body.vehicle_id)
         if card.blocked != body.blocked:
             tenant.record(
                 db, "card.blocked" if body.blocked else "card.unblocked", label=body.label
@@ -144,14 +149,14 @@ async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -
         if (card.label, card.expires_at, card.vehicle_id, card.at_partners) != changed:
             tenant.record(db, "card.changed", before=card.label, after=body.label)
         if (card.blocked, card.expires_at) != (body.blocked, body.expires_at):
-            await _tell_stations(db, tenant.id)
+            await tell_stations(db, tenant.id)
         card.label, card.blocked, card.expires_at = body.label, body.blocked, body.expires_at
         card.at_partners = body.at_partners
         if card.vehicle_id != body.vehicle_id:
             card.vehicle_id = body.vehicle_id
             await db.flush()
             await card_moved(db, card)
-        return _out(card, vehicle)
+        return out(card, vehicle)
 
 
 @router.delete(
@@ -163,13 +168,13 @@ async def change_card(tenant: InOrganisation, card_id: UUID, body: CardChange) -
 )
 async def delete_card(tenant: InOrganisation, card_id: UUID) -> None:
     async with tenant.may("fleet.manage") as db:
-        card = await _card(db, tenant.id, card_id)
+        card = await find_card(db, tenant.id, card_id)
         tenant.record(db, "card.deleted", label=card.label)
-        await _tell_stations(db, tenant.id)
+        await tell_stations(db, tenant.id)
         await db.delete(card)
 
 
-async def _tell_stations(db: AsyncSession, organisation_id: UUID) -> None:
+async def tell_stations(db: AsyncSession, organisation_id: UUID) -> None:
     """Stations keep the cards too. The gateways send them the change."""
     await db.execute(
         update(Organisation)
@@ -179,7 +184,7 @@ async def _tell_stations(db: AsyncSession, organisation_id: UUID) -> None:
     await db.execute(select(func.pg_notify(CHANNEL, str(organisation_id))))
 
 
-async def _vehicle_name(
+async def vehicle_name(
     db: AsyncSession, organisation_id: UUID, vehicle_id: UUID | None
 ) -> str | None:
     if vehicle_id is None:
@@ -195,7 +200,7 @@ async def _vehicle_name(
     return name
 
 
-def _out(card: Card, vehicle: str | None) -> CardOut:
+def out(card: Card, vehicle: str | None) -> CardOut:
     return CardOut(
         id=card.id,
         number=card.number,
@@ -206,11 +211,12 @@ def _out(card: Card, vehicle: str | None) -> CardOut:
         vehicle_id=card.vehicle_id,
         vehicle=vehicle,
         at_partners=card.at_partners,
+        contract_ends_at=card.contract_ends_at,
         created_at=card.created_at,
     )
 
 
-async def _card(db: AsyncSession, organisation_id: UUID, card_id: UUID) -> Card:
+async def find_card(db: AsyncSession, organisation_id: UUID, card_id: UUID) -> Card:
     card = await db.scalar(
         select(Card).where(Card.organisation_id == organisation_id, Card.id == card_id)
     )

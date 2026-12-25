@@ -24,7 +24,13 @@ from chargeweave.certificates import (
 )
 from chargeweave.database import Sessions
 from chargeweave.gateway.link import Link
-from chargeweave.models import AuthorityRow, Organisation, Station, StationCertificate
+from chargeweave.models import (
+    AuthorityRow,
+    ContractAuthority,
+    Organisation,
+    Station,
+    StationCertificate,
+)
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -62,9 +68,11 @@ class CertificateKeeper:
             step: Step = "look"
             try:
                 there = await link.installed_certificates()
-                if serial_of(found[0].root) not in there:
+                for root, of_contracts in await self._roots(link):
+                    if serial_of(root) in there:
+                        continue
                     step = "root"
-                    answer = await link.install_root(found[0].root)
+                    answer = await link.install_root(root, of_contracts=of_contracts)
                     if answer != "Accepted":
                         await self._save(link, refused="root", answer=answer)
                         return True
@@ -140,6 +148,14 @@ class CertificateKeeper:
             log.error("the key of an authority can't be read: is it another SECRETS_KEY?")
             return None
         return Authority(row.root, row.certificate, key), found.name, found.identity
+
+    async def _roots(self, link: Link) -> list[tuple[str, bool]]:
+        """That of the stations, and that of the cars' contracts if there are any."""
+        async with self._sessions.begin() as db:
+            await enter(db, link.station.organisation_id)
+            own = await db.get(AuthorityRow, link.station.organisation_id)
+            contracts = await db.get(ContractAuthority, link.station.organisation_id)
+        return [(one.root, one is contracts) for one in (own, contracts) if one]
 
     async def _needs_one(self, link: Link, there: set[str]) -> bool:
         async with self._sessions.begin() as db:

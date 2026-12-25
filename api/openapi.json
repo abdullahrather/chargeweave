@@ -6341,7 +6341,7 @@
           "Plug and Charge"
         ],
         "summary": "Give up the root, for good (owners and operators)",
-        "description": "Nothing can be signed with it any more. The certificates that the stations have count until they end, and turning it on again makes another root.",
+        "description": "Nothing can be signed with it any more. The certificates that the stations have count until they end, and turning it on again makes another root. The contracts of the cars are deleted.",
         "operationId": "turnOffPlugAndCharge",
         "security": [
           {
@@ -6386,6 +6386,204 @@
           },
           "404": {
             "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/contracts": {
+      "post": {
+        "tags": [
+          "Plug and Charge"
+        ],
+        "summary": "Make a contract for a car (owners and operators)",
+        "description": "It is a card whose number is the contract's eMAID. The certificate, the key and the root of the stations have to be put into the car. It is good for two years at the organisation's own stations with OCPP 2.0.1 or 2.1. 409 `plug_and_charge_is_off` if there is no root yet.",
+        "operationId": "addContract",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/contracts/{card_id}/renew": {
+      "post": {
+        "tags": [
+          "Plug and Charge"
+        ],
+        "summary": "Give a contract a new key and certificate (owners and operators)",
+        "description": "The ones before stop counting at once.",
+        "operationId": "renewContract",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "card_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Card Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9065,6 +9263,16 @@
           },
           "404": {
             "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
             "content": {
               "application/json": {
                 "schema": {
@@ -20510,6 +20718,8 @@
           "key.deleted",
           "plug_and_charge.turned_on",
           "plug_and_charge.turned_off",
+          "contract.added",
+          "contract.renewed",
           "webhook.added",
           "webhook.changed",
           "webhook.paused",
@@ -22271,6 +22481,19 @@
             "type": "boolean",
             "title": "At Partners"
           },
+          "contract_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Ends At",
+            "description": "When the certificate of a car's contract ends. Null for other cards."
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -22288,6 +22511,7 @@
           "vehicle_id",
           "vehicle",
           "at_partners",
+          "contract_ends_at",
           "created_at"
         ],
         "title": "CardOut"
@@ -23017,6 +23241,66 @@
           "updated_at"
         ],
         "title": "ConnectorOut"
+      },
+      "ContractIn": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+            "title": "Label",
+            "description": "Whose it is, or what for."
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id",
+            "description": "The vehicle it belongs to, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "title": "ContractIn"
+      },
+      "ContractOut": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/CardOut"
+          },
+          "certificate": {
+            "type": "string",
+            "title": "Certificate",
+            "description": "PEM: the car's own, then that of who signed it."
+          },
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "PEM. It is shown only this once, and isn't kept."
+          },
+          "root": {
+            "type": "string",
+            "title": "Root",
+            "description": "PEM: what the certificate leads up to."
+          }
+        },
+        "type": "object",
+        "required": [
+          "card",
+          "certificate",
+          "key",
+          "root"
+        ],
+        "title": "ContractOut"
       },
       "CostLine": {
         "properties": {

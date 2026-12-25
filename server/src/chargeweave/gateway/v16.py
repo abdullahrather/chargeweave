@@ -268,7 +268,7 @@ class Link16(Link, ChargePoint):
         return await self._ask(call.ChangeConfiguration(key=name, value=value))
 
     def listable(self, cards: Sequence[Card]) -> Sequence[Card]:
-        return [card for card in cards if len(card.number) <= 20]
+        return [card for card in cards if len(card.number) <= 20 and not card.contract_serial]
 
     async def send_cards(self, number: int, cards: Sequence[Card], *, first: bool) -> str:
         return await self._ask(
@@ -285,12 +285,12 @@ class Link16(Link, ChargePoint):
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RemoteStopTransaction(transaction_id=int(transaction_id)))
 
-    async def reserve(self, number: int, evse: int, card_number: str, until: datetime) -> str:
+    async def reserve(self, number: int, evse: int, card: Card, until: datetime) -> str:
         return await self._ask(
             call.ReserveNow(
                 connector_id=evse,
                 expiry_date=format_time(until),
-                id_tag=card_number,
+                id_tag=card.number,
                 reservation_id=number,
             )
         )

@@ -40,7 +40,12 @@ def judge(card: Card) -> Permission:
 
 
 async def permission(
-    db: AsyncSession, organisation_id: UUID, station_id: UUID, number: str
+    db: AsyncSession,
+    organisation_id: UUID,
+    station_id: UUID,
+    number: str,
+    *,
+    is_contract: bool = False,
 ) -> Permission | None:
     """Nothing if nobody here knows the card."""
     number = number.upper()
@@ -48,6 +53,9 @@ async def permission(
         select(Card).where(Card.organisation_id == organisation_id, Card.number == number)
     )
     if card is not None:
+        # Anyone could write the number of a contract on a card.
+        if card.contract_serial and not is_contract:
+            return Permission("unknown")
         return judge(card)
     command = await db.scalar(
         select(StationCommand.id).where(

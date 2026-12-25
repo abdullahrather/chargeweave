@@ -111,6 +111,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 " WHERE organisation_id = :organisation",
                 "INSERT INTO authorities (organisation_id, root, certificate, key)"
                 " VALUES (:organisation, 'x', 'x', '')",
+                "INSERT INTO contract_authorities (organisation_id, root, certificate, key)"
+                " VALUES (:organisation, 'x', 'x', '')",
                 "INSERT INTO station_certificates (organisation_id, station_id)"
                 " VALUES (:organisation, :station)",
                 "INSERT INTO connectors (organisation_id, station_id, evse, connector, status)"

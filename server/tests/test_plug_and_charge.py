@@ -40,6 +40,7 @@ class Station:
 
     def __init__(self) -> None:
         self.roots: list[str] = []
+        self.contract_roots: list[str] = []
         self.chains: list[str] = []
         self.heard: list[str] = []
         # What it says instead of Accepted.
@@ -87,8 +88,13 @@ class Station:
                 await socket.send(json.dumps([2, "csr", "SignCertificate", asks]))
 
     def GetInstalledCertificateIds(self, payload: dict[str, Any]) -> dict[str, Any]:
-        assert payload["certificateType"] == ["V2GRootCertificate", "V2GCertificateChain"]
+        assert set(payload["certificateType"]) == {
+            "V2GRootCertificate",
+            "MORootCertificate",
+            "V2GCertificateChain",
+        }
         there = [("V2GRootCertificate", one) for one in self.roots]
+        there += [("MORootCertificate", one) for one in self.contract_roots]
         there += [("V2GCertificateChain", one) for one in self.chains]
         if not there:
             return {"status": "NotFound"}
@@ -110,8 +116,11 @@ class Station:
         }
 
     def InstallCertificate(self, payload: dict[str, Any]) -> dict[str, Any]:
-        assert payload["certificateType"] == "V2GRootCertificate"
-        self.roots.append(payload["certificate"])
+        kinds = {
+            "V2GRootCertificate": self.roots,
+            "MORootCertificate": self.contract_roots,
+        }
+        kinds[payload["certificateType"]].append(payload["certificate"])
         return {"status": "Accepted"}
 
     def TriggerMessage(self, payload: dict[str, Any]) -> dict[str, Any]:

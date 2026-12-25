@@ -93,6 +93,8 @@ async def reserve(tenant: InOrganisation, station_id: UUID, body: ReservationIn)
             raise Problem(409, "card_refused", "This card is blocked or has expired.")
         if station.ocpp_version == "1.6" and len(card.number) > LONGEST_16:
             raise Problem(409, "card_too_long", "The station takes no card numbers this long.")
+        if station.ocpp_version == "1.6" and card.contract_serial:
+            raise Problem(409, "no_contracts", "Contracts of cars need OCPP 2.0.1 at the station.")
         what = Reserve(kind="reserve", evse=body.evse, until=body.until)
 
         async def remember(command: StationCommand) -> None:

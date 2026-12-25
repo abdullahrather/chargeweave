@@ -5,8 +5,11 @@ makes such a root for an organisation, for cars and stations of its own. Public 
 companies that sell certificates, and aren't used here.
 """
 
+import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from typing import Literal
 
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
@@ -19,6 +22,8 @@ from cryptography.x509.oid import NameOID
 STATION_FOR = timedelta(days=90)
 # Stations last for years, and to give all cars another root is a lot of work.
 AUTHORITY_FOR = timedelta(days=20 * 365)
+# ISO 15118-2 allows two years for contracts.
+CONTRACT_FOR = timedelta(days=730)
 # How wrong a clock may be.
 SLACK = timedelta(hours=1)
 # What a name may be long in a certificate.
@@ -48,13 +53,52 @@ class BadRequestError(Exception):
     """The station's request can't be signed."""
 
 
+@dataclass(frozen=True)
+class Contract:
+    # The car's own certificate, then that of who signed it.
+    chain: str
+    # Only the car needs it.
+    key: str
+    serial: str
+    until: datetime
+
+
+@dataclass(frozen=True)
+class Hashes:
+    """What OCPP calls a certificate by: hashes of who signed it, and its number."""
+
+    algorithm: str
+    issuer_name: str
+    issuer_key: str
+    serial: str
+
+
+class ContractError(Exception):
+    """A car's certificate isn't good, in the words of OCPP."""
+
+    def __init__(self, state: Literal["CertChainError", "CertificateExpired"]) -> None:
+        super().__init__(state)
+        self.state = state
+
+
 def new_authority(organisation: str, now: datetime) -> Authority:
     """A root for the stations of an organisation, and who signs in its name."""
+    return _new_authority("V2G Root CA", "CPO Sub-CA", organisation, "V2G", now)
+
+
+def new_contract_authority(organisation: str, now: datetime) -> Authority:
+    """The same for the contracts of its cars."""
+    return _new_authority("MO Root CA", "MO Sub-CA", organisation, "MO", now)
+
+
+def _new_authority(
+    root_common: str, common: str, organisation: str, domain: str, now: datetime
+) -> Authority:
     root_key, key = ec.generate_private_key(ec.SECP256R1()), ec.generate_private_key(ec.SECP256R1())
-    root_name = _name("V2G Root CA", organisation, "V2G")
+    root_name = _name(root_common, organisation, domain)
     root = _authority(root_name, root_name, root_key, root_key, now, below=1)
     certificate = _authority(
-        _name("CPO Sub-CA", organisation, "V2G"), root_name, key, root_key, now, below=0
+        _name(common, organisation, domain), root_name, key, root_key, now, below=0
     )
     return Authority(
         _pem(root),
@@ -83,23 +127,97 @@ def sign_station(
         names = asked.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
     except (ValueError, UnsupportedAlgorithm, InvalidSignature) as error:
         raise BadRequestError("it can't be read") from error
-    issuer = x509.load_pem_x509_certificate(authority.certificate.encode())
-    key = serialization.load_der_private_key(authority.key, None)
-    assert isinstance(key, ec.EllipticCurvePrivateKey)  # noqa: S101  # new_authority made it
     # It is the station's own name for its charger. That it is this station, its password says.
     name = str(names[0].value) if names and names[0].value else identity
-    until = min(now + STATION_FOR, issuer.not_valid_after_utc).replace(microsecond=0)
-    leaf = (
-        _builder(_name(name, organisation, "CPO"), issuer.subject, public, now - SLACK, until)
+    usage = _usage(digital_signature=True, key_agreement=True)
+    leaf = _leaf(authority, _name(name, organisation, "CPO"), public, usage, now, STATION_FOR)
+    return Issued(
+        _pem(leaf) + authority.certificate, _hex(leaf.serial_number), leaf.not_valid_after_utc
+    )
+
+
+def new_contract(authority: Authority, organisation: str, emaid: str, now: datetime) -> Contract:
+    """A key and a certificate for a car."""
+    own = ec.generate_private_key(ec.SECP256R1())
+    # As ISO 15118-2 lists them. The car gets its own keys encrypted for this one.
+    usage = _usage(
+        digital_signature=True, content_commitment=True, key_encipherment=True, key_agreement=True
+    )
+    name = _name(emaid, organisation, "MO")
+    leaf = _leaf(authority, name, own.public_key(), usage, now, CONTRACT_FOR)
+    key = own.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    return Contract(
+        _pem(leaf) + authority.certificate,
+        key.decode(),
+        _hex(leaf.serial_number),
+        leaf.not_valid_after_utc,
+    )
+
+
+def check_contract(chain: str, signed_by: str, emaid: str, now: datetime) -> str:
+    """The number of a car's certificate, if it is one of ours for this contract."""
+    try:
+        leaf = x509.load_pem_x509_certificate(chain.encode())
+        # Who else is in the chain doesn't matter: this is who has to have signed it.
+        leaf.verify_directly_issued_by(x509.load_pem_x509_certificate(signed_by.encode()))
+        names = leaf.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
+    except (ValueError, TypeError, InvalidSignature, UnsupportedAlgorithm) as error:
+        raise ContractError("CertChainError") from error
+    if [plain_emaid(str(name.value)) for name in names] != [emaid]:
+        raise ContractError("CertChainError")
+    if not leaf.not_valid_before_utc <= now < leaf.not_valid_after_utc:
+        raise ContractError("CertificateExpired")
+    return _hex(leaf.serial_number)
+
+
+def serial_in(hashes: Iterable[Hashes], signed_by: str) -> str | None:
+    """The number of the certificate that this one has signed, if any of them is."""
+    issuer = x509.load_pem_x509_certificate(signed_by.encode())
+    # Only the key itself, without what says which kind it is, as in OCSP.
+    key = issuer.public_key().public_bytes(
+        serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+    )
+    known = {"SHA256": hashlib.sha256, "SHA384": hashlib.sha384, "SHA512": hashlib.sha512}
+    for one in hashes:
+        made = known[one.algorithm]
+        who = (made(issuer.subject.public_bytes()).hexdigest(), made(key).hexdigest())
+        if (one.issuer_name.lower(), one.issuer_key.lower()) == who:
+            return one.serial.lower().lstrip("0")
+    return None
+
+
+def plain_emaid(text: str) -> str:
+    """Without what may be left out: the dashes, and the digit at the end that checks the rest."""
+    plain = text.upper().replace("-", "")
+    return plain[:14] if len(plain) == 15 else plain
+
+
+def _leaf(
+    authority: Authority,
+    subject: x509.Name,
+    public: ec.EllipticCurvePublicKey,
+    usage: x509.KeyUsage,
+    now: datetime,
+    lasts: timedelta,
+) -> Certificate:
+    issuer = x509.load_pem_x509_certificate(authority.certificate.encode())
+    key = serialization.load_der_private_key(authority.key, None)
+    assert isinstance(key, ec.EllipticCurvePrivateKey)  # noqa: S101  # _new_authority made it
+    until = min(now + lasts, issuer.not_valid_after_utc).replace(microsecond=0)
+    return (
+        _builder(subject, issuer.subject, public, now - SLACK, until)
         .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
-        .add_extension(_usage(digital_signature=True, key_agreement=True), critical=True)
+        .add_extension(usage, critical=True)
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(public), critical=False)
         .add_extension(
             x509.AuthorityKeyIdentifier.from_issuer_public_key(key.public_key()), critical=False
         )
         .sign(key, hashes.SHA256())
     )
-    return Issued(_pem(leaf) + authority.certificate, _hex(leaf.serial_number), until)
 
 
 def serial_of(certificate: str) -> str:

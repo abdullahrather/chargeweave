@@ -90,7 +90,7 @@ class Link(ChargePoint):
         """Tells the station to stop charging."""
 
     @abstractmethod
-    async def reserve(self, number: int, evse: int, card_number: str, until: datetime) -> str:
+    async def reserve(self, number: int, evse: int, card: Card, until: datetime) -> str:
         """Tells the station to keep a charging point for a card."""
 
     @abstractmethod
@@ -123,11 +123,12 @@ class Link(ChargePoint):
     takes_certificates = False
 
     async def installed_certificates(self) -> set[str]:
-        """The serial numbers of the V2G roots that it has, and of its own certificates."""
+        """The serial numbers of the roots for ISO 15118 that it has, and of its own
+        certificates."""
         raise NotImplementedError
 
-    async def install_root(self, certificate: str) -> str:
-        """Gives it a V2G root."""
+    async def install_root(self, certificate: str, *, of_contracts: bool) -> str:
+        """Gives it a V2G root, or the one that the contracts of cars lead up to."""
         raise NotImplementedError
 
     async def have_it_ask(self) -> str:
