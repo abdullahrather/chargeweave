@@ -6,9 +6,10 @@ import type { Locale } from "@/i18n/locales";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import { forgotPassword, resendVerification, resetPassword, signIn, signUp, verifyEmail } from "@/lib/accounts";
 import { acceptInvitation } from "@/lib/organisation-actions";
+import { startSso } from "@/lib/sso-actions";
 import { Done, ErrorMessage, Field, Submit } from "./form-parts";
 import { PasskeySignIn } from "./passkey-forms";
-import { linkClass } from "./styles";
+import { buttonClass, linkClass } from "./styles";
 
 type Props = { t: Dictionary; lang: Locale };
 const formClass = "flex flex-col gap-4";
@@ -71,6 +72,9 @@ export function SignInForm({ t, lang, next }: Props & { next: string }) {
         <Submit pending={pending}>{t.nav.signIn}</Submit>
       </form>
       <PasskeySignIn t={t} lang={lang} next={next} />
+      <Link href={`/${lang}/sign-in/sso${next && `?next=${encodeURIComponent(next)}`}`} className={buttonClass("secondary")}>
+        {t.sso.signIn}
+      </Link>
       {state.unverified && <ResendLink t={t} lang={lang} email={state.values?.email ?? ""} />}
       <p className="text-sm">
         <Link href={`/${lang}/forgot-password`} className={linkClass}>
@@ -81,6 +85,27 @@ export function SignInForm({ t, lang, next }: Props & { next: string }) {
         {t.signIn.noAccount}{" "}
         <Link href={`/${lang}/sign-up`} className={linkClass}>
           {t.nav.signUp}
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+/** For people whose organisation keeps their accounts. The provider asks for the password, not we. */
+export function SsoForm({ t, lang, next, email, reason }: Props & { next: string; email: string; reason?: string }) {
+  const [state, action, pending] = useActionState(startSso, reason ? { error: reason } : {});
+  return (
+    <div className={formClass}>
+      <form action={action} className={formClass} noValidate>
+        <input type="hidden" name="lang" value={lang} />
+        <input type="hidden" name="next" value={next} />
+        <Field name="email" label={t.sso.email} type="email" autoComplete="email" initial={email} state={state} />
+        <ErrorMessage state={state} />
+        <Submit pending={pending}>{t.sso.go}</Submit>
+      </form>
+      <p className="text-sm">
+        <Link href={`/${lang}/sign-in${next && `?next=${encodeURIComponent(next)}`}`} className={linkClass}>
+          {t.sso.otherWay}
         </Link>
       </p>
     </div>

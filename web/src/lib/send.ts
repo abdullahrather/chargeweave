@@ -4,6 +4,7 @@ import type { Locale } from "@/i18n/locales";
 import type { Problem } from "./api/client";
 import { failed, reach, type FormState } from "./form-state";
 import { authorization, signInFirst } from "./session";
+import { signInWithSsoFirst } from "./sso";
 
 type Answer<T> = { data?: T; error?: Problem; response: Response };
 
@@ -21,9 +22,10 @@ export async function send<T>(
   const { data, error, response } = answer;
   if (response.ok) return { data };
   if (response.status === 401) signInFirst(lang, back);
-  if (response.status === 409) {
+  if (error?.code === "sso_required") signInWithSsoFirst(lang, back);
+  if (response.status === 409 || response.status === 503) {
     const conflicts: Record<string, string> = t.conflicts;
-    return { refused: { error: conflicts[error?.code ?? ""] ?? t.errors.gone, values } };
+    return { refused: { error: conflicts[error?.code ?? ""] ?? (response.status === 503 ? t.errors.generic : t.errors.gone), values } };
   }
   // Someone else removed it, or changed what this person may do.
   if (response.status === 403 || response.status === 404) return { refused: { error: t.errors.gone, values } };

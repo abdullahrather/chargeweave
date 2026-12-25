@@ -59,6 +59,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
           { href: page("settings/webhooks"), label: t.webhooks.title },
         ]
       : []),
+    ...(organisation.role === "owner" ? [{ href: page("settings/sso"), label: t.sso.title }] : []),
     ...(may("partners.manage") ? [{ href: page("settings/roaming"), label: t.roaming.title }] : []),
     { href: `/${lang}/organisations`, label: t.organisations.all },
   ];

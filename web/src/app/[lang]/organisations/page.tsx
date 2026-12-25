@@ -34,6 +34,7 @@ export default async function OrganisationsPage({ params }: Props) {
               >
                 <Avatar name={organisation.name} />
                 <span className="min-w-0 flex-1 font-medium wrap-anywhere">{organisation.name}</span>
+                {organisation.needs_sso && <span className="text-sm text-muted max-sm:sr-only">{t.sso.needed}</span>}
                 <Badge>{roleName(t, organisation)}</Badge>
               </Link>
             </li>

@@ -56,6 +56,23 @@ node --test interop/ocpi-toolkit.test.ts
 
 It runs every night, and on pull requests that change roaming. OCPI 2.3.0 was only tried between two servers of Chargeweave, because the toolkit doesn't speak it. Neither was tried with a network in operation.
 
+## Signing in with Keycloak
+
+`keycloak.yaml` adds [Keycloak](https://www.keycloak.org) (Apache-2.0), where an organisation could keep its people's accounts. A browser sets single sign-on up and tries it, and somebody who has never been in Chargeweave signs in there and is a member. Then the organisation lets people in only that way, and a session with a password isn't enough any more. Only the DNS record that shows whose domain it is isn't real: the test tells the database that it was found.
+
+```bash
+docker compose -f compose.yaml -f interop/keycloak.yaml up -d --build
+cd web && npm ci && npm run build && npm start
+```
+
+and next to it, in `web/`:
+
+```bash
+KEYCLOAK_URL=http://keycloak.localhost:8480 npx playwright test sso
+```
+
+It runs every night, and on pull requests that change how people sign in.
+
 ## The apps on a device
 
 [`app/`](app) tries the [app for drivers](../app/README.md) on an Android emulator, with [Maestro](https://maestro.dev): somebody finds a site, pays, charges, closes the app in between, stops and gets the receipt. The website, the servers and the payment page are the real ones; the station is a small program, and the payment page belongs to the pretended Stripe. GitHub does this after each build of the app and keeps the pictures for seven days.

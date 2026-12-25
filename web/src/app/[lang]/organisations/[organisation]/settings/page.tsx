@@ -48,6 +48,15 @@ export default async function SettingsPage({ params }: Props) {
           <AlarmRulesForm t={t} lang={lang} organisation={organisation.id} settings={await getAlarmSettings(lang, organisation.id)} />
         </section>
       )}
+      {organisation.role === "owner" && (
+        <section className="flex flex-col items-start gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.sso.title}</h2>
+          <p className="text-sm text-muted">{t.sso.intro}</p>
+          <Link href={organisationPath(lang, organisation.id, "settings/sso")} className={buttonClass("secondary")}>
+            {t.sso.open}
+          </Link>
+        </section>
+      )}
       {partners && (
         <section className="flex flex-col items-start gap-4">
           <h2 className="text-lg font-semibold tracking-tight">{t.roaming.title}</h2>

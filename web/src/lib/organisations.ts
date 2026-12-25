@@ -2,8 +2,9 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { Locale } from "@/i18n/locales";
-import { api, type Delivery, type Permission } from "./api/client";
+import { api, type Delivery, type Permission, type Problem } from "./api/client";
 import { authorization, signInFirst } from "./session";
+import { signInWithSsoFirst } from "./sso";
 
 // What the pages of an organisation read. Each call happens once per request, however many parts of
 // the page ask.
@@ -16,9 +17,10 @@ export function organisationPath(lang: Locale, id: string, page = ""): string {
  * The data of an answer. Whatever the person may not see is "not found": 403 for pages only owners
  * have, 404 for other organisations, and 422 for an address that isn't an ID.
  */
-export function dataOf<T>(lang: Locale, back: string, answer: { data?: T; response: Response }): T {
+export function dataOf<T>(lang: Locale, back: string, answer: { data?: T; error?: unknown; response: Response }): T {
   const { status } = answer.response;
   if (status === 401) signInFirst(lang, back);
+  if ((answer.error as Problem | undefined)?.code === "sso_required") signInWithSsoFirst(lang, back);
   if (status === 403 || status === 404 || status === 422) notFound();
   if (answer.data === undefined) throw new Error(`The API answered ${status}`);
   return answer.data;
@@ -53,6 +55,11 @@ export const listRoles = cache(async (lang: Locale, id: string) => {
 export async function listApiKeys(lang: Locale, id: string) {
   const back = organisationPath(lang, id, "settings/api-keys");
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/api-keys", { headers: await authorization(lang, back), params: { path: { organisation_id: id } } }));
+}
+
+export async function getSso(lang: Locale, id: string) {
+  const back = organisationPath(lang, id, "settings/sso");
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sso", { headers: await authorization(lang, back), params: { path: { organisation_id: id } } }));
 }
 
 export async function listWebhooks(lang: Locale, id: string) {
