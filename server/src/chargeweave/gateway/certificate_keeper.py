@@ -146,10 +146,14 @@ class CertificateKeeper:
             await enter(db, link.station.organisation_id)
             now = (await db.execute(select(func.now()))).scalar_one()
             known = await db.get(StationCertificate, link.station.id)
-        if known is None or known.serial is None or known.until is None or known.issued_at is None:
-            return True
-        if known.installed_at and known.until - now > AHEAD and known.serial in there:
+            if known is None or known.serial is None or known.until is None:
+                return True
+            if known.serial in there and known.installed_at is None:
+                # The connection broke before it could say that it took the certificate.
+                known.installed_at, known.refused, known.answer = now, None, None
+        if known.serial in there and known.until - now > AHEAD:
             return False
+        assert known.issued_at  # noqa: S101  # the database sees to it
         return bool(now - known.issued_at > SELDOM)
 
     async def _forget_refusal(self, link: Link) -> None:

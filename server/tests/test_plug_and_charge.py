@@ -46,6 +46,8 @@ class Station:
         self.says: dict[str, str] = {}
         self.request = request()
         self.kind: str | None = "V2GCertificate"
+        # It breaks down when it gets its certificate, but keeps it.
+        self.breaks = False
         self.answers: list[str] = []
 
     @contextlib.asynccontextmanager
@@ -72,7 +74,11 @@ class Station:
                 await socket.send(json.dumps([4, unique_id, "NotImplemented", "", {}]))
                 continue
             says = self.says.get(action, "Accepted")
-            answer = known(payload) if says == "Accepted" else {"status": says}
+            try:
+                answer = known(payload) if says == "Accepted" else {"status": says}
+            except ConnectionResetError:
+                await socket.close()
+                return
             await socket.send(json.dumps([3, unique_id, answer]))
             if action == "TriggerMessage" and says == "Accepted":
                 asks = {"csr": self.request}
@@ -115,6 +121,8 @@ class Station:
     def CertificateSigned(self, payload: dict[str, Any]) -> dict[str, Any]:
         assert payload["certificateType"] == "V2GCertificate"
         self.chains = [payload["certificateChain"]]
+        if self.breaks:
+            raise ConnectionResetError
         return {"status": "Accepted"}
 
 
@@ -190,6 +198,22 @@ def test_a_new_one_comes_before_the_old_one_ends(ready: Setup) -> None:
             await heard(station, "GetInstalledCertificateIds")
             await asyncio.sleep(0.2)
         assert "TriggerMessage" not in station.heard
+
+    ready.run(scenario)
+
+
+def test_a_station_that_breaks_down_while_it_takes_its_certificate(ready: Setup) -> None:
+    """As EVerest 2025.10 does with its first one."""
+    station = Station()
+    station.breaks = True
+
+    async def scenario() -> None:
+        await call(ready, "POST", PATH, want=201)
+        async with station.at(ready):
+            await heard(station, "CertificateSigned")
+        async with station.at(ready):
+            assert (await shown(ready, lambda one: one["until"]))["refused"] is None
+        assert station.heard.count("TriggerMessage") == 1
 
     ready.run(scenario)
 
