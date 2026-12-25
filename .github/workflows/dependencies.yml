@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [web, app, technician]
+        project: [web, app, technician, sdk]
     defaults:
       run:
         working-directory: ${{ matrix.project }}

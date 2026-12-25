@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from uuid import UUID
 
 from cryptography.fernet import Fernet
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints, model_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -108,6 +108,104 @@ class DeliveryOut(BaseModel):
     status: int | None = Field(description="What the address answered the last time.")
     problem: Trouble | None = Field(description="Why there was no answer.")
 
+
+class WebhookSubject(BaseModel):
+    """What it is about. Ask the API for the rest, with a key that says what you may see."""
+
+    organisation_id: UUID
+    id: UUID = Field(description="Of the session, alarm, ticket or invoice.")
+    site_id: UUID | None = Field(None, description="Left out if it is at none.")
+    station_id: UUID | None = Field(None, description="Left out if it is at none.")
+
+
+class WebhookMessage(BaseModel):
+    type: EventType
+    timestamp: datetime = Field(description="When it happened.")
+    data: WebhookSubject
+
+
+class WebhookTestSubject(BaseModel):
+    organisation_id: UUID
+
+
+class WebhookTest(BaseModel):
+    type: Literal["webhook.test"]
+    timestamp: datetime
+    data: WebhookTestSubject
+
+
+# Not a part of the API that anybody asks: it describes what we send.
+messages = APIRouter(tags=["Webhooks"])
+
+_HAPPENED: dict[EventType, str] = {
+    "session.started": "A charging session has started",
+    "session.ended": "A charging session has ended",
+    "session.billed": "The cost of a charging session is known",
+    "alarm.raised": "There is a new alarm",
+    "alarm.closed": "An alarm is over",
+    "ticket.added": "There is a new ticket",
+    "ticket.changed": "Something about a ticket has changed",
+    "invoice.issued": "An invoice was issued",
+}
+
+
+type _Id = Annotated[
+    UUID,
+    Header(
+        alias="webhook-id",
+        description="The same with every try, so that you can tell if you have it.",
+    ),
+]
+type _Timestamp = Annotated[
+    int,
+    Header(
+        alias="webhook-timestamp",
+        description="When it was sent, in seconds since 1970. Refuse old ones.",
+    ),
+]
+type _Signature = Annotated[
+    str,
+    Header(
+        alias="webhook-signature",
+        description="`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in"
+        " Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+    ),
+]
+
+
+def _take(body: WebhookMessage, id: _Id, timestamp: _Timestamp, signature: _Signature) -> None: ...
+
+
+def _take_test(
+    body: WebhookTest, id: _Id, timestamp: _Timestamp, signature: _Signature
+) -> None: ...
+
+
+def _describe_messages() -> None:
+    happened: list[tuple[str, str]] = [
+        *_HAPPENED.items(),
+        ("webhook.test", "Somebody tries the webhook"),
+    ]
+    for event, what in happened:
+        first, second = event.split(".")
+        messages.add_api_route(
+            event,
+            _take if event in EVENTS else _take_test,
+            methods=["POST"],
+            status_code=204,
+            operation_id=f"on{first.title()}{second.title()}",
+            summary=what,
+            response_description="Any status from 200 to 299 says that you have it.",
+            responses={
+                "default": {
+                    "description": "It is sent again, for about three days. With 410 the webhook"
+                    " is told nothing more."
+                }
+            },
+        )
+
+
+_describe_messages()
 
 router = APIRouter(prefix="/organisations/{organisation_id}/webhooks", tags=["Organisations"])
 

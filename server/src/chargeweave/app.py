@@ -139,9 +139,10 @@ def create_app(
     app = FastAPI(
         title="Chargeweave API",
         version="0.1.0",
-        description="The API behind Chargeweave's control room.",
+        description="Everything that the control room can do, for programs too.",
         license_info={"name": "AGPL-3.0", "identifier": "AGPL-3.0-only"},
         lifespan=lifespan,
+        webhooks=webhooks.messages,
     )
     app.state.engine = engine
     app.state.sessions = sessions

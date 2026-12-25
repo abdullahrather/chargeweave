@@ -56,6 +56,14 @@ node --test interop/ocpi-toolkit.test.ts
 
 It runs every night, and on pull requests that change roaming. OCPI 2.3.0 was only tried between two servers of Chargeweave, because the toolkit doesn't speak it. Neither was tried with a network in operation.
 
+## A program with the SDK
+
+`sdk.test.ts` makes an API key and uses it with the [SDK](../sdk/README.md) as a program would: it reads sites, and is refused what its role may not do. It needs the Docker Compose set-up and runs on every pull request.
+
+```bash
+node --test interop/sdk.test.ts
+```
+
 ## Signing in with Keycloak
 
 `keycloak.yaml` adds [Keycloak](https://www.keycloak.org) (Apache-2.0), where an organisation could keep its people's accounts. A browser sets single sign-on up and tries it, and somebody who has never been in Chargeweave signs in there and is a member. Then the organisation lets people in only that way, and a session with a password isn't enough any more. The same is tried with SAML, without the last step. Only the DNS record that shows whose domain it is isn't real: the test tells the database that it was found.

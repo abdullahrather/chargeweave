@@ -182,6 +182,8 @@ jobs:
           node --test interop/chargers.test.ts
       - name: A card of one server charges at a station of another
         run: node --test interop/roaming.test.ts
+      - name: A program uses the API with the SDK
+        run: node --test interop/sdk.test.ts
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.14.0
@@ -271,5 +273,27 @@ jobs:
           npm run generate:api
           git diff --exit-code
       - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+
+  sdk:
+    name: SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: npm ci
+      - name: It fits the API contract
+        run: |
+          npm run generate
+          git diff --exit-code
       - run: npm run typecheck
       - run: npm test
