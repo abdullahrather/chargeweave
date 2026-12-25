@@ -50,9 +50,18 @@ SIGN_IN_LIFETIME = timedelta(minutes=10)
 SESSION_LIFETIME = timedelta(hours=12)
 
 
+# At the end of the state, for the website, which knows nothing else of a sign-in that an app began.
+FOR_APP = ".app"
+
+
 class StartSso(BaseModel):
     email: Email
     locale: Locale = Field(description="For emails, if it makes a new account.")
+    app: bool = Field(
+        False,
+        description="Whether the technician app asks. The website then leads the browser back to"
+        " it. Another app that gets hold of the code can't use it without the browser_token.",
+    )
 
 
 class StartedSso(BaseModel):
@@ -111,7 +120,7 @@ async def start_sso(body: StartSso, request: Request, sessions: Database) -> Sta
     own = Secrets.new()
     secret, _ = new_token()
     # Begins with the organisation, because only it may see its sign-ins.
-    state = f"{organisation_id.hex}.{secret}"
+    state = f"{organisation_id.hex}.{secret}{FOR_APP if body.app else ''}"
     browser_token, browser_hash = new_token()
     async with sessions.begin() as db:
         await enter(db, organisation_id)

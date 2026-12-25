@@ -273,6 +273,17 @@ def test_only_the_browser_that_went_there_comes_back(
         assert db.scalar(text("SELECT count(*) FROM sso_sign_ins")) == 0
 
 
+def test_the_app_signs_in(api: Api, sso: str, provider: IdentityProvider) -> None:
+    started = api.post("/auth/sso", 200, email=LENA, locale="en", app=True)
+    back = provider.visit(started["url"])
+    # That is how the website knows where to lead the browser.
+    assert back["state"].endswith(".app")
+    assert not provider.visit(start(api)["url"])["state"].endswith(".app")
+    # Not changed on the way.
+    finish(api, started, back | {"state": back["state"].removesuffix(".app")}, 400)
+    finish(api, started, back)
+
+
 def test_a_provider_that_fails(api: Api, sso: str, provider: IdentityProvider) -> None:
     started = start(api)
     back = provider.visit(started["url"])

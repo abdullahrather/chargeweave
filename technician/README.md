@@ -2,7 +2,7 @@
 
 A technician's tickets on the phone, also where there is no signal, such as in an underground car park. Android and iOS, in English and German, light and dark, with [Expo](https://expo.dev).
 
-The technician signs in with the account of the website and sees the tickets given to them, the most urgent first. A ticket shows where it is, what is wrong, its checklists and what has happened so far. They answer the steps, take photos, note the spare parts they used, add notes and change the state.
+The technician signs in with the account of the website, or with the one of their organisation if it has set up single sign-on. For that, the phone's browser opens the organisation's own page and leads back to the app. They see the tickets given to them, the most urgent first. A ticket shows where it is, what is wrong, its checklists and what has happened so far. They answer the steps, take photos, note the spare parts they used, add notes and change the state.
 
 They can also scan the code on a station, or type it, and see the station, everything that is open there and who does it. A ticket of somebody else can be taken over; that needs a connection, because others may want it too. The phone knows the organisation's stations, so it finds them without a signal and then shows the technician's own tickets.
 
@@ -38,7 +38,7 @@ To have something to do, invite somebody as a technician on the website, and giv
 
 ## What it was tried on
 
-GitHub Actions does a technician's work on an Android emulator when the app changes: sign in, lose the connection to the server, answer a checklist, add a photo from the library, note a spare part, write a note, finish the ticket, close the app and open it again, then get the connection back. At the end it checks that the server has everything once and in order ([the steps](../interop/technician)). The camera itself hasn't been tried, nobody has used the app on a real phone yet, and the iOS app, made from the same code, hasn't been built yet.
+GitHub Actions does a technician's work on an Android emulator when the app changes: sign in, lose the connection to the server, answer a checklist, add a photo from the library, note a spare part, write a note, finish the ticket, close the app and open it again, then get the connection back. At the end it checks that the server has everything once and in order ([the steps](../interop/technician)). The camera and signing in with an organisation's own account haven't been tried on a device, nobody has used the app on a real phone yet, and the iOS app, made from the same code, hasn't been built yet.
 
 ## Checks
 

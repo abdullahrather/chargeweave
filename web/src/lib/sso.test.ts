@@ -67,3 +67,9 @@ it("says why it didn't work, and remembers where the person wanted to go", async
   expect(whyAgain(t, "constructor")).toBe(t.errors.generic);
   expect(whyAgain(t, "")).toBeUndefined();
 });
+
+it("leaves what the app began to the app", async () => {
+  apiAnswers(200, session);
+  expect(await finishSignIn(new URLSearchParams({ state: "s.app", code: "c" }))).toBe("/sign-in/app?state=s.app&code=c");
+  expect(requests).toEqual([]);
+});
