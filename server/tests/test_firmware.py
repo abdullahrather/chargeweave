@@ -221,7 +221,7 @@ def test_what_can_be_started(fleet: Fleet) -> None:
     assert [one["id"] for one in campaign.call("GET")] == [campaign.id]
 
 
-@pytest.mark.parametrize("version", ["1.6", "2.0.1"])
+@pytest.mark.parametrize("version", ["1.6", "2.0.1", "2.1"])
 def test_a_station_gets_it_and_comes_back(setup: Setup, version: str) -> None:
     boot: Any = BOOT_16 if version == "1.6" else BOOT_201
     station = boot if version == "1.6" else boot["chargingStation"]
@@ -264,7 +264,7 @@ def test_a_station_gets_it_and_comes_back(setup: Setup, version: str) -> None:
                 return now["status"], now["failure"], now["answer"]
 
             assert await say("Downloading") == ("downloading", None, "Downloading")
-            if version == "2.0.1":
+            if version != "1.6":
                 # About another update.
                 assert (await say("DownloadFailed", 1))[0] == "downloading"
             assert (await say("Installed"))[0] == "installing"

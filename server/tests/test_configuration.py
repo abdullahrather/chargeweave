@@ -122,9 +122,10 @@ NAMES = {
     "ocpp1.6": ("HeartbeatInterval", "MeterValueSampleInterval", "Missing"),
     "ocpp2.0.1": ("OCPPCommCtrlr.HeartbeatInterval", "SampledDataCtrlr.TxUpdatedInterval", "A.b"),
 }
+NAMES["ocpp2.1"] = NAMES["ocpp2.0.1"]
 
 
-@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 def test_a_difference_is_shown_and_set_back_on_request(setup: Setup, version: str) -> None:
     beat, sample, missing = NAMES[version]
     station = Station(version, {beat: "300", sample: "900"})

@@ -143,7 +143,7 @@ def test_a_station_without_card_reader_lets_everyone_charge(setup: Setup) -> Non
     setup.run(scenario)
 
 
-@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 def test_a_session_shows_who_started_it(setup: Setup, version: str) -> None:
     async def start(charger: Charger, number: str, minute: int) -> str:
         at = f"2026-12-23T10:{minute}:00Z"

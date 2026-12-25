@@ -16,6 +16,7 @@ from chargeweave_simulator.check import compare
 from chargeweave_simulator.clock import Clock
 from chargeweave_simulator.station import Point, Reading, Session, Settings, Span, Station, Talk
 from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v21 import Talk21
 from chargeweave_simulator.v201 import Talk201
 from tests.server import running
 
@@ -203,7 +204,7 @@ def test_the_server_shows_a_long_session_with_fewer_readings() -> None:
     assert "readings differ" in difference
 
 
-@pytest.mark.parametrize("version", [Talk16, Talk201])
+@pytest.mark.parametrize("version", [Talk16, Talk201, Talk21])
 def test_a_fault_ends_the_session(version: type[Talk]) -> None:
     async def scenario() -> None:
         async with running(version.subprotocol) as server:

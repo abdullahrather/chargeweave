@@ -17,7 +17,7 @@ from chargeweave.roaming.outside import NONE, PartnerError, Refused
 from .conftest import Api
 from .test_gateway import BOOT_16, BOOT_201, Charger, Setup
 
-VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 START, END = "2026-12-23T10:00:00Z", "2026-12-23T11:00:00Z"
 
 

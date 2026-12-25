@@ -14,6 +14,20 @@ export function settingState({ known, same, asked_at, answer }: Pick<StationSett
   return answer === "Accepted" ? "still" : "refused";
 }
 
+const COMMON_201 = [
+  "AlignedDataCtrlr.Interval",
+  "AuthCtrlr.AuthorizeRemoteStart",
+  "AuthCtrlr.LocalPreAuthorize",
+  "OCPPCommCtrlr.HeartbeatInterval",
+  "OCPPCommCtrlr.OfflineThreshold",
+  "OCPPCommCtrlr.WebSocketPingInterval",
+  "SampledDataCtrlr.TxUpdatedInterval",
+  "SampledDataCtrlr.TxUpdatedMeasurands",
+  "TxCtrlr.EVConnectionTimeOut",
+  "TxCtrlr.StopTxOnEVSideDisconnect",
+  "TxCtrlr.StopTxOnInvalidId",
+];
+
 /** Settings that most stations have, by version of OCPP, to choose from. */
 const COMMON: Record<string, string[]> = {
   "1.6": [
@@ -31,19 +45,9 @@ const COMMON: Record<string, string[]> = {
     "UnlockConnectorOnEVSideDisconnect",
     "WebSocketPingInterval",
   ],
-  "2.0.1": [
-    "AlignedDataCtrlr.Interval",
-    "AuthCtrlr.AuthorizeRemoteStart",
-    "AuthCtrlr.LocalPreAuthorize",
-    "OCPPCommCtrlr.HeartbeatInterval",
-    "OCPPCommCtrlr.OfflineThreshold",
-    "OCPPCommCtrlr.WebSocketPingInterval",
-    "SampledDataCtrlr.TxUpdatedInterval",
-    "SampledDataCtrlr.TxUpdatedMeasurands",
-    "TxCtrlr.EVConnectionTimeOut",
-    "TxCtrlr.StopTxOnEVSideDisconnect",
-    "TxCtrlr.StopTxOnInvalidId",
-  ],
+  "2.0.1": COMMON_201,
+  // It keeps the names.
+  "2.1": COMMON_201,
 };
 
-export const commonSettings = (versions: string[]) => versions.flatMap((version) => COMMON[version] ?? []);
+export const commonSettings = (versions: string[]) => [...new Set(versions.flatMap((version) => COMMON[version] ?? []))];

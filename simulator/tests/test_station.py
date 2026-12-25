@@ -8,6 +8,7 @@ from chargeweave_simulator import station as module
 from chargeweave_simulator.car import Car, Model
 from chargeweave_simulator.station import Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v21 import Talk21
 from chargeweave_simulator.v201 import Talk201
 from tests.server import ANSWERS, Server, running
 
@@ -93,7 +94,7 @@ def test_a_session_in_2_0_1() -> None:
     play(Talk201, scenario)
 
 
-@pytest.mark.parametrize("version", [Talk16, Talk201])
+@pytest.mark.parametrize("version", [Talk16, Talk201, Talk21])
 def test_a_refused_card_doesnt_charge(version: type[Talk]) -> None:
     info = "idTagInfo" if version is Talk16 else "idTokenInfo"
 
@@ -111,7 +112,7 @@ def test_a_refused_card_doesnt_charge(version: type[Talk]) -> None:
     play(version, scenario)
 
 
-@pytest.mark.parametrize("version", [Talk16, Talk201])
+@pytest.mark.parametrize("version", [Talk16, Talk201, Talk21])
 def test_a_session_the_server_refuses_ends(version: type[Talk]) -> None:
     async def scenario(server: Server, station: Station) -> None:
         invalid = {"status": "Invalid"}
@@ -270,7 +271,7 @@ def test_a_fast_charger_gives_more_than_the_cars_own_charger_takes() -> None:
     play(Talk16, scenario, Settings(meter_seconds=0.02, speed=10_000, power_w=150_000))
 
 
-@pytest.mark.parametrize("version", [Talk16, Talk201])
+@pytest.mark.parametrize("version", [Talk16, Talk201, Talk21])
 def test_no_car_comes_once_the_station_comes_to_rest(version: type[Talk]) -> None:
     async def scenario(_: Server, station: Station) -> None:
         station.plug_in(1, car())

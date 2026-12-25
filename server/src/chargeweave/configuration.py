@@ -70,7 +70,7 @@ class SettingIn(BaseModel):
         AfterValidator(_allowed),
     ] = Field(
         description="As the station calls it: a key in OCPP 1.6, such as `HeartbeatInterval`, or "
-        "component and variable in 2.0.1, such as `OCPPCommCtrlr.HeartbeatInterval`."
+        "component and variable in 2.0.1 and 2.1, such as `OCPPCommCtrlr.HeartbeatInterval`."
     )
     value: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 

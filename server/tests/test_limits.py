@@ -23,7 +23,7 @@ from .test_gateway import Charger, Setup, setup
 
 __all__ = ["setup"]
 
-VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 UNTIL = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=10)
 FALLBACK, NOW = Limit(1, "fallback", 6), Limit(1, "now", 16, UNTIL)
 

@@ -60,7 +60,7 @@ export default async function ModelSettingsPage({ params, searchParams }: Props)
         <section className="flex max-w-3xl flex-col gap-5">
           <div className="flex max-w-prose flex-col gap-2 text-muted">
             <p>{s.editText}</p>
-            {model.ocpp_versions.includes("2.0.1") && <p>{s.names201}</p>}
+            {model.ocpp_versions.some((version) => version !== "1.6") && <p>{s.names201}</p>}
           </div>
           <Fresh>
             <SettingsEditor {...common} settings={settings.map(({ name, value }) => ({ name, value }))} common={commonSettings(model.ocpp_versions)} back={settings.length ? path : all} />

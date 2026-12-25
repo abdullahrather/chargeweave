@@ -14,7 +14,7 @@ __all__ = ["setup"]
 
 UNTIL = (datetime.now(UTC) + timedelta(hours=2)).replace(microsecond=0)
 IN_WIRE = UNTIL.strftime("%Y-%m-%dT%H:%M:%SZ")
-VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 
 
 async def call(setup: Setup, method: str, path: str, body: Any = None) -> tuple[int, Any]:
@@ -61,15 +61,13 @@ def test_a_charging_point_is_kept_until_it_is_cancelled(setup: Setup, version: s
             assert action == "ReserveNow"
             number = asked.pop("reservationId" if version == "ocpp1.6" else "id")
             assert (
-                asked
-                == {
-                    "ocpp1.6": {"connectorId": 1, "expiryDate": IN_WIRE, "idTag": "04A1"},
-                    "ocpp2.0.1": {
-                        "evseId": 1,
-                        "expiryDateTime": IN_WIRE,
-                        "idToken": {"idToken": "04A1", "type": "ISO14443"},
-                    },
-                }[version]
+                asked == {"connectorId": 1, "expiryDate": IN_WIRE, "idTag": "04A1"}
+                if version == "ocpp1.6"
+                else {
+                    "evseId": 1,
+                    "expiryDateTime": IN_WIRE,
+                    "idToken": {"idToken": "04A1", "type": "ISO14443"},
+                }
             )
             assert await outcome(setup, given) == ("accepted", "Accepted")
 

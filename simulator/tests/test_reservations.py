@@ -5,11 +5,12 @@ import pytest
 
 from chargeweave_simulator.station import Station, Talk
 from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v21 import Talk21
 from chargeweave_simulator.v201 import Talk201
 from tests.server import ANSWERS, Server
 from tests.test_station import car, play
 
-VERSIONS = pytest.mark.parametrize("version", [Talk16, Talk201])
+VERSIONS = pytest.mark.parametrize("version", [Talk16, Talk201, Talk21])
 CARD = "04A1"
 
 
@@ -93,7 +94,7 @@ def test_it_ends_when_it_is_cancelled_or_its_time_is_over(version: type[Talk]) -
 
         assert await reserve(server, number=6, seconds=0.2) == "Accepted"
         await status(server, "Available")
-        if version is Talk201:
+        if version is not Talk16:
             told = await server.heard("ReservationStatusUpdate")
             assert told == {"reservationId": 6, "reservationUpdateStatus": "Expired"}
 

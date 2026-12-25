@@ -1485,7 +1485,7 @@ export const de: Dictionary = {
     setUp: "Festlegen",
     change: "Liste ändern",
     editText: "Nur nach diesen Einstellungen werden die Ladestationen gefragt, bei jeder Verbindung und alle sechs Stunden. Geändert wird an einer Ladestation erst etwas, wenn Sie es sagen. Was eine Einstellung bewirkt, steht im Handbuch des Herstellers.",
-    names201: "Ladestationen mit OCPP 2.0.1 nennen Komponente und Variable, zum Beispiel OCPPCommCtrlr.HeartbeatInterval.",
+    names201: "Ladestationen mit OCPP 2.0.1 oder 2.1 nennen Komponente und Variable, zum Beispiel OCPPCommCtrlr.HeartbeatInterval.",
     name: "Name",
     value: "Wert",
     ofRow: "{label}, Einstellung {number}",

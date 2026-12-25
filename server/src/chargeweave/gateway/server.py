@@ -30,6 +30,7 @@ from chargeweave.gateway.journal import Journal
 from chargeweave.gateway.link import NewLink
 from chargeweave.gateway.station import ConnectedStation, ConnectionEndedError, sign_in
 from chargeweave.gateway.v16 import Link16
+from chargeweave.gateway.v21 import Link21
 from chargeweave.gateway.v201 import Link201
 from chargeweave.gateways import give_sign, give_signs, say_goodbye
 from chargeweave.roaming.handshake import Roaming, make_roaming
@@ -38,8 +39,9 @@ from chargeweave.tenancy import check_isolation
 
 log = logging.getLogger(__name__)
 
-# Newest first: a station that speaks both uses it.
+# Newest first: a station that speaks several uses it.
 VERSIONS: dict[Subprotocol, tuple[str, NewLink]] = {
+    Subprotocol("ocpp2.1"): ("2.1", Link21),
     Subprotocol("ocpp2.0.1"): ("2.0.1", Link201),
     Subprotocol("ocpp1.6"): ("1.6", Link16),
 }
