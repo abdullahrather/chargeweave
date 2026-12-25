@@ -77,6 +77,7 @@ def test_a_report_rests_on_what_the_station_said(
     network: Network, owner: Engine, ticket: dict[str, str]
 ) -> None:
     fault = {"status": "Faulted", "errorCode": "HighTemperature", "idTag": "04A1B2C3"}
+    fault["timestamp"] = "2026-12-25T18:59:20.779Z"
     hot, _ = says(network, owner, [2, "1", "StatusNotification", fault], [2, "2", "Heartbeat", {}])
     report = REPORT | {"findings": [{"text": "It said so itself.", "message_ids": [hot]}]}
     look = [("listMessages", {"station_id": network.stations["One"]})]
@@ -95,6 +96,9 @@ def test_a_report_rests_on_what_the_station_said(
     (message,) = found["messages"]
     assert (message["id"], message["action"]) == (hot, "StatusNotification")
     assert "HighTemperature" in message["content"]
+    # Word for word, though the model reads the time as people there do.
+    assert "2026-12-25T18:59:20.779Z" in message["content"]
+    assert "2026-12-25T19:59:20+01:00" in results(network)[0]["content"]
     assert "04A1B2C3" not in message["content"] + results(network)[0]["content"]
 
 
@@ -196,7 +200,11 @@ def alarm(owner: Engine, network: Network, kind: str) -> str:
 
 def test_an_alarm_and_the_ticket_made_for_it(network: Network, owner: Engine) -> None:
     faulty = alarm(owner, network, "fault")
+    with owner.begin() as db:
+        db.execute(text("UPDATE alarms SET since = '2026-12-25T18:59:20Z'"))
     assert investigate(network, [("report", REPORT)], alarm_id=faulty)[-1]["kind"] == "done"
+    # In the time that people there read on their clocks.
+    assert '"since":"2026-12-25T19:59:20+01:00"' in network.api.ai.asked[0][0]["content"]
     path = f"{network.base}/tickets"
     made = network.api.post(path, 201, network.token, title="Plug", alarm_id=faulty)
     path = f"{network.base}/investigations"

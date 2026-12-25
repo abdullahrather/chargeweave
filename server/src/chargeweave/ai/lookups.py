@@ -73,6 +73,8 @@ MOST = 60_000
 
 # Models overlook that a time is in UTC.
 _TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)")
+# And they say kWh when they were given Wh, a thousand times too much.
+_IN_WATTS = re.compile(r"\b(\w+)_(wh|w)\b")
 
 
 @dataclass(frozen=True)
@@ -148,10 +150,32 @@ def _public(value: Any) -> Any:
             if not (isinstance(one, dict) and one.get("kind") == "card")
         ]
     if isinstance(value, dict):
-        return {key: _public(one) for key, one in value.items() if key not in KEPT_BACK}
-    if isinstance(value, str) and _TIME.fullmatch(value):
-        return datetime.fromisoformat(value).astimezone(MARKET).isoformat(timespec="seconds")
+        return dict(
+            _in_thousands(key, _public(one)) for key, one in value.items() if key not in KEPT_BACK
+        )
     return value
+
+
+def _in_thousands(key: str, value: Any) -> tuple[str, Any]:
+    if not _IN_WATTS.fullmatch(key):
+        return key, value
+    return _renamed(key), None if value is None else round(value / 1000, 3)
+
+
+def _renamed(text: str) -> str:
+    return _IN_WATTS.sub(r"\1_k\2", text)
+
+
+def by_our_clock(text: str) -> str:
+    """For the model, which takes any time for the time of day, also in what stations say."""
+
+    def ours(found: re.Match[str]) -> str:
+        try:
+            return datetime.fromisoformat(found[0]).astimezone(MARKET).isoformat(timespec="seconds")
+        except ValueError, OverflowError:  # a station may write anything
+            return found[0]
+
+    return _TIME.sub(ours, text)
 
 
 def _json(value: Any) -> str:
@@ -202,7 +226,9 @@ def _read(contract: Mapping[str, Any]) -> dict[str, _Operation]:
             in_query=frozenset(p["name"] for p in parameters if p["in"] == "query"),
             tool=Tool(
                 name=name,
-                description=f"{description}." + (f"\nIn the answer:\n{fields}" if fields else ""),
+                description=_renamed(
+                    f"{description}." + (f"\nIn the answer:\n{fields}" if fields else "")
+                ),
                 schema={
                     "type": "object",
                     "properties": {
