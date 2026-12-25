@@ -1,3 +1,4 @@
+import type { Who } from "@/lib/contract";
 import type { SettingState } from "@/lib/setting-state";
 import type { Delivery, EventType, Webhook } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
@@ -8,6 +9,44 @@ export type Dictionary = {
   meta: { title: string; description: string };
   nav: { skip: string; main: string; signIn: string; signUp: string; loading: string };
   home: { status: string; title: string; text: string; map: string; source: string };
+  developers: {
+    title: string;
+    intro: string;
+    all: string;
+    allText: string;
+    contract: string;
+    link: string;
+    start: string;
+    startText: string;
+    keyText: string;
+    example: string;
+    errors: string;
+    errorsText: string;
+    status: string;
+    meaning: string;
+    refusals: Record<string, string>;
+    webhooks: string;
+    webhooksText: string;
+    webhooksRest: string;
+    event: string;
+    when: string;
+    sdk: string;
+    sdkText: string;
+    sdkOpen: string;
+    count: string;
+    countOne: string;
+    group: string;
+    english: string;
+    operations: string;
+    who: Record<Who, string>;
+    parameters: string;
+    fields: string;
+    body: string;
+    answer: string;
+    refused: string;
+    optional: string;
+    models: string;
+  };
   notFound: { title: string; home: string };
   error: { title: string; text: string; retry: string };
   fields: { name: string; email: string; password: string; newPassword: string; role: string };
@@ -1566,6 +1605,54 @@ export const en: Dictionary = {
     text: "Chargeweave will connect chargers from any maker, share the available power between cars, and handle tariffs, payments and roaming. It is open source.",
     map: "Find a charging point",
     source: "Follow the work on GitHub",
+  },
+  developers: {
+    title: "The API",
+    intro: "Everything that the control room does goes through this API, so your programs can do it too: fetch sessions for your accounting, watch your stations or start a charge.",
+    all: "All operations",
+    allText: "By what they are about. Each page has the types that its operations take and give.",
+    contract: "OpenAPI file",
+    link: "For developers",
+    start: "Your first request",
+    startText: "Make a key under Settings, API keys. That page also shows the ID of your organisation. Send the key in the Authorization header with every request. Bodies and answers are JSON, times are in UTC as in ISO 8601.",
+    keyText: "A key may do what its role allows, but it never manages members, roles or other keys. Keep it on your server: whoever has it can use it.",
+    example: "Lists your sites",
+    errors: "When something is refused",
+    errorsText: "The answer has a code that stays the same, a message for people that may change, and the fields that are wrong, if it is about fields.",
+    status: "Status",
+    meaning: "Meaning",
+    refusals: {
+      "400": "The link is unknown, used or expired.",
+      "401": "The key or the sign-in is missing, wrong or expired.",
+      "403": "The role doesn't allow it.",
+      "404": "It doesn't exist, or it belongs to someone else.",
+      "409": "It doesn't fit how things are now. The code says why.",
+      "413": "It is too large.",
+      "422": "Some fields are missing or not valid.",
+      "429": "Too many tries. Wait before the next one.",
+      "503": "Something that it needs can't be reached. Try again soon.",
+    },
+    webhooks: "Webhooks",
+    webhooksText: "Instead of asking again and again, have your program told. Add its address under Settings, Webhooks. The message holds only IDs, the rest is in the API.",
+    webhooksRest: "Messages are signed as in Standard Webhooks. Check the signature before you believe one, for example with the SDK:",
+    event: "Event",
+    when: "Sent when",
+    sdk: "SDK for TypeScript and JavaScript",
+    sdkText: "A method for each operation, with the types of what goes in and what comes back. For other languages, the OpenAPI file can be turned into a client.",
+    sdkOpen: "How to install it",
+    count: "{count} operations",
+    countOne: "1 operation",
+    group: "{name} in the API",
+    english: "",
+    operations: "Operations",
+    who: { key: "API key or signed in", person: "Only signed in, not with a key", anyone: "Open to everyone", device: "With the key of the device" },
+    parameters: "Parameters",
+    fields: "Fields",
+    body: "Body",
+    answer: "Answer",
+    refused: "Can be refused with",
+    optional: "optional",
+    models: "Types",
   },
   notFound: { title: "This page doesn't exist", home: "Go to the start page" },
   error: {

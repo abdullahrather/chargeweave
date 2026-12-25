@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { getOrganisation, listApiKeys, listRoles, organisationPath } from "@/lib/organisations";
@@ -6,7 +7,7 @@ import { roleKey, roleName, roleText, within } from "@/lib/roles";
 import { day } from "@/lib/units";
 import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
-import { cardClass } from "../../../../styles";
+import { cardClass, linkClass } from "../../../../styles";
 import { Badge } from "../../../../ui";
 import { Copy } from "../../../copy";
 import { AddKeyForm, DeleteKeyButton } from "../../../key-forms";
@@ -71,7 +72,12 @@ export default async function ApiKeysPage({ params }: Props) {
           )}
           <section className="flex flex-col gap-4">
             <h2 className="text-lg font-semibold tracking-tight">{k.use}</h2>
-            <p className="text-muted">{k.useText}</p>
+            <p className="text-muted">
+              {k.useText}{" "}
+              <Link href={`/${lang}/developers`} className={linkClass}>
+                {t.developers.title}
+              </Link>
+            </p>
             <Copy t={t} label={k.header} value="Authorization: Bearer cwk_…" />
             <Copy t={t} label={k.organisation} value={id} />
           </section>

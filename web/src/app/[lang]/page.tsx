@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getDictionary } from "@/i18n/dictionaries";
 import { localeOf } from "./locale";
-import { buttonClass } from "./styles";
+import { buttonClass, linkClass } from "./styles";
 import { Weave } from "./weave";
 
 export default async function Home({ params }: PageProps<"/[lang]">) {
@@ -29,6 +29,9 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
               {t.home.source}
             </a>
           </div>
+          <Link href={`/${lang}/developers`} className={linkClass}>
+            {t.developers.link}
+          </Link>
         </div>
       </div>
     </div>
