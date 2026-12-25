@@ -123,6 +123,11 @@ async def gateway(
             assert isinstance(connection, Charger)  # noqa: S101  # what create_connection makes
             return await _let_in(sessions, journal, roaming, arrivals, connection, request)
 
+        def answered(connection: ServerConnection, _: Request, response: Response) -> None:
+            # Whoever doesn't get in, for whatever reason, leaves the place to others.
+            if response.status_code != HTTPStatus.SWITCHING_PROTOCOLS:
+                arrivals.settled(connection)
+
         async def talk(connection: ServerConnection) -> None:
             assert isinstance(connection, Charger)  # noqa: S101
             await _talk(gateway_id, dispatcher, arrivals, connection)
@@ -133,6 +138,7 @@ async def gateway(
             port,
             create_connection=Charger,
             process_request=let_in,
+            process_response=answered,
             subprotocols=list(VERSIONS),
             # Its buffers take more memory per connection than the short messages save.
             compression=None,
@@ -180,17 +186,16 @@ async def _let_in(
         return response
     credentials = _credentials(request.headers)
     station = None
-    if credentials and credentials[0] == identity:
+    # PostgreSQL can't even look for a zero byte.
+    if credentials and credentials[0] == identity and "\0" not in identity:
         try:
             station = await sign_in(
                 sessions, journal, roaming, organisation_id, identity, credentials[1]
             )
         except UNREACHABLE:
             log.exception("database unreachable, a station has to wait")
-            arrivals.settled(connection)
             return connection.respond(HTTPStatus.SERVICE_UNAVAILABLE, "Try again later\n")
     if station is None:
-        arrivals.settled(connection)
         watching.refused.add(1, {"reason": "unknown"})
         # The same answer whether the station exists or not.
         log.warning("a station was refused: organisation %s", organisation_id)

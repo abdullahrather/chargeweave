@@ -5,7 +5,9 @@ from typing import Any, Literal
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from psycopg.errors import UntranslatableCharacter
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError
 
 type FieldProblem = Literal["required", "invalid", "too_short", "too_long"]
 
@@ -50,13 +52,21 @@ def problems(*statuses: int) -> dict[int | str, dict[str, Any]]:
 
 async def answer_problem(_: Request, problem: Exception) -> JSONResponse:
     assert isinstance(problem, Problem)  # noqa: S101  # registered for this class only
-    return _json(problem.status, problem.body)
+    return answer_with(problem.status, problem.body)
 
 
 async def answer_invalid(_: Request, error: Exception) -> JSONResponse:
     assert isinstance(error, RequestValidationError)  # noqa: S101
     fields = {str(e["loc"][-1]): _field_problem(e) for e in error.errors() if len(e["loc"]) > 1}
-    return _json(422, ProblemBody(code="invalid", message=_DESCRIPTIONS[422], fields=fields))
+    return answer_with(422, ProblemBody(code="invalid", message=_DESCRIPTIONS[422], fields=fields))
+
+
+async def answer_unwritable(_: Request, error: Exception) -> JSONResponse:
+    """PostgreSQL has no place for a zero byte in a text. Not every field says so itself."""
+    assert isinstance(error, DataError)  # noqa: S101
+    if isinstance(error.orig, UntranslatableCharacter) or "NUL (0x00)" in str(error.orig):
+        return answer_with(422, ProblemBody(code="invalid", message=_DESCRIPTIONS[422]))
+    raise error
 
 
 def _field_problem(error: Any) -> FieldProblem:
@@ -71,5 +81,5 @@ def _field_problem(error: Any) -> FieldProblem:
             return "invalid"
 
 
-def _json(status: int, body: ProblemBody) -> JSONResponse:
+def answer_with(status: int, body: ProblemBody) -> JSONResponse:
     return JSONResponse(body.model_dump(exclude_none=True), status)

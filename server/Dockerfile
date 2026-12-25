@@ -7,6 +7,8 @@ COPY src ./src
 RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.14-slim-trixie
+# What was mended since the image was made. And pip isn't needed here any more.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* && pip uninstall -y --root-user-action=ignore pip
 RUN useradd --system --no-create-home chargeweave && install -d -o chargeweave /data
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1

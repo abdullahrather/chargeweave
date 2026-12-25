@@ -61,4 +61,5 @@ First the job updates the tables; if it fails, everything stays as it was. Then 
 
 - The containers run without root, without any capabilities and without access to the Kubernetes API. All but the website can't write to their own files.
 - `kubectl top pod` and the [measures](../README.md#watch-it) tell what the processes need. A gateway holds thousands of stations; [more about that](../../docs/load-test.md).
+- Let the ingress controller refuse requests with more than 10 MB. The API has limits of its own, but the website reads a part first.
 - To have measures and traces sent, set `OTEL_EXPORTER_OTLP_ENDPOINT` under `settings`.

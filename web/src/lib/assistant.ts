@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Locale } from "@/i18n/locales";
 import { api, type Problem } from "./api/client";
+import { isTooLarge } from "./files";
 import { dataOf, organisationPath } from "./organisations";
 import { authorization, sessionToken } from "./session";
 
@@ -43,6 +44,7 @@ export async function listInvestigations(lang: Locale, id: string, about: { alar
 export async function ask(what: "questions" | "investigations", organisation: string, request: Request): Promise<Response> {
   const token = await sessionToken();
   if (!token) return new Response(null, { status: 401 });
+  if (isTooLarge(request, 100_000)) return new Response(null, { status: 413 });
   const body = await request.json().catch(() => null);
   const { response, error } = await api.POST(`/organisations/{organisation_id}/${what}`, {
     headers: { Authorization: `Bearer ${token}` },

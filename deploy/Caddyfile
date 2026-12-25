@@ -1,12 +1,21 @@
 # TLS for the website, the API and the charging stations. Caddy gets the certificates itself.
 
+# Photos are the largest that anybody sends, with 8 MB.
+(small) {
+	request_body {
+		max_size 10MB
+	}
+}
+
 {$DOMAIN} {
 	encode
+	import small
 	reverse_proxy web:3000
 }
 
 api.{$DOMAIN} {
 	encode
+	import small
 	reverse_proxy server:8400
 }
 
