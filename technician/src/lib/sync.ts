@@ -50,6 +50,11 @@ async function ask<T>(token: string, request: (options: { headers: { Authorizati
     await sessionOver();
     throw new Over();
   }
+  // Not refused for good: the same work is welcome after the other sign-in.
+  if (answer.error?.code === 'sso_required') {
+    await sessionOver('sso');
+    throw new Over();
+  }
   return answer;
 }
 

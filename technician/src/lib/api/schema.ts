@@ -6878,6 +6878,12 @@ export interface components {
             email: string;
             /** @description For emails, if it makes a new account. */
             locale: components["schemas"]["Locale"];
+            /**
+             * App
+             * @description Whether the technician app asks. The website then leads the browser back to it. Another app that gets hold of the code can't use it without the browser_token.
+             * @default false
+             */
+            app: boolean;
         };
         /** StartThere */
         StartThere: {

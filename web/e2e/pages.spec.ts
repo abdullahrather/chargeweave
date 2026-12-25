@@ -127,7 +127,7 @@ test.beforeAll(async () => {
 
 test.afterAll(() => charger.close());
 
-const publicPages = ["", "/sign-in", "/sign-in/sso", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/map", "/map/{site}", "/charge/{code}/1", "/charge/{code}/5", "{guest}", "/nowhere"];
+const publicPages = ["", "/sign-in", "/sign-in/sso", "/sign-in/app?state=x", "/sign-up", "/forgot-password", "/reset-password?token=x", "/verify-email?token=x", "/invitation?token=x", "/map", "/map/{site}", "/charge/{code}/1", "/charge/{code}/5", "{guest}", "/nowhere"];
 const memberPages = [
   "/organisations",
   "/account",

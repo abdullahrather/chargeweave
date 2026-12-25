@@ -15,7 +15,7 @@ export async function startSso(_: FormState, form: FormData): Promise<FormState>
   const lang = localeOfForm(form);
   const t = getDictionary(lang);
   const values = { email: text(form, "email") };
-  const result = await reach(() => api.POST("/auth/sso", { body: { ...values, locale: lang } }));
+  const result = await reach(() => api.POST("/auth/sso", { body: { ...values, locale: lang, app: false } }));
   if (!result) return { error: t.errors.generic, values };
   const { data, error, response } = result;
   if (response.status === 404 || response.status === 503) return { error: whyAgain(t, error?.code ?? "generic"), values };

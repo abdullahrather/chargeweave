@@ -158,6 +158,9 @@ export type Dictionary = {
     go: string;
     otherWay: string;
     needed: string;
+    toApp: string;
+    toAppText: string;
+    toAppButton: string;
     reasons: {
       sso_unknown: string;
       sso_unreachable: string;
@@ -1755,6 +1758,9 @@ export const en: Dictionary = {
     go: "Go on",
     otherWay: "Sign in another way",
     needed: "With single sign-on",
+    toApp: "Back to the app",
+    toAppText: "Chargeweave Field opens by itself. If it doesn't, use the button.",
+    toAppButton: "Open Chargeweave Field",
     reasons: {
       sso_unknown: "There is no single sign-on for this address. Sign in another way, or ask an owner of your organisation.",
       sso_unreachable: "Your organisation's sign-in can't be reached or isn't set up right. Try again later, or tell an owner of your organisation.",

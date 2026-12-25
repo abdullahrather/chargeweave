@@ -231,6 +231,9 @@ export const de: Dictionary = {
     go: "Weiter",
     otherWay: "Anders anmelden",
     needed: "Mit Single Sign-on",
+    toApp: "Zurück zur App",
+    toAppText: "Chargeweave Field öffnet sich von selbst. Falls nicht, nutzen Sie den Knopf.",
+    toAppButton: "Chargeweave Field öffnen",
     reasons: {
       sso_unknown: "Für diese Adresse gibt es kein Single Sign-on. Melden Sie sich anders an oder fragen Sie einen Inhaber Ihrer Organisation.",
       sso_unreachable: "Die Anmeldung Ihrer Organisation ist nicht erreichbar oder nicht richtig eingerichtet. Versuchen Sie es später noch einmal oder sagen Sie einem Inhaber Ihrer Organisation Bescheid.",

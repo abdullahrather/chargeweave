@@ -122,8 +122,8 @@ test.describe("with Keycloak", () => {
     await expect(other).toHaveURL(new RegExp(`/en/organisations/${id}/stations`));
     // With a password she is asked to come the other way.
     await call("POST", "/auth/forgot-password", { email: lena });
-    const link = new URL(await linkFromMail(lena, "reset-password"), "http://web");
-    await call("POST", "/auth/reset-password", { token: link.searchParams.get("token"), password });
+    const reset = new URL(await linkFromMail(lena, "reset-password"), "http://web");
+    await call("POST", "/auth/reset-password", { token: reset.searchParams.get("token"), password });
     const { token } = await call<{ token: string }>("POST", "/auth/sign-in", { email: lena, password });
     await other.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
     await other.goto(`/en/organisations/${id}`);
@@ -132,6 +132,18 @@ test.describe("with Keycloak", () => {
     await other.getByRole("button", { name: "Go on" }).click();
     // Keycloak still knows her.
     await expect(other).toHaveURL(new RegExp(`/en/organisations/${id}/stations`));
+
+    // The technician app begins, the browser signs in, and only the app can finish it.
+    const began = await call<{ url: string; browser_token: string }>("POST", "/auth/sso", { email: lena, locale: "en", app: true });
+    // The page leaves for the app at once, which would interrupt waiting for all of it.
+    await other.goto(began.url, { waitUntil: "commit" });
+    const link = await other.getByRole("link", { name: "Open Chargeweave Field" }).getAttribute("href");
+    expect(link).toMatch(/^chargeweave-field:\/\/sign-in\?/);
+    const { state, code } = Object.fromEntries(new URL(link!).searchParams);
+    const finish = (browser_token: string) => call<{ token: string }>("POST", "/auth/sso/finish", { state, code, browser_token });
+    await expect(finish("of another app")).rejects.toThrow("sso_failed");
+    const onThePhone = await finish(began.browser_token);
+    await call("GET", `/organisations/${id}/tickets`, undefined, onThePhone.token);
 
     await page.getByRole("button", { name: "End single sign-on" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "End single sign-on" }).click();

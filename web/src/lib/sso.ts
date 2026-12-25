@@ -47,6 +47,8 @@ export function signInWithSsoFirst(lang: Locale, next: string): never {
 
 /** Signs in with what the provider sent the browser back with. Gives the page that comes next. */
 export async function finishSignIn(query: URLSearchParams): Promise<string> {
+  // Began in the technician app, which has what this browser hasn't.
+  if (query.get("state")?.endsWith(".app")) return `/sign-in/app?${query}`;
   const start = await readStart();
   const lang = start?.lang ?? defaultLocale;
   const again = (reason: string) => ssoPath(lang, { next: start?.next, reason });

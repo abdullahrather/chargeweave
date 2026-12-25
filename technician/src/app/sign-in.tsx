@@ -1,15 +1,23 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { FinishSso } from '@/components/finish-sso';
 import { Card, Screen } from '@/components/screen';
 import { SignOut } from '@/components/sign-out';
 import { Button, Field, Logo, Text } from '@/components/ui';
 import { fill, useText } from '@/i18n';
 import { usePhone } from '@/lib/phone';
-import { signIn, type SignInProblem } from '@/lib/session';
+import { signIn, startSso, useNeedsSso, type SignInProblem } from '@/lib/session';
 
 export default function SignInScreen() {
-  const { t } = useText();
+  const { state, code } = useLocalSearchParams<{ state?: string; code?: string }>();
+  return state ? <FinishSso key={state} state={state} code={code} /> : <SignIn />;
+}
+
+function SignIn() {
+  const { t, lang } = useText();
+  const needsSso = useNeedsSso();
   const { account } = usePhone();
   const [email, setEmail] = useState(account?.user.email ?? '');
   const [password, setPassword] = useState('');
@@ -23,6 +31,12 @@ export default function SignInScreen() {
     setProblem(await signIn(email.trim(), password));
     setBusy(false);
   };
+  const withOrganisation = async () => {
+    setBusy(true);
+    setProblem(await startSso(email.trim(), lang));
+    setBusy(false);
+  };
+  const shown = problem ?? (needsSso ? 'ssoRequired' : undefined);
   return (
     <Screen start={!account}>
       <View style={styles.head}>
@@ -51,12 +65,16 @@ export default function SignInScreen() {
         secureTextEntry
         onSubmitEditing={() => ready && void submit()}
       />
-      {problem && (
+      {shown && (
         <Card alert>
-          <Text tone="danger">{fill(t.signIn.problems[problem], { name: account?.user.name ?? '' })}</Text>
+          <Text tone="danger">{fill(t.signIn.problems[shown], { name: account?.user.name ?? '' })}</Text>
         </Card>
       )}
       <Button kind="primary" label={busy ? t.signIn.busy : t.signIn.submit} onPress={() => void submit()} disabled={!ready} />
+      <Button label={t.signIn.organisation} onPress={() => void withOrganisation()} disabled={email.trim() === '' || busy} />
+      <Text tone="muted" size="small">
+        {t.signIn.organisationText}
+      </Text>
       {account && <SignOut label={t.signIn.leave} />}
     </Screen>
   );

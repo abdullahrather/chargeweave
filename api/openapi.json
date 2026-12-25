@@ -28259,6 +28259,12 @@
           "locale": {
             "$ref": "#/components/schemas/Locale",
             "description": "For emails, if it makes a new account."
+          },
+          "app": {
+            "type": "boolean",
+            "title": "App",
+            "description": "Whether the technician app asks. The website then leads the browser back to it. Another app that gets hold of the code can't use it without the browser_token.",
+            "default": false
           }
         },
         "type": "object",
