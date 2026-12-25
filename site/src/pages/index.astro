@@ -1,0 +1,71 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import Headlines from "../components/Headlines.astro";
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+const parts = [
+  { title: "Chargers of any maker", text: "Stations connect over OCPP 1.6, 2.0.1 and 2.1. Every message is saved before anything is done with it.", page: "results/interoperability" },
+  { title: "Power that is shared", text: "Cars share what the fuses allow, wait for cheap hours, use the roof and leave on time.", page: "planning" },
+  { title: "Money that adds up", text: "Prices, card payments, invoices and a ledger in double entry, compared with Stripe every hour.", page: "costs" },
+  { title: "People and rights", text: "Organisations kept apart by the database, own roles, single sign-on, and an audit log.", page: "security" },
+  { title: "Apps that work offline", text: "Technicians finish a ticket in a garage without a signal. Drivers pay without an account.", page: "technician-app" },
+  { title: "Open to programs", text: "An API with a contract, an SDK, webhooks, and roaming over OCPI.", page: "sdk" },
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "Chargeweave",
+    description: "Open-source software for charging electric cars. It connects stations, shares the power between cars, and takes care of prices, payments and repairs.",
+    template: "splash",
+    hero: {},
+    editUrl: false,
+  }}
+>
+  <h2 id="results">Measured, not promised</h2>
+  <p>It is in early development and hasn't run a real network yet. What could be tried without one was, and every page says what it doesn't show.</p>
+  <Headlines />
+
+  <h2 id="screens">A city of 5,000 stations, while it runs</h2>
+  <img src={`${base}/screenshots/11-city.webp`} width="1920" height="1200" loading="lazy" alt="Hanover in dark colours with 5,000 simulated charging stations: rings on the map show how many are free, charging or not connected, beside a list of the sites" />
+
+  <h2 id="parts">What it does</h2>
+  <ul class="parts not-content">
+    {
+      parts.map(({ title, text, page }) => (
+        <li>
+          <a href={`${base}/${page}/`}>{title}</a>
+          <p>{text}</p>
+        </li>
+      ))
+    }
+  </ul>
+  <p><a href={`${base}/features/`}>Everything in one list, with pictures</a></p>
+</StarlightPage>
+
+<style>
+  img {
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+  }
+  .parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 2rem;
+    padding: 0;
+    list-style: none;
+  }
+  .parts a {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    text-decoration-color: var(--line);
+    text-underline-offset: 0.3em;
+  }
+  .parts a:hover {
+    text-decoration-color: currentColor;
+  }
+  .parts p {
+    margin-top: 0.5rem;
+    line-height: 1.6;
+  }
+</style>

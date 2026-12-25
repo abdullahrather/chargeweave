@@ -4,6 +4,7 @@ import { Charger } from "./charger";
 import { call, linkFromMail, newAddress, newPerson } from "./people";
 
 test("a technician sees the stations and the work, and nothing about money", async ({ page, baseURL }) => {
+  test.slow(); // goes through many pages
   const token = await newPerson("Mira Kowalski", newAddress("mira"));
   const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, token);
   const email = newAddress("tilda");

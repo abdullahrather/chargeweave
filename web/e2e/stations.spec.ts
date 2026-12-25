@@ -19,6 +19,7 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const live = { timeout: 15_000 };
 
 test("from the first site to a charging car", async ({ page, baseURL }) => {
+  test.slow(); // goes through many pages
   const { id } = await newOrganisation(page, baseURL!);
   await page.goto(`/en/organisations/${id}`);
   await page.getByRole("link", { name: "Add a site" }).click();

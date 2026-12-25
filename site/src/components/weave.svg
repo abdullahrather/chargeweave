@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="96 96 384 384" preserveAspectRatio="xMidYMid slice" fill="none" stroke-width="32">
+  <g transform="rotate(45 288 288)" stroke="#17224c">
+    <path d="M0 32H576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M0 96H576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+    <path d="M0 160H576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M0 224H576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+    <path d="M0 288H576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M0 352H576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+    <path d="M0 416H576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M0 480H576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+    <path d="M0 544H576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M32 0V576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+    <path d="M96 0V576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M160 0V576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+    <path d="M224 0V576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M288 0V576" stroke-dasharray="82 46" stroke-dashoffset="9" stroke="#c8f31d"/>
+    <path d="M352 0V576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M416 0V576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+    <path d="M480 0V576" stroke-dasharray="82 46" stroke-dashoffset="73"/>
+    <path d="M544 0V576" stroke-dasharray="82 46" stroke-dashoffset="9"/>
+  </g>
+</svg>

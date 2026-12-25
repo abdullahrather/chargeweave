@@ -1,0 +1,58 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import Bars from "../../components/Bars.astro";
+import Headlines from "../../components/Headlines.astro";
+import { kept, rules, tried, vans } from "../../figures";
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<StarlightPage
+  frontmatter={{ title: "What was measured", description: "Load, energy costs and interoperability: the results, how they came about, and what hasn't been tried.", editUrl: false }}
+  headings={[
+    { depth: 2, slug: "energy", text: "What waiting for cheap hours saves" },
+    { depth: 2, slug: "vans", text: "Vans that have to be ready" },
+    { depth: 2, slug: "load", text: "Nothing lost with 5,000 stations" },
+    { depth: 2, slug: "tried", text: "What it was tried with, and what not" },
+  ]}
+>
+  <p>Chargers, cars and drivers were simulated in all of this. Each result has a page that says how it was measured, what it doesn't show, and how to do it yourself.</p>
+  <Headlines />
+
+  <h2 id="energy">What waiting for cheap hours saves</h2>
+  <Bars
+    title="Price of a kWh at the exchange"
+    note="2,998 simulated cars in four weeks of 2026, with real prices"
+    bars={rules.map(({ rule, price, short }) => ({
+      name: rule,
+      value: price,
+      shown: `${price.toFixed(2)} ct`,
+      more: `${short.toLocaleString("en")} cars left short`,
+      best: rule.startsWith("Optimiser"),
+    }))}
+  />
+  <p>The cheapest rule is no good: more than a third of its cars leave without what they wanted. <a href={`${base}/results/optimiser/`}>How that was measured</a></p>
+
+  <h2 id="vans">Vans that have to be ready</h2>
+  <p>Vans that left without enough, of 420 departures, when the depot's connection to the grid only gives a part of what all its charging points could take:</p>
+  <table>
+    <thead><tr><th>Connection</th><th>All at once</th><th>Planned</th></tr></thead>
+    <tbody>{vans.map(({ connection, equal, best }) => <tr><td>{connection}</td><td>{equal}</td><td>{best}</td></tr>)}</tbody>
+  </table>
+  <p>With a very small connection the planner isn't good enough: at 12 % all vans could have been ready, and at 10 % more of them leave short than without a plan, though they lack less than half as much energy.</p>
+  <p><a href={`${base}/results/optimiser/#vans-that-have-to-be-ready`}>More about the vans</a></p>
+
+  <h2 id="load">Nothing lost with 5,000 stations</h2>
+  <p>In half an hour, 1,000 stations lost their connection at once and one of two gateways was killed. Afterwards every station's own record was compared with the server's:</p>
+  <table>
+    <thead><tr><th><span class="sr-only">What</span></th><th>By the stations</th><th>By the server</th></tr></thead>
+    <tbody>{kept.map((row) => <tr>{row.map((cell) => <td>{cell}</td>)}</tr>)}</tbody>
+  </table>
+  <p><a href={`${base}/results/load-test/`}>How that was measured</a>, with the fuses, and the eight runs it took.</p>
+
+  <h2 id="tried">What it was tried with, and what not</h2>
+  <table>
+    <thead><tr><th><span class="sr-only">What</span></th><th>Tried with</th><th>Not tried yet</th></tr></thead>
+    <tbody>{tried.map(({ what, how, not }) => <tr><th scope="row">{what}</th><td>{how}</td><td>{not}</td></tr>)}</tbody>
+  </table>
+  <p><a href={`${base}/results/interoperability/`}>The tests with programs by others</a></p>
+</StarlightPage>
