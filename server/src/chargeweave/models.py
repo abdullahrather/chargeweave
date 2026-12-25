@@ -382,6 +382,48 @@ class SsoSignIn(Base):
     expires_at: Mapped[datetime]
 
 
+class ScimToken(Base):
+    """With it, the identity provider says who the members are. Only its hash is stored."""
+
+    __tablename__ = "scim_tokens"
+    __table_args__ = (Index("scim_tokens_created_by_idx", "created_by"),)
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_hash: Mapped[bytes] = mapped_column(unique=True)
+    # How it begins, to tell it from others.
+    begins: Mapped[str]
+    created_by: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    last_used_at: Mapped[datetime | None]
+
+
+class ScimUser(Base):
+    """Somebody whom the identity provider told us about, also while they are switched off."""
+
+    __tablename__ = "scim_users"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "user_id"),
+        Index("scim_users_user_name_idx", "organisation_id", text("lower(user_name)"), unique=True),
+        Index("scim_users_organisation_id_external_id_idx", "organisation_id", "external_id"),
+        Index("scim_users_user_id_idx", "user_id"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("scim_tokens.organisation_id", ondelete="CASCADE")
+    )
+    # Unknown until they are switched on for the first time.
+    user_id: Mapped[UUID | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    user_name: Mapped[str]
+    external_id: Mapped[str | None]
+    # What the provider said, as far as we keep it.
+    resource: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    changed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Webhook(Base):
     """An address of the organisation's own programs, which is told what happens."""
 

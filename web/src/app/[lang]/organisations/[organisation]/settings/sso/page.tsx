@@ -8,7 +8,7 @@ import { currentUser } from "@/lib/session";
 import { day } from "@/lib/units";
 import { localeOf } from "../../../../locale";
 import { cardClass } from "../../../../styles";
-import { AddDomainForm, Domain, EndSsoButton, ProviderForm, RequireSsoForm, TrySsoForm } from "../../../sso-forms";
+import { AddDomainForm, Domain, EndSsoButton, ProviderForm, RequireSsoForm, Scim, TrySsoForm } from "../../../sso-forms";
 import { Back } from "../../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/settings/sso">;
@@ -75,6 +75,11 @@ export default async function SsoSettingsPage({ params }: Props) {
                 </div>
               )}
               <RequireSsoForm {...common} required={required} />
+            </Part>
+          )}
+          {(provider || sso.scim) && (
+            <Part title={s.scim.title} text={s.scim.text}>
+              <Scim {...common} sso={sso} />
             </Part>
           )}
           {provider && (

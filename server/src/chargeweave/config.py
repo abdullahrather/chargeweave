@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     roaming_url: str = "http://localhost:8400/ocpi"
     # Only for trying it out: partners may then be on this machine or network, without TLS.
     roaming_private_partners: bool = False
+    # Where identity providers reach this server, to say who the members of an organisation are.
+    scim_url: str = "http://localhost:8400/scim/v2"
     # Identity providers for single sign-on may then be on this machine or network, without TLS.
     # Whoever owns an organisation can make the server ask there, so not where strangers sign up.
     sso_private_providers: bool = False

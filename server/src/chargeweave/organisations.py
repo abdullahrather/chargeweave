@@ -542,13 +542,18 @@ def told(field: str, role: str, own: OwnRole | None) -> dict[str, str]:
     return {field: role} | ({f"own_{field}": own.name} if own else {})
 
 
-async def _require_another_owner(db: AsyncSession, organisation_id: UUID) -> None:
+async def another_owner(db: AsyncSession, organisation_id: UUID) -> bool:
+    """Whether there is more than one."""
     owners = await db.scalar(
         select(func.count())
         .select_from(Membership)
         .where(Membership.organisation_id == organisation_id, Membership.role == "owner")
     )
-    if owners == 1:
+    return owners != 1
+
+
+async def _require_another_owner(db: AsyncSession, organisation_id: UUID) -> None:
+    if not await another_owner(db, organisation_id):
         raise Problem(409, "last_owner", "The organisation needs at least one owner.")
 
 

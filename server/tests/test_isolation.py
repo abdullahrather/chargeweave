@@ -98,6 +98,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO sso_sign_ins (state_hash, organisation_id, browser_hash, nonce,"
                 " verifier, locale, expires_at)"
                 " VALUES (uuid_send(uuidv7()), :organisation, '', 'x', 'x', 'en', now())",
+                "INSERT INTO scim_tokens (organisation_id, token_hash, begins)"
+                " VALUES (:organisation, uuid_send(uuidv7()), 'x')",
+                "INSERT INTO scim_users (organisation_id, user_name, resource)"
+                " VALUES (:organisation, 'x', '{}')",
                 "INSERT INTO webhooks (organisation_id, url, secret, events)"
                 " VALUES (:organisation, 'https://x.example', '', '{}')",
                 "INSERT INTO webhook_deliveries (organisation_id, webhook_id, type, data)"

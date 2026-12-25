@@ -14,6 +14,7 @@ on:
       - server/src/chargeweave/internet.py
       - server/src/chargeweave/oidc.py
       - server/src/chargeweave/saml.py
+      - server/src/chargeweave/scim.py
       - server/src/chargeweave/sso*.py
       - web/e2e/sso.spec.ts
       - web/src/app/sso/**

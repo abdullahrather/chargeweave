@@ -5,9 +5,10 @@ import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Sso, SsoDomain } from "@/lib/api/client";
 import { roleKey } from "@/lib/roles";
-import { addDomain, checkDomain, deleteDomain, deleteProvider, requireSso, saveProvider, startSso } from "@/lib/sso-actions";
+import { addDomain, checkDomain, deleteDomain, deleteProvider, deleteScimToken, makeScimToken, requireSso, saveProvider, startSso } from "@/lib/sso-actions";
 import { Confirm } from "../confirm";
 import { Choice, Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
+import { LocalTime } from "../local-time";
 import { Copy } from "./copy";
 import type { RoleOption } from "./forms";
 
@@ -131,6 +132,62 @@ export function EndSsoButton({ t, lang, organisation }: Props) {
         </Submit>
       </form>
     </Confirm>
+  );
+}
+
+export function Scim({ t, lang, organisation, sso }: Props & { sso: Sso }) {
+  const s = t.sso.scim;
+  const [made, make, making] = useActionState(makeScimToken, {});
+  const [ended, end, ending] = useActionState(deleteScimToken, {});
+  const ids = <Hidden lang={lang} organisation={organisation} />;
+  if (!sso.scim) {
+    return (
+      <form action={make} className="flex flex-col items-start gap-4">
+        {ids}
+        <ErrorMessage state={made} />
+        <Submit pending={making} variant="secondary">
+          {s.turnOn}
+        </Submit>
+      </form>
+    );
+  }
+  return (
+    <div className="flex max-w-lg flex-col gap-4">
+      <p className="font-medium">{s.on}</p>
+      <p className="text-sm">{s.roles}</p>
+      <Copy t={t} label={s.url} value={sso.scim_url} />
+      {made.token?.startsWith(sso.scim.begins) && (
+        <div className="animate-enter rounded-lg border border-line p-4">
+          <Copy key={made.token} t={t} label={s.token} value={made.token} hint={s.once} />
+        </div>
+      )}
+      <p className="text-sm text-muted">
+        {fill(s.begins, { begins: sso.scim.begins })}{" "}
+        {sso.scim.last_used_at ? (
+          <>
+            {s.used} <LocalTime lang={lang} at={sso.scim.last_used_at} />
+          </>
+        ) : (
+          s.unused
+        )}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Confirm button={s.renew} variant="secondary" title={s.renewTitle} text={s.renewText} cancel={t.members.cancel} state={made}>
+          <form action={make}>
+            {ids}
+            <Submit pending={making}>{s.renew}</Submit>
+          </form>
+        </Confirm>
+        <Confirm button={s.turnOff} title={s.turnOffTitle} text={s.turnOffText} cancel={t.members.cancel} state={ended}>
+          <form action={end}>
+            {ids}
+            <Submit pending={ending} variant="danger">
+              {s.turnOff}
+            </Submit>
+          </form>
+        </Confirm>
+      </div>
+    </div>
   );
 }
 

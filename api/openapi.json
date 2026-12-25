@@ -4073,6 +4073,154 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sso/scim-token": {
+      "post": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Let the provider say who the members are, with SCIM 2.0 (owners)",
+        "description": "It gives and takes away memberships and roles, but never makes anybody an owner. From then on, single sign-on alone lets in nobody new. A new token replaces the one before.",
+        "operationId": "makeScimToken",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewScimToken"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "The provider doesn't say any more who the members are; they all stay (owners)",
+        "operationId": "deleteScimToken",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/sites": {
       "get": {
         "tags": [
@@ -19161,6 +19309,11 @@
           "sso.removed",
           "sso.required",
           "sso.optional",
+          "directory.on",
+          "directory.off",
+          "directory.added",
+          "directory.role_changed",
+          "directory.removed",
           "role.added",
           "role.renamed",
           "role.changed",
@@ -23946,6 +24099,20 @@
         ],
         "title": "NewRoamingParty"
       },
+      "NewScimToken": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token",
+            "description": "Only shown now. The server keeps no more than a hash."
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "NewScimToken"
+      },
       "NewStation": {
         "properties": {
           "password": {
@@ -27716,6 +27883,40 @@
         "title": "SamlProviderIn",
         "description": "SAML 2.0. One of the two says what there is to know about the provider."
       },
+      "ScimOut": {
+        "properties": {
+          "begins": {
+            "type": "string",
+            "title": "Begins",
+            "description": "How its token begins, to tell it from others."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At",
+            "description": "To the minute."
+          }
+        },
+        "type": "object",
+        "required": [
+          "begins",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "ScimOut"
+      },
       "SendTo": {
         "properties": {
           "email": {
@@ -28421,6 +28622,22 @@
             "type": "boolean",
             "title": "Required"
           },
+          "scim_url": {
+            "type": "string",
+            "title": "Scim Url",
+            "description": "Where the provider says who the members are (SCIM 2.0)."
+          },
+          "scim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScimOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if it doesn't."
+          },
           "left_out": {
             "items": {
               "type": "string"
@@ -28438,6 +28655,8 @@
           "provider",
           "domains",
           "required",
+          "scim_url",
+          "scim",
           "left_out"
         ],
         "title": "SsoOut"

@@ -10,6 +10,12 @@ async function signedIn(page: Page, baseURL: string | undefined, token: string) 
   await page.context().addCookies([{ name: "chargeweave_session", value: token, url: baseURL! }]);
 }
 
+/** The DNS knows nothing of .example, so the database is told that it does. */
+function proveInDatabase(domain: string) {
+  const proven = `UPDATE organisation_domains SET proven_at = now() WHERE domain = '${domain}'`;
+  execFileSync("docker", ["compose", "exec", "-T", "postgres", "psql", "-qU", "chargeweave", "-c", proven], { cwd: process.env.COMPOSE_DIR ?? ".." });
+}
+
 test("an owner sets single sign-on up", async ({ page, baseURL }) => {
   const owner = await newPerson("Mira Kowalski", newAddress("mira"));
   const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, owner);
@@ -52,6 +58,48 @@ test("an owner sets single sign-on up", async ({ page, baseURL }) => {
   await page.getByRole("button", { name: "Delete: nordlicht.invalid" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("There are no domains yet.")).toBeVisible();
+});
+
+test("a provider says who the members are", async ({ page, baseURL }) => {
+  const owner = await newPerson("Mira Kowalski", newAddress("mira"));
+  const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Nordlicht Laden" }, owner);
+  const domain = `nordlicht-${Date.now().toString(36)}${randomInt(1e6)}.example`;
+  await call("POST", `/organisations/${id}/sso/domains`, { domain }, owner);
+  proveInDatabase(domain);
+  // The section is there once there is a provider, whose metadata can be a text.
+  const certificate = execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", "/dev/null", "-subj", "/CN=x", "-days", "2"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  const metadata_text = `<EntityDescriptor xmlns="urn:oasis:names:tc:SAML:2.0:metadata" entityID="https://login.example"><IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"><KeyDescriptor><KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#"><X509Data><X509Certificate>${certificate.replace(/-----[A-Z ]+-----/g, "")}</X509Certificate></X509Data></KeyInfo></KeyDescriptor><SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="https://login.example/"/></IDPSSODescriptor></EntityDescriptor>`;
+  await call("PUT", `/organisations/${id}/sso/provider`, { kind: "saml", metadata_text, new_people: null }, owner);
+
+  await signedIn(page, baseURL, owner);
+  await page.goto(`/en/organisations/${id}/settings/sso`);
+  await page.getByRole("button", { name: "Turn on" }).click();
+  const shown = page.locator("code").filter({ hasText: /^cws_/ });
+  await expect(shown).toBeVisible();
+  await expect(page.getByText("Not used yet")).toBeVisible();
+  const ask = async (method: string, path: string, body?: unknown) => {
+    const headers = { Authorization: `Bearer ${await shown.textContent()}`, "Content-Type": "application/scim+json" };
+    const answer = await fetch(`${process.env.API_URL ?? "http://localhost:8400"}/scim/v2/${path}`, { method, headers, body: JSON.stringify(body) });
+    expect(answer.ok).toBe(true);
+    return (await answer.json()) as { id: string };
+  };
+  const lena = await ask("POST", "Users", { userName: `lena@${domain}`, displayName: "Lena Brandt", roles: [{ value: "operator" }] });
+  await page.goto(`/en/organisations/${id}/members`);
+  await expect(page.getByText(`lena@${domain}`)).toBeVisible();
+  await page.goto(`/en/organisations/${id}/settings/sso`);
+  await expect(page.getByText("Last used")).toBeVisible();
+  // The token is shown only once.
+  await expect(shown).toBeHidden();
+  await page.getByRole("button", { name: "New token" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "New token" }).click();
+  await expect(shown).toBeVisible();
+  await ask("PATCH", `Users/${lena.id}`, { Operations: [{ op: "replace", value: { active: false } }] });
+  await page.getByRole("button", { name: "Turn off" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();
+  await expect(page.getByRole("button", { name: "Turn on" })).toBeVisible();
+  await page.goto(`/en/organisations/${id}/members`);
+  await expect(page.getByRole("main").getByText("Mira Kowalski").first()).toBeVisible();
+  await expect(page.getByText(`lena@${domain}`)).toBeHidden();
 });
 
 test("an address without single sign-on, and a way back that nobody asked for", async ({ page }) => {
@@ -104,9 +152,7 @@ test.describe("with Keycloak", () => {
     await newAccount(mira, "Mira", "Kowalski");
     await newAccount(lena, "Lena", "Brandt");
     await call("POST", `/organisations/${id}/sso/domains`, { domain }, owner);
-    // The DNS knows nothing of .example, so the database is told that it does.
-    const proven = `UPDATE organisation_domains SET proven_at = now() WHERE domain = '${domain}'`;
-    execFileSync("docker", ["compose", "exec", "-T", "postgres", "psql", "-qU", "chargeweave", "-c", proven], { cwd: process.env.COMPOSE_DIR ?? ".." });
+    proveInDatabase(domain);
     return { mira, lena, owner, id };
   }
 
