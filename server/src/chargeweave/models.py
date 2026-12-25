@@ -581,6 +581,11 @@ class Vehicle(Base):
             ondelete="SET NULL (site_id)",
         ),
         CheckConstraint("battery_kwh > 0", name="vehicles_battery_kwh_check"),
+        CheckConstraint(
+            "keeps_percent IS NULL"
+            " OR (keeps_percent BETWEEN 10 AND 90 AND battery_kwh IS NOT NULL)",
+            name="vehicles_keeps_percent_check",
+        ),
         Index("vehicles_organisation_id_site_id_idx", "organisation_id", "site_id"),
     )
 
@@ -593,6 +598,8 @@ class Vehicle(Base):
     battery_kwh: Mapped[int | None]
     # Where it usually charges.
     site_id: Mapped[UUID | None]
+    # It may give something back as long as so much is left in its battery. Null: it never does.
+    keeps_percent: Mapped[int | None]
     # As timetables.py describes it.
     timetable: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -1200,6 +1207,8 @@ class ChargingSession(Base):
     returned_meter_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     returned_wh: Mapped[Decimal] = mapped_column(Numeric(14, 3), server_default="0")
     returned_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    # The most power that the car could give back there, if it can and the station said so.
+    can_return_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
     # What it takes from each of the station's phases.
     amps: Mapped[list[Decimal] | None] = mapped_column(ARRAY(Numeric(7, 1)))
@@ -1668,6 +1677,8 @@ class ChargingPlan(Base):
     until: Mapped[datetime]
     # The most that the car should get from each phase now. Null for all there is.
     amps: Mapped[int | None]
+    # What it should give back on each phase now. Then it gets nothing.
+    returns: Mapped[int] = mapped_column(server_default=text("0"))
     # Whether it gets power before the others, because it would leave without enough.
     comes_first: Mapped[bool] = mapped_column(server_default=text("false"))
     # The most it has shown to take, and from which phases of the circuit.
@@ -1676,6 +1687,38 @@ class ChargingPlan(Base):
     # What it should get in each quarter of an hour, from this one on.
     starts_at: Mapped[datetime]
     quarters: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+
+
+class ReturnOrder(Base):
+    """What the car of a session is asked to give back now, see returning.py."""
+
+    __tablename__ = "return_orders"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "session_id"],
+            ["charging_sessions.organisation_id", "charging_sessions.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("amps >= 0", name="return_orders_amps_check"),
+        CheckConstraint("watts >= 0", name="return_orders_watts_check"),
+        Index("return_orders_organisation_id_session_id_idx", "organisation_id", "session_id"),
+        Index(
+            "return_orders_station_id_idx", "station_id", postgresql_where=text("told_at IS NULL")
+        ),
+    )
+
+    session_id: Mapped[UUID] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID]
+    station_id: Mapped[UUID]
+    # On each phase, and all of it. Nothing: to stop.
+    amps: Mapped[int]
+    watts: Mapped[int]
+    until: Mapped[datetime]
+    asked_at: Mapped[datetime]
+    # When it answered. Until then it may give what it was asked for before.
+    told_at: Mapped[datetime | None]
+    before_amps: Mapped[int] = mapped_column(server_default=text("0"))
+    refusal: Mapped[str | None]
 
 
 class PowerReason(Base):

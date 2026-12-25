@@ -1,7 +1,7 @@
 """What the circuits of a site carry right now, and what each charging point makes of its limit."""
 
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Literal, cast
 from uuid import UUID
@@ -21,12 +21,13 @@ from chargeweave.balancing import (
 from chargeweave.batteries import WATTS, batteries_at, may_take
 from chargeweave.building import PHASES, RECENT, buildings, last_measured, own_phases
 from chargeweave.inventory import find_site, is_online
-from chargeweave.models import ChargingSession, Circuit, Connector, Station
+from chargeweave.models import ChargingPlan, ChargingSession, Circuit, Connector, Station
+from chargeweave.optimising import VOLTS
 from chargeweave.problems import problems
 from chargeweave.sharing import LEAST
 from chargeweave.tenancy import InOrganisation
 
-type State = Literal["follows", "asked", "waits", "saves", "offline", "refuses", "ignores"]
+type State = Literal["follows", "asked", "waits", "saves", "gives", "offline", "refuses", "ignores"]
 
 
 class CircuitPower(BaseModel):
@@ -46,7 +47,8 @@ class PointPower(BaseModel):
     evse: int
     state: State = Field(
         description="`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn"
-        " later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it"
+        " later. `saves`: its car waits for cheaper electricity. `gives`: its car gives something"
+        " back. `refuses` and `ignores`: it"
         " doesn't keep limits, so it counts with all it can take."
     )
     limit: int | None = Field(
@@ -54,8 +56,8 @@ class PointPower(BaseModel):
     )
     in_use: bool = Field(description="Whether a car is there.")
     amps: list[float] | None = Field(
-        description="What its car takes from the circuit's L1, L2 and L3. Null without a car, or"
-        " if the station doesn't say."
+        description="What its car takes from the circuit's L1, L2 and L3. Below zero when it gives"
+        " something back. Null without a car, or if the station doesn't say."
     )
 
 
@@ -99,7 +101,6 @@ async def get_site_power(tenant: InOrganisation, site_id: UUID) -> SitePower:
         limits = await known_limits(db, ids)
         sessions = await running_sessions(db, ids)
         plans = await current_plans(db, [session.id for session in sessions.values()], now)
-        saving = {id for id, plan in plans.items() if plan.amps == 0}
         evses: defaultdict[UUID, set[int]] = defaultdict(set)
         connectors = select(Connector.station_id, Connector.evse).where(
             Connector.station_id.in_(ids), Connector.evse > 0
@@ -115,7 +116,8 @@ async def get_site_power(tenant: InOrganisation, site_id: UUID) -> SitePower:
             for evse in sorted(evses[station.id] or {1}):
                 place = (station.id, evse)
                 known, session = limits.get(place, {}), sessions.get(place)
-                point = _point(station, evse, known, session, saving, now)
+                plan = plans.get(session.id) if session else None
+                point = _point(station, evse, known, session, plan, now)
                 points.append(point)
                 _add(used, fed_by, station.circuit_id, point.amps or [0, 0, 0])
                 keeps = point.limit is not None and point.state not in {"refuses", "ignores"}
@@ -165,7 +167,7 @@ def _point(
     evse: int,
     limits: Limits,
     session: ChargingSession | None,
-    saving: Collection[UUID],
+    plan: ChargingPlan | None,
     now: datetime,
 ) -> PointPower:
     limit = limits.get("now")
@@ -185,12 +187,19 @@ def _point(
         state = "offline"
     elif amps is None:
         state = "asked"
+    elif session and session.returned_w:
+        state = "gives"
     elif session and amps < LEAST:
-        state = "saves" if session.id in saving else "waits"
+        state = "saves" if plan and plan.amps == 0 else "waits"
     taken = None
     if session and session.amps:
         own = dict(zip(own_phases(station), session.amps, strict=False))
         taken = [float(own.get(phase, 0)) for phase in PHASES]
+    if session and session.returned_w:
+        shown = [phase for phase in PHASES if plan and phase in plan.car_phases]
+        gives = shown or own_phases(station)
+        each = float(session.returned_w) / VOLTS / len(gives)
+        taken = [round(-each, 1) if phase in gives else 0 for phase in PHASES]
     return PointPower(
         station_id=station.id,
         evse=evse,

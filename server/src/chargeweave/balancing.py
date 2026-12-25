@@ -22,11 +22,12 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.batteries import allow, batteries_at, may_take
-from chargeweave.building import buildings, own_phases
+from chargeweave.building import PHASES, RECENT, buildings, last_measured, own_phases
 from chargeweave.database import UNREACHABLE, Sessions
 from chargeweave.inventory import is_online
 from chargeweave.limits import UNLIMITED, Kind, Limit, ask
 from chargeweave.models import (
+    Battery,
     ChargingLimit,
     ChargingPlan,
     ChargingSession,
@@ -36,8 +37,18 @@ from chargeweave.models import (
     Station,
 )
 from chargeweave.optimising import VOLTS
-from chargeweave.planning import MARGIN, Now, Point, Want, plan
+from chargeweave.planning import MARGIN, Now, Point, Want, is_reliable, plan
 from chargeweave.reasons import Why, why
+from chargeweave.returning import (
+    KEPT,
+    Giver,
+    ask_back,
+    gives,
+    is_news,
+    may_ask,
+    orders_at,
+    share_returns,
+)
 from chargeweave.sharing import LEAST, Phase
 from chargeweave.sharing import Circuit as Fuse
 from chargeweave.tenancy import enter
@@ -202,6 +213,9 @@ class Balancer:
                 kind: Kind = "fallback" if until is None else "now"
                 await ask(db, organisation_id, station_id, Limit(evse, kind, wanted.amps, until))
             allow(batteries, fuses, building.now, points, now, settled=not asks)
+            back = await _have_cars_give(
+                db, circuits, fuses, sessions, plans, points, batteries, now
+            )
             planned = {
                 (station_id, evse): plans[session.id].amps if session.id in plans else None
                 for (station_id, evse), session in sessions.items()
@@ -209,6 +223,7 @@ class Balancer:
             }
             try:
                 reasons = why(fuses, others, points, planned, now.timestamp())
+                reasons |= {place: Why("gives", amps) for place, amps in back.items() if amps}
                 async with db.begin_nested():
                     await _remember(db, stations, circuits, sessions, reasons, now)
             except Exception:  # sharing the power matters more than explaining it
@@ -216,6 +231,7 @@ class Balancer:
             return (
                 not asks
                 and not batteries
+                and not back
                 and all(
                     point.listens
                     and point.want is None
@@ -223,6 +239,65 @@ class Balancer:
                     for point in points.values()
                 )
             )
+
+
+async def _have_cars_give(
+    db: AsyncSession,
+    circuits: Sequence[Circuit],
+    fuses: Mapping[Hashable, Fuse],
+    sessions: Mapping[tuple[UUID, int | None], ChargingSession],
+    plans: Mapping[UUID, ChargingPlan],
+    points: Mapping[tuple[UUID, int], Point],
+    batteries: Iterable[Battery],
+    now: datetime,
+) -> dict[tuple[UUID, int], int]:
+    """Asks the cars that should give something back for as much as the site can use. Returns the
+    amps for each that gives or should."""
+    orders = await orders_at(db, [session.id for session in sessions.values()])
+    givers = {}
+    for (station_id, evse), session in sessions.items():
+        point = points.get((station_id, evse or 0))
+        order, planned = orders.get(session.id), plans.get(session.id)
+        may = gives(order, now)
+        wanted = planned.returns if planned else 0
+        if point is None or evse is None or not (is_reliable(point) and may_ask(order, now)):
+            wanted = 0
+        if point is None or evse is None:
+            if order and is_news(order, 0, now):
+                await ask_back(db, session, 0, 0, now)
+        elif may or wanted:
+            phases = point.phases
+            if planned:
+                phases = frozenset(phase for phase in PHASES if phase in planned.car_phases)
+            givers[station_id, evse] = Giver(point.circuit, phases, wanted, may)
+    if not givers:
+        return {}
+
+    # Only what is measured counts. Cars that are to stop now soon take nothing any more.
+    watts = -float(KEPT)
+    for (station_id, evse), session in sessions.items():
+        point = points.get((station_id, evse or 0))
+        recent = session.measured_at and now - session.measured_at < RECENT
+        if (station_id, evse) not in givers and recent and point and point.want:
+            watts += _watts(session)
+    measured = await last_measured(db, [one.id for one in circuits if one.building_amps])
+    watts += sum(sum(one.amps) * VOLTS for one in measured.values() if now - one.at < RECENT)
+    for battery in batteries:
+        if battery.reported_at and now - battery.reported_at < RECENT:
+            watts += min(battery.watts or 0, 0)
+
+    share = share_returns(fuses, givers, watts)
+    for place, amps in share.items():
+        session = sessions[place]
+        if is_news(orders.get(session.id), amps, now):
+            await ask_back(db, session, amps, amps * givers[place].watts, now)
+    return share
+
+
+def _watts(session: ChargingSession) -> float:
+    if session.power_w is not None:
+        return float(session.power_w)
+    return float(sum(session.amps or ())) * VOLTS
 
 
 async def _points(
@@ -295,7 +370,7 @@ async def _remember(
         # What is left flows for lamps and heating, not into the battery.
         used = sum(amps > 1 for amps in session.amps or ())
         phases = used or (before.phases if before else len(own_phases(station)))
-        if reason.amps and _takes_less(session, reason.amps * phases):
+        if reason.reason != "gives" and reason.amps and _takes_less(session, reason.amps * phases):
             reason = Why("car", reason.amps, comes_first=reason.comes_first)
         now_so = {
             "reason": reason.reason,

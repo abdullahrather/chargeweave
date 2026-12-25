@@ -27384,7 +27384,7 @@
           },
           "state": {
             "$ref": "#/components/schemas/chargeweave__power__State",
-            "description": "`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take."
+            "description": "`asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `gives`: its car gives something back. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take."
           },
           "limit": {
             "anyOf": [
@@ -27416,7 +27416,7 @@
               }
             ],
             "title": "Amps",
-            "description": "What its car takes from the circuit's L1, L2 and L3. Null without a car, or if the station doesn't say."
+            "description": "What its car takes from the circuit's L1, L2 and L3. Below zero when it gives something back. Null without a car, or if the station doesn't say."
           }
         },
         "type": "object",
@@ -28230,6 +28230,7 @@
           "price",
           "circuit",
           "turn",
+          "gives",
           "uncontrolled",
           "free"
         ]
@@ -31915,6 +31916,20 @@
             ],
             "title": "Site Id",
             "description": "Where it usually charges."
+          },
+          "keeps_percent": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 90.0,
+                "minimum": 10.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keeps Percent",
+            "description": "It may give something back to the site while electricity is dear, as long as its battery is at least so full. That needs the size of the battery, a station and a car that can, and a time when it leaves. Null: it never does."
           }
         },
         "type": "object",
@@ -31955,6 +31970,18 @@
               }
             ],
             "title": "Battery Kwh"
+          },
+          "keeps_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Keeps Percent",
+            "description": "It may give something back as long as its battery is so full. Null: never."
           },
           "site_id": {
             "anyOf": [
@@ -32028,6 +32055,7 @@
           "name",
           "plate",
           "battery_kwh",
+          "keeps_percent",
           "site_id",
           "site",
           "cards",
@@ -32607,6 +32635,7 @@
           "asked",
           "waits",
           "saves",
+          "gives",
           "offline",
           "refuses",
           "ignores"

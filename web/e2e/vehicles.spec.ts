@@ -25,6 +25,13 @@ test("a van, its card and what it charged", async ({ page, baseURL }) => {
 
   await page.getByRole("link", { name: "Van 1" }).click();
   await expect(page.getByRole("heading", { name: "Van 1", level: 1 })).toBeVisible();
+  const keeps = page.getByRole("textbox", { name: "Give power back, but keep at least" });
+  await keeps.fill("5");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(keeps).toHaveAttribute("aria-invalid", "true");
+  await keeps.fill("40");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(main.locator("dt", { hasText: "Gives power back, but keeps" }).locator("..")).toContainText("40%");
   const van = page.url();
   await page.getByRole("link", { name: "Add a card for it" }).click();
   await expect(page.getByLabel("Vehicle (optional)").locator("option:checked")).toHaveText("Van 1");

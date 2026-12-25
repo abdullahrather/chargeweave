@@ -30,6 +30,7 @@ from chargeweave.database import Sessions
 from chargeweave.gateway.card_lists import CardLists
 from chargeweave.gateway.limits import LimitSender
 from chargeweave.gateway.link import Link
+from chargeweave.gateway.returns import ReturnSender
 from chargeweave.gateway.station_settings import SettingsKeeper
 from chargeweave.limits import CHANNEL as LIMITS
 from chargeweave.models import Card, ChargingSession, Reservation, Station, StationCommand
@@ -55,6 +56,7 @@ class Dispatcher:
         self._background = Background()
         self._card_lists = CardLists(sessions, crowded)
         self._limits = LimitSender(sessions)
+        self._returns = ReturnSender(sessions)
         self._settings = SettingsKeeper(sessions, crowded)
         self._announcer = Announcer(sessions)
 
@@ -104,7 +106,9 @@ class Dispatcher:
         self.changed(link)
 
     async def _send_limits(self, link: Link, *, again: bool = False) -> None:
-        if await self._limits.send(link, again=again):
+        limits = await self._limits.send(link, again=again)
+        # Afterwards, because what a car takes loads the circuits more.
+        if await self._returns.send(link, again=again) or limits:
             self.changed(link)
 
     async def finish(self) -> None:

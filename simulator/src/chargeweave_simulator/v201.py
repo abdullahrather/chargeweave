@@ -162,6 +162,10 @@ class Talk201(Talk, ChargePoint):
             _sample(reading.energy_wh, MeasurandEnumType.energy_active_import_register, "Wh"),
             _sample(reading.power_w, MeasurandEnumType.power_active_import, "W"),
         ]
+        if reading.returned_wh is not None and reading.returned_w is not None:
+            energy = MeasurandEnumType.energy_active_export_register
+            values.append(_sample(reading.returned_wh, energy, "Wh"))
+            values.append(_sample(reading.returned_w, MeasurandEnumType.power_active_export, "W"))
         if reading.soc is not None:
             values.append(_sample(reading.soc, MeasurandEnumType.soc, "Percent"))
         values += [

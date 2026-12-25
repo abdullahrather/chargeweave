@@ -92,6 +92,8 @@ class Settings:
     answered: Callable[[str, float], None] | None = None
     # The unit it takes limits in. None if it can't keep any.
     limits_in: Literal["A", "W"] | None = "A"
+    # Cars can give something back, from OCPP 2.1 on.
+    both_ways: bool = False
 
     @property
     def dc(self) -> bool:
@@ -153,6 +155,18 @@ class Limit:
 
 
 @dataclass(frozen=True)
+class Order:
+    """What the car of a session should give back, and until when."""
+
+    number: int
+    session: str
+    watts: float
+    until: datetime
+    # Without a connection it ends after so many seconds.
+    most_offline: float
+
+
+@dataclass(frozen=True)
 class Reservation:
     """A charging point that is kept for a card."""
 
@@ -184,6 +198,10 @@ class Point:
     evse: int
     meter_wh: float = 0
     power_w: float = 0
+    # What its car has given back, and gives now.
+    returned_wh: float = 0
+    returned_w: float = 0
+    order: Order | None = None
     available: bool = True
     faulted: bool = False
     car: Car | None = None
@@ -212,6 +230,8 @@ class Point:
     @property
     def status(self) -> Status:
         if self.session and self.car:
+            if self.returned_w:
+                return "charging"  # OCPP has no word of its own for it
             if self.car.is_done:
                 return "suspended_by_car"
             return "suspended_by_station" if self.held_back else "charging"
@@ -238,6 +258,9 @@ class Reading:
     # The how manieth message about its session this is for.
     number: int
     offline: bool
+    # What the car has given back, and gives. None if it couldn't.
+    returned_wh: int | None = None
+    returned_w: int | None = None
 
 
 class Talk(ChargePoint, ABC):
@@ -348,12 +371,16 @@ class Station:
         self.card_list_on = False
         self.firmware = settings.firmware
         self.configuration = dict(CONFIGURATION)
+        # The cards whose cars may give something back.
+        self.both_ways: set[str] = set()
         self.sessions: list[Session] = []
         self.troubles: Counter[str] = Counter()
         # What the server has to know, in order. It stays here until the server has answered.
         self._outbox: deque[Callable[[Talk], Awaitable[None]]] = deque()
         self._news = asyncio.Event()
         self._connection: ClientConnection | None = None
+        # Since when it has none, by time.monotonic().
+        self._offline_since = time.monotonic()
         self._line = asyncio.Event()
         self._line.set()
         self._life: list[asyncio.Task[None]] = []
@@ -468,7 +495,7 @@ class Station:
         try:
             await asyncio.wait(working, return_when=asyncio.FIRST_COMPLETED)
         finally:
-            self._connection = None
+            self._connection, self._offline_since = None, time.monotonic()
             for task in working:
                 task.cancel()
             results = await asyncio.gather(*working, return_exceptions=True)
@@ -692,6 +719,12 @@ class Station:
     ) -> None:
         assert point.car  # noqa: S101
         before = point.status
+        if asked := self._asked_back(point):
+            energy = point.car.give(seconds * self.settings.speed, asked, dc=self.settings.dc)
+            point.returned_wh += energy
+            self._set_power(point)
+            self._tell_reading(point, session, before, ago)
+            return
         energy = point.car.charge(
             seconds * self.settings.speed,
             self.settings.offer(point.car, self._limit(point)),
@@ -713,15 +746,17 @@ class Station:
 
     def _set_power(self, point: Point) -> None:
         """What the car takes from now on."""
-        point.held_back, point.power_w = False, 0
-        if point.session and point.car:
+        point.held_back, point.power_w, point.returned_w = False, 0, 0
+        if point.car and (asked := self._asked_back(point)):
+            point.returned_w = point.car.gives(asked, dc=self.settings.dc)
+        elif point.session and point.car:
             offered = self.settings.offer(point.car, self._limit(point))
             point.held_back = offered == 0
             point.power_w = point.car.power(offered, dc=self.settings.dc)
 
     def amps(self, point: Point) -> tuple[float, ...]:
         """What the charging point takes from each phase at this moment."""
-        if not point.session or not point.car:
+        if not point.session or not point.car or self._asked_back(point):
             return (0.0,) * self.settings.phases
         offered = self.settings.offer(point.car, self._limit(point))
         return self.settings.taken(point.car, point.car.power(offered, dc=self.settings.dc))
@@ -742,6 +777,41 @@ class Station:
         point = self._point(evse)
         self._change_limits(point, point.limits | {level: limit})
         return True
+
+    def set_order(self, evse: int, order: Order) -> bool:
+        """Whether the car there can give something back, and will from now on."""
+        if not self.settings.both_ways or not 1 <= evse <= len(self.points):
+            return False
+        point = self._point(evse)
+        if point.session is None or point.session.id != order.session:
+            return False
+        self._change_order(point, order)
+        return True
+
+    def forget_order(self, number: int) -> bool:
+        for point in self.points:
+            if point.order and point.order.number == number:
+                self._change_order(point, None)
+                return True
+        return False
+
+    def _change_order(self, point: Point, order: Order | None) -> None:
+        # Until now the old one counted.
+        self._charge_until_now(point)
+        status = point.status
+        point.order = order
+        self._set_power(point)
+        if point.session:
+            self._tell_reading(point, point.session, status)
+
+    def _asked_back(self, point: Point) -> float:
+        """The watts that its car should give back now."""
+        order = point.order
+        if not order or not point.session or order.session != point.session.id:
+            return 0
+        away = time.monotonic() - self._offline_since
+        heard = self._connection is not None or away < order.most_offline
+        return order.watts if heard and order.until > self.clock.now() else 0
 
     def forget_limit(self, number: int) -> bool:
         for point in self.points:
@@ -775,6 +845,8 @@ class Station:
             point.status,
             session.messages,
             offline=self._connection is None,
+            returned_wh=round(point.returned_wh) if self.settings.both_ways else None,
+            returned_w=round(point.returned_w) if self.settings.both_ways else None,
         )
         session.messages += 1
         if self.settings.record:

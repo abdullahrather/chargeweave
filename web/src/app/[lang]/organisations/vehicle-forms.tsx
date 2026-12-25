@@ -23,6 +23,7 @@ export function VehicleForm({ t, lang, organisation, sites, vehicle }: Props & {
       <Field name="name" label={v.name} initial={vehicle?.name} state={shown} />
       <Field name="plate" label={v.plate} optional initial={vehicle?.plate ?? undefined} state={shown} />
       <Field name="battery_kwh" label={v.batteryKwh} inputMode="numeric" optional initial={vehicle?.battery_kwh?.toString()} state={shown} />
+      <Field name="keeps_percent" label={v.keeps} hint={v.keepsHint} inputMode="numeric" optional initial={vehicle?.keeps_percent?.toString()} state={shown} />
       {sites.length > 0 && (
         <Choice key={site} name="site_id" label={v.site} defaultValue={site}>
           <option value="">{v.noSite}</option>

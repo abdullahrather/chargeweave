@@ -1283,6 +1283,9 @@ export type Dictionary = {
     name: string;
     plate: string;
     batteryKwh: string;
+    keeps: string;
+    keepsHint: string;
+    keepsShort: string;
     site: string;
     noSite: string;
     submit: string;
@@ -1512,9 +1515,10 @@ export type Dictionary = {
     before: string;
     all: string;
     upTo: string;
+    givesUpTo: string;
     nothing: string;
     unlimited: string;
-    reasons: Record<"station" | "car" | "price" | "waits" | "circuit" | "turn" | "uncontrolled" | "free", string>;
+    reasons: Record<"station" | "car" | "price" | "waits" | "circuit" | "turn" | "gives" | "uncontrolled" | "free", string>;
     cars: string;
     first: string;
     comesFirst: string;
@@ -2159,6 +2163,7 @@ export const en: Dictionary = {
       asked: "No limit yet",
       waits: "Waits for its turn",
       saves: "Waits for cheaper electricity",
+      gives: "Gives power back",
       offline: "Not connected",
       refuses: "Refuses limits",
       ignores: "Takes more than its limit",
@@ -3148,6 +3153,9 @@ export const en: Dictionary = {
     name: "Name",
     plate: "Licence plate (optional)",
     batteryKwh: "Battery, in kWh (optional)",
+    keeps: "Give power back, but keep at least, in % (optional)",
+    keepsHint: "While electricity is dear, the vehicle helps to supply the site and charges again before it leaves. The vehicle and the station have to support it (OCPP 2.1), and it needs a time to leave. Empty: it never does.",
+    keepsShort: "Gives power back, but keeps",
     site: "Usually charges at",
     noSite: "No fixed site",
     submit: "Add the vehicle",
@@ -3390,6 +3398,7 @@ export const en: Dictionary = {
     before: "Before that ({count})",
     all: "During the session ({count})",
     upTo: "Up to {power}",
+    givesUpTo: "Gives back up to {power}",
     nothing: "No power",
     unlimited: "No limit",
     reasons: {
@@ -3399,6 +3408,7 @@ export const en: Dictionary = {
       waits: "The car waits for cheaper electricity.",
       circuit: "“{circuit}” is full.",
       turn: "“{circuit}” has no room for another car. Others charge first, then it is this car's turn.",
+      gives: "Electricity is dear now, so the car gives back what the site takes anyway. It gets that again before it leaves.",
       uncontrolled: "The station doesn't answer or doesn't keep limits, so it counts with all it may take.",
       free: "The station isn't on a circuit, so nobody limits it.",
     },
