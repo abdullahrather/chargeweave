@@ -1,0 +1,101 @@
+---
+import weave from "./weave.svg?raw";
+const { data } = Astro.locals.starlightRoute.entry;
+const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+---
+
+<div class="hero">
+  <div class="weave" aria-hidden="true" set:html={weave} />
+  <div class="copy">
+    <h1 id="_top" data-page-title>Run a charging network, from the plug to the invoice</h1>
+    <p>{data.description}</p>
+    <div class="actions">
+      <a class="main" href={`${base}/run-locally/`}>Run it on your computer</a>
+      <a href={`${base}/results/`}>See what was measured</a>
+    </div>
+  </div>
+</div>
+
+<style>
+  .hero {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    min-height: min(34rem, 80vh);
+    margin-block: 1.5rem 3rem;
+    border-radius: 1.25rem;
+    background: #0b1020;
+    color: #f2f5fc;
+  }
+  .weave {
+    position: absolute;
+    inset: 0 0 0 45%;
+    mask-image: linear-gradient(to right, transparent, #000 60%);
+  }
+  .weave :global(svg) {
+    width: 100%;
+    height: 100%;
+  }
+  .copy {
+    position: relative;
+    max-width: 36rem;
+    padding: clamp(1.5rem, 5vw, 4rem);
+  }
+  h1 {
+    font-size: clamp(2.25rem, 5vw, 3.75rem);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    color: inherit;
+    text-wrap: balance;
+  }
+  p {
+    margin-top: 1.25rem;
+    font-size: 1.125rem;
+    line-height: 1.6;
+    color: #a3aec8;
+    text-wrap: pretty;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+  .actions a {
+    padding: 0.7rem 1.1rem;
+    border: 1px solid #26304c;
+    border-radius: 0.6rem;
+    background: #121930;
+    color: inherit;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 150ms;
+  }
+  .actions a:hover {
+    background: #1b2440;
+  }
+  .actions .main {
+    border-color: transparent;
+    background: #c8f31d;
+    color: #0b1020;
+  }
+  .actions .main:hover {
+    background: #d9fb55;
+  }
+  .actions a:focus-visible {
+    outline: 2px solid #c8f31d;
+    outline-offset: 3px;
+  }
+  @media (max-width: 50rem) {
+    .hero {
+      align-items: end;
+      min-height: 44rem;
+    }
+    .weave {
+      inset: 0 0 66% 0;
+      mask-image: linear-gradient(to top, transparent, #000 60%);
+    }
+  }
+</style>

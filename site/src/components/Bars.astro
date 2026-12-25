@@ -1,0 +1,97 @@
+---
+/** Bars from zero, each with its value beside it. The best one has the colour. */
+interface Props {
+  title: string;
+  note: string;
+  bars: { name: string; value: number; shown: string; more?: string; best?: boolean }[];
+}
+const { title, note, bars } = Astro.props;
+const most = Math.max(...bars.map(({ value }) => value), 1);
+---
+
+<figure class="not-content">
+  <figcaption>
+    <strong>{title}</strong>
+    <span>{note}</span>
+  </figcaption>
+  <dl>
+    {
+      bars.map(({ name, value, shown, more, best }) => (
+        <div class:list={[{ best }]}>
+          <dt>{name}</dt>
+          <dd>
+            <i style={`--part: ${value / most}`} />
+            <b>{shown}</b>
+            {more && <small>{more}</small>}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+</figure>
+
+<style>
+  figure {
+    margin: 1.5rem 0;
+    padding: 1.5rem;
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+    background: var(--surface);
+  }
+  figcaption {
+    display: grid;
+    gap: 0.25rem;
+    margin-bottom: 1.5rem;
+  }
+  strong {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+  dl {
+    display: grid;
+    gap: 1rem;
+    margin: 0;
+  }
+  dt {
+    margin-bottom: 0.3rem;
+    line-height: 1.4;
+  }
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 0.75rem;
+    margin: 0;
+  }
+  i {
+    width: max(3px, calc(var(--part) * (100% - 13rem)));
+    height: 1.1rem;
+    border-radius: 0 4px 4px 0;
+    background: var(--bar);
+  }
+  b {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--sl-color-white);
+  }
+  small {
+    font-size: 0.875rem;
+  }
+  .best i {
+    background: var(--primary);
+  }
+  .best dt {
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+  @media (max-width: 40rem) {
+    i {
+      width: max(3px, calc(var(--part) * 100%));
+      margin-bottom: 0.3rem;
+    }
+    dd {
+      display: grid;
+    }
+  }
+</style>

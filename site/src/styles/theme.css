@@ -1,0 +1,64 @@
+/* The colours of the website. Starlight's own names get theirs from them. */
+:root {
+  --sl-font: "Geist Variable";
+  --surface: #121930;
+  --line: #26304c;
+  --hover: #1b2440;
+  --primary: #c8f31d;
+  --bar: #4a5a8a;
+  --sl-color-white: #f2f5fc;
+  --sl-color-gray-1: #dfe4ee;
+  --sl-color-gray-2: #a3aec8;
+  --sl-color-gray-3: #8f9bb8;
+  --sl-color-gray-4: #4a5268;
+  --sl-color-gray-5: #26304c;
+  --sl-color-gray-6: #121930;
+  --sl-color-black: #0b1020;
+  --sl-color-accent-low: #1b2440;
+  --sl-color-accent: #2350f0;
+  --sl-color-accent-high: #9db4ff;
+  --sl-color-bg-nav: #0b1020;
+  --sl-color-bg-sidebar: #0b1020;
+  --sl-content-width: 50rem;
+}
+
+:root[data-theme="light"] {
+  --surface: #ffffff;
+  --line: #dfe4ee;
+  --hover: #ebeff8;
+  --primary: #2350f0;
+  --bar: #a9b4cc;
+  --sl-color-white: #0b1020;
+  --sl-color-gray-1: #1b2440;
+  --sl-color-gray-2: #4a5268;
+  --sl-color-gray-3: #5a637a;
+  --sl-color-gray-4: #7c869d;
+  --sl-color-gray-5: #cfd6e4;
+  --sl-color-gray-6: #ebeff8;
+  --sl-color-gray-7: #f6f8fc;
+  --sl-color-black: #f6f8fc;
+  --sl-color-accent-low: #dfe7ff;
+  --sl-color-accent: #2350f0;
+  --sl-color-accent-high: #1b41cc;
+  --sl-color-bg-nav: #f6f8fc;
+  --sl-color-bg-sidebar: #f6f8fc;
+}
+
+h1,
+h2,
+h3,
+.site-title {
+  letter-spacing: -0.03em;
+}
+
+.sl-markdown-content img {
+  border-radius: 0.6rem;
+}
+
+.wide {
+  overflow-x: auto;
+}
+
+.wide table {
+  display: table;
+}

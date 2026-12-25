@@ -41,7 +41,11 @@ function investigate(question: string, messages: Said[]) {
 
 createServer(async (request, response) => {
   let body = "";
-  for await (const chunk of request) body += chunk;
+  try {
+    for await (const chunk of request) body += chunk;
+  } catch {
+    return; // whoever asked has gone
+  }
   const asked = JSON.parse(body) as Asked;
   const { text, calls, ended } = reply(asked);
   response.writeHead(200, { "Content-Type": "text/event-stream" });
