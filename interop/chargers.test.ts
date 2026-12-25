@@ -5,6 +5,9 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { after, before, test } from "node:test";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { call, newAddress, newPerson } from "../web/e2e/people.ts";
@@ -17,7 +20,8 @@ type Station = {
   keeps_cards: boolean;
   connectors: { evse: number; status: string }[];
 };
-type Session = { id: string; ended_at: string | null; energy_wh: number | null; power_w: number | null; evse: number; doubt: string | null };
+type Session = { id: string; card: string | null; ended_at: string | null; energy_wh: number | null; power_w: number | null; evse: number; doubt: string | null };
+type Message = { answer: { content: string } | null };
 type Command = { id: string; status: string };
 
 // EVerest is the software of a real charger, with everything electrical simulated: the power
@@ -29,6 +33,8 @@ let token: string;
 let base: string;
 let site: string;
 const containers: string[] = [];
+const networks: string[] = [];
+const folders: string[] = [];
 
 const run = promisify(execFile);
 // Never the blocking kind: it would hide that the API has closed an idle connection meanwhile, and
@@ -51,6 +57,12 @@ after(async () => {
       await docker("rm", "--force", name);
     } catch {} // It never started.
   }
+  for (const name of networks) {
+    try {
+      await docker("network", "rm", name);
+    } catch {} // It was never made.
+  }
+  for (const folder of folders) await rm(folder, { recursive: true });
 });
 
 type Charger = {
@@ -156,6 +168,7 @@ for (const [version, entry] of [
 for (const [version, vendor] of [
   ["1.6", "Pionix"],
   ["2.0.1", "EVerestVendor"],
+  ["2.1", "EVerestVendor"],
 ]) {
   test(`EVerest, OCPP ${version}`, { skip: !process.env.EVEREST && "takes a download of 4 GB, set EVEREST=1" }, () =>
     charge(`EVEREST-${version}`, {
@@ -182,3 +195,82 @@ for (const [version, vendor] of [
       },
     }));
 }
+
+/** An organisation of its own, because its stations are all asked to get certificates. */
+test("EVerest, Plug and Charge", { skip: !process.env.EVEREST && "takes a download of 4 GB, set EVEREST=1" }, async () => {
+  const { id } = await call<{ id: string }>("POST", "/organisations", { name: "Interoperability" }, token);
+  const own = `/organisations/${id}`;
+  const depot = await call<{ id: string }>("POST", `${own}/sites`, { name: "Depot", address: "-" }, token);
+  const identity = "EVEREST-PNC";
+  const added = await call<{ id: string; password: string }>("POST", `${own}/sites/${depot.id}/stations`, { name: identity, identity }, token);
+  const station = `${own}/stations/${added.id}`;
+  await call("POST", `${own}/plug-and-charge`, undefined, token);
+  const contract = await call<{ card: { id: string }; certificate: string; key: string }>("POST", `${own}/contracts`, { label: "Van 7" }, token);
+  const folder = await mkdtemp(join(tmpdir(), "chargeweave-contract-"));
+  folders.push(folder);
+  await writeFile(join(folder, "certificate.pem"), contract.certificate);
+  await writeFile(join(folder, "key.pem"), contract.key);
+
+  const name = `chargeweave-interop-${identity}`;
+  const broker = `${name}-broker`;
+  const cable = `${name}-cable`;
+  containers.push(name, broker);
+  networks.push(cable);
+  // The car and the station talk over IPv6, which the network of Docker Compose doesn't have.
+  await docker("network", "create", "--ipv6", cable);
+  await docker("run", "--detach", "--name", broker, "--network", "chargeweave_default", "--sysctl", "net.ipv6.conf.all.disable_ipv6=0", BROKER);
+  await docker("network", "connect", cable, broker);
+  await docker(
+    ...["run", "--detach", "--name", name, "--network", `container:${broker}`],
+    ...["--env", "MQTT_SERVER_ADDRESS=localhost", "--entrypoint", "bash"],
+    ...["--volume", `${fileURLToPath(new URL("everest/start.sh", import.meta.url))}:/start.sh:ro`, "--volume", `${folder}:/contract:ro`],
+    ...[EVEREST, "/start.sh", "plug-and-charge", `ws://gateway:8401/ocpp/${id}`, identity, added.password],
+  );
+  const plugIn = () => {
+    const car = "everest_external/nodered/1/carsim/cmd/execute_charging_session";
+    const whatItDoes = "sleep 1;iso_wait_slac_matched;iso_start_v2g_session AC 86400 0;iso_wait_pwr_ready;iso_draw_power_regulated 16,3;sleep 36000";
+    return docker("exec", broker, "mosquitto_pub", "-t", car, "-m", whatItDoes);
+  };
+  const sessions = () => call<Session[]>("GET", `${own}/charging-sessions`, undefined, token);
+  const ready = async () => {
+    const now = await call<Station>("GET", station, undefined, token);
+    return now.online && now.connectors.some(({ evse, status }) => evse === 1 && status === "available");
+  };
+  try {
+    await until("the station has a certificate", 120, async () => {
+      // EVerest 2025.10 sometimes crashes when it gets its first one. Does nothing if it runs.
+      await docker("start", name);
+      const { stations } = await call<{ stations: { until: string | null }[] }>("GET", `${own}/plug-and-charge`, undefined, token);
+      return stations[0]?.until;
+    });
+    // Whether it has crashed or is about to, from here on it runs with the certificate.
+    await docker("restart", "--time", "5", name);
+    await until("the station has gone", 60, async () => !(await call<Station>("GET", station, undefined, token)).online);
+    await until("the station is back and free", 90, ready);
+
+    await plugIn();
+    const going = await until("a session with energy", 90, async () => (await sessions()).find((session) => session.energy_wh));
+    assert.equal(going.card, "Van 7", "the car has paid with its contract");
+
+    await call("POST", `${station}/commands`, { kind: "stop", session_id: going.id }, token);
+    await until("the end of the session", 60, async () => (await sessions())[0].ended_at);
+    // The car still has the contract from before.
+    await call("POST", `${own}/contracts/${contract.card.id}/renew`, undefined, token);
+    await docker("restart", "--time", "5", name);
+    await until("the station has gone", 60, async () => !(await call<Station>("GET", station, undefined, token)).online);
+    await until("the station is back and free", 90, ready);
+    await plugIn();
+    const answer = await until("the car is turned away", 90, async () => {
+      const messages = await call<Message[]>("GET", `${station}/messages?action=Authorize`, undefined, token);
+      return messages.length > 1 && messages[0].answer?.content;
+    });
+    assert.match(answer, /"certificateStatus":"CertificateRevoked"/);
+    assert.equal((await sessions()).length, 1);
+  } catch (error) {
+    try {
+      const { stdout, stderr } = await run("docker", ["logs", "--tail", "60", name]);
+      console.error(stdout, stderr);
+    } catch {} // The test's own error says more.
+    throw error;
+  }
+});
