@@ -6,7 +6,7 @@ export default defineConfig({
   trailingSlash: "always",
   integrations: [
     starlight({
-      title: "Chargeweave",
+      title: "Chargeweave Docs",
       logo: { light: "../brand/logo.svg", dark: "../brand/logo-on-dark.svg" },
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/abdullahrather/chargeweave" }],

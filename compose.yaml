@@ -17,7 +17,7 @@ services:
       SECRETS_KEY: &secrets-key Y2hhcmdld2VhdmUtb25seS1mb3ItbG9jYWwtdXNlISE=
       ROAMING_PRIVATE_PARTNERS: 'true'
       SSO_PRIVATE_PROVIDERS: 'true'
-      # Who answers questions about the network. Set them in .env, see the README.
+      # Who answers questions about the network. Set them in .env, see docs/development.md.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       AI_URL: ${AI_URL:-}
       AI_KEY: ${AI_KEY:-}

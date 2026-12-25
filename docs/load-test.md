@@ -115,7 +115,7 @@ The slower answers got slower, while the usual one takes about as long as before
 
 ## Do it yourself
 
-Start everything as in [Run it locally](../README.md#run-it-locally), create an account and an organisation, then:
+Start everything as in [Run it locally](development.md), create an account and an organisation, then:
 
 ```sh
 cd simulator
