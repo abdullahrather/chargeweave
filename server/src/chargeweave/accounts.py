@@ -150,6 +150,10 @@ class AccountMail:
         )
         self._background.run("passkey email", self._mailer.send(mail))
 
+    def account_deleted(self, user: Me) -> None:
+        mail = emails.account_deleted(user.email, user.locale, user.name)
+        self._background.run("goodbye email", self._mailer.send(mail))
+
     async def _invited(self, email: str, inviter: Caller, organisation: str, token: str) -> None:
         # In the invited person's language if they have an account, else in the inviter's.
         user = await self._find(email)

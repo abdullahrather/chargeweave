@@ -4,9 +4,9 @@ import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { components } from "@/lib/api/schema";
-import { acceptUnknownCards, createOrganisation, invite, removeMember, renameOrganisation, revokeInvitation, setInvoiceDetails, setRole } from "@/lib/organisation-actions";
+import { acceptUnknownCards, createOrganisation, forgetDrivers, invite, removeMember, renameOrganisation, revokeInvitation, setInvoiceDetails, setRole } from "@/lib/organisation-actions";
 import { Confirm } from "../confirm";
-import { Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
+import { Choice, Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
 import { inputClass } from "../styles";
 
 type Props = { t: Dictionary; lang: Locale };
@@ -58,6 +58,31 @@ export function UnknownCardsForm({ t, lang, organisation, accepted }: InOrganisa
         {t.settings.save}
       </Submit>
       {state.done && !pending && <Done>{t.settings.saved}</Done>}
+    </form>
+  );
+}
+
+export function DriversForm({ t, lang, organisation, after }: InOrganisation & { after: number | null }) {
+  const [state, action, pending] = useActionState(forgetDrivers, {});
+  const s = t.settings;
+  // A program may have chosen something else.
+  const months = [...new Set([3, 6, 12, 24, 36, 60, after ?? 24])].sort((one, other) => one - other);
+  return (
+    <form action={action} className={formClass}>
+      <Hidden lang={lang} organisation={organisation} />
+      <Choice key={after} name="months" label={s.driversAfter} defaultValue={after ?? ""}>
+        {months.map((count) => (
+          <option key={count} value={count}>
+            {fill(s.months, { months: String(count) })}
+          </option>
+        ))}
+        <option value="">{s.never}</option>
+      </Choice>
+      <ErrorMessage state={state} />
+      <Submit pending={pending} variant="secondary">
+        {s.save}
+      </Submit>
+      {state.done && !pending && <Done>{s.saved}</Done>}
     </form>
   );
 }

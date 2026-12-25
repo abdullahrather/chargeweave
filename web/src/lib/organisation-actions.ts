@@ -66,6 +66,18 @@ export async function acceptUnknownCards(_: FormState, form: FormData): Promise<
   return { done: true };
 }
 
+export async function forgetDrivers(_: FormState, form: FormData): Promise<FormState> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const body = { forget_drivers_after: Number(text(form, "months")) || null };
+  const { refused } = await send(lang, organisationPath(lang, id, "settings"), (headers) =>
+    api.PATCH("/organisations/{organisation_id}", { headers, params: { path: { organisation_id: id } }, body }),
+  );
+  if (refused) return refused;
+  refresh();
+  return { done: true };
+}
+
 export async function invite(_: FormState, form: FormData): Promise<FormState> {
   const lang = localeOfForm(form);
   const id = text(form, "organisation");

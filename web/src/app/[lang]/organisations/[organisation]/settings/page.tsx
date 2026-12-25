@@ -10,7 +10,7 @@ import { localeOf } from "../../../locale";
 import { buttonClass } from "../../../styles";
 import { AlarmRulesForm } from "../../alarm-forms";
 import { AssistantForm } from "../../assistant-forms";
-import { InvoiceDetailsForm, RenameForm, UnknownCardsForm } from "../../forms";
+import { DriversForm, InvoiceDetailsForm, RenameForm, UnknownCardsForm } from "../../forms";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/settings">;
 
@@ -35,6 +35,13 @@ export default async function SettingsPage({ params }: Props) {
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold tracking-tight">{t.cards.title}</h2>
           <UnknownCardsForm t={t} lang={lang} organisation={organisation.id} accepted={organisation.accept_unknown_cards} />
+        </section>
+      )}
+      {managing && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.settings.drivers}</h2>
+          <p className="text-sm text-muted">{t.settings.driversText}</p>
+          <DriversForm t={t} lang={lang} organisation={organisation.id} after={organisation.forget_drivers_after} />
         </section>
       )}
       {managing && (

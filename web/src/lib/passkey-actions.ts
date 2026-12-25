@@ -1,12 +1,13 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import { api, type Problem } from "./api/client";
 import { failed, localeOfForm, reach, safeNext, text, type FormState } from "./form-state";
-import { authorization, keepSession, signInFirst } from "./session";
+import { authorization, keepSession, SESSION_COOKIE, signInFirst } from "./session";
 
 /** What the browser is to do with a passkey, or why not. */
 export type Asked = { options?: Record<string, unknown>; error?: string; confirmFirst?: boolean };
@@ -37,6 +38,7 @@ function refused(lang: Locale, response: Response, problem?: Problem, values?: R
   if (problem?.code === "confirm_first") return { confirmFirst: true, values };
   if (problem?.code === "invalid_credentials") return { error: t.passkeys.wrongPassword, values };
   if (problem?.code === "unknown_passkey" || problem?.code === "invalid_passkey") return { error: t.passkeys.unusable, values };
+  if (problem?.code === "last_owner") return { error: t.yourData.lastOwner, values };
   if (problem?.code === "too_many_passkeys") return { error: t.passkeys.tooMany, values };
   if (response.status === 404) return { error: t.errors.gone, values };
   return failed(t, response.status, problem, values);
@@ -75,6 +77,16 @@ export async function deletePasskey(_: PasskeyState, form: FormData): Promise<Pa
   if (!result.response.ok) return refused(lang, result.response, result.error);
   refresh();
   return { done: true };
+}
+
+export async function deleteAccount(_: PasskeyState, form: FormData): Promise<PasskeyState> {
+  const lang = localeOfForm(form);
+  const headers = await authorization(lang, `/${lang}/account`);
+  const result = await reach(() => api.DELETE("/me", { headers }));
+  if (!result) return { error: getDictionary(lang).errors.generic };
+  if (!result.response.ok) return refused(lang, result.response, result.error);
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect(`/${lang}`);
 }
 
 export async function confirmWithPassword(_: PasskeyState, form: FormData): Promise<PasskeyState> {

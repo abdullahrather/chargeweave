@@ -430,6 +430,54 @@
             "SignIn": []
           }
         ]
+      },
+      "delete": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Delete your account",
+        "description": "Only within 10 minutes of signing in or `/me/confirm`, else 403 `confirm_first`. While you are the only owner of an organisation it is 409 `last_owner`. What you did for an organisation stays there, without your name.",
+        "operationId": "deleteMe",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ]
       }
     },
     "/auth/passkey-options": {
@@ -445,7 +493,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Asked"
+                  "$ref": "#/components/schemas/chargeweave__passkeys__Asked"
                 }
               }
             }
@@ -537,7 +585,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Asked"
+                  "$ref": "#/components/schemas/chargeweave__passkeys__Asked"
                 }
               }
             }
@@ -769,7 +817,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Asked"
+                  "$ref": "#/components/schemas/chargeweave__passkeys__Asked"
                 }
               }
             }
@@ -872,6 +920,53 @@
             }
           }
         }
+      }
+    },
+    "/me/copy": {
+      "get": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Everything that is stored about you",
+        "description": "Of organisations that you have left, nothing is in it.",
+        "operationId": "copyMyData",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalData"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "SignIn": []
+          }
+        ]
       }
     },
     "/auth/sso": {
@@ -21911,18 +22006,6 @@
         ],
         "title": "AcceptInvitation"
       },
-      "Account": {
-        "type": "string",
-        "enum": [
-          "drivers",
-          "revenue",
-          "tax",
-          "provider",
-          "fees",
-          "shares",
-          "owners"
-        ]
-      },
       "Action": {
         "type": "string",
         "enum": [
@@ -21933,6 +22016,7 @@
           "member.role_changed",
           "member.removed",
           "member.left",
+          "member.deleted_account",
           "invitation.revoked",
           "domain.added",
           "domain.proven",
@@ -22030,6 +22114,8 @@
           "prices.withdrawn",
           "unknown_cards.accepted",
           "unknown_cards.refused",
+          "drivers.forgotten",
+          "drivers.kept",
           "alarms.changed",
           "settings.changed",
           "settings.set_back",
@@ -22704,6 +22790,46 @@
         ],
         "title": "AnswerOut"
       },
+      "Answered": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "ticket": {
+            "type": "integer",
+            "title": "Ticket"
+          },
+          "step": {
+            "type": "string",
+            "title": "Step"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "ticket",
+          "step",
+          "answer"
+        ],
+        "title": "Answered",
+        "description": "A step of a ticket's checklist."
+      },
       "AnyCommand": {
         "oneOf": [
           {
@@ -22880,21 +23006,6 @@
         ],
         "title": "ApiKeyOut"
       },
-      "Asked": {
-        "properties": {
-          "options": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Options",
-            "description": "For parseCreationOptionsFromJSON or parseRequestOptionsFromJSON of the browser's PublicKeyCredential."
-          }
-        },
-        "type": "object",
-        "required": [
-          "options"
-        ],
-        "title": "Asked"
-      },
       "Assistant": {
         "properties": {
           "set_up": {
@@ -23010,7 +23121,7 @@
             "$ref": "#/components/schemas/Currency"
           },
           "account": {
-            "$ref": "#/components/schemas/Account",
+            "$ref": "#/components/schemas/chargeweave__ledger__Account",
             "description": "`drivers`: what they still owe. `provider`: what lies with Stripe. `owners`: what is owed to the owners of sites."
           },
           "amount": {
@@ -25062,6 +25173,25 @@
           "failed"
         ]
       },
+      "Did": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "action"
+        ],
+        "title": "Did"
+      },
       "Difference": {
         "properties": {
           "currency": {
@@ -26417,6 +26547,101 @@
         "minLength": 1,
         "pattern": "^[^\\x00]*$"
       },
+      "InOrganisationCopy": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "own_role": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Own Role"
+          },
+          "member_since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Member Since"
+          },
+          "alarm_emails": {
+            "type": "boolean",
+            "title": "Alarm Emails"
+          },
+          "did": {
+            "items": {
+              "$ref": "#/components/schemas/Did"
+            },
+            "type": "array",
+            "title": "Did",
+            "description": "From the organisation's log."
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/Wrote"
+            },
+            "type": "array",
+            "title": "Notes"
+          },
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/Answered"
+            },
+            "type": "array",
+            "title": "Answers"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/Photographed"
+            },
+            "type": "array",
+            "title": "Photos"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/Moved"
+            },
+            "type": "array",
+            "title": "Parts"
+          },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/chargeweave__personal_data__Asked"
+            },
+            "type": "array",
+            "title": "Questions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "role",
+          "own_role",
+          "member_since",
+          "alarm_emails",
+          "did",
+          "notes",
+          "answers",
+          "photos",
+          "parts",
+          "questions"
+        ],
+        "title": "InOrganisationCopy"
+      },
       "InvestigationOut": {
         "properties": {
           "id": {
@@ -27308,6 +27533,43 @@
           "amount"
         ],
         "title": "Money"
+      },
+      "Moved": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "change": {
+            "type": "integer",
+            "title": "Change"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "kind",
+          "change",
+          "note"
+        ],
+        "title": "Moved",
+        "description": "Spare parts."
       },
       "MovementOut": {
         "properties": {
@@ -28248,6 +28510,20 @@
               }
             ],
             "title": "Accept Unknown Cards"
+          },
+          "forget_drivers_after": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 120.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forget Drivers After",
+            "description": "In months. `null` is never."
           }
         },
         "type": "object",
@@ -28308,6 +28584,18 @@
             "title": "Accept Unknown Cards",
             "description": "Whether every card may charge, or only those that were added."
           },
+          "forget_drivers_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forget Drivers After",
+            "description": "After so many months, sessions no longer say which card or vehicle it was. `null` is never."
+          },
           "roaming": {
             "type": "boolean",
             "title": "Roaming",
@@ -28328,6 +28616,7 @@
           "id",
           "name",
           "accept_unknown_cards",
+          "forget_drivers_after",
           "roaming"
         ],
         "title": "OrganisationOut"
@@ -29572,6 +29861,38 @@
         ],
         "title": "PartnerTariff"
       },
+      "PasskeyCopy": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "created_at",
+          "last_used_at"
+        ],
+        "title": "PasskeyCopy"
+      },
       "PasskeyOut": {
         "properties": {
           "id": {
@@ -29890,6 +30211,43 @@
           "audit.see"
         ]
       },
+      "PersonalData": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/chargeweave__personal_data__Account"
+          },
+          "sign_ins": {
+            "items": {
+              "$ref": "#/components/schemas/SignInCopy"
+            },
+            "type": "array",
+            "title": "Sign Ins"
+          },
+          "passkeys": {
+            "items": {
+              "$ref": "#/components/schemas/PasskeyCopy"
+            },
+            "type": "array",
+            "title": "Passkeys"
+          },
+          "organisations": {
+            "items": {
+              "$ref": "#/components/schemas/InOrganisationCopy"
+            },
+            "type": "array",
+            "title": "Organisations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "sign_ins",
+          "passkeys",
+          "organisations"
+        ],
+        "title": "PersonalData",
+        "description": "Everything that is stored about a person and their work."
+      },
       "Phases": {
         "type": "string",
         "enum": [
@@ -29927,6 +30285,25 @@
           "phone"
         ],
         "title": "PhoneIn"
+      },
+      "Photographed": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "ticket": {
+            "type": "integer",
+            "title": "Ticket"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "ticket"
+        ],
+        "title": "Photographed"
       },
       "PlaceIn": {
         "properties": {
@@ -32162,6 +32539,31 @@
           "password"
         ],
         "title": "SignIn"
+      },
+      "SignInCopy": {
+        "properties": {
+          "device_name": {
+            "type": "string",
+            "title": "Device Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "device_name",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "SignInCopy"
       },
       "SignUp": {
         "properties": {
@@ -35777,6 +36179,31 @@
         "minLength": 0,
         "pattern": "^[^\\x00]*$"
       },
+      "Wrote": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "ticket": {
+            "type": "integer",
+            "title": "Ticket"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "ticket",
+          "note"
+        ],
+        "title": "Wrote",
+        "description": "A note on a ticket."
+      },
       "_Address": {
         "type": "string",
         "maxLength": 1000,
@@ -35789,6 +36216,18 @@
           "fault",
           "unused",
           "at_risk"
+        ]
+      },
+      "chargeweave__ledger__Account": {
+        "type": "string",
+        "enum": [
+          "drivers",
+          "revenue",
+          "tax",
+          "provider",
+          "fees",
+          "shares",
+          "owners"
         ]
       },
       "chargeweave__ledger__Kind": {
@@ -35815,6 +36254,93 @@
           "used",
           "returned"
         ]
+      },
+      "chargeweave__passkeys__Asked": {
+        "properties": {
+          "options": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Options",
+            "description": "For parseCreationOptionsFromJSON or parseRequestOptionsFromJSON of the browser's PublicKeyCredential."
+          }
+        },
+        "type": "object",
+        "required": [
+          "options"
+        ],
+        "title": "Asked"
+      },
+      "chargeweave__personal_data__Account": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "locale": {
+            "$ref": "#/components/schemas/Locale"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "email_verified_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Verified At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "locale",
+          "email",
+          "created_at",
+          "email_verified_at"
+        ],
+        "title": "Account"
+      },
+      "chargeweave__personal_data__Asked": {
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "at",
+          "question",
+          "answer"
+        ],
+        "title": "Asked",
+        "description": "The assistant."
       },
       "chargeweave__power__State": {
         "type": "string",

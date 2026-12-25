@@ -95,6 +95,30 @@ def reset_password(user: User, web_url: str, token: str) -> Mail:
     )
 
 
+def account_deleted(to: str, locale: str, person: str) -> Mail:
+    if locale == "de":
+        return _compose(
+            to,
+            "de",
+            "Ihr Chargeweave-Konto ist gelöscht",
+            f"Hallo {person},",
+            "Ihr Konto wurde gelöscht. Sie können sich nicht mehr anmelden und bekommen keine "
+            "E-Mails mehr von uns.",
+            "Wenn Sie das nicht waren, sprechen Sie bitte sofort mit den Leuten in Ihrer "
+            "Organisation: Dann hatte jemand Zugang zu Ihrem Konto.",
+        )
+    return _compose(
+        to,
+        "en",
+        "Your Chargeweave account is deleted",
+        f"Hi {person},",
+        "Your account was deleted. You can't sign in any more, and we won't send you any more "
+        "emails.",
+        "If this wasn't you, talk to the people in your organisation right away: somebody had "
+        "access to your account.",
+    )
+
+
 def passkey_changed(
     to: str, locale: str, person: str, name: str, web_url: str, *, added: bool
 ) -> Mail:

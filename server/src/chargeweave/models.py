@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     Numeric,
+    SmallInteger,
     SQLColumnExpression,
     Text,
     UniqueConstraint,
@@ -179,6 +180,10 @@ class Organisation(Base):
         ),
         UniqueConstraint("roaming_country", "roaming_party", name="organisations_roaming_key"),
         CheckConstraint("colour ~ '^#[0-9a-f]{6}$'", name="organisations_colour_check"),
+        CheckConstraint(
+            "forget_drivers_after BETWEEN 1 AND 120",
+            name="organisations_forget_drivers_after_check",
+        ),
         ForeignKeyConstraint(
             ["id", "logo_id"],
             ["logos.organisation_id", "logos.id"],
@@ -208,6 +213,10 @@ class Organisation(Base):
     # What guests see, such as #0a7d4b.
     colour: Mapped[str | None]
     logo_id: Mapped[UUID | None]
+    # After so many months, sessions no longer say which card or vehicle it was. Null for never.
+    forget_drivers_after: Mapped[int | None] = mapped_column(
+        SmallInteger, server_default=text("24")
+    )
     # Whether questions about the network may go to the server's AI model.
     assistant: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
@@ -655,6 +664,8 @@ class AuditEntry(Base):
     __table_args__ = (
         Index("audit_log_organisation_id_id_idx", "organisation_id", "id"),
         Index("audit_log_actor_id_idx", "actor_id"),
+        Index("audit_log_created_at_idx", "created_at"),
+        Index("audit_log_email_idx", text("(details ->> 'email')")),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
@@ -1286,6 +1297,12 @@ class ChargingSession(Base):
         ),
         Index("charging_sessions_organisation_id_started_at_idx", "organisation_id", "started_at"),
         Index(
+            "charging_sessions_with_driver_idx",
+            "organisation_id",
+            "started_at",
+            postgresql_where=text("card_number IS NOT NULL OR vehicle_id IS NOT NULL"),
+        ),
+        Index(
             "charging_sessions_going_on_idx",
             "id",
             postgresql_where=text("ended_at IS NULL AND NOT abandoned"),
@@ -1591,6 +1608,7 @@ class Payment(Base):
         CheckConstraint("refunded BETWEEN 0 AND captured", name="payments_check1"),
         CheckConstraint("fee >= 0", name="payments_fee_check"),
         CheckConstraint("language IN ('en', 'de')", name="payments_language_check"),
+        Index("payments_created_at_idx", "created_at"),
         Index("payments_look_at_idx", "look_at", postgresql_where=text("look_at IS NOT NULL")),
         Index(
             "payments_command_id_idx",

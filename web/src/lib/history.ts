@@ -10,7 +10,7 @@ const ROLE_FIELDS: Partial<Record<AuditEntry["action"], string[]>> = {
 
 /** An entry of the audit log as a sentence. Only roles and commands are translated: a name can be "owner" too. */
 export function describeEntry(t: Dictionary, entry: AuditEntry): string {
-  const details = { ...entry.details };
+  const details: Record<string, string> = { email: t.history.somebody, ...entry.details };
   for (const field of ROLE_FIELDS[entry.action] ?? []) {
     details[field] = details[`own_${field}`] ?? t.roles[details[field] as keyof typeof t.roles]?.name ?? details[field];
   }

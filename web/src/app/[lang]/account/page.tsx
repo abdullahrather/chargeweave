@@ -6,8 +6,8 @@ import { api } from "@/lib/api/client";
 import { authorization, currentUser, signInFirst } from "@/lib/session";
 import { day } from "@/lib/units";
 import { localeOf } from "../locale";
-import { Passkeys } from "../passkey-forms";
-import { linkClass } from "../styles";
+import { DeleteAccount, Passkeys } from "../passkey-forms";
+import { buttonClass, linkClass } from "../styles";
 import { Loading } from "../ui";
 
 type Props = PageProps<"/[lang]/account">;
@@ -63,6 +63,18 @@ async function Account({ params }: Pick<Props, "params">) {
             text: [fill(p.since, { day: day(lang, created_at) }), last_used_at ? fill(p.used, { day: day(lang, last_used_at) }) : p.unused].join(" · "),
           }))}
         />
+      </section>
+      <section className="flex flex-col gap-6">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-xl font-semibold tracking-tight">{t.yourData.title}</h2>
+          <p className="max-w-2xl text-muted">{t.yourData.intro}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <a href={`/${lang}/account/copy`} download className={buttonClass("secondary")}>
+            {t.yourData.copy}
+          </a>
+          <DeleteAccount t={t} lang={lang} hasPasskey={passkeys.length > 0} />
+        </div>
       </section>
     </>
   );

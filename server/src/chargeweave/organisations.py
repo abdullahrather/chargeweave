@@ -45,6 +45,9 @@ class OrganisationChange(BaseModel):
 
     name: Name | None = None
     accept_unknown_cards: bool | None = None
+    forget_drivers_after: Annotated[int, Field(ge=1, le=120)] | None = Field(
+        None, description="In months. `null` is never."
+    )
 
 
 class OwnRoleName(BaseModel):
@@ -63,6 +66,10 @@ class OrganisationOut(WithRole):
     name: str
     accept_unknown_cards: bool = Field(
         description="Whether every card may charge, or only those that were added."
+    )
+    forget_drivers_after: int | None = Field(
+        description="After so many months, sessions no longer say which card or vehicle it was."
+        " `null` is never."
     )
     roaming: bool = Field(description="Whether it has said who it is to roaming partners.")
     needs_sso: bool = Field(
@@ -127,6 +134,7 @@ async def list_organisations(current: RequireSignIn, sessions: Database) -> list
                 Organisation.id,
                 Organisation.name,
                 Organisation.accept_unknown_cards,
+                Organisation.forget_drivers_after,
                 Organisation.roaming_party.is_not(None).label("roaming"),
                 Organisation.sso_required,
                 Membership.role,
@@ -142,11 +150,12 @@ async def list_organisations(current: RequireSignIn, sessions: Database) -> list
                 id=id_,
                 name=name,
                 accept_unknown_cards=accept,
+                forget_drivers_after=forget,
                 roaming=roaming,
                 needs_sso=needs_sso(id_, current, role, required=required),
                 **role_fields(role, own),
             )
-            for id_, name, accept, roaming, required, role, own in rows
+            for id_, name, accept, forget, roaming, required, role, own in rows
         ]
 
 
@@ -164,17 +173,13 @@ async def create_organisation(
     new_id = uuid7()
     async with sessions.begin() as db:
         await enter(db, new_id)
-        db.add(Organisation(id=new_id, name=body.name))
+        organisation = Organisation(id=new_id, name=body.name)
+        db.add(organisation)
         await db.flush()
         db.add(Membership(organisation_id=new_id, user_id=current.user.id, role="owner"))
         record(db, new_id, current.user.id, "organisation.created", name=body.name)
-    return OrganisationOut(
-        id=new_id,
-        name=body.name,
-        accept_unknown_cards=False,
-        roaming=False,
-        **role_fields("owner", None),
-    )
+        await db.refresh(organisation)
+        return _out(organisation, "owner", None)
 
 
 @router.get(
@@ -205,6 +210,15 @@ async def change_organisation(tenant: InOrganisation, body: OrganisationChange) 
         if accept is not None and accept != organisation.accept_unknown_cards:
             tenant.record(db, "unknown_cards.accepted" if accept else "unknown_cards.refused")
             organisation.accept_unknown_cards = accept
+        after = body.forget_drivers_after
+        if "forget_drivers_after" in body.model_fields_set and (
+            after != organisation.forget_drivers_after
+        ):
+            if after is None:
+                tenant.record(db, "drivers.kept")
+            else:
+                tenant.record(db, "drivers.forgotten", months=str(after))
+            organisation.forget_drivers_after = after
         return _out(organisation, tenant.role, tenant.own_role, is_key=tenant.is_key)
 
 
@@ -564,6 +578,7 @@ def _out(
         id=organisation.id,
         name=organisation.name,
         accept_unknown_cards=organisation.accept_unknown_cards,
+        forget_drivers_after=organisation.forget_drivers_after,
         roaming=organisation.roaming_party is not None,
         **role_fields(role, own, is_key=is_key),
     )
