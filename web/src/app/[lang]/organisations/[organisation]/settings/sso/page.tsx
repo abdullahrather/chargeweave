@@ -8,7 +8,6 @@ import { currentUser } from "@/lib/session";
 import { day } from "@/lib/units";
 import { localeOf } from "../../../../locale";
 import { cardClass } from "../../../../styles";
-import { Copy } from "../../../copy";
 import { AddDomainForm, Domain, EndSsoButton, ProviderForm, RequireSsoForm, TrySsoForm } from "../../../sso-forms";
 import { Back } from "../../../station-parts";
 
@@ -53,10 +52,7 @@ export default async function SsoSettingsPage({ params }: Props) {
             <AddDomainForm {...common} />
           </Part>
           <Part title={s.provider} text={s.providerText}>
-            <div className="max-w-lg">
-              <Copy t={t} label={s.redirect} value={sso.redirect_url} hint={s.redirectHint} />
-            </div>
-            <ProviderForm {...common} provider={provider} roles={roles} />
+            <ProviderForm {...common} sso={sso} roles={roles} />
           </Part>
           {provider && (
             <Part title={s.tryIt} text={provider.worked_at ? fill(s.worked, { day: day(lang, provider.worked_at) }) : proven ? s.tryItText : s.needsDomain}>

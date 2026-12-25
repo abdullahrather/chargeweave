@@ -227,6 +227,7 @@ PUBLIC = {
     "signInWithPasskey",
     "startSso",
     "finishSso",
+    "takeSamlAnswer",
     "forgotPassword",
     "resetPassword",
     # Anyone may look for a place to charge.

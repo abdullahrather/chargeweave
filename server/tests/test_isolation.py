@@ -90,8 +90,8 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO organisation_domains (organisation_id, domain, proof)"
                 " VALUES (:organisation, 'one.example', 'x')",
                 "INSERT INTO identity_providers"
-                " (organisation_id, issuer, client_id, client_secret)"
-                " VALUES (:organisation, 'https://x.example', 'x', '')",
+                " (organisation_id, kind, issuer, client_id, client_secret)"
+                " VALUES (:organisation, 'oidc', 'https://x.example', 'x', '')",
                 "INSERT INTO identities (organisation_id, subject, user_id)"
                 " SELECT organisation_id, 'x', user_id FROM memberships"
                 " WHERE organisation_id = :organisation AND role = 'owner'",

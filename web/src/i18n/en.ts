@@ -188,8 +188,14 @@ export type Dictionary = {
     deleteDomainText: string;
     provider: string;
     providerText: string;
+    kind: string;
+    kinds: Record<NonNullable<Schemas["SsoOut"]["provider"]>["kind"], string>;
     redirect: string;
     redirectHint: string;
+    samlUrl: string;
+    samlUrlHint: string;
+    metadata: string;
+    metadataHint: string;
     issuer: string;
     issuerHint: string;
     clientId: string;
@@ -1568,7 +1574,7 @@ export const en: Dictionary = {
     not_proven: "The DNS doesn't have this record yet. If you have just added it, try again in a few minutes.",
     domain_taken: "Another organisation has already shown that this domain is its own.",
     dns_unreachable: "The DNS gives no answer right now. Try again soon.",
-    provider_unusable: "Nothing usable was found under this address. It has to be the issuer, begin with https:// and be reachable from the internet.",
+    provider_unusable: "Nothing usable was found there. The address has to be that of the issuer, or of the metadata with SAML, begin with https:// and be reachable from the internet.",
     secret_needed: "Enter the client secret again, because the issuer or the client ID is another one now.",
     sso_not_tried: "Sign in with it once first, so that nobody is shut out.",
     no_commands: "This partner takes no commands.",
@@ -1787,9 +1793,15 @@ export const en: Dictionary = {
     deleteDomainTitle: "Delete {domain}?",
     deleteDomainText: "People with such an address can't sign in for the first time any more. Whoever has done it before still can.",
     provider: "Where your accounts are",
-    providerText: "Add Chargeweave there as a web application with OpenID Connect, and enter what it gives you.",
+    providerText: "Add Chargeweave there as a web application, and enter what it gives you. If you can choose, take OpenID Connect.",
+    kind: "Protocol",
+    kinds: { oidc: "OpenID Connect", saml: "SAML 2.0" },
     redirect: "Address for the way back",
     redirectHint: "It is asked for there, often as the redirect URI.",
+    samlUrl: "Entity ID and address for answers",
+    samlUrlHint: "Both are the same. There they are often called audience and assertion consumer service (ACS).",
+    metadata: "Metadata",
+    metadataHint: "Its address, or the whole text. With the address, a new certificate there is known at once. Members need a name ID that stays the same.",
     issuer: "Issuer",
     issuerHint: "The address that is written before /.well-known/openid-configuration",
     clientId: "Client ID",

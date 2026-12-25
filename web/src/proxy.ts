@@ -13,7 +13,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Not for Next's own files or files with an extension, such as /favicon.ico, and not for the one
-  // address that identity providers send people back to.
-  matcher: ["/((?!_next|sso/callback$|.*\\..*).*)"],
+  // Not for Next's own files or files with an extension, such as /favicon.ico, and not for the
+  // addresses that identity providers send people back to.
+  matcher: ["/((?!_next|sso/(?:callback|saml)$|.*\\..*).*)"],
 };

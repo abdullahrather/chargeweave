@@ -10,7 +10,7 @@ import re
 import secrets
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime, timedelta
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 from uuid import UUID
 
@@ -24,6 +24,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave import saml
 from chargeweave.database import Database
 from chargeweave.models import (
     IdentityProvider,
@@ -78,22 +79,28 @@ def _domain(written: str) -> str:
     return domain
 
 
-def _issuer(url: str) -> str:
+def _https(url: str) -> str:
     try:
         parts = urlsplit(url)
         usable = bool(parts.hostname) and parts.port != 0
     except ValueError:
         usable = False
-    if (
-        not usable
-        # Without TLS only if the server allows it, which it says when it is asked.
-        or parts.scheme not in ("https", "http")
-        or parts.username is not None
-        or parts.query
-        or parts.fragment
-    ):
-        raise ValueError("only an address without a user, a query or a fragment")
+    # Without TLS only if the server allows it, which it says when it is asked.
+    if not usable or parts.scheme not in ("https", "http") or parts.username is not None:
+        raise ValueError("only an address without a user")
     return url
+
+
+def _issuer(url: str) -> str:
+    if urlsplit(_https(url)).query or urlsplit(url).fragment:
+        raise ValueError("only an address without a query or a fragment")
+    return url
+
+
+type _Address = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=1000, pattern=r"^\s*[\x21-\x7e]+\s*$"),
+]
 
 
 class NewDomain(BaseModel):
@@ -110,19 +117,7 @@ class DomainOut(BaseModel):
     record_text: str = Field(description="What it has to say.")
 
 
-class ProviderIn(BaseModel):
-    issuer: Annotated[
-        str,
-        StringConstraints(strip_whitespace=True, max_length=1000, pattern=r"^\s*[\x21-\x7e]+\s*$"),
-        AfterValidator(_issuer),
-    ] = Field(description="Its address, to which `/.well-known/openid-configuration` is added.")
-    client_id: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
-    ]
-    client_secret: (
-        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
-        | None
-    ) = Field(None, description="Left out, it stays as it is, if the other two do too.")
+class _ProviderIn(BaseModel):
     new_people: RoleChoice | None = Field(
         None,
         description="The role of people who come for the first time without an invitation, never"
@@ -136,21 +131,70 @@ class ProviderIn(BaseModel):
         return self
 
 
+class OidcProviderIn(_ProviderIn):
+    """OpenID Connect."""
+
+    kind: Literal["oidc"]
+    issuer: Annotated[_Address, AfterValidator(_issuer)] = Field(
+        description="Its address, to which `/.well-known/openid-configuration` is added."
+    )
+    client_id: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
+    ]
+    client_secret: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+        | None
+    ) = Field(None, description="Left out, it stays as it is, if the other two do too.")
+
+
+class SamlProviderIn(_ProviderIn):
+    """SAML 2.0. One of the two says what there is to know about the provider."""
+
+    kind: Literal["saml"]
+    metadata_url: Annotated[_Address, AfterValidator(_https)] | None = Field(
+        None,
+        description="Where its metadata is. It is read at every sign-in, so a new certificate is"
+        " known at once.",
+    )
+    metadata_text: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500_000)]
+        | None
+    ) = Field(None, description="The metadata itself. It has to be entered anew when it changes.")
+
+    @model_validator(mode="after")
+    def _one(self) -> Self:
+        if (self.metadata_url is None) == (self.metadata_text is None):
+            raise ValueError("either the address of the metadata or its text")
+        return self
+
+
+type ProviderIn = Annotated[OidcProviderIn | SamlProviderIn, Field(discriminator="kind")]
+
+
 class NewPeopleOut(BaseModel):
     role: Role
     own_role: OwnRoleName | None = Field(description="Which one, if it is `own`.")
 
 
 class ProviderOut(BaseModel):
-    issuer: str
-    client_id: str
+    kind: Literal["oidc", "saml"]
+    issuer: str = Field(description="What it calls itself.")
+    client_id: str | None = Field(description="Only with OpenID Connect.")
+    metadata_url: str | None
+    metadata_text: str | None
     new_people: NewPeopleOut | None
     worked_at: datetime | None = Field(description="When somebody signed in with it first.")
 
 
 class SsoOut(BaseModel):
     available: bool = Field(description="Whether this server is set up for it.")
-    redirect_url: str = Field(description="What the provider has to allow as the way back.")
+    redirect_url: str = Field(
+        description="What the provider has to allow as the way back, with OpenID Connect."
+    )
+    saml_url: str = Field(
+        description="With SAML, what this program is called (entity ID, audience) and the way back"
+        " (assertion consumer service)."
+    )
     provider: ProviderOut | None
     domains: list[DomainOut]
     required: bool
@@ -179,6 +223,10 @@ Vault = Annotated[Fernet, Depends(_vault)]
 
 def redirect_url(web_url: str) -> str:
     return f"{web_url.rstrip('/')}/sso/callback"
+
+
+def saml_url(web_url: str) -> str:
+    return f"{web_url.rstrip('/')}/sso/saml"
 
 
 @contextlib.asynccontextmanager
@@ -227,6 +275,7 @@ async def get_sso(request: Request, tenant: InOrganisation) -> SsoOut:
         return SsoOut(
             available=request.app.state.vault is not None,
             redirect_url=redirect_url(request.app.state.web_url),
+            saml_url=saml_url(request.app.state.web_url),
             provider=_provider(*found) if found else None,
             domains=[_described(one) for one in domains],
             required=organisation.sso_required,
@@ -238,11 +287,16 @@ def _provider(provider: IdentityProvider, own: OwnRole | None) -> ProviderOut:
     new_people = provider.role and NewPeopleOut.model_validate(
         {"role": provider.role, "own_role": own and OwnRoleName(id=own.id, name=own.name)}
     )
-    return ProviderOut(
-        issuer=provider.issuer,
-        client_id=provider.client_id,
-        new_people=new_people or None,
-        worked_at=provider.worked_at,
+    return ProviderOut.model_validate(
+        {
+            "kind": provider.kind,
+            "issuer": provider.issuer,
+            "client_id": provider.client_id,
+            "metadata_url": provider.metadata_url,
+            "metadata_text": provider.metadata_text,
+            "new_people": new_people or None,
+            "worked_at": provider.worked_at,
+        }
     )
 
 
@@ -360,18 +414,25 @@ async def set_identity_provider(
     async with _as_owner(tenant):
         pass  # Nobody else makes the server ask.
     await require(sessions, PROVIDER_LIMIT, str(tenant.id))
+    private = request.app.state.private_providers
     try:
-        provider = await discover(body.issuer, private=request.app.state.private_providers)
+        if body.kind == "oidc":
+            issuer = (await discover(body.issuer, private=private)).issuer
+        else:
+            found = await saml.load(body.metadata_url, body.metadata_text, private=private)
+            issuer = found.entity_id
     except Unreachable as error:
-        log.info("the provider %s can't be used: %s", body.issuer, error)
+        log.info("the provider of %s can't be used: %s", tenant.id, error)
         raise Problem(409, "provider_unusable", f"The provider can't be used: {error}") from error
     async with _as_owner(tenant) as db:
         own = await chosen_role(db, tenant.id, body.new_people) if body.new_people else None
         now = await db.get(IdentityProvider, tenant.id)
-        same_issuer = now is not None and now.issuer == provider.issuer
-        same = same_issuer and now is not None and now.client_id == body.client_id
+        client_id = body.client_id if body.kind == "oidc" else None
+        # The same person is called something else in the other protocol.
+        same_issuer = now is not None and (now.kind, now.issuer) == (body.kind, issuer)
+        same = same_issuer and now is not None and now.client_id == client_id
         # The secret must not be sent to an address that it wasn't entered for.
-        if body.client_secret is None and not same:
+        if body.kind == "oidc" and body.client_secret is None and not same:
             raise Problem(409, "secret_needed", "Enter the client's secret again.")
         if now and not same_issuer:
             await _forget(db, tenant)
@@ -380,9 +441,14 @@ async def set_identity_provider(
             db.add(now)
         if not same:
             now.worked_at = None
-        now.issuer, now.client_id = provider.issuer, body.client_id
-        if body.client_secret is not None:
-            now.client_secret = vault.encrypt(body.client_secret.encode())
+        now.kind, now.issuer, now.client_id = body.kind, issuer, client_id
+        if body.kind == "saml":
+            now.client_secret = None
+            now.metadata_url, now.metadata_text = body.metadata_url, body.metadata_text
+        else:
+            now.metadata_url = now.metadata_text = None
+            if body.client_secret is not None:
+                now.client_secret = vault.encrypt(body.client_secret.encode())
         now.role = body.new_people.role if body.new_people else None
         now.own_role_id = own.id if own else None
         role = told("role", now.role, own) if now.role else {"role": "none"}

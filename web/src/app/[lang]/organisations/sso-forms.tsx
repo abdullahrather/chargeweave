@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Sso, SsoDomain } from "@/lib/api/client";
@@ -75,16 +75,33 @@ export function Domain({ t, lang, organisation, domain }: Props & { domain: SsoD
   );
 }
 
-export function ProviderForm({ t, lang, organisation, provider, roles }: Props & { provider: Sso["provider"]; roles: RoleOption[] }) {
+export function ProviderForm({ t, lang, organisation, sso, roles }: Props & { sso: Sso; roles: RoleOption[] }) {
   const s = t.sso;
+  const { provider } = sso;
+  const [kind, setKind] = useState(provider?.kind ?? "oidc");
+  const same = provider?.kind === kind;
   const [state, action, pending] = useActionState(saveProvider, {});
   const role = state.values?.role ?? (provider?.new_people ? roleKey(provider.new_people) : "");
   return (
     <form action={action} className="flex max-w-lg flex-col gap-4" noValidate>
       <Hidden lang={lang} organisation={organisation} />
-      <Field name="issuer" label={s.issuer} hint={s.issuerHint} initial={provider?.issuer} state={state} />
-      <Field name="client_id" label={s.clientId} initial={provider?.client_id} state={state} />
-      <Field name="client_secret" label={s.clientSecret} type="password" hint={provider ? s.keepSecret : undefined} optional={!!provider} state={state} />
+      <Choice name="kind" label={s.kind} value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}>
+        <option value="oidc">{s.kinds.oidc}</option>
+        <option value="saml">{s.kinds.saml}</option>
+      </Choice>
+      {kind === "saml" ? (
+        <>
+          <Copy key="saml" t={t} label={s.samlUrl} value={sso.saml_url} hint={s.samlUrlHint} />
+          <Field name="metadata" label={s.metadata} hint={s.metadataHint} lines={4} initial={provider?.metadata_url ?? provider?.metadata_text ?? undefined} state={state} />
+        </>
+      ) : (
+        <>
+          <Copy key="oidc" t={t} label={s.redirect} value={sso.redirect_url} hint={s.redirectHint} />
+          <Field name="issuer" label={s.issuer} hint={s.issuerHint} initial={same ? provider?.issuer : undefined} state={state} />
+          <Field name="client_id" label={s.clientId} initial={provider?.client_id ?? undefined} state={state} />
+          <Field name="client_secret" label={s.clientSecret} type="password" hint={same ? s.keepSecret : undefined} optional={same} state={state} />
+        </>
+      )}
       <Choice key={role} name="role" label={s.newPeople} hint={s.newPeopleHint} defaultValue={role}>
         <option value="">{s.nobodyNew}</option>
         {roles.map(({ key, name }) => (

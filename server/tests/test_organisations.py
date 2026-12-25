@@ -413,6 +413,7 @@ BODIES: dict[str, Any] = {
     "addApiKey": {"name": "Another one", "role": "viewer", "days": 1},
     "addDomain": {"domain": "two.example"},
     "setIdentityProvider": {
+        "kind": "oidc",
         "issuer": "https://login.example",
         "client_id": "x",
         "client_secret": "x",
