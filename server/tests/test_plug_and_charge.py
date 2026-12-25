@@ -43,6 +43,7 @@ class Station:
         self.contract_roots: list[str] = []
         self.chains: list[str] = []
         self.heard: list[str] = []
+        self.settings: list[dict[str, Any]] = []
         # What it says instead of Accepted.
         self.says: dict[str, str] = {}
         self.request = request()
@@ -122,6 +123,19 @@ class Station:
         }
         kinds[payload["certificateType"]].append(payload["certificate"])
         return {"status": "Accepted"}
+
+    def SetVariables(self, payload: dict[str, Any]) -> dict[str, Any]:
+        self.settings += payload["setVariableData"]
+        return {
+            "setVariableResult": [
+                {
+                    "attributeStatus": "Accepted",
+                    "component": one["component"],
+                    "variable": one["variable"],
+                }
+                for one in payload["setVariableData"]
+            ]
+        }
 
     def TriggerMessage(self, payload: dict[str, Any]) -> dict[str, Any]:
         assert payload["requestedMessage"] == "SignV2GCertificate"

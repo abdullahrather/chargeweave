@@ -15,7 +15,7 @@ from sqlalchemy import text
 from .test_certificates import openssl
 from .test_configuration import call
 from .test_gateway import Charger, Setup, sessions, setup
-from .test_plug_and_charge import Station, ready
+from .test_plug_and_charge import Station, heard, ready
 
 __all__ = ["ready", "setup"]
 
@@ -193,13 +193,20 @@ def test_stations_get_the_root_of_the_contracts(on: Setup) -> None:
                 while not station.chains:  # noqa: ASYNC110  # nothing tells us when
                     await asyncio.sleep(0.02)
             assert station.contract_roots == []
+            assert "SetVariables" not in station.heard
             # The first contract, while the station is connected.
             made = await call(on, "POST", "/contracts", {"label": "Van 7"}, 201)
             async with asyncio.timeout(5):
                 while not station.contract_roots:  # noqa: ASYNC110
                     await asyncio.sleep(0.02)
+            await heard(station, "SetVariables")
         assert station.contract_roots == [made["root"]]
         assert len(station.roots) == 1
+        # It may pass the contracts of cars on to us.
+        [setting] = station.settings
+        assert setting["component"]["name"] == "ISO15118Ctrlr"
+        assert setting["variable"]["name"] == "CentralContractValidationAllowed"
+        assert setting["attributeValue"] == "true"
 
     on.run(scenario)
 

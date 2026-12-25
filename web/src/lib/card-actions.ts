@@ -1,10 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { api } from "./api/client";
+import { api, type Contract } from "./api/client";
 import { localeOfForm, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
 import { send } from "./send";
+
+export type ContractState = FormState & { made?: { label: string; number: string; certificate: string; key: string; root: string } };
 
 export async function addCard(_: FormState, form: FormData): Promise<FormState> {
   const lang = localeOfForm(form);
@@ -53,6 +55,40 @@ export async function deleteCard(_: FormState, form: FormData): Promise<FormStat
   if (refused) return refused;
   refresh();
   return { done: true };
+}
+
+export async function addContract(_: ContractState, form: FormData): Promise<ContractState> {
+  const lang = localeOfForm(form);
+  const id = text(form, "organisation");
+  const values = { label: text(form, "label"), vehicle_id: text(form, "vehicle_id") };
+  const { data, refused } = await send(
+    lang,
+    organisationPath(lang, id, "cards"),
+    (headers) =>
+      api.POST("/organisations/{organisation_id}/contracts", {
+        headers,
+        params: { path: { organisation_id: id } },
+        body: { label: values.label, vehicle_id: values.vehicle_id || null },
+      }),
+    values,
+  );
+  if (!data) return refused ?? {};
+  refresh();
+  return { done: true, made: filesOf(data) };
+}
+
+export async function renewContract(_: ContractState, form: FormData): Promise<ContractState> {
+  const { lang, back, path } = cardOf(form);
+  const { data, refused } = await send(lang, back, (headers) =>
+    api.POST("/organisations/{organisation_id}/contracts/{card_id}/renew", { headers, params: { path } }),
+  );
+  if (!data) return refused ?? {};
+  refresh();
+  return { done: true, made: filesOf(data) };
+}
+
+function filesOf({ card, certificate, key, root }: Contract) {
+  return { label: card.label, number: card.number, certificate, key, root };
 }
 
 function cardOf(form: FormData) {

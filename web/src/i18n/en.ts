@@ -88,6 +88,10 @@ export type Dictionary = {
     no_webhooks: string;
     no_plug_and_charge: string;
     plug_and_charge_is_on: string;
+    plug_and_charge_is_off: string;
+    not_a_contract: string;
+    contract_stays: string;
+    no_contracts: string;
     too_many_webhooks: string;
     webhook_paused: string;
     no_commands: string;
@@ -1066,6 +1070,9 @@ export type Dictionary = {
     ends: string;
     fingerprint: string;
     download: string;
+    contracts: string;
+    contractsText: string;
+    toCards: string;
   };
   firmware: {
     title: string;
@@ -1369,6 +1376,18 @@ export type Dictionary = {
     remove: string;
     removeTitle: string;
     removeText: string;
+    contract: string;
+    addContract: string;
+    contractText: string;
+    contractSubmit: string;
+    contractMade: string;
+    contractOnce: string;
+    contractCertificate: string;
+    contractKey: string;
+    contractRoot: string;
+    renew: string;
+    renewTitle: string;
+    renewText: string;
   };
   messages: {
     title: string;
@@ -1760,6 +1779,10 @@ export const en: Dictionary = {
     no_webhooks: "This server isn't set up for webhooks. Whoever runs it has to set SECRETS_KEY.",
     no_plug_and_charge: "This server isn't set up for certificates. Whoever runs it has to set SECRETS_KEY.",
     plug_and_charge_is_on: "Plug and Charge is on already.",
+    plug_and_charge_is_off: "Turn on Plug and Charge for your stations first.",
+    not_a_contract: "This card isn't a contract of a car.",
+    contract_stays: "A contract of a car only counts at your own stations.",
+    no_contracts: "This station can't be reserved for a contract of a car. That needs OCPP 2.0.1 or 2.1.",
     too_many_webhooks: "There can be at most 10 webhooks. Delete one first.",
     webhook_paused: "The webhook is paused. Let it go on first.",
     no_party: "Say first who you are to partners.",
@@ -2887,7 +2910,7 @@ export const en: Dictionary = {
     turnOn: "Turn on",
     turnOff: "Turn off",
     turnOffTitle: "Turn off Plug and Charge?",
-    turnOffText: "The root is given up for good. The certificates of the stations still count until they end. If you turn it on again, there is a new root, and every car needs it.",
+    turnOffText: "The root is given up for good. The certificates of the stations still count until they end. If you turn it on again, there is a new root, and every car needs it. The contracts of your cars are deleted.",
     stations: "Stations",
     none: "No station has been asked yet. That happens when one with OCPP 2.0.1 or 2.1 is connected.",
     until: "Certificate until {day}",
@@ -2903,6 +2926,9 @@ export const en: Dictionary = {
     ends: "Ends on",
     fingerprint: "Fingerprint (SHA-256)",
     download: "Download the root",
+    contracts: "Contracts for your cars",
+    contractsText: "So that a car can charge without a card, it needs a contract besides the root. You make it with the cards.",
+    toCards: "To the cards",
   },
   firmware: {
     title: "Firmware",
@@ -3265,6 +3291,18 @@ export const en: Dictionary = {
     remove: "Delete",
     removeTitle: "Delete the card {label}?",
     removeText: "Its label disappears from past charging sessions too. To keep it there, block the card instead.",
+    contract: "Contract of a car",
+    addContract: "Add a contract for a car",
+    contractText: "With Plug and Charge, a car charges without a card: it shows its contract to the station. It counts for two years at your own stations with OCPP 2.0.1 or 2.1.",
+    contractSubmit: "Make the contract",
+    contractMade: "The contract for {label} is ready.",
+    contractOnce: "Download the key now: it is shown only this once. Put the contract and the key into the car, together with the root of your stations from the page Plug and Charge. Some cars want the root of the contract too.",
+    contractCertificate: "Download the contract",
+    contractKey: "Download the key",
+    contractRoot: "Download the root of the contract",
+    renew: "Renew",
+    renewTitle: "Renew the contract {label}?",
+    renewText: "It gets a new key and counts for two years from today. The car can't charge with the old one any more, until the new one is in it.",
   },
   messages: {
     title: "Messages",
@@ -3569,6 +3607,8 @@ export const en: Dictionary = {
       "directory.removed": "The identity provider took out {email}",
       "plug_and_charge.turned_on": "{actor} turned on Plug and Charge",
       "plug_and_charge.turned_off": "{actor} turned off Plug and Charge",
+      "contract.added": "{actor} made the contract {label} for a car",
+      "contract.renewed": "{actor} renewed the contract {label} of a car",
       "webhook.added": "{actor} added a webhook to {host} ({events})",
       "webhook.changed": "{actor} changed the webhook to {before} ({events_before}). Now: {after} ({events_after})",
       "webhook.paused": "{actor} paused the webhook to {host}",

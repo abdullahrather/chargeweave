@@ -4,10 +4,10 @@ import { useActionState, useState } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Card, Vehicle } from "@/lib/api/client";
-import { addCard, changeCard, deleteCard } from "@/lib/card-actions";
+import { addCard, addContract, changeCard, deleteCard, renewContract, type ContractState } from "@/lib/card-actions";
 import { Confirm } from "../confirm";
 import { Choice, Done, ErrorMessage, Field, Hidden, Submit } from "../form-parts";
-import { inputClass } from "../styles";
+import { buttonClass, inputClass } from "../styles";
 
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 
@@ -41,6 +41,72 @@ export function AddCardForm({ t, lang, organisation, vehicles, roaming, number, 
       <Submit pending={pending}>{c.submit}</Submit>
       {state.done && !pending && <Done>{fill(c.added, { label: state.values?.label ?? "" })}</Done>}
     </form>
+  );
+}
+
+export function AddContractForm({ t, lang, organisation, vehicles }: Props & { vehicles: Vehicle[] }) {
+  const [state, action, pending] = useActionState(addContract, {});
+  const c = t.cards;
+  return (
+    <form action={action} className="flex flex-col gap-4" noValidate>
+      <Hidden lang={lang} organisation={organisation} />
+      <Field name="label" label={c.label} hint={c.labelHint} state={state} />
+      {vehicles.length > 0 && (
+        <Choice key={state.values?.vehicle_id} name="vehicle_id" label={c.vehicleOptional} defaultValue={state.values?.vehicle_id}>
+          <option value="">{c.noVehicle}</option>
+          <VehicleOptions vehicles={vehicles} />
+        </Choice>
+      )}
+      <ErrorMessage state={state} />
+      <Submit pending={pending}>{c.contractSubmit}</Submit>
+      {state.made && !pending && <ContractFiles t={t} made={state.made} />}
+    </form>
+  );
+}
+
+function ContractFiles({ t, made }: { t: Dictionary; made: NonNullable<ContractState["made"]> }) {
+  const c = t.cards;
+  const files = [
+    { name: `${made.number}.pem`, text: made.certificate, label: c.contractCertificate },
+    { name: `${made.number}-key.pem`, text: made.key, label: c.contractKey },
+    { name: "contract-root.pem", text: made.root, label: c.contractRoot },
+  ];
+  return (
+    <div className="order-last flex animate-enter basis-full flex-col gap-3 rounded-lg border border-line p-4">
+      <Done>{fill(c.contractMade, { label: made.label })}</Done>
+      <p className="text-sm text-muted">{c.contractOnce}</p>
+      <div className="flex flex-wrap gap-2">
+        {files.map(({ name, text, label }) => (
+          <a key={name} href={`data:application/x-pem-file,${encodeURIComponent(text)}`} download={name} className={buttonClass("secondary", "sm")}>
+            {label}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function RenewContractButton({ t, lang, organisation, card }: Props & { card: Card }) {
+  const [state, action, pending] = useActionState(renewContract, {});
+  const c = t.cards;
+  return (
+    <>
+      <Confirm
+        button={c.renew}
+        label={`${c.renew}: ${card.label}`}
+        title={fill(c.renewTitle, { label: card.label })}
+        text={c.renewText}
+        cancel={t.members.cancel}
+        state={state}
+        variant="secondary"
+      >
+        <form action={action}>
+          <Hidden lang={lang} organisation={organisation} card={card.id} />
+          <Submit pending={pending}>{c.renew}</Submit>
+        </form>
+      </Confirm>
+      {state.made && !pending && <ContractFiles t={t} made={state.made} />}
+    </>
   );
 }
 
