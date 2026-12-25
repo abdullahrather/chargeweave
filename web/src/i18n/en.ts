@@ -1615,7 +1615,7 @@ export const en: Dictionary = {
     link: "For developers",
     start: "Your first request",
     startText: "Make a key under Settings, API keys. That page also shows the ID of your organisation. Send the key in the Authorization header with every request. Bodies and answers are JSON, times are in UTC as in ISO 8601.",
-    keyText: "A key may do what its role allows, but it never manages members, roles or other keys. Keep it on your server: whoever has it can use it.",
+    keyText: "A key may do what its role allows, but it never manages members, roles, webhooks or other keys. Keep it on your server: whoever has it can use it.",
     example: "Lists your sites",
     errors: "When something is refused",
     errorsText: "The answer has a code that stays the same, a message for people that may change, and the fields that are wrong, if it is about fields.",

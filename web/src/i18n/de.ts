@@ -22,7 +22,7 @@ export const de: Dictionary = {
     link: "Für Entwickler",
     start: "Die erste Anfrage",
     startText: "Erstellen Sie unter Einstellungen, API-Schlüssel einen Schlüssel. Dort steht auch die ID Ihrer Organisation. Senden Sie den Schlüssel mit jeder Anfrage im Header Authorization. Anfragen und Antworten sind JSON, Zeiten stehen in UTC nach ISO 8601.",
-    keyText: "Ein Schlüssel darf, was seine Rolle erlaubt, verwaltet aber nie Mitglieder, Rollen oder andere Schlüssel. Bewahren Sie ihn auf Ihrem Server auf: Wer ihn hat, kann ihn benutzen.",
+    keyText: "Ein Schlüssel darf, was seine Rolle erlaubt, verwaltet aber nie Mitglieder, Rollen, Webhooks oder andere Schlüssel. Bewahren Sie ihn auf Ihrem Server auf: Wer ihn hat, kann ihn benutzen.",
     example: "Listet Ihre Standorte auf",
     errors: "Wenn etwas abgelehnt wird",
     errorsText: "Die Antwort enthält einen Code, der gleich bleibt, eine Meldung für Menschen, die sich ändern kann, und die falschen Felder, wenn es um Felder geht.",
