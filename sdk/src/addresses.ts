@@ -81,6 +81,7 @@ export const addresses = {
   getBulkCommand: "GET /organisations/{organisation_id}/bulk-commands/{bulk_id}",
   getChargingSession: "GET /organisations/{organisation_id}/charging-sessions/{session_id}",
   getFirmwareCampaign: "GET /organisations/{organisation_id}/firmware-campaigns/{campaign_id}",
+  getForecast: "GET /organisations/{organisation_id}/sites/{site_id}/forecast",
   getGuestInvoice: "GET /guests/payments/{token}/invoices/{invoice_id}",
   getGuestPayment: "GET /guests/payments/{token}",
   getGuestPoint: "GET /guests/points/{code}/{evse}",

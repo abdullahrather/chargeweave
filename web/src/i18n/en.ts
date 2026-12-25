@@ -1255,6 +1255,22 @@ export type Dictionary = {
     station: string;
     export: string;
   };
+  forecast: {
+    title: string;
+    of: string;
+    open: string;
+    intro: string;
+    tooEarly: string;
+    total: string;
+    perHour: string;
+    off: string;
+    byDay: string;
+    byHour: string;
+    how: string;
+    methods: Record<NonNullable<Schemas["Forecast"]["method"]>, string>;
+    tried: string;
+    limits: string;
+  };
   uptime: {
     title: string;
     intro: string;
@@ -3182,6 +3198,25 @@ export const en: Dictionary = {
     topStations: "Stations with the most energy",
     station: "Station",
     export: "Each day and site as CSV",
+  },
+  forecast: {
+    title: "Forecast",
+    of: "Forecast for {name}",
+    open: "What will this site need in the next days?",
+    intro: "The energy that this site will probably need today and in the six days after it. Hours are German time.",
+    tooEarly: "A forecast needs {needed} whole weeks since the first charging session here. So far there are {weeks}.",
+    total: "In seven days",
+    perHour: "In an average hour",
+    off: "Off by, in an average hour",
+    byDay: "By day",
+    byHour: "By hour",
+    how: "Where this comes from",
+    methods: {
+      mean: "Each hour is the mean of the same hour in up to eight past weeks. The latest week counts most.",
+      last_week: "Each hour is what it was a week before.",
+    },
+    tried: "Two ways were tried on the last {weeks} weeks, knowing only what came before each of them. The mean of several weeks was off by {mean} in an average hour, the week before by {last}. The forecast uses the one that was closer.",
+    limits: "It knows nothing about holidays, the weather or stations that you are about to add.",
   },
   uptime: {
     title: "Uptime",
