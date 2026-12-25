@@ -165,6 +165,7 @@ MEMBERS_MAY = {
     "listDowntimes",
     "exportUptime",
     "getUsage",
+    "getForecast",
     "exportUsage",
     "listMaintenance",
     "listStationSettings",
@@ -253,6 +254,7 @@ TECHNICIANS_SEE = {
     "listDowntimes",
     "exportUptime",
     "getUsage",
+    "getForecast",
     "exportUsage",
     "listMaintenance",
 }

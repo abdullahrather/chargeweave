@@ -27,6 +27,7 @@ from chargeweave import (
     contracts,
     costs,
     firmware,
+    forecast,
     gateways,
     guests,
     health,
@@ -210,6 +211,7 @@ def create_app(
     app.include_router(configuration.router)
     app.include_router(uptime.router)
     app.include_router(usage.router)
+    app.include_router(forecast.router)
     app.include_router(partners.router)
     app.include_router(orders.router)
     app.include_router(abroad.router)
