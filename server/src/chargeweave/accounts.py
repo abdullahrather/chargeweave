@@ -225,14 +225,20 @@ class CurrentSession(Asking):
 
 
 _bearer = HTTPBearer(
+    scheme_name="KeyOrSignIn",
     auto_error=False,
-    description="The token from signing in. For an organisation also one of its API keys.",
+    description="One of the organisation's API keys, or the token from signing in.",
+)
+_no_key = HTTPBearer(
+    scheme_name="SignIn",
+    auto_error=False,
+    description="The token from signing in. API keys can't do this.",
 )
 
 
 async def _signed_in(
     sessions: Database,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_no_key)],
 ) -> CurrentSession:
     if credentials:
         token_hash = hash_token(credentials.credentials)

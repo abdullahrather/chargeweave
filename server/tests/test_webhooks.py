@@ -16,6 +16,7 @@ from sqlalchemy import Engine, text
 
 from chargeweave import background, deliveries, webhooks
 from chargeweave.deliveries import Sender, Undelivered, signed
+from chargeweave.webhooks import WebhookMessage, WebhookTest
 
 from .conftest import Api
 
@@ -33,7 +34,12 @@ class Receiver:
         self.sender = Sender(api._app.state.sessions, api._app.state.vault, self.post)
 
     async def post(self, url: str, content: bytes, headers: Mapping[str, str]) -> int:
-        self.got.append((url, json.loads(content), headers, content))
+        message = json.loads(content)
+        # What the API's description says about it.
+        described = WebhookTest if message["type"] == "webhook.test" else WebhookMessage
+        read = described.model_validate(message)
+        assert read.model_dump(mode="json", exclude_none=True)["data"] == message["data"]
+        self.got.append((url, message, headers, content))
         if isinstance(self.answer, Undelivered):
             raise self.answer
         return self.answer

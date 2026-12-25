@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Chargeweave API",
-    "description": "The API behind Chargeweave's control room.",
+    "description": "Everything that the control room can do, for programs too.",
     "license": {
       "name": "AGPL-3.0",
       "identifier": "AGPL-3.0-only"
@@ -288,7 +288,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -427,7 +427,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -555,7 +555,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -625,7 +625,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -665,7 +665,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       },
@@ -750,7 +750,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -797,7 +797,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -812,7 +812,7 @@
         "operationId": "deletePasskey",
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ],
         "parameters": [
@@ -1145,7 +1145,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       },
@@ -1209,7 +1209,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -1223,7 +1223,7 @@
         "operationId": "getOrganisation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1289,7 +1289,7 @@
         "operationId": "changeOrganisation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1377,7 +1377,7 @@
         "operationId": "listMembers",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1449,7 +1449,7 @@
         "operationId": "setMemberRole",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1548,7 +1548,7 @@
         "operationId": "removeMember",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1639,7 +1639,7 @@
         "operationId": "listInvitations",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1719,7 +1719,7 @@
         "operationId": "invite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1825,7 +1825,7 @@
         "operationId": "revokeInvitation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -1968,7 +1968,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "SignIn": []
           }
         ]
       }
@@ -1982,7 +1982,7 @@
         "operationId": "listAuditLog",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2095,7 +2095,7 @@
         "operationId": "listRoles",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2175,7 +2175,7 @@
         "operationId": "addRole",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2273,7 +2273,7 @@
         "operationId": "changeRole",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2372,7 +2372,7 @@
         "operationId": "deleteRole",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2463,7 +2463,7 @@
         "operationId": "listApiKeys",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2544,7 +2544,7 @@
         "operationId": "addApiKey",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2643,7 +2643,7 @@
         "operationId": "deleteApiKey",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2724,7 +2724,7 @@
         "operationId": "listWebhooks",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2805,7 +2805,7 @@
         "operationId": "addWebhook",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -2914,7 +2914,7 @@
         "operationId": "changeWebhook",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3003,7 +3003,7 @@
         "operationId": "deleteWebhook",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3084,7 +3084,7 @@
         "operationId": "listDeliveries",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3212,7 +3212,7 @@
         "operationId": "testWebhook",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3319,7 +3319,7 @@
         "operationId": "sendDeliveryAgain",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3435,7 +3435,7 @@
         "operationId": "getSso",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3514,7 +3514,7 @@
         "operationId": "addDomain",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3612,7 +3612,7 @@
         "operationId": "checkDomain",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3723,7 +3723,7 @@
         "operationId": "deleteDomain",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3805,7 +3805,7 @@
         "operationId": "setIdentityProvider",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3919,7 +3919,7 @@
         "operationId": "deleteIdentityProvider",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -3991,7 +3991,7 @@
         "operationId": "requireSso",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4083,7 +4083,7 @@
         "operationId": "makeScimToken",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4159,7 +4159,7 @@
         "operationId": "deleteScimToken",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4230,7 +4230,7 @@
         "operationId": "listSites",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4300,7 +4300,7 @@
         "operationId": "createSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4388,7 +4388,7 @@
         "operationId": "getSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4464,7 +4464,7 @@
         "operationId": "changeSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4560,7 +4560,7 @@
         "operationId": "deleteSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4651,7 +4651,7 @@
         "operationId": "setStay",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4749,7 +4749,7 @@
         "operationId": "arrangeSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4840,7 +4840,7 @@
         "operationId": "setTariff",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -4939,7 +4939,7 @@
         "operationId": "setGuests",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5048,7 +5048,7 @@
         "operationId": "shareSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5156,7 +5156,7 @@
         "operationId": "listStations",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5249,7 +5249,7 @@
         "operationId": "createStation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5357,7 +5357,7 @@
         "operationId": "getStation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5433,7 +5433,7 @@
         "operationId": "renameStation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5529,7 +5529,7 @@
         "operationId": "deleteStation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5611,7 +5611,7 @@
         "operationId": "setOutlet",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5709,7 +5709,7 @@
         "operationId": "replaceStationPassword",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5797,7 +5797,7 @@
         "operationId": "listCircuits",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5877,7 +5877,7 @@
         "operationId": "addCircuit",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -5975,7 +5975,7 @@
         "operationId": "changeCircuit",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6071,7 +6071,7 @@
         "operationId": "deleteCircuit",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6162,7 +6162,7 @@
         "operationId": "setBuilding",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6260,7 +6260,7 @@
         "operationId": "replaceMeterKey",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6429,7 +6429,7 @@
         "operationId": "wireStation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6527,7 +6527,7 @@
         "operationId": "listBatteries",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6609,7 +6609,7 @@
         "operationId": "setBattery",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6700,7 +6700,7 @@
         "operationId": "replaceBatteryKey",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6876,7 +6876,7 @@
         "operationId": "getSitePower",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -6955,7 +6955,7 @@
         "operationId": "whatIf",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7134,7 +7134,7 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ]
       }
@@ -7148,7 +7148,7 @@
         "operationId": "listPriceLists",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7219,7 +7219,7 @@
         "operationId": "addPriceList",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7317,7 +7317,7 @@
         "operationId": "getPriceList",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7393,7 +7393,7 @@
         "operationId": "renamePriceList",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7500,7 +7500,7 @@
         "operationId": "deletePriceList",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7592,7 +7592,7 @@
         "operationId": "changePrices",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7700,7 +7700,7 @@
         "operationId": "withdrawPrices",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7801,7 +7801,7 @@
         "operationId": "setUsualPriceList",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7882,7 +7882,7 @@
         "operationId": "setPriceListOfSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -7973,7 +7973,7 @@
         "operationId": "setPriceListOfStation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8065,7 +8065,7 @@
         "operationId": "workOutPrice",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8143,7 +8143,7 @@
         "operationId": "listCards",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8280,7 +8280,7 @@
         "operationId": "addCard",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8378,7 +8378,7 @@
         "operationId": "changeCard",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8474,7 +8474,7 @@
         "operationId": "deleteCard",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8555,7 +8555,7 @@
         "operationId": "listVehicles",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8642,7 +8642,7 @@
         "operationId": "addVehicle",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8740,7 +8740,7 @@
         "operationId": "getVehicle",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8816,7 +8816,7 @@
         "operationId": "changeVehicle",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -8923,7 +8923,7 @@
         "operationId": "deleteVehicle",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9004,7 +9004,7 @@
         "operationId": "setTimetable",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9113,7 +9113,7 @@
         "operationId": "getReadiness",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9195,7 +9195,7 @@
         "operationId": "listChargingSessions",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9361,7 +9361,7 @@
         "operationId": "getChargingSession",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9439,7 +9439,7 @@
         "operationId": "setWish",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9548,7 +9548,7 @@
         "operationId": "listReadings",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9631,7 +9631,7 @@
         "operationId": "listPowerReasons",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9713,7 +9713,7 @@
         "operationId": "getSessionCosts",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9791,7 +9791,7 @@
         "operationId": "listLedger",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -9963,7 +9963,7 @@
         "operationId": "listBalances",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10036,7 +10036,7 @@
         "operationId": "exportLedger",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10128,7 +10128,7 @@
         "operationId": "listRevenue",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10211,7 +10211,7 @@
         "operationId": "listPayments",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10331,7 +10331,7 @@
         "operationId": "reconcilePayments",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10400,7 +10400,7 @@
         "operationId": "getInvoiceDetails",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10475,7 +10475,7 @@
         "operationId": "setInvoiceDetails",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10563,7 +10563,7 @@
         "operationId": "getInvoice",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10638,7 +10638,7 @@
         "operationId": "getAgreement",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10723,7 +10723,7 @@
         "operationId": "setAgreement",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10820,7 +10820,7 @@
         "operationId": "deleteAgreement",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -10901,7 +10901,7 @@
         "operationId": "listStatements",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -11004,7 +11004,7 @@
         "operationId": "getStatement",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -11719,7 +11719,7 @@
         "operationId": "commandStation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -11854,7 +11854,7 @@
         "operationId": "getStationCommand",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -11943,7 +11943,7 @@
         "operationId": "reserve",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12051,7 +12051,7 @@
         "operationId": "cancelReservation",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12149,7 +12149,7 @@
         "operationId": "listReservations",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12279,7 +12279,7 @@
         "operationId": "listMessages",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12459,7 +12459,7 @@
         "operationId": "followChanges",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12523,7 +12523,7 @@
         "operationId": "listAlarms",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12642,7 +12642,7 @@
         "operationId": "countAlarms",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12711,7 +12711,7 @@
         "operationId": "takeAlarm",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12792,7 +12792,7 @@
         "operationId": "getAlarmSettings",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12858,7 +12858,7 @@
         "operationId": "setAlarmRules",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -12939,7 +12939,7 @@
         "operationId": "emailMeAlarms",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13020,7 +13020,7 @@
         "operationId": "listChecklists",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13090,7 +13090,7 @@
         "operationId": "addChecklist",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13189,7 +13189,7 @@
         "operationId": "changeChecklist",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13296,7 +13296,7 @@
         "operationId": "deleteChecklist",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13377,7 +13377,7 @@
         "operationId": "listParts",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13447,7 +13447,7 @@
         "operationId": "addPart",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13545,7 +13545,7 @@
         "operationId": "changePart",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13652,7 +13652,7 @@
         "operationId": "deletePart",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13743,7 +13743,7 @@
         "operationId": "listPartPlaces",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13813,7 +13813,7 @@
         "operationId": "addPartPlace",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -13911,7 +13911,7 @@
         "operationId": "changePartPlace",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14018,7 +14018,7 @@
         "operationId": "deletePartPlace",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14109,7 +14109,7 @@
         "operationId": "listPartMovements",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14223,7 +14223,7 @@
         "operationId": "movePart",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14331,7 +14331,7 @@
         "operationId": "listTickets",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14481,7 +14481,7 @@
         "operationId": "addTicket",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14579,7 +14579,7 @@
         "operationId": "getTicket",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14656,7 +14656,7 @@
         "operationId": "changeTicket",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14764,7 +14764,7 @@
         "operationId": "useChecklist",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14872,7 +14872,7 @@
         "operationId": "dropChecklist",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -14980,7 +14980,7 @@
         "operationId": "answerStep",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15099,7 +15099,7 @@
         "operationId": "addPhoto",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15257,7 +15257,7 @@
         "operationId": "getPhoto",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15356,7 +15356,7 @@
         "operationId": "deletePhoto",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15465,7 +15465,7 @@
         "operationId": "usePart",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15581,7 +15581,7 @@
         "operationId": "giveBackPart",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15690,7 +15690,7 @@
         "operationId": "commandStations",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15776,7 +15776,7 @@
         "operationId": "listBulkCommands",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15858,7 +15858,7 @@
         "operationId": "getBulkCommand",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -15946,7 +15946,7 @@
         "operationId": "listBulkStations",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16091,7 +16091,7 @@
         "operationId": "stopBulkCommand",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16173,7 +16173,7 @@
         "operationId": "listFirmware",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16256,7 +16256,7 @@
         "operationId": "startFirmwareCampaign",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16352,7 +16352,7 @@
         "operationId": "listFirmwareCampaigns",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16434,7 +16434,7 @@
         "operationId": "getFirmwareCampaign",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16522,7 +16522,7 @@
         "operationId": "listFirmwareUpdates",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16660,7 +16660,7 @@
         "operationId": "changeFirmwareCampaign",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16769,7 +16769,7 @@
         "operationId": "listModelSettings",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16850,7 +16850,7 @@
         "operationId": "setModelSettings",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -16948,7 +16948,7 @@
         "operationId": "listDifferentStations",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17076,7 +17076,7 @@
         "operationId": "listStationSettings",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17159,7 +17159,7 @@
         "operationId": "setStationSettingsBack",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17257,7 +17257,7 @@
         "operationId": "getUptime",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17337,7 +17337,7 @@
         "operationId": "getSiteUptime",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17431,7 +17431,7 @@
         "operationId": "getStationUptime",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17526,7 +17526,7 @@
         "operationId": "listDowntimes",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17621,7 +17621,7 @@
         "operationId": "exportUptime",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17714,7 +17714,7 @@
         "operationId": "listMaintenance",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17801,7 +17801,7 @@
         "operationId": "planMaintenance",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17900,7 +17900,7 @@
         "operationId": "endMaintenance",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -17991,7 +17991,7 @@
         "operationId": "getRoaming",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18068,7 +18068,7 @@
         "operationId": "setRoaming",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18166,7 +18166,7 @@
         "operationId": "listPartners",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18247,7 +18247,7 @@
         "operationId": "invitePartner",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18346,7 +18346,7 @@
         "operationId": "joinPartner",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18444,7 +18444,7 @@
         "operationId": "endPartner",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18536,7 +18536,7 @@
         "operationId": "commandPartner",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18649,7 +18649,7 @@
         "operationId": "getPartnerCommand",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18737,7 +18737,7 @@
         "operationId": "listPartnerSites",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18856,7 +18856,7 @@
         "operationId": "getPartnerSite",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -18977,7 +18977,7 @@
         "operationId": "listPartnerSessions",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -19060,7 +19060,7 @@
         "operationId": "listPartnerBills",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -19186,7 +19186,7 @@
         "operationId": "search",
         "security": [
           {
-            "HTTPBearer": []
+            "KeyOrSignIn": []
           }
         ],
         "parameters": [
@@ -19257,6 +19257,575 @@
                 }
               }
             }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "session.started": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "A charging session has started",
+        "operationId": "onSessionStarted",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "session.ended": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "A charging session has ended",
+        "operationId": "onSessionEnded",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "session.billed": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "The cost of a charging session is known",
+        "operationId": "onSessionBilled",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "alarm.raised": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "There is a new alarm",
+        "operationId": "onAlarmRaised",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "alarm.closed": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "An alarm is over",
+        "operationId": "onAlarmClosed",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "ticket.added": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "There is a new ticket",
+        "operationId": "onTicketAdded",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "ticket.changed": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Something about a ticket has changed",
+        "operationId": "onTicketChanged",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "invoice.issued": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "An invoice was issued",
+        "operationId": "onInvoiceIssued",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookMessage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
+          }
+        }
+      }
+    },
+    "webhook.test": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Somebody tries the webhook",
+        "operationId": "onWebhookTest",
+        "parameters": [
+          {
+            "description": "The same with every try, so that you can tell if you have it.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook-Id",
+              "description": "The same with every try, so that you can tell if you have it."
+            },
+            "name": "webhook-id",
+            "in": "header"
+          },
+          {
+            "description": "When it was sent, in seconds since 1970. Refuse old ones.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Webhook-Timestamp",
+              "description": "When it was sent, in seconds since 1970. Refuse old ones."
+            },
+            "name": "webhook-timestamp",
+            "in": "header"
+          },
+          {
+            "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Webhook-Signature",
+              "description": "`v1,` and the HMAC-SHA256 of `{webhook-id}.{webhook-timestamp}.{body}` in Base64. The key is what comes after `whsec_` in the webhook's secret, read as Base64."
+            },
+            "name": "webhook-signature",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Any status from 200 to 299 says that you have it."
+          },
+          "default": {
+            "description": "It is sent again, for about three days. With 410 the webhook is told nothing more."
           }
         }
       }
@@ -30998,6 +31567,29 @@
         "type": "object",
         "title": "WebhookChange"
       },
+      "WebhookMessage": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "When it happened."
+          },
+          "data": {
+            "$ref": "#/components/schemas/WebhookSubject"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "data"
+        ],
+        "title": "WebhookMessage"
+      },
       "WebhookOut": {
         "properties": {
           "id": {
@@ -31074,6 +31666,92 @@
           "created_by"
         ],
         "title": "WebhookOut"
+      },
+      "WebhookSubject": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organisation Id"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Of the session, alarm, ticket or invoice."
+          },
+          "site_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Site Id",
+            "description": "Left out if it is at none."
+          },
+          "station_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Station Id",
+            "description": "Left out if it is at none."
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id",
+          "id"
+        ],
+        "title": "WebhookSubject",
+        "description": "What it is about. Ask the API for the rest, with a key that says what you may see."
+      },
+      "WebhookTest": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "webhook.test",
+            "title": "Type"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp"
+          },
+          "data": {
+            "$ref": "#/components/schemas/WebhookTestSubject"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "timestamp",
+          "data"
+        ],
+        "title": "WebhookTest"
+      },
+      "WebhookTestSubject": {
+        "properties": {
+          "organisation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Organisation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "organisation_id"
+        ],
+        "title": "WebhookTestSubject"
       },
       "WhatIf": {
         "properties": {
@@ -31401,9 +32079,14 @@
       }
     },
     "securitySchemes": {
-      "HTTPBearer": {
+      "SignIn": {
         "type": "http",
-        "description": "The token from signing in. For an organisation also one of its API keys.",
+        "description": "The token from signing in. API keys can't do this.",
+        "scheme": "bearer"
+      },
+      "KeyOrSignIn": {
+        "type": "http",
+        "description": "One of the organisation's API keys, or the token from signing in.",
         "scheme": "bearer"
       },
       "MeterKey": {
