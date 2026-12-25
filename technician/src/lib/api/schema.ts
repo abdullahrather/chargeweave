@@ -4109,6 +4109,16 @@ export interface components {
              */
             power_w: number | null;
             /**
+             * Returned Wh
+             * @description What the car gave back so far. It isn't taken off `energy_wh`.
+             */
+            returned_wh: number;
+            /**
+             * Returned W
+             * @description With how much power it gives something back, while the session goes on.
+             */
+            returned_w: number | null;
+            /**
              * Soc
              * @description How full the car's battery is, in percent.
              */
@@ -6636,6 +6646,13 @@ export interface components {
             energy_wh: number | null;
             /** Power W */
             power_w: number | null;
+            /**
+             * Returned Wh
+             * @description What it gave back up to here.
+             */
+            returned_wh: number | null;
+            /** Returned W */
+            returned_w: number | null;
             /**
              * Soc
              * @description How full the car's battery was, in percent.

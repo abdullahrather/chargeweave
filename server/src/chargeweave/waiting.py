@@ -323,9 +323,9 @@ def _stay(
     now: datetime,
 ) -> tuple[Stay, bool] | None:
     """What the car needs and whether that is sure, or none if it doesn't have to wait."""
-    if session.meter_wh is None or session.meter_start_wh is None:
+    if session.kept_wh is None:
         return None
-    got = float(session.meter_wh - session.meter_start_wh) / 1000
+    got = float(session.kept_wh) / 1000
     wanted = need(
         session,
         got,

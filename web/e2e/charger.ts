@@ -69,7 +69,7 @@ export class Charger {
     return transactionId as number;
   }
 
-  async measure(connectorId: number, transactionId: number, { at = new Date(), wattHours = 0, watts = 0, soc = 0 }) {
+  async measure(connectorId: number, transactionId: number, { at = new Date(), wattHours = 0, watts = 0, soc = 0, returned = undefined as { wattHours: number; watts: number } | undefined }) {
     await this.call("MeterValues", {
       connectorId,
       transactionId,
@@ -80,6 +80,12 @@ export class Charger {
             { value: String(1000 + wattHours), measurand: "Energy.Active.Import.Register", unit: "Wh" },
             { value: String(watts), measurand: "Power.Active.Import", unit: "W" },
             { value: String(soc), measurand: "SoC", unit: "Percent" },
+            ...(returned
+              ? [
+                  { value: String(returned.wattHours), measurand: "Energy.Active.Export.Register", unit: "Wh" },
+                  { value: String(returned.watts), measurand: "Power.Active.Export", unit: "W" },
+                ]
+              : []),
           ],
         },
       ],

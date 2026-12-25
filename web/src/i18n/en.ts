@@ -1377,6 +1377,10 @@ export type Dictionary = {
     powerCurve: string;
     energyCurve: string;
     batteryCurve: string;
+    returned: string;
+    returnedPower: string;
+    returnedCurve: string;
+    returnedPowerCurve: string;
     valueAfter: string;
     noCurve: string;
     asTable: string;
@@ -3238,6 +3242,10 @@ export const en: Dictionary = {
     powerCurve: "Power in kW",
     energyCurve: "Energy in kWh",
     batteryCurve: "Battery level",
+    returned: "Given back",
+    returnedPower: "Gives back",
+    returnedCurve: "Given back in kWh",
+    returnedPowerCurve: "Power given back in kW",
     valueAfter: "{value} after {time}",
     noCurve: "There are not enough meter readings for a curve.",
     asTable: "All {count} readings as a table",

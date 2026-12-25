@@ -100,6 +100,12 @@ class ChargingSessionOut(BaseModel):
     stop_reason: str | None = Field(description="In the words of OCPP, such as EVDisconnected.")
     energy_wh: float | None = Field(description="What the car got so far.")
     power_w: float | None = Field(description="The last reading, while it goes on.")
+    returned_wh: float = Field(
+        description="What the car gave back so far. It isn't taken off `energy_wh`."
+    )
+    returned_w: float | None = Field(
+        description="With how much power it gives something back, while the session goes on."
+    )
     soc: float | None = Field(description="How full the car's battery is, in percent.")
     doubt: Literal["end_unknown", "reports_missing"] | None = Field(
         description="end_unknown: the next car came, but the station never reported the end."
@@ -120,6 +126,8 @@ class ReadingOut(BaseModel):
     at: datetime
     energy_wh: float | None = Field(description="What the car got up to here.")
     power_w: float | None
+    returned_wh: float | None = Field(description="What it gave back up to here.")
+    returned_w: float | None
     soc: float | None = Field(description="How full the car's battery was, in percent.")
 
 
@@ -214,6 +222,9 @@ def _sessions(organisation_id: UUID) -> Select[*tuple[Any, ...]]:
             ChargingSession.stop_reason,
             (ChargingSession.meter_wh - ChargingSession.meter_start_wh).label("energy_wh"),
             case((GOES_ON, ChargingSession.power_w)).label("power_w"),
+            ChargingSession.returned_wh,
+            case((GOES_ON, ChargingSession.returned_w)).label("returned_w"),
+            ChargingSession.kept_wh.label("kept_wh"),
             ChargingSession.soc,
             _DOUBT.label("doubt"),
             GOES_ON.label("goes_on"),
@@ -258,7 +269,7 @@ def _wish(row: Any) -> WishOut | None:
         return None
     wanted = need(
         row,
-        float(row.energy_wh or 0) / 1000,
+        float(row.kept_wh or 0) / 1000,
         datetime.now(UTC),
         timetable=row.timetable,
         battery_kwh=row.battery_kwh,
@@ -269,7 +280,7 @@ def _wish(row: Any) -> WishOut | None:
         return None
     return WishOut(
         leaves_at=wanted.leaves_at,
-        kwh=math.ceil(wanted.kwh),
+        kwh=max(math.ceil(wanted.kwh), 0),
         source=wanted.source,
         percent=wanted.percent,
         level_unknown=wanted.level_unknown,
@@ -392,6 +403,12 @@ async def list_readings(tenant: InOrganisation, session_id: UUID) -> list[Readin
             MeterReading.at,
             (MeterReading.energy_wh - ChargingSession.meter_start_wh).label("energy_wh"),
             MeterReading.power_w,
+            (
+                MeterReading.returned_wh
+                - ChargingSession.returned_meter_wh
+                + ChargingSession.returned_wh
+            ).label("returned_wh"),
+            MeterReading.returned_w,
             MeterReading.soc,
             number.label("number"),
             # Which of the places on the curve it falls on.

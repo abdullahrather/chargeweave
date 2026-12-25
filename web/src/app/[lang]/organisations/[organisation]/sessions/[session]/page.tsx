@@ -18,6 +18,7 @@ import { SessionCost } from "../../../session-cost";
 import { Back, Rows, StartedBy, State } from "../../../station-parts";
 import { WhyPower } from "../../../why-power";
 
+type Kind = "power" | "energy" | "battery";
 type Props = PageProps<"/[lang]/organisations/[organisation]/sessions/[session]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -47,9 +48,12 @@ export default async function SessionPage({ params }: Props) {
   const cost = costs && (costs.results[0] ?? costs.so_far);
   const numbers: [string, string | null][] = [
     [s.energy, session.energy_wh === null ? "–" : energy(lang, session.energy_wh)],
+    [s.returned, session.returned_wh > 0 ? energy(lang, session.returned_wh) : null],
     [s.duration, duration(session.started_at, until)],
     going
-      ? [s.power, session.power_w === null ? null : power(lang, session.power_w)]
+      ? session.returned_w
+        ? [s.returnedPower, power(lang, session.returned_w)]
+        : [s.power, session.power_w === null ? null : power(lang, session.power_w)]
       : [s.averagePower, session.energy_wh !== null && hours > 0 ? power(lang, session.energy_wh / hours) : null],
     [t.costs.title, cost && money(lang, cost.total, cost.currency)],
     [s.battery, session.soc === null ? null : percent(lang, session.soc)],
@@ -150,15 +154,22 @@ export default async function SessionPage({ params }: Props) {
 
 function Curves({ t, lang, startedAt, readings }: { t: Dictionary; lang: Locale; startedAt: string; readings: Reading[] }) {
   const s = t.sessions;
-  const of = (name: "power_w" | "energy_wh" | "soc") =>
-    readings.flatMap(({ at, [name]: value }) => (value === null ? [] : [{ at, value }]));
-  const curves = [
-    { title: s.powerCurve, kind: "power", readings: of("power_w") },
-    { title: s.energyCurve, kind: "energy", readings: of("energy_wh") },
-    { title: s.batteryCurve, kind: "battery", readings: of("soc") },
-  ] as const;
+  // Many stations say each time that nothing came back.
+  const returned = readings.some(({ returned_wh, returned_w }) => returned_wh || returned_w);
+  const curves: { title: string; kind: Kind; name: Exclude<keyof Reading, "at"> }[] = [
+    { title: s.powerCurve, kind: "power", name: "power_w" },
+    { title: s.energyCurve, kind: "energy", name: "energy_wh" },
+    { title: s.batteryCurve, kind: "battery", name: "soc" },
+  ];
+  if (returned)
+    curves.push(
+      { title: s.returnedPowerCurve, kind: "power", name: "returned_w" },
+      { title: s.returnedCurve, kind: "energy", name: "returned_wh" },
+    );
   // A line needs two points.
-  const drawn = curves.filter(({ readings }) => readings.length > 1);
+  const drawn = curves
+    .map((curve) => ({ ...curve, readings: readings.flatMap(({ at, [curve.name]: value }) => (value === null ? [] : [{ at, value }])) }))
+    .filter((curve) => curve.readings.length > 1);
   if (drawn.length === 0) return <p className="rounded-xl border border-dashed border-line px-5 py-4 text-muted">{s.noCurve}</p>;
   // A station's clock may put a reading before the start.
   const from = Date.parse(readings[0].at) < Date.parse(startedAt) ? readings[0].at : startedAt;
@@ -170,7 +181,7 @@ function Curves({ t, lang, startedAt, readings }: { t: Dictionary; lang: Locale;
       {others.length > 0 && (
         <div className="grid gap-4 md:grid-cols-2">
           {others.map((curve) => (
-            <Curve key={curve.kind} {...common} {...curve} />
+            <Curve key={curve.name} {...common} {...curve} />
           ))}
         </div>
       )}
@@ -181,8 +192,8 @@ function Curves({ t, lang, startedAt, readings }: { t: Dictionary; lang: Locale;
             <thead className="text-muted">
               <tr>
                 <Head left>{s.time}</Head>
-                {drawn.map(({ kind, title }) => (
-                  <Head key={kind}>{title}</Head>
+                {drawn.map(({ name, title }) => (
+                  <Head key={name}>{title}</Head>
                 ))}
               </tr>
             </thead>
@@ -192,9 +203,9 @@ function Curves({ t, lang, startedAt, readings }: { t: Dictionary; lang: Locale;
                   <td className="px-5 py-2 text-left">
                     <LocalTime lang={lang} at={reading.at} />
                   </td>
-                  {drawn.map(({ kind }) => (
-                    <td key={kind} className="px-5 py-2">
-                      {valueOf(lang, reading, kind)}
+                  {drawn.map(({ kind, name }) => (
+                    <td key={name} className="px-5 py-2">
+                      {valueOf(lang, reading[name], kind)}
                     </td>
                   ))}
                 </tr>
@@ -215,8 +226,6 @@ function Head({ left = false, children }: { left?: boolean; children: ReactNode 
   );
 }
 
-function valueOf(lang: Locale, reading: Reading, kind: "power" | "energy" | "battery"): string {
-  if (kind === "power") return reading.power_w === null ? "–" : power(lang, reading.power_w);
-  if (kind === "energy") return reading.energy_wh === null ? "–" : energy(lang, reading.energy_wh);
-  return reading.soc === null ? "–" : percent(lang, reading.soc);
+function valueOf(lang: Locale, value: number | null, kind: Kind): string {
+  return value === null ? "–" : { power, energy, battery: percent }[kind](lang, value);
 }

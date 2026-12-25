@@ -8,6 +8,7 @@ from uuid import UUID
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    ColumnElement,
     DateTime,
     ForeignKey,
     ForeignKeyConstraint,
@@ -23,6 +24,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, INT4MULTIRANGE, JSONB, Range
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from chargeweave.permissions import Permission
@@ -1194,6 +1196,10 @@ class ChargingSession(Base):
     meter_start_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     meter_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     power_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    # What the car gave back, by a meter of its own. Nothing else here is less because of it.
+    returned_meter_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    returned_wh: Mapped[Decimal] = mapped_column(Numeric(14, 3), server_default="0")
+    returned_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
     # What it takes from each of the station's phases.
     amps: Mapped[list[Decimal] | None] = mapped_column(ARRAY(Numeric(7, 1)))
@@ -1214,6 +1220,18 @@ class ChargingSession(Base):
     price_version_id: Mapped[UUID | None]
     # It is over, and something was reported since its cost was worked out.
     cost_due: Mapped[bool] = mapped_column(server_default=text("false"))
+
+    @hybrid_property
+    def kept_wh(self) -> Decimal | None:
+        """What the car got and still has."""
+        if self.meter_wh is None or self.meter_start_wh is None:
+            return None
+        return self.meter_wh - self.meter_start_wh - self.returned_wh
+
+    @kept_wh.inplace.expression
+    @classmethod
+    def _kept_wh(cls) -> ColumnElement[Decimal | None]:
+        return cls.meter_wh - cls.meter_start_wh - cls.returned_wh
 
 
 class SessionCost(Base):
@@ -1708,6 +1726,9 @@ class MeterReading(Base):
     at: Mapped[datetime] = mapped_column(primary_key=True)
     energy_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     power_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
+    # What went the other way, by a meter of its own.
+    returned_wh: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
+    returned_w: Mapped[Decimal | None] = mapped_column(Numeric(10, 1))
     soc: Mapped[Decimal | None] = mapped_column(Numeric(4, 1))
 
 

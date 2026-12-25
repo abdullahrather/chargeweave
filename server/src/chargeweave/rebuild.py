@@ -192,6 +192,8 @@ async def _sessions(db: AsyncSession, station_id: UUID) -> dict[str, dict[str, A
             MeterReading.at,
             MeterReading.energy_wh,
             MeterReading.power_w,
+            MeterReading.returned_wh,
+            MeterReading.returned_w,
             MeterReading.soc,
         )
         .join(ChargingSession, ChargingSession.id == MeterReading.session_id)
@@ -230,8 +232,12 @@ async def _take_over(db: AsyncSession, original: UUID, copy: UUID, changed: list
         WHERE session_id = old.id AND station_id = :original AND transaction_id = ANY(:changed)
         """,
         """
-        INSERT INTO meter_readings (organisation_id, session_id, at, energy_wh, power_w, soc)
-        SELECT reading.organisation_id, old.id, at, reading.energy_wh, reading.power_w, reading.soc
+        INSERT INTO meter_readings (
+            organisation_id, session_id, at, energy_wh, power_w, returned_wh, returned_w, soc
+        )
+        SELECT
+            reading.organisation_id, old.id, at, reading.energy_wh, reading.power_w,
+            reading.returned_wh, reading.returned_w, reading.soc
         FROM charging_sessions AS old
         JOIN charging_sessions AS new USING (transaction_id)
         JOIN meter_readings AS reading ON reading.session_id = new.id
