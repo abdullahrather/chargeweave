@@ -61,6 +61,10 @@ def sql(query: str) -> str:
     return compose(*psql).strip()
 
 
+def moment() -> str:
+    return sql("SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')")
+
+
 def organisation() -> str:
     ask(
         API, "/auth/sign-up", {"email": EMAIL, "password": PASSWORD, "name": "Mira", "locale": "en"}
@@ -136,6 +140,13 @@ def restore(*time_to: str) -> float:
     return time.monotonic() - began
 
 
+def age_two_copies() -> None:
+    """Makes the first two old enough to be deleted, of which the newer one has to stay."""
+    old = "cd /backups/*/copies && touch -d '2020-01-01 00:00' $(ls | head -2) && touch ../copy-wanted"
+    compose("exec", "-T", "copy", "sh", "-c", old)
+    compose("restart", "copy")
+
+
 def copies() -> int:
     return int(sql("SELECT count(*) FROM backups"))
 
@@ -149,7 +160,7 @@ def drill() -> None:
 
     charge(organisation_id, 20)
     early = stand_still()
-    then = sql("SELECT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS')")
+    then = moment()
     try:
         restore("2099-01-01 00:00:00")
     except subprocess.CalledProcessError:
@@ -161,11 +172,14 @@ def drill() -> None:
     compare(
         f"Put back over a database that is there, after {seconds:.0f} seconds", everything(), early
     )
-    # The database may be further than one file of its log before anybody fetches it.
-    sql("SELECT pg_switch_wal()")
-    sql("CHECKPOINT")
+    # The database may be some files of its log further before anybody fetches it.
+    for _ in range(8):
+        # An empty transaction, or going back to before this would still end up behind it.
+        sql("SELECT pg_current_xact_id()")
+        sql("SELECT pg_switch_wal()")
     compose("up", "-d", *SERVICES)
     wait_for("the API", lambda: ask(API, "/healthz"))
+    wait_for("the second copy", lambda: copies() > before)
     charge(organisation_id, 10)
     late = stand_still()
     assert early != late
@@ -186,8 +200,13 @@ def drill() -> None:
     wait_for("a new copy", lambda: copies() > before)
     charge(organisation_id, 10)
     late = stand_still()
-    seconds = restore()
-    compare(f"Back again after more sessions, after {seconds:.0f} seconds", everything(), late)
+    then = moment()
+
+    # The second copy is from further on in the log than the third, because of the way back.
+    age_two_copies()
+    wait_for("the clean-up", lambda: "deleted copies" in compose("logs", "copy"))
+    seconds = restore(then)
+    compare(f"Back without the oldest copies, after {seconds:.0f} seconds", everything(), late)
 
 
 def main() -> None:

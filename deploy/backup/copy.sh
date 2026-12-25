@@ -32,8 +32,9 @@ forget() {
   [ -n "$old" ] || return 0
   echo "$old" | xargs rm -r
   oldest=$(ls "$here/copies" | head -1)
-  position=$(sed -n 's/.*"Start-LSN": "\([^"]*\)".*/\1/p' "$here/copies/$oldest/backup_manifest" | head -1)
-  needed=$(ask "SELECT pg_walfile_name('$position')")
+  # The oldest isn't always the one from earliest in the log: a restore to an earlier time goes back.
+  positions=$(sed -n 's/.*"Start-LSN": "\([^"]*\)".*/\1/p' "$here"/copies/*/backup_manifest | paste -sd,)
+  needed=$(ask "SELECT pg_walfile_name(min(position::pg_lsn)) FROM unnest('{$positions}'::text[]) AS position")
   for folder in "$here"/log/*; do pg_archivecleanup -x .gz "$folder" "$needed"; done
   find "$here/log" -mindepth 1 -type d -empty -delete
   say "deleted copies from before $oldest and the log up to it"
