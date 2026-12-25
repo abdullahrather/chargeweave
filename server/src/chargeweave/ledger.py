@@ -21,7 +21,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import ColumnElement, case, exists, func, select, true
+from sqlalchemy import ColumnElement, Date, Label, case, cast, exists, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -437,18 +437,31 @@ def _decimal(hundredths: int) -> str:
 
 def earned(organisation_id: UUID, first: str, last: str) -> Any:
     """What each site earned in each month from the first to the last."""
+    return _earned(organisation_id, within(first, last), _MONTH.label("month"))
+
+
+def earned_by_day(
+    organisation_id: UUID, begin: datetime, end: datetime, site_id: UUID | None = None
+) -> Any:
+    """What each site earned on each day by the clock in Germany."""
+    when = (LedgerTransaction.booked_at >= begin) & (LedgerTransaction.booked_at < end)
+    if site_id:
+        when &= LedgerTransaction.site_id == site_id
+    day = cast(func.timezone(MARKET.key, LedgerTransaction.booked_at), Date)
+    return _earned(organisation_id, when, day.label("day"))
+
+
+def _earned(organisation_id: UUID, which: ColumnElement[bool], when: Label[Any]) -> Any:
     # One row for each booking, so that a session with tax counts once.
-    amounts = _transactions(organisation_id).where(
-        within(first, last), LedgerTransaction.cost_id.is_not(None)
-    )
+    amounts = _transactions(organisation_id).where(which, LedgerTransaction.cost_id.is_not(None))
     booked = amounts.add_columns(
-        _MONTH.label("month"),
+        when,
         LedgerTransaction.site_id.label("site_id"),
         LedgerTransaction.kwh.label("kwh"),
     ).subquery()
     return (
         select(
-            booked.c.month,
+            booked.c[when.name],
             booked.c.site_id,
             func.max(booked.c.site).label("site"),
             booked.c.currency,
@@ -462,8 +475,8 @@ def earned(organisation_id: UUID, first: str, last: str) -> Any:
             func.sum(booked.c.total).label("total"),
             func.sum(booked.c.tax).label("tax"),
         )
-        .group_by(booked.c.month, booked.c.site_id, booked.c.currency)
-        .order_by(booked.c.month, func.sum(booked.c.total).desc(), booked.c.site_id)
+        .group_by(booked.c[when.name], booked.c.site_id, booked.c.currency)
+        .order_by(booked.c[when.name], func.sum(booked.c.total).desc(), booked.c.site_id)
     )
 
 

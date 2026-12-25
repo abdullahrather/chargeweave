@@ -12,6 +12,8 @@ test("how much the stations are used", async ({ page, baseURL }) => {
   await page.getByRole("link", { name: "Analytics" }).click();
   await expect(main.getByText("No session began in this period.")).toBeVisible();
 
+  const parts = [{ kind: "energy", price: 0.5 }];
+  await call("POST", `/organisations/${id}/price-lists`, { name: "Everyone", prices: { currency: "EUR", tax_percent: 25, parts } }, token);
   const sites: string[] = [];
   for (const [i, name] of ["Depot Süd", "Hafen"].entries()) {
     const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name, address: "Kiel" }, token);
@@ -23,6 +25,7 @@ test("how much the stations are used", async ({ page, baseURL }) => {
   }
   const total = async () => (await call<{ total: { energy_wh: number } }>("GET", `/organisations/${id}/usage?first=${day(-1)}&last=${day(0)}`, undefined, token)).total.energy_wh;
   await expect.poll(total).toBe(21_000);
+  await expect.poll(async () => (await call<unknown[]>("GET", `/organisations/${id}/ledger`, undefined, token)).length).toBe(2);
 
   await page.reload();
   const energy = main.getByRole("slider", { name: "Energy charged" });
@@ -33,7 +36,10 @@ test("how much the stations are used", async ({ page, baseURL }) => {
   await expect(energy).toHaveAttribute("aria-valuetext", /20\d\d: 21\.00\skWh$/);
   await energy.press("ArrowLeft");
   await expect(energy).toHaveAttribute("aria-valuetext", /: 0\.00\skWh$/);
-  await expect(main.getByRole("region", { name: "By site" }).getByRole("row").nth(1)).toContainText("Hafen");
+  // 21 kWh for 10.50, with 2.10 of tax in it.
+  await expect(amounts).toContainText("€8.40");
+  await expect(main.getByRole("slider", { name: "Revenue without tax" })).toHaveAttribute("aria-valuetext", /: €8\.40$/);
+  await expect(main.getByRole("region", { name: "By site" }).getByRole("row").nth(1)).toHaveText(/^Hafen12\.00\skWh1.*€4\.80/);
 
   // The busiest hour is there without pointing at it, and the arrow keys go on from it.
   const hours = main.getByRole("slider", { name: "Cars at the same time" });
@@ -44,7 +50,8 @@ test("how much the stations are used", async ({ page, baseURL }) => {
   await expect(hours).not.toHaveAttribute("aria-valuetext", busiest!);
 
   // One site, by week, and the period stays when another one is chosen.
-  await main.getByRole("combobox", { name: "Site" }).selectOption("Depot Süd");
+  await main.getByRole("link", { name: "Depot Süd", exact: true }).click();
+  await expect(main.getByRole("combobox", { name: "Site" })).toHaveValue(sites[0]);
   await main.getByLabel("In steps of").selectOption("Weeks");
   await main.getByRole("button", { name: "Show" }).click();
   await expect(amounts).toContainText("9.00 kWh");

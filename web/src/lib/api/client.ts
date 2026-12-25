@@ -95,6 +95,7 @@ export type PartnerBill = Schemas["PartnerBillOut"];
 export type PartnerCommand = paths["/organisations/{organisation_id}/partner-commands"]["post"]["requestBody"]["content"]["application/json"];
 export type PartnerCommandStatus = Schemas["PartnerCommandStatus"];
 export type Usage = Schemas["Usage"];
+export type Report = Schemas["UsageOut"];
 export type BusyHour = Schemas["BusyHour"];
 export type UsageStep = NonNullable<NonNullable<paths["/organisations/{organisation_id}/usage"]["get"]["parameters"]["query"]>["step"]>;
 export type Uptime = Pick<Schemas["SiteUptime"], "percent" | "down_seconds" | "maintenance_seconds">;

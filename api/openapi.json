@@ -18814,7 +18814,7 @@
         "tags": [
           "Usage"
         ],
-        "summary": "How much the stations were used",
+        "summary": "How the stations did: use, revenue and uptime",
         "operationId": "getUsage",
         "security": [
           {
@@ -24034,6 +24034,68 @@
         ],
         "title": "Downtime"
       },
+      "Earned": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "In hundredths, with the tax.",
+            "default": 0
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "Earned"
+      },
+      "EarnedIn": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "In hundredths, with the tax.",
+            "default": 0
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax",
+            "default": 0
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Earned"
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodEarned"
+            },
+            "type": "array",
+            "title": "Periods",
+            "description": "The same ones as for the sessions."
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteEarned"
+            },
+            "type": "array",
+            "title": "Sites",
+            "description": "What earned most without tax comes first."
+          }
+        },
+        "type": "object",
+        "required": [
+          "currency",
+          "before",
+          "periods",
+          "sites"
+        ],
+        "title": "EarnedIn"
+      },
       "EmailMe": {
         "properties": {
           "email_me": {
@@ -27988,6 +28050,31 @@
           "failed"
         ]
       },
+      "PeriodEarned": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "In hundredths, with the tax.",
+            "default": 0
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax",
+            "default": 0
+          },
+          "begins_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Begins On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "begins_on"
+        ],
+        "title": "PeriodEarned"
+      },
       "PeriodUsage": {
         "properties": {
           "sessions": {
@@ -30259,6 +30346,37 @@
           "user"
         ],
         "title": "SignedIn"
+      },
+      "SiteEarned": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "In hundredths, with the tax.",
+            "default": 0
+          },
+          "tax": {
+            "type": "integer",
+            "title": "Tax",
+            "default": 0
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Site Id"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site",
+            "description": "Its name now, or one it had before it was deleted."
+          }
+        },
+        "type": "object",
+        "required": [
+          "site_id",
+          "site"
+        ],
+        "title": "SiteEarned"
       },
       "SiteIn": {
         "properties": {
@@ -32741,6 +32859,70 @@
           "cancelled"
         ]
       },
+      "UptimeInReport": {
+        "properties": {
+          "up_seconds": {
+            "type": "integer",
+            "title": "Up Seconds"
+          },
+          "down_seconds": {
+            "type": "integer",
+            "title": "Down Seconds"
+          },
+          "maintenance_seconds": {
+            "type": "integer",
+            "title": "Maintenance Seconds",
+            "description": "Down while maintenance was planned. Counts neither as up nor as down."
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent",
+            "description": "Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured."
+          },
+          "points": {
+            "type": "integer",
+            "title": "Points",
+            "description": "Charging points that were measured."
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteUptime"
+            },
+            "type": "array",
+            "title": "Sites"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before",
+            "description": "In percent, in the same number of days before."
+          }
+        },
+        "type": "object",
+        "required": [
+          "up_seconds",
+          "down_seconds",
+          "maintenance_seconds",
+          "percent",
+          "points",
+          "sites",
+          "before"
+        ],
+        "title": "UptimeInReport"
+      },
       "UptimeOut": {
         "properties": {
           "up_seconds": {
@@ -32768,10 +32950,6 @@
             "title": "Percent",
             "description": "Up, of the time that was up or down. Always rounded down, so 100 means all of it. Null if nothing was measured."
           },
-          "month": {
-            "type": "string",
-            "title": "Month"
-          },
           "points": {
             "type": "integer",
             "title": "Points",
@@ -32783,6 +32961,10 @@
             },
             "type": "array",
             "title": "Sites"
+          },
+          "month": {
+            "type": "string",
+            "title": "Month"
           }
         },
         "type": "object",
@@ -32791,9 +32973,9 @@
           "down_seconds",
           "maintenance_seconds",
           "percent",
-          "month",
           "points",
-          "sites"
+          "sites",
+          "month"
         ],
         "title": "UptimeOut"
       },
@@ -32876,6 +33058,24 @@
             "type": "array",
             "title": "Hours",
             "description": "Those of the week that the report has reached."
+          },
+          "revenue": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/EarnedIn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revenue",
+            "description": "What was booked in the ledger on those days, for each currency, whenever the sessions began. Null without the permission business.see."
+          },
+          "uptime": {
+            "$ref": "#/components/schemas/UptimeInReport"
           }
         },
         "type": "object",
@@ -32887,7 +33087,9 @@
           "periods",
           "sites",
           "stations",
-          "hours"
+          "hours",
+          "revenue",
+          "uptime"
         ],
         "title": "UsageOut"
       },

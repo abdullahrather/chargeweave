@@ -1,11 +1,12 @@
-"""How much the stations are used: which session counts where, and the busy hours."""
+"""The report: which session counts where, the busy hours, revenue and uptime."""
 
 import csv
 import io
 from typing import Any
+from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import Engine
+from sqlalchemy import Engine, text
 
 from .conftest import Api
 from .test_alarms import Network
@@ -172,3 +173,139 @@ def test_a_site_of_others(network: Network) -> None:
     base = f"/organisations/{network.api.organisation(other)}"
     site = network.api.post(f"{base}/sites", 201, other, name="Theirs", address="Bonn")["id"]
     get(network, f"/usage?first=2026-01-01&last=2026-01-02&site_id={site}", 404)
+
+
+def booked(
+    network: Network,
+    at: str,
+    site: str,
+    total: int,
+    tax: int,
+    *,
+    currency: str = "EUR",
+    takes_back: UUID | None = None,
+    order: bool = False,
+) -> UUID:
+    """What a session costs, or with `order` what somebody paid, in the ledger."""
+    transaction = uuid4()
+    accounts = {"drivers": -total, "provider": total} if order else {"drivers": total}
+    if not order:
+        accounts |= {"revenue": tax - total, "tax": -tax}
+    with network.owner.begin() as db:
+        # Without the triggers, which let nobody book for an earlier day.
+        db.execute(text("SET LOCAL session_replication_role = replica"))
+        db.execute(
+            text(
+                "INSERT INTO ledger_transactions (id, organisation_id, session_id, cost_id,"
+                " order_id, charged_at, booked_at, site_id, site, station, currency, takes_back)"
+                " SELECT :id, organisation_id, gen_random_uuid(), :cost, :order, now(),"
+                " CAST(:at AS timestamptz), id, 'Old name', 'One', :currency, :back"
+                " FROM sites WHERE name = :site"
+            ),
+            {
+                "id": transaction,
+                "cost": None if order else uuid4(),
+                "order": uuid4() if order else None,
+                "at": at,
+                "currency": currency,
+                "back": takes_back,
+                "site": site,
+            },
+        )
+        for account, amount in accounts.items():
+            if not amount:
+                continue
+            db.execute(
+                text(
+                    "INSERT INTO ledger_entries SELECT organisation_id, id, :account, :amount"
+                    " FROM ledger_transactions WHERE id = :id"
+                ),
+                {"id": transaction, "account": account, "amount": amount},
+            )
+    return transaction
+
+
+def test_revenue_is_what_the_ledger_says(network: Network) -> None:
+    booked(network, "2026-01-05T22:59Z", "Harbour", 700, 100)
+    # Just after midnight in Germany.
+    wrong = booked(network, "2026-01-05T23:00Z", "Harbour", 1190, 190)
+    booked(network, "2026-01-07T12:00Z", "Harbour", -1190, -190, takes_back=wrong)
+    booked(network, "2026-01-07T12:00Z", "Harbour", 595, 95)
+    booked(network, "2026-01-08T12:00Z", "Market", 2380, 380)
+    booked(network, "2026-01-08T12:00Z", "Market", 500, 0, currency="CHF")
+    # What was paid is no revenue.
+    booked(network, "2026-01-08T13:00Z", "Market", 2380, 0, order=True)
+
+    query = "/usage?first=2026-01-06&last=2026-01-08"
+    francs, euros = get(network, query)["revenue"]
+    assert (francs["currency"], francs["total"], francs["tax"]) == ("CHF", 500, 0)
+    assert (euros["currency"], euros["total"], euros["tax"]) == ("EUR", 2975, 475)
+    assert euros["before"] == {"total": 700, "tax": 100}
+    assert [(one["begins_on"], one["total"], one["tax"]) for one in euros["periods"]] == [
+        ("2026-01-06", 1190, 190),
+        ("2026-01-07", -595, -95),
+        ("2026-01-08", 2380, 380),
+    ]
+    assert [(one["site"], one["total"]) for one in euros["sites"]] == [
+        ("Market", 2380),
+        ("Harbour", 595),
+    ]
+    # Without tax the harbour earned more, though its cars paid less.
+    booked(network, "2026-01-10T12:00Z", "Market", 1000, 190)
+    booked(network, "2026-01-10T12:00Z", "Harbour", 900, 0)
+    [saturday] = get(network, "/usage?first=2026-01-10&last=2026-01-10")["revenue"]
+    assert [one["site"] for one in saturday["sites"]] == ["Harbour", "Market"]
+    only = get(network, f"{query}&site_id={network.sites['Harbour']}")["revenue"]
+    assert [(one["currency"], one["total"]) for one in only] == [("EUR", 595)]
+
+    # A whole month is what the page about revenue says.
+    month = get(network, "/usage?first=2026-01-01&last=2026-01-31&step=month")["revenue"]
+    found = [
+        (one["currency"], site["site"], site["total"], site["tax"])
+        for one in month
+        for site in one["sites"]
+    ]
+    of_year = [
+        (one["currency"], one["site"], one["total"], one["tax"])
+        for one in get(network, "/revenue?year=2026")
+    ]
+    assert sorted(found) == sorted(of_year)
+
+
+def test_who_sees_no_money_sees_the_rest(network: Network) -> None:
+    booked(network, "2026-01-08T12:00Z", "Market", 2380, 380)
+    charged(network, "One", "2026-01-06T12:00Z", "2026-01-06T13:00Z", 7)
+    organisation = network.base.removeprefix("/organisations/")
+    mira = network.token
+    network.token = network.api.join(mira, organisation, "tilda@example.com", "technician")
+    found = get(network, "/usage?first=2026-01-06&last=2026-01-08")
+    assert found["revenue"] is None
+    assert found["total"]["energy_wh"] == 7000
+
+
+def test_uptime_is_that_of_the_other_page(network: Network) -> None:
+    for name in ("One", "Two"):
+        network.connector(name, "available", 0)
+    network.sql("DELETE FROM downtimes")
+    network.sql("UPDATE connectors SET known_since = '2025-12-01T00:00+01:00'")
+    for began, ended in (("2025-12-31T12:00", "2026-01-01T06:00"), ("2026-01-31T18:00", None)):
+        network.sql(
+            "INSERT INTO downtimes (organisation_id, station_id, evse, connector, state, began_at,"
+            " ended_at) SELECT organisation_id, id, 0, 0, 'offline', CAST(:began AS timestamptz),"
+            " CAST(:ended AS timestamptz) FROM stations WHERE id = :id",
+            id=network.stations["One"],
+            began=f"{began}+01:00",
+            ended=ended and f"{ended}+01:00",
+        )
+    month = get(network, "/uptime?month=2026-01")
+    uptime = get(network, "/usage?first=2026-01-01&last=2026-01-31")["uptime"]
+    del month["month"]
+    # The 31 days before were December, without the half day at its end.
+    assert uptime == month | {"before": "99.19"}
+    assert (uptime["down_seconds"], uptime["points"]) == (12 * 3600, 2)
+
+    market = network.sites["Market"]
+    first = get(network, f"/usage?first=2026-01-01&last=2026-01-01&site_id={market}")["uptime"]
+    assert (first["percent"], first["points"], first["before"]) == ("100.00", 1, "100.00")
+    day = get(network, "/usage?first=2026-01-01&last=2026-01-01")["uptime"]
+    assert (day["percent"], day["before"]) == ("87.50", "75.00")
