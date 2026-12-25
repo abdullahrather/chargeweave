@@ -4732,7 +4732,7 @@ export interface components {
             periods: components["schemas"]["PeriodEarned"][];
             /**
              * Sites
-             * @description What earned most comes first.
+             * @description What earned most without tax comes first.
              */
             sites: components["schemas"]["SiteEarned"][];
         };

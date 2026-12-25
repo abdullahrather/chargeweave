@@ -250,6 +250,11 @@ def test_revenue_is_what_the_ledger_says(network: Network) -> None:
         ("Market", 2380),
         ("Harbour", 595),
     ]
+    # Without tax the harbour earned more, though its cars paid less.
+    booked(network, "2026-01-10T12:00Z", "Market", 1000, 190)
+    booked(network, "2026-01-10T12:00Z", "Harbour", 900, 0)
+    [saturday] = get(network, "/usage?first=2026-01-10&last=2026-01-10")["revenue"]
+    assert [one["site"] for one in saturday["sites"]] == ["Harbour", "Market"]
     only = get(network, f"{query}&site_id={network.sites['Harbour']}")["revenue"]
     assert [(one["currency"], one["total"]) for one in only] == [("EUR", 595)]
 

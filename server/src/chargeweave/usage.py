@@ -145,7 +145,7 @@ class EarnedIn(Earned):
     currency: Currency
     before: Earned
     periods: list[PeriodEarned] = Field(description="The same ones as for the sessions.")
-    sites: list[SiteEarned] = Field(description="What earned most comes first.")
+    sites: list[SiteEarned] = Field(description="What earned most without tax comes first.")
 
 
 class UptimeInReport(UptimeOfSites):

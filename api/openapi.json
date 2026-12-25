@@ -24084,7 +24084,7 @@
             },
             "type": "array",
             "title": "Sites",
-            "description": "What earned most comes first."
+            "description": "What earned most without tax comes first."
           }
         },
         "type": "object",
