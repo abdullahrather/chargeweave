@@ -19118,6 +19118,133 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/growth": {
+      "get": {
+        "tags": [
+          "Usage"
+        ],
+        "summary": "What a site would need if more cars came",
+        "description": "The cars of the last four weeks come once more, some of them several times. Every car can use every charging point, charges at once and stays as long as it did. Cars that found no free charging point in the past are unknown, so for a site that is full today this is rather too little. The same question gets the same answer.",
+        "operationId": "planGrowth",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "growth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 400,
+              "minimum": 0,
+              "description": "More cars, in percent.",
+              "default": 50,
+              "title": "Growth"
+            },
+            "description": "More cars, in percent."
+          },
+          {
+            "name": "patience",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 240,
+              "minimum": 0,
+              "description": "So many minutes a car waits for a free one.",
+              "default": 15,
+              "title": "Patience"
+            },
+            "description": "So many minutes a car waits for a free one."
+          },
+          {
+            "name": "points",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 1000,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Charging points to work out the connection for.",
+              "title": "Points"
+            },
+            "description": "Charging points to work out the connection for."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GrowthPlan"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/roaming": {
       "get": {
         "tags": [
@@ -23534,6 +23661,37 @@
         "title": "Confirmation",
         "description": "One of both."
       },
+      "ConnectionOption": {
+        "properties": {
+          "amps": {
+            "type": "integer",
+            "title": "Amps",
+            "description": "For charging alone, on each of three phases."
+          },
+          "kw": {
+            "type": "number",
+            "title": "Kw"
+          },
+          "short_percent": {
+            "type": "number",
+            "title": "Short Percent",
+            "description": "Of the cars that charged: those that would leave with less than they would without a limit."
+          },
+          "lacked_kwh": {
+            "type": "number",
+            "title": "Lacked Kwh",
+            "description": "What they would lack together, in an average week."
+          }
+        },
+        "type": "object",
+        "required": [
+          "amps",
+          "kw",
+          "short_percent",
+          "lacked_kwh"
+        ],
+        "title": "ConnectionOption"
+      },
       "ConnectorOut": {
         "properties": {
           "evse": {
@@ -24455,6 +24613,112 @@
           "hours"
         ],
         "title": "ForecastDay"
+      },
+      "GrowthPlan": {
+        "properties": {
+          "days": {
+            "type": "integer",
+            "title": "Days",
+            "description": "So many past days, up to yesterday, were looked at."
+          },
+          "days_needed": {
+            "type": "integer",
+            "title": "Days Needed",
+            "description": "With fewer there is no plan."
+          },
+          "cars": {
+            "type": "number",
+            "title": "Cars",
+            "description": "In an average week of them."
+          },
+          "cars_then": {
+            "type": "number",
+            "title": "Cars Then",
+            "description": "In an average week with the growth."
+          },
+          "points_now": {
+            "type": "integer",
+            "title": "Points Now",
+            "description": "Charging points that the site has."
+          },
+          "points_needed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points Needed",
+            "description": "With them at most 2 % of the cars drive on. Null without a plan."
+          },
+          "points": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Points",
+            "description": "With so many the connection was worked out."
+          },
+          "points_options": {
+            "items": {
+              "$ref": "#/components/schemas/PointsOption"
+            },
+            "type": "array",
+            "title": "Points Options"
+          },
+          "peak_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Kw",
+            "description": "The most at once without a limit."
+          },
+          "amps_needed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amps Needed",
+            "description": "The smallest fuse with which at most 2 % of the cars leave short. Null without a plan, or if even the largest isn't enough."
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionOption"
+            },
+            "type": "array",
+            "title": "Connections"
+          }
+        },
+        "type": "object",
+        "required": [
+          "days",
+          "days_needed",
+          "cars",
+          "cars_then",
+          "points_now",
+          "points_needed",
+          "points",
+          "points_options",
+          "peak_kw",
+          "amps_needed",
+          "connections"
+        ],
+        "title": "GrowthPlan"
       },
       "GuestPayment": {
         "properties": {
@@ -28638,6 +28902,37 @@
         "type": "object",
         "title": "Points",
         "description": "Charging points of connected stations by what they do, and stations that aren't connected."
+      },
+      "PointsOption": {
+        "properties": {
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "turned_away_percent": {
+            "type": "number",
+            "title": "Turned Away Percent",
+            "description": "Of all cars: those that wouldn't wait so long."
+          },
+          "waited_percent": {
+            "type": "number",
+            "title": "Waited Percent",
+            "description": "Of all cars: those that waited and then charged."
+          },
+          "mean_wait_minutes": {
+            "type": "number",
+            "title": "Mean Wait Minutes",
+            "description": "Of those that waited."
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "turned_away_percent",
+          "waited_percent",
+          "mean_wait_minutes"
+        ],
+        "title": "PointsOption"
       },
       "Position": {
         "properties": {

@@ -3065,6 +3065,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/growth": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a site would need if more cars came
+         * @description The cars of the last four weeks come once more, some of them several times. Every car can use every charging point, charges at once and stays as long as it did. Cars that found no free charging point in the past are unknown, so for a site that is full today this is rather too little. The same question gets the same answer.
+         */
+        get: operations["planGrowth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/roaming": {
         parameters: {
             query?: never;
@@ -4451,6 +4471,26 @@ export interface components {
                 [key: string]: unknown;
             } | null;
         };
+        /** ConnectionOption */
+        ConnectionOption: {
+            /**
+             * Amps
+             * @description For charging alone, on each of three phases.
+             */
+            amps: number;
+            /** Kw */
+            kw: number;
+            /**
+             * Short Percent
+             * @description Of the cars that charged: those that would leave with less than they would without a limit.
+             */
+            short_percent: number;
+            /**
+             * Lacked Kwh
+             * @description What they would lack together, in an average week.
+             */
+            lacked_kwh: number;
+        };
         /** ConnectorOut */
         ConnectorOut: {
             /**
@@ -4873,6 +4913,58 @@ export interface components {
              * @description The kWh of each hour from 0:00, always 24 of them.
              */
             hours: number[];
+        };
+        /** GrowthPlan */
+        GrowthPlan: {
+            /**
+             * Days
+             * @description So many past days, up to yesterday, were looked at.
+             */
+            days: number;
+            /**
+             * Days Needed
+             * @description With fewer there is no plan.
+             */
+            days_needed: number;
+            /**
+             * Cars
+             * @description In an average week of them.
+             */
+            cars: number;
+            /**
+             * Cars Then
+             * @description In an average week with the growth.
+             */
+            cars_then: number;
+            /**
+             * Points Now
+             * @description Charging points that the site has.
+             */
+            points_now: number;
+            /**
+             * Points Needed
+             * @description With them at most 2 % of the cars drive on. Null without a plan.
+             */
+            points_needed: number | null;
+            /**
+             * Points
+             * @description With so many the connection was worked out.
+             */
+            points: number | null;
+            /** Points Options */
+            points_options: components["schemas"]["PointsOption"][];
+            /**
+             * Peak Kw
+             * @description The most at once without a limit.
+             */
+            peak_kw: number | null;
+            /**
+             * Amps Needed
+             * @description The smallest fuse with which at most 2 % of the cars leave short. Null without a plan, or if even the largest isn't enough.
+             */
+            amps_needed: number | null;
+            /** Connections */
+            connections: components["schemas"]["ConnectionOption"][];
         };
         /** GuestPayment */
         GuestPayment: {
@@ -6698,6 +6790,26 @@ export interface components {
              * @default 0
              */
             offline: number;
+        };
+        /** PointsOption */
+        PointsOption: {
+            /** Points */
+            points: number;
+            /**
+             * Turned Away Percent
+             * @description Of all cars: those that wouldn't wait so long.
+             */
+            turned_away_percent: number;
+            /**
+             * Waited Percent
+             * @description Of all cars: those that waited and then charged.
+             */
+            waited_percent: number;
+            /**
+             * Mean Wait Minutes
+             * @description Of those that waited.
+             */
+            mean_wait_minutes: number;
         };
         /** Position */
         Position: {
@@ -21577,6 +21689,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Forecast"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    planGrowth: {
+        parameters: {
+            query?: {
+                /** @description More cars, in percent. */
+                growth?: number;
+                /** @description So many minutes a car waits for a free one. */
+                patience?: number;
+                /** @description Charging points to work out the connection for. */
+                points?: number | null;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrowthPlan"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

@@ -167,6 +167,7 @@ export const addresses = {
   measureBuilding: "POST /organisations/{organisation_id}/circuits/{circuit_id}/measurements",
   movePart: "PUT /organisations/{organisation_id}/part-movements/{movement_id}",
   payAsGuest: "POST /guests/points/{code}/{evse}/payments",
+  planGrowth: "GET /organisations/{organisation_id}/sites/{site_id}/growth",
   planMaintenance: "POST /organisations/{organisation_id}/maintenance",
   reconcilePayments: "GET /organisations/{organisation_id}/payments/reconciliation",
   removeMember: "DELETE /organisations/{organisation_id}/members/{user_id}",

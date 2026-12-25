@@ -67,6 +67,13 @@ test("how much the stations are used", async ({ page, baseURL }) => {
   // The tab has the same name.
   await main.getByRole("link", { name: "Analytics" }).last().click();
 
+  await main.getByRole("link", { name: "What if more cars came?" }).click();
+  await main.getByLabel("More cars, in percent").fill("100");
+  await main.getByRole("button", { name: "Work it out" }).click();
+  await expect(page).toHaveURL(/growth=100/);
+  await expect(main.getByText("This needs 7 whole days")).toBeVisible();
+  await main.getByRole("link", { name: "Analytics" }).last().click();
+
   const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("link", { name: /as CSV/ }).click()]);
   expect(download.suggestedFilename()).toMatch(/^usage-.*\.csv$/);
   const lines = (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
