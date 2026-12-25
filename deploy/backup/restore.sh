@@ -35,7 +35,7 @@ failed() {
   trap - EXIT
   [ -z "${server:-}" ] || kill -s QUIT "$server" 2>/dev/null || true
   [ ! -e /tmp/log ] || tail -20 /tmp/log >&2
-  rm -rf "$new"
+  rm -rf "$new" "$from/log/$now"
   echo "Nothing was restored. What was there before is as it was." >&2
   exit 1
 }
@@ -56,7 +56,12 @@ until [ "$(ask 'SELECT pg_is_in_recovery()' 2>/dev/null)" = f ]; do
   sleep 0.5
 done
 last=$(sed -n 's/.*last completed transaction was at log time //p' /tmp/log | tail -1)
+# From here on the log goes its own way. The database keeps all of it until log.sh fetches it, so
+# that nothing is missing between this moment and the next copy.
+mkdir "$from/log/$now"
+ask "SELECT pg_create_physical_replication_slot('archive', true)" >/dev/null
 pg_ctl -D "$new" -m fast -w stop >/dev/null
+touch "$from/copy-wanted"
 trap - EXIT
 [ ! -e "$data" ] || mv "$data" "/var/lib/postgresql/before-$now"
 mv "$new" "$data"

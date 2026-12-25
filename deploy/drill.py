@@ -161,6 +161,9 @@ def drill() -> None:
     compare(
         f"Put back over a database that is there, after {seconds:.0f} seconds", everything(), early
     )
+    # The database may be further than one file of its log before anybody fetches it.
+    sql("SELECT pg_switch_wal()")
+    sql("CHECKPOINT")
     compose("up", "-d", *SERVICES)
     wait_for("the API", lambda: ask(API, "/healthz"))
     charge(organisation_id, 10)
