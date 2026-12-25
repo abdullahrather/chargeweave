@@ -30,6 +30,7 @@ async function visitorAddress(): Promise<string | undefined> {
 }
 
 type Schemas = components["schemas"];
+export type Brand = components["schemas"]["Brand"];
 export type Me = Schemas["Me"];
 export type Problem = Schemas["ProblemBody"];
 export type Role = Schemas["Role"];

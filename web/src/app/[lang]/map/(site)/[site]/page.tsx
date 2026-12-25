@@ -5,6 +5,7 @@ import { getGuestSite } from "@/lib/guests";
 import { samePrices } from "@/lib/guest-map";
 import { kilowatts, money } from "@/lib/units";
 import { Again } from "../../../again";
+import { BrandMark } from "../../../brand";
 import { TONES } from "../../../guest-tones";
 import { localeOf } from "../../../locale";
 import { PartList } from "../../../organisations/price-parts";
@@ -94,7 +95,10 @@ export default async function GuestSitePage({ params }: Props) {
           </section>
         ))}
       </section>
-      <p className="text-sm text-muted wrap-anywhere">{fill(t.guests.runBy, { name: site.organisation })}</p>
+      <div className="flex flex-col items-start gap-3">
+        {site.brand.logo && <BrandMark brand={site.brand} />}
+        <p className="text-sm text-muted wrap-anywhere">{fill(t.guests.runBy, { name: site.organisation })}</p>
+      </div>
     </div>
   );
 }

@@ -35,6 +35,15 @@ export default async function SettingsPage({ params }: Props) {
           <UnknownCardsForm t={t} lang={lang} organisation={organisation.id} accepted={organisation.accept_unknown_cards} />
         </section>
       )}
+      {managing && (
+        <section className="flex flex-col items-start gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.branding.title}</h2>
+          <p className="text-sm text-muted">{t.branding.intro}</p>
+          <Link href={organisationPath(lang, organisation.id, "settings/branding")} className={buttonClass("secondary")}>
+            {t.branding.open}
+          </Link>
+        </section>
+      )}
       {billing && (
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold tracking-tight">{t.invoices.settings}</h2>

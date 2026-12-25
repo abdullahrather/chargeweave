@@ -152,6 +152,7 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "getBranding",
     "getPartnerCommand",
     "getPartnerSite",
     "listPartnerBills",
@@ -213,6 +214,7 @@ MEMBERS_MAY = {
 }
 # Of what members may. The rest is none of their business.
 TECHNICIANS_SEE = {
+    "getBranding",
     "listStationSettings",
     "listBatteries",
     "getOrganisation",
@@ -344,6 +346,9 @@ OWNERS_MAY = {
     "deleteAgreement",
     "setInvoiceDetails",
     "changeOrganisation",
+    "setColour",
+    "setLogo",
+    "deleteLogo",
     "setMemberRole",
     "removeMember",
     "listInvitations",
@@ -410,6 +415,7 @@ BODIES: dict[str, Any] = {
     "setBattery": {"battery": {"kwh": 10, "kw": 5}},
     "reportBattery": {"percent": 50, "watts": 0},
     "changeOrganisation": {"name": "Taken over"},
+    "setColour": {"colour": "#c8f31d"},
     "setMemberRole": {"role": "owner"},
     "addRole": {"name": "Another one", "permissions": []},
     "addApiKey": {"name": "Another one", "role": "viewer", "days": 1},
@@ -495,7 +501,7 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
         return {"site_id": ids["site_id"], "ends_at": ends_at.isoformat(), "reason": "x"}
     if name == "addTicket":
         return {"title": "Another one", "site_id": ids["site_id"]}
-    if name == "addPhoto":
+    if name in ("addPhoto", "setLogo"):
         return picture()
     if name == "useChecklist":
         return {"checklist_id": ids["checklist_id"]}

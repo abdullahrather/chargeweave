@@ -175,6 +175,13 @@ class Organisation(Base):
             name="organisations_roaming_check",
         ),
         UniqueConstraint("roaming_country", "roaming_party", name="organisations_roaming_key"),
+        CheckConstraint("colour ~ '^#[0-9a-f]{6}$'", name="organisations_colour_check"),
+        ForeignKeyConstraint(
+            ["id", "logo_id"],
+            ["logos.organisation_id", "logos.id"],
+            name="organisations_logo_fkey",
+            use_alter=True,
+        ),
     )
 
     # Made by the server, which has to enter the organisation before it can save it.
@@ -195,6 +202,26 @@ class Organisation(Base):
     roaming_party: Mapped[str | None]
     # Whether members have to come with its single sign-on. Owners never have to.
     sso_required: Mapped[bool] = mapped_column(server_default=text("false"))
+    # What guests see, such as #0a7d4b.
+    colour: Mapped[str | None]
+    logo_id: Mapped[UUID | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Logo(Base):
+    """A logo as PNG. Those that were replaced stay as long as an invoice shows them."""
+
+    __tablename__ = "logos"
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[UUID] = mapped_column(primary_key=True, unique=True)
+    width: Mapped[int]
+    height: Mapped[int]
+    # Whether it needs something dark behind it.
+    on_dark: Mapped[bool]
+    image: Mapped[bytes]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

@@ -50,6 +50,7 @@ const prices = { currency: 'EUR', tax_percent: '19', idle_free_minutes: 0, parts
 const point = { organisation: 'Nordlicht Laden', site: 'Hafen West', address: 'Kai 4, Kiel', station: 'Einfahrt', evse: 1, state: 'free', prices, reserve: 5000 };
 const cost: Cost = { currency: 'EUR', total: 235, tax: 38, lines: [{ part: 0, kind: 'energy', price: 0.5, quantity: 4.7, amount: 235, spans: [] }] };
 const unpaid: Payment = {
+  brand: { name: 'Nordlicht Laden', colours: null, logo: null },
   step: 'paying',
   site: 'Hafen West',
   address: 'Kai 4, Kiel',

@@ -37,6 +37,7 @@ const site = {
 } as unknown as SiteDetails;
 
 const receipt = (over: Partial<Payment>): Payment => ({
+  brand: { name: 'Nordlicht Laden', colours: null, logo: null },
   step: 'paid',
   site: 'Hafen West',
   address: 'Kai 4, Kiel',

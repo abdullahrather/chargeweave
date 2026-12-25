@@ -9,6 +9,27 @@ export type Dictionary = {
   meta: { title: string; description: string };
   nav: { skip: string; main: string; signIn: string; signUp: string; loading: string };
   home: { status: string; title: string; text: string; map: string; source: string };
+  branding: {
+    title: string;
+    intro: string;
+    open: string;
+    colour: string;
+    colourHint: string;
+    pick: string;
+    usual: string;
+    logo: string;
+    logoHint: string;
+    upload: string;
+    remove: string;
+    preview: string;
+    light: string;
+    dark: string;
+    examplePay: string;
+    exampleLink: string;
+    kept: string;
+    runsOn: string;
+    problems: { no_logo: string; logo_too_large: string };
+  };
   developers: {
     title: string;
     intro: string;
@@ -1605,6 +1626,27 @@ export const en: Dictionary = {
     text: "Chargeweave will connect chargers from any maker, share the available power between cars, and handle tariffs, payments and roaming. It is open source.",
     map: "Find a charging point",
     source: "Follow the work on GitHub",
+  },
+  branding: {
+    title: "Look for guests",
+    intro: "Your name, your colour and your logo on the pages where guests pay, on their invoices and in the email that brings them.",
+    open: "Change the look",
+    colour: "Colour",
+    colourHint: "Such as #0a7d4b. Any colour works: whatever is written on it or in it is made readable.",
+    pick: "Pick a colour",
+    usual: "Use the usual colours",
+    logo: "Logo",
+    logoHint: "PNG, JPEG or WebP. A PNG with a transparent background looks best.",
+    upload: "Use this logo",
+    remove: "Remove the logo",
+    preview: "Preview",
+    light: "On a light page",
+    dark: "On a dark page",
+    examplePay: "Pay",
+    exampleLink: "Receipt",
+    kept: "Invoices keep the look that they were issued with.",
+    runsOn: "Runs on Chargeweave, open source",
+    problems: { no_logo: "This file isn't a picture that can be opened. PNG, JPEG and WebP work.", logo_too_large: "This picture is too large. It can have 2 MB at most." },
   },
   developers: {
     title: "The API",
@@ -3472,6 +3514,7 @@ export const en: Dictionary = {
       "stay.removed": "{actor} set that cars at {name} always charge at once",
       "guests.allowed": "{actor} let guests pay by card at {name}, with {reserve} reserved",
       "guests.refused": "{actor} stopped guests from paying at {name}",
+      "branding.changed": "{actor} changed how guests see the organisation",
       "invoices.changed": "{actor} changed who the invoices are from",
       "agreement.changed": "{actor} set that {owner} gets {percent} % and {per_kwh} per kWh of what {name} earns",
       "agreement.removed": "{actor} ended the share of {owner} in {name}",

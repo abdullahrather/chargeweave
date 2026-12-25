@@ -49,7 +49,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
         >
           {t.nav.skip}
         </a>
-        <header className="border-b border-line">
+        <header className="site-header border-b border-line">
           <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6">
             <Link href={`/${lang}`} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
               <Logo className="size-8" />

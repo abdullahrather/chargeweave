@@ -70,6 +70,7 @@ type Action = Literal[
     "guests.allowed",
     "guests.refused",
     "invoices.changed",
+    "branding.changed",
     "agreement.changed",
     "agreement.removed",
     "station.created",

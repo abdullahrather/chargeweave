@@ -3,7 +3,9 @@
 /* The colours for light and dark. `.ink` is a dark area in both, so the names are set there again:
    that is where the browser picks one of the two. */
 :root,
-.ink {
+.ink,
+.on-light,
+.on-dark {
   --background: light-dark(#f6f8fc, #0b1020);
   --surface: light-dark(#ffffff, #121930);
   --foreground: light-dark(#0b1020, #f2f5fc);
@@ -21,10 +23,32 @@
   --link: light-dark(#2350f0, #9db4ff);
   --mark: light-dark(#2350f0, #ffffff);
   --mark-charge: light-dark(#0b1020, #c8f31d);
+  /* Behind the logos of others, most of which are made for paper. */
+  --plate: light-dark(transparent, #ffffff);
 }
 
 :root {
   color-scheme: light dark;
+}
+
+/* Pages of an organisation bring a header of their own. */
+body:has([data-own-header]) > .site-header {
+  display: none;
+}
+
+/* Show something as it is on a light or a dark page. */
+.on-light,
+.on-dark {
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.on-light {
+  color-scheme: light;
+}
+
+.on-dark {
+  color-scheme: dark;
 }
 
 .ink {

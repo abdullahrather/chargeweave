@@ -2086,6 +2086,400 @@
         }
       }
     },
+    "/organisations/{organisation_id}/branding": {
+      "get": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "How the organisation looks to its guests",
+        "operationId": "getBranding",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brand"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/branding/colour": {
+      "put": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Choose the colour that guests see (owners)",
+        "description": "Any colour will do. The answer says how it is used so that all texts can be read.",
+        "operationId": "setColour",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ColourIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brand"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/branding/logo": {
+      "put": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Give the organisation a logo (owners)",
+        "description": "At most 2 MB. It is cut to its edges and made smaller. Invoices keep the logo that they were issued with.",
+        "operationId": "setLogo",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brand"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "It is too large.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/jpeg": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Organisations"
+        ],
+        "summary": "Show the organisation's name instead of a logo (owners)",
+        "operationId": "deleteLogo",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brand"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/guests/logos/{logo_id}": {
+      "get": {
+        "tags": [
+          "Guests"
+        ],
+        "summary": "A logo as a PNG file",
+        "operationId": "getLogo",
+        "parameters": [
+          {
+            "name": "logo_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Logo Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "image/png": {}
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/roles": {
       "get": {
         "tags": [
@@ -19907,6 +20301,7 @@
           "guests.allowed",
           "guests.refused",
           "invoices.changed",
+          "branding.changed",
           "agreement.changed",
           "agreement.removed",
           "station.created",
@@ -20999,6 +21394,42 @@
           "ledger"
         ],
         "title": "BothBooks"
+      },
+      "Brand": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "colours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Colours"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if none was chosen."
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogoOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "colours",
+          "logo"
+        ],
+        "title": "Brand"
       },
       "BuildingIn": {
         "properties": {
@@ -22155,6 +22586,60 @@
         "type": "string",
         "format": "time"
       },
+      "ColourIn": {
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^#[0-9a-fA-F]{6}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Colour",
+            "description": "Such as `#0a7d4b`. Null for the usual one."
+          }
+        },
+        "type": "object",
+        "required": [
+          "colour"
+        ],
+        "title": "ColourIn"
+      },
+      "Colours": {
+        "properties": {
+          "fill": {
+            "type": "string",
+            "title": "Fill",
+            "description": "As it was chosen, for areas such as buttons."
+          },
+          "on_fill": {
+            "type": "string",
+            "title": "On Fill",
+            "description": "For texts on it: black or white."
+          },
+          "light": {
+            "type": "string",
+            "title": "Light",
+            "description": "For texts and lines on light pages."
+          },
+          "dark": {
+            "type": "string",
+            "title": "Dark",
+            "description": "For texts and lines on dark pages."
+          }
+        },
+        "type": "object",
+        "required": [
+          "fill",
+          "on_fill",
+          "light",
+          "dark"
+        ],
+        "title": "Colours"
+      },
       "CommandOut": {
         "properties": {
           "id": {
@@ -22948,6 +23433,10 @@
       },
       "GuestPayment": {
         "properties": {
+          "brand": {
+            "$ref": "#/components/schemas/Brand",
+            "description": "Of who runs the station."
+          },
           "step": {
             "$ref": "#/components/schemas/GuestStep"
           },
@@ -23049,6 +23538,7 @@
         },
         "type": "object",
         "required": [
+          "brand",
           "step",
           "site",
           "address",
@@ -23073,6 +23563,10 @@
             "type": "string",
             "title": "Organisation",
             "description": "Who runs it."
+          },
+          "brand": {
+            "$ref": "#/components/schemas/Brand",
+            "description": "How that organisation looks."
           },
           "site": {
             "type": "string",
@@ -23120,6 +23614,7 @@
         "type": "object",
         "required": [
           "organisation",
+          "brand",
           "site",
           "address",
           "station",
@@ -23275,6 +23770,10 @@
             "title": "Organisation",
             "description": "Who runs it."
           },
+          "brand": {
+            "$ref": "#/components/schemas/Brand",
+            "description": "How that organisation looks."
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -23310,6 +23809,7 @@
         "required": [
           "id",
           "organisation",
+          "brand",
           "name",
           "address",
           "position",
@@ -23811,6 +24311,37 @@
           "en",
           "de"
         ]
+      },
+      "LogoOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id",
+            "description": "Another one with each new logo."
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "on_dark": {
+            "type": "boolean",
+            "title": "On Dark",
+            "description": "Whether it needs something dark behind it to be seen."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "width",
+          "height",
+          "on_dark"
+        ],
+        "title": "LogoOut"
       },
       "MaintenanceOut": {
         "properties": {
