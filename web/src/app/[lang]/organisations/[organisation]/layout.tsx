@@ -1,5 +1,6 @@
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { countAlarms } from "@/lib/alarms";
+import { canAsk } from "@/lib/assistant";
 import { getOrganisation, listOrganisations, organisationPath, permissionsOf } from "@/lib/organisations";
 import { localeOf } from "../../locale";
 import { OrganisationSwitch, Tabs } from "../navigation";
@@ -9,7 +10,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [organisation, may, all, alarms] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id), listOrganisations(lang), countAlarms(lang, id)]);
+  const [organisation, may, all, alarms, assistant] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id), listOrganisations(lang), countAlarms(lang, id), canAsk(lang, id)]);
   const page = (name: string) => organisationPath(lang, organisation.id, name);
   const settings = may("organisation.manage") || may("billing.manage") || may("partners.manage") || may("integrations.manage");
   const tabs = [
@@ -22,6 +23,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
     { href: page("tickets"), label: t.tickets.title },
     { href: page("sessions"), label: t.sessions.title },
     { href: page("analytics"), label: t.analytics.title },
+    ...(assistant ? [{ href: page("assistant"), label: t.assistant.title }] : []),
     ...(!may("business.see")
       ? []
       : [

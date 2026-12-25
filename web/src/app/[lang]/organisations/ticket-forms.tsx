@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import type { Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import type { Ticket } from "@/lib/api/client";
+import type { Investigation, Ticket } from "@/lib/api/client";
 import type { FormState } from "@/lib/form-state";
 import { addTicket, changeTicket } from "@/lib/ticket-actions";
 import { KINDS, PRIORITIES, STATES } from "@/lib/ticket-story";
@@ -13,22 +13,22 @@ type Worker = { id: string; name: string };
 type Props = { t: Dictionary; lang: Locale; organisation: string };
 export type Place = { value: string; name: string };
 
-export function NewTicketForm({ t, lang, organisation, workers, places, place, checklists }: Props & { workers: Worker[]; places: Place[]; place?: string; checklists: { id: string; name: string }[] }) {
+export function NewTicketForm({ t, lang, organisation, workers, places, place, checklists, draft }: Props & { draft?: Investigation["report"]["ticket"]; workers: Worker[]; places: Place[]; place?: string; checklists: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(addTicket, {});
   const w = t.tickets;
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <Hidden lang={lang} organisation={organisation} />
-      <Field name="title" label={w.name} state={state} />
+      <Field name="title" label={w.name} initial={draft?.title} state={state} />
       {places.length > 1 ? (
         <Pick name="place" label={w.where} state={state} initial={place ?? places[0].value} options={places.map(({ value, name }) => [value, name])} />
       ) : (
         <Hidden place={places[0].value} />
       )}
-      <Field name="description" label={w.description} lines={4} optional state={state} />
+      <Field name="description" label={w.description} lines={draft ? 8 : 4} optional initial={draft?.description ?? undefined} state={state} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <Pick name="kind" label={w.kind} state={state} initial="repair" options={KINDS.map((kind) => [kind, w.kinds[kind]])} />
-        <PriorityChoice {...{ w, state }} initial="normal" />
+        <Pick name="kind" label={w.kind} state={state} initial={draft?.kind ?? "repair"} options={KINDS.map((kind) => [kind, w.kinds[kind]])} />
+        <PriorityChoice {...{ w, state }} initial={draft?.priority ?? "normal"} />
         <Assignee {...{ w, state, workers }} initial="" />
         <Field name="due_on" label={w.due} type="date" optional state={state} />
       </div>

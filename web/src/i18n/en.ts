@@ -1,3 +1,4 @@
+import type { Failure } from "@/lib/answers";
 import type { Who } from "@/lib/contract";
 import type { SettingState } from "@/lib/setting-state";
 import type { Delivery, EventType, StationCertificate, UsageStep, Webhook } from "@/lib/api/client";
@@ -86,6 +87,10 @@ export type Dictionary = {
     sso_not_tried: string;
     no_roaming: string;
     no_webhooks: string;
+    no_assistant: string;
+    assistant_is_off: string;
+    conversation_is_over: string;
+    not_about_a_station: string;
     no_plug_and_charge: string;
     plug_and_charge_is_on: string;
     plug_and_charge_is_off: string;
@@ -1271,6 +1276,49 @@ export type Dictionary = {
     tried: string;
     limits: string;
   };
+  assistant: {
+    title: string;
+    intro: string;
+    examples: string;
+    questions: string[];
+    question: string;
+    ask: string;
+    stop: string;
+    looking: string;
+    lookedUp: string;
+    sources: Record<string, string>;
+    otherSource: string;
+    conversations: string;
+    onlyYou: string;
+    fresh: string;
+    over: string;
+    off: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    limit: string;
+    failures: Record<Failure, string>;
+    settingsOn: string;
+    settingsOff: string;
+    turnOn: string;
+    turnOff: string;
+  };
+  why: {
+    title: string;
+    intro: string;
+    find: string;
+    findFor: string;
+    again: string;
+    canBeWrong: string;
+    findings: string;
+    messages: string;
+    ofStation: string;
+    unknown: string;
+    ticket: string;
+    make: string;
+    made: string;
+    earlier: string;
+  };
   growth: {
     title: string;
     of: string;
@@ -1853,6 +1901,10 @@ export const en: Dictionary = {
     card_not_allowed: "This card may not charge at partners' stations any more.",
     no_roaming: "This server isn't set up for roaming.",
     no_webhooks: "This server isn't set up for webhooks. Whoever runs it has to set SECRETS_KEY.",
+    no_assistant: "This server isn't set up for an AI model.",
+    assistant_is_off: "The assistant has been turned off for this organisation.",
+    conversation_is_over: "This conversation can't go on. Please begin a new one.",
+    not_about_a_station: "This alarm is about a vehicle, not about a station.",
     no_plug_and_charge: "This server isn't set up for certificates. Whoever runs it has to set SECRETS_KEY.",
     plug_and_charge_is_on: "Plug and Charge is on already.",
     plug_and_charge_is_off: "Turn on Plug and Charge for your stations first.",
@@ -3249,6 +3301,84 @@ export const en: Dictionary = {
     },
     tried: "Two ways were tried on the last {weeks} weeks, knowing only what came before each of them. The mean of several weeks was off by {mean} in an average hour, the week before by {last}. The forecast uses the one that was closer.",
     limits: "It knows nothing about holidays, the weather or stations that you are about to add.",
+  },
+  assistant: {
+    title: "Assistant",
+    intro: "Ask in your own words how your network is doing. An AI model looks it up with your rights and can't change anything. It can be wrong, so check what matters. Each answer says where it comes from.",
+    examples: "For example",
+    questions: ["Which site used the most energy in the last 30 days?", "Which stations were out of order most often this month?", "What should somebody take care of first today?"],
+    question: "Your question",
+    ask: "Ask",
+    stop: "Stop",
+    looking: "Looking things up …",
+    lookedUp: "Looked up",
+    sources: {
+      search: "Search",
+      listSites: "Sites",
+      listStations: "Stations",
+      getStation: "Station",
+      listStationSettings: "Settings of a station",
+      listMessages: "Messages of a station",
+      listFirmware: "Firmware",
+      getUsage: "Analytics",
+      getForecast: "Forecast",
+      planGrowth: "If more cars came",
+      getUptime: "Uptime",
+      getSiteUptime: "Uptime of a site",
+      listDowntimes: "Downtimes of a station",
+      listMaintenance: "Planned maintenance",
+      listAlarms: "Alarms",
+      listTickets: "Tickets",
+      getTicket: "Ticket",
+      listChargingSessions: "Charging sessions",
+      getChargingSession: "Charging session",
+      listPowerReasons: "Why a car got its power",
+      getSitePower: "Power at a site",
+      getReadiness: "Departures",
+      listVehicles: "Vehicles",
+      getSessionCosts: "Cost of a session",
+      listRevenue: "Revenue",
+      listPriceLists: "Price lists",
+    },
+    otherSource: "Something else",
+    conversations: "Your conversations",
+    onlyYou: "Only you see them. They are deleted 90 days after the last question.",
+    fresh: "New conversation",
+    over: "This conversation can't go on, because it has become too long or something about the assistant has changed.",
+    off: "The assistant is turned off for this organisation.",
+    remove: "Delete this conversation",
+    removeTitle: "Delete this conversation?",
+    removeText: "Its questions and answers are gone for good.",
+    limit: "Your organisation has asked as many questions today as it may.",
+    failures: {
+      refused: "The AI model doesn't want to answer that.",
+      too_long: "This took too long. Try asking for less at once.",
+      busy: "The AI model is busy right now. Please try again soon.",
+      unreachable: "The AI model can't be reached right now. Please try again soon.",
+      not_set_up: "The AI model doesn't accept this server. Whoever runs it has to check its key.",
+      failed: "The AI model gave no usable answer. Please try again.",
+      went_on: "You asked something else in this conversation meanwhile. Please reload the page.",
+    },
+    settingsOn: "Members can ask questions about the network. The questions, and what is looked up for the answers, go to {provider} ({model}).",
+    settingsOff: "Members could ask questions about the network in their own words, and have it find out why something is wrong at a station. The questions, and what is looked up for the answers, would go to {provider} ({model}).",
+    turnOn: "Turn the assistant on",
+    turnOff: "Turn the assistant off",
+  },
+  why: {
+    title: "Why is this?",
+    intro: "An AI model can read what the station said and what happened there before. This takes a minute or two and changes nothing.",
+    find: "Find out why",
+    findFor: "Find out why: {name}",
+    again: "Look again",
+    canBeWrong: "Written by an AI model ({model}). It can be wrong.",
+    findings: "What it rests on",
+    messages: "Messages that show it ({count})",
+    ofStation: "Station: {name}",
+    unknown: "What isn't known",
+    ticket: "Suggested ticket",
+    make: "Make this ticket",
+    made: "Asked for by {name}",
+    earlier: "Earlier reports ({count})",
   },
   growth: {
     title: "Site planning",

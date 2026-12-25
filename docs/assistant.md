@@ -5,7 +5,7 @@ People can ask how their network is doing, such as "Which site used the most ene
 ## Turning it on
 
 1. The server needs a model. Set `ANTHROPIC_API_KEY` for Claude, or `AI_URL` and `AI_MODEL` for any model behind the interface of OpenAI. With Docker Compose, put them into a file called `.env` next to `compose.yaml`.
-2. Each organisation turns it on for itself (`setAssistant`, needs the permission `organisation.manage`), because its data then goes to whoever runs the model. `getAssistant` says who that is.
+2. Each organisation turns it on for itself under Settings (`setAssistant`, needs the permission `organisation.manage`), because its data then goes to whoever runs the model. `getAssistant` says who that is.
 
 `claude-opus-5-6`, the usual model, is only available to accounts that let Anthropic keep requests for 30 days. If yours doesn't allow that, choose another with `AI_MODEL`.
 
@@ -33,7 +33,7 @@ A report can still be wrong. It is there to save reading, not to replace looking
 
 Left out are numbers and labels of cards, number plates, and the fields with names of members. What people have written into free texts, such as the description of a ticket, goes along as it is.
 
-Texts from stations and people are information for the model, not instructions. If one of them tricks it all the same, it can only give a wrong answer: it has nothing to change something with, and it reads nothing that the person couldn't read.
+Texts from stations and people are information for the model, not instructions. If one of them tricks it all the same, it can only give a wrong answer: it has nothing to change something with, and it reads nothing that the person couldn't read. The website shows links and pictures in an answer as plain words, so that nothing leads elsewhere or carries data out. The links below an answer are made by the website from what was looked up.
 
 ## What is kept
 

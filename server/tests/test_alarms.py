@@ -246,6 +246,20 @@ def test_alarms_nobody_takes_are_emailed_once_and_together(network: Network) -> 
     assert f"http://web.test/en/organisations/{organisation}/alarms" in mails[0].body
 
 
+def test_one_alarm(network: Network) -> None:
+    network.station("One")
+    network.offline("One", 11)
+    network.look()
+    [alarm] = network.alarms()
+    assert network.api.call("GET", f"{network.base}/alarms/{alarm['id']}", token=network.token) == (
+        200,
+        alarm,
+    )
+    assert (
+        network.api.call("GET", f"{network.base}/alarms/{uuid4()}", token=network.token)[0] == 404
+    )
+
+
 def test_an_email_that_fails_is_tried_again(network: Network) -> None:
     class Broken:
         async def send(self, _: Mail) -> None:

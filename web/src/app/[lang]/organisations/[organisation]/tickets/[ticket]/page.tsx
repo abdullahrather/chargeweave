@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { fill, getDictionary } from "@/i18n/dictionaries";
 import { listChecklists } from "@/lib/checklists";
-import { may, organisationPath } from "@/lib/organisations";
+import { organisationPath, permissionsOf } from "@/lib/organisations";
 import { listPartPlaces, listParts } from "@/lib/parts";
 import { atSite } from "@/lib/site-pages";
 import { describeChanges } from "@/lib/ticket-story";
@@ -13,6 +13,7 @@ import { LocalTime } from "../../../../local-time";
 import { localeOf } from "../../../../locale";
 import { cardClass, linkClass } from "../../../../styles";
 import { Back, Rows } from "../../../station-parts";
+import { Why } from "../../../why";
 import { PartsOfTicket } from "../../../part-forms";
 import { ChecklistOfTicket, GiveChecklistForm } from "../../../ticket-checklists";
 import { EditTicketForm, UpdateTicketForm } from "../../../ticket-forms";
@@ -34,7 +35,8 @@ export default async function TicketPage({ params }: Props) {
   const t = getDictionary(lang);
   const w = t.tickets;
   const { organisation: id, ticket: ticketId } = await params;
-  const [ticket, worker] = await Promise.all([getTicket(lang, id, ticketId), may(lang, id, "tickets.work")]);
+  const [ticket, may] = await Promise.all([getTicket(lang, id, ticketId), permissionsOf(lang, id)]);
+  const worker = may("tickets.work");
   const open = worker && ticket.state !== "done";
   const [workers, checklists, parts, places] = await Promise.all([
     worker ? listWorkers(lang, id) : [],
@@ -82,6 +84,9 @@ export default async function TicketPage({ params }: Props) {
               <h2 className={heading}>{t.parts.title}</h2>
               <PartsOfTicket {...common} used={ticket.parts} parts={parts} places={places} open={open} />
             </section>
+          )}
+          {may("stations.operate") && ticket.alarm?.kind !== "at_risk" && (
+            <Why t={t} lang={lang} organisation={id} about={{ ticket_id: ticket.id }} station={ticket.station_id} open={ticket.state !== "done"} />
           )}
           <section className="flex min-w-0 flex-col gap-4">
             <h2 className={heading}>{w.story}</h2>

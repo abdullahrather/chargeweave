@@ -78,6 +78,7 @@ export const addresses = {
   followChanges: "GET /organisations/{organisation_id}/changes",
   forgotPassword: "POST /auth/forgot-password",
   getAgreement: "GET /organisations/{organisation_id}/sites/{site_id}/agreement",
+  getAlarm: "GET /organisations/{organisation_id}/alarms/{alarm_id}",
   getAlarmSettings: "GET /organisations/{organisation_id}/alarm-settings",
   getAssistant: "GET /organisations/{organisation_id}/assistant",
   getBranding: "GET /organisations/{organisation_id}/branding",

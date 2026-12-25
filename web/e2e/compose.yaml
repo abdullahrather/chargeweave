@@ -1,0 +1,16 @@
+# For the browser checks: with an AI model that only pretends.
+#   docker compose -f compose.yaml -f web/e2e/compose.yaml up -d --build
+
+services:
+  server:
+    environment:
+      ANTHROPIC_API_KEY: ''
+      AI_URL: http://pretend-model:8411/v1
+      AI_MODEL: pretend
+
+  pretend-model:
+    image: node:24-alpine
+    command: node /e2e/pretend-model.ts
+    init: true
+    volumes:
+      - ./web/e2e:/e2e:ro

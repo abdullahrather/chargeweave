@@ -117,6 +117,7 @@ class Report(BaseModel):
 
 class Evidence(BaseModel):
     id: UUID
+    station_id: UUID | None = Field(None, description="Whose it is.")
     at: datetime
     from_station: bool
     action: str | None
@@ -201,6 +202,7 @@ class Investigating(Looking):
                 said_to_it = message["answer"]
                 evidence = Evidence(
                     id=message["id"],
+                    station_id=call.arguments["station_id"],
                     at=message["at"],
                     from_station=message["from_station"],
                     action=message["action"],
