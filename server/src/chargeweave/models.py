@@ -978,6 +978,16 @@ class Gateway(Base):
     seen_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Backup(Base):
+    """A copy of the whole database that was made and checked. The server only reads it."""
+
+    __tablename__ = "backups"
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    finished_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    bytes: Mapped[int] = mapped_column(BigInteger)
+
+
 class ExchangePrice(Base):
     """What electricity costs for a quarter of an hour, the same for every organisation."""
 

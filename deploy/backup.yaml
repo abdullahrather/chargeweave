@@ -1,0 +1,50 @@
+# Backs up the database all the time, see README.md.
+# Add it in .env with COMPOSE_FILE=compose.yaml:backup.yaml
+
+x-archive: &archive
+  image: postgres:18-alpine
+  volumes: &archived
+    - socket:/var/run/postgresql
+    - ${BACKUPS:?says in which folder, best on another disk}:/backups
+    - ./backup:/scripts:ro
+  environment:
+    PGUSER: chargeweave
+    KEEP_DAYS: ${KEEP_DAYS:-14}
+
+services:
+  postgres:
+    # When nobody has fetched the log for long, the server must not run out of space.
+    command: postgres -c max_slot_wal_keep_size=20GB
+    volumes:
+      - socket:/var/run/postgresql
+
+  # Writes down every change within a moment.
+  log:
+    <<: *archive
+    restart: unless-stopped
+    command: sh /scripts/log.sh
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Copies everything once a day, and deletes what is too old.
+  copy:
+    <<: *archive
+    restart: unless-stopped
+    command: sh /scripts/copy.sh
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Only for restore.sh.
+  restore:
+    image: postgres:18-alpine
+    profiles: [restore]
+    entrypoint: sh /scripts/restore.sh
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ${BACKUPS}:/backups
+      - ./backup:/scripts:ro
+
+volumes:
+  socket:

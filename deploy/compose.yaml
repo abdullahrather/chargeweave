@@ -13,6 +13,8 @@ x-server: &server
     SCIM_URL: https://api.${DOMAIN}/scim/v2
     # Only the others in here may say who a visitor is.
     FORWARDED_ALLOW_IPS: &inside 172.30.84.0/24
+    # It is in .env too, but only migrate may be the database's owner.
+    OWNER_PASSWORD: ''
   depends_on:
     migrate:
       condition: service_completed_successfully

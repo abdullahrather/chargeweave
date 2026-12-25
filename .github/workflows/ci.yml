@@ -173,6 +173,17 @@ jobs:
       - uses: actions/checkout@v6
       - run: deploy/try.sh
 
+  # Breaks a database on purpose and brings it back from its backups.
+  restore:
+    name: Restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: docker build -t ghcr.io/abdullahrather/chargeweave-server:try server
+      - run: python3 deploy/drill.py
+
   # The same set-up, with chargers instead of people.
   chargers:
     name: Chargers
