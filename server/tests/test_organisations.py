@@ -164,6 +164,8 @@ MEMBERS_MAY = {
     "getStationUptime",
     "listDowntimes",
     "exportUptime",
+    "getUsage",
+    "exportUsage",
     "listMaintenance",
     "listStationSettings",
     "reconcilePayments",
@@ -250,6 +252,8 @@ TECHNICIANS_SEE = {
     "getStationUptime",
     "listDowntimes",
     "exportUptime",
+    "getUsage",
+    "exportUsage",
     "listMaintenance",
 }
 WORKERS_MAY = {
@@ -488,6 +492,8 @@ QUERIES = {
     "getStationUptime": "?month=2027-01",
     "listDowntimes": "?month=2027-01",
     "exportUptime": "?month=2027-01",
+    "getUsage": "?first=2027-01-01&last=2027-01-31",
+    "exportUsage": "?first=2027-01-01&last=2027-01-31",
 }
 
 

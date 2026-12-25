@@ -3008,6 +3008,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How much the stations were used */
+        get: operations["getUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/usage/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The usage of each site on each day, as a table for other programs
+         * @description CSV in UTF-8. Days without a session have no line.
+         */
+        get: operations["exportUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/roaming": {
         parameters: {
             query?: never;
@@ -3877,6 +3914,24 @@ export interface components {
              * @description The station's own word for it.
              */
             answer: string | null;
+        };
+        /** BusyHour */
+        BusyHour: {
+            /**
+             * Weekday
+             * @description 1 is Monday.
+             */
+            weekday: number;
+            /**
+             * Hour
+             * @description From 0 to 23, by the clock in Germany.
+             */
+            hour: number;
+            /**
+             * Cars
+             * @description How many were there at the same time, on average.
+             */
+            cars: number;
         };
         /** CampaignChange */
         CampaignChange: {
@@ -6321,6 +6376,39 @@ export interface components {
         };
         /** @enum {string} */
         PaymentState: "open" | "expired" | "reserved" | "released" | "captured" | "failed";
+        /** PeriodUsage */
+        PeriodUsage: {
+            /**
+             * Sessions
+             * @description Those that began then.
+             * @default 0
+             */
+            sessions: number;
+            /**
+             * Energy Wh
+             * @description What their cars got, also after that time.
+             * @default 0
+             */
+            energy_wh: number;
+            /**
+             * Returned Wh
+             * @description What they gave back. It isn't taken off the rest.
+             * @default 0
+             */
+            returned_wh: number;
+            /**
+             * Connected Seconds
+             * @description How long their cars were there.
+             * @default 0
+             */
+            connected_seconds: number;
+            /**
+             * Begins On
+             * Format: date
+             * @description Its first day in the report.
+             */
+            begins_on: string;
+        };
         /** @enum {string} */
         Permission: "business.see" | "tickets.work" | "stations.operate" | "network.manage" | "firmware.manage" | "fleet.manage" | "prices.manage" | "upkeep.manage" | "billing.manage" | "partners.manage" | "organisation.manage" | "integrations.manage" | "members.manage" | "audit.see";
         /** @enum {string} */
@@ -7355,6 +7443,40 @@ export interface components {
             /** Points */
             points: number;
         };
+        /** SiteUsage */
+        SiteUsage: {
+            /**
+             * Sessions
+             * @description Those that began then.
+             * @default 0
+             */
+            sessions: number;
+            /**
+             * Energy Wh
+             * @description What their cars got, also after that time.
+             * @default 0
+             */
+            energy_wh: number;
+            /**
+             * Returned Wh
+             * @description What they gave back. It isn't taken off the rest.
+             * @default 0
+             */
+            returned_wh: number;
+            /**
+             * Connected Seconds
+             * @description How long their cars were there.
+             * @default 0
+             */
+            connected_seconds: number;
+            /**
+             * Site Id
+             * Format: uuid
+             */
+            site_id: string;
+            /** Site */
+            site: string;
+        };
         /** SiteWithCounts */
         SiteWithCounts: {
             /**
@@ -7679,6 +7801,40 @@ export interface components {
              * @description The station's own word for it, such as `RebootRequired`. Null: not sent yet.
              */
             answer: string | null;
+        };
+        /** StationUsage */
+        StationUsage: {
+            /**
+             * Sessions
+             * @description Those that began then.
+             * @default 0
+             */
+            sessions: number;
+            /**
+             * Energy Wh
+             * @description What their cars got, also after that time.
+             * @default 0
+             */
+            energy_wh: number;
+            /**
+             * Returned Wh
+             * @description What they gave back. It isn't taken off the rest.
+             * @default 0
+             */
+            returned_wh: number;
+            /**
+             * Connected Seconds
+             * @description How long their cars were there.
+             * @default 0
+             */
+            connected_seconds: number;
+            /**
+             * Station Id
+             * Format: uuid
+             */
+            station_id: string;
+            /** Station */
+            station: string;
         };
         /** @enum {string} */
         Status: "available" | "preparing" | "occupied" | "charging" | "suspended_by_car" | "suspended_by_station" | "finishing" | "reserved" | "unavailable" | "faulted";
@@ -8235,6 +8391,66 @@ export interface components {
             points: number;
             /** Sites */
             sites: components["schemas"]["SiteUptime"][];
+        };
+        /** Usage */
+        Usage: {
+            /**
+             * Sessions
+             * @description Those that began then.
+             * @default 0
+             */
+            sessions: number;
+            /**
+             * Energy Wh
+             * @description What their cars got, also after that time.
+             * @default 0
+             */
+            energy_wh: number;
+            /**
+             * Returned Wh
+             * @description What they gave back. It isn't taken off the rest.
+             * @default 0
+             */
+            returned_wh: number;
+            /**
+             * Connected Seconds
+             * @description How long their cars were there.
+             * @default 0
+             */
+            connected_seconds: number;
+        };
+        /** UsageOut */
+        UsageOut: {
+            /**
+             * First
+             * Format: date
+             */
+            first: string;
+            /**
+             * Last
+             * Format: date
+             */
+            last: string;
+            total: components["schemas"]["Usage"];
+            /** @description The same number of days just before. */
+            before: components["schemas"]["Usage"];
+            /** Periods */
+            periods: components["schemas"]["PeriodUsage"][];
+            /**
+             * Sites
+             * @description Those with sessions, the most energy first.
+             */
+            sites: components["schemas"]["SiteUsage"][];
+            /**
+             * Stations
+             * @description The 10 with the most energy.
+             */
+            stations: components["schemas"]["StationUsage"][];
+            /**
+             * Hours
+             * @description Those of the week that the report has reached.
+             */
+            hours: components["schemas"]["BusyHour"][];
         };
         /** UsedAt */
         UsedAt: {
@@ -21021,6 +21237,117 @@ export interface operations {
             };
             /** @description It conflicts with how things are now. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getUsage: {
+        parameters: {
+            query: {
+                step?: "day" | "week" | "month";
+                site_id?: string | null;
+                /** @description By the clock in Germany, as all days here. */
+                first: string;
+                /** @description It counts too. At most 366 days in all. */
+                last: string;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageOut"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    exportUsage: {
+        parameters: {
+            query: {
+                site_id?: string | null;
+                /** @description By the clock in Germany, as all days here. */
+                first: string;
+                /** @description It counts too. At most 366 days in all. */
+                last: string;
+            };
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

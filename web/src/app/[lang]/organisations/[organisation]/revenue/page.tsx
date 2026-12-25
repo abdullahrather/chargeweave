@@ -10,7 +10,7 @@ import { sumsOf, type Sums } from "@/lib/revenue";
 import { money } from "@/lib/units";
 import { localeOf, queryValue } from "../../../locale";
 import { buttonClass, cardClass, linkClass } from "../../../styles";
-import { MonthBars } from "../../month-bars";
+import { Bars } from "../../bars";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/revenue">;
 
@@ -33,6 +33,7 @@ export default async function RevenuePage({ params, searchParams }: Props) {
   const names: Partial<Record<(typeof balances)[number]["account"], string>> = { drivers: r.owed, provider: r.provider, fees: r.fees, owners: r.owners };
   const left = balances.flatMap(({ account, amount, currency }) => (names[account] ? [{ name: names[account], amount: account === "owners" ? -amount : amount, currency }] : []));
   const path = organisationPath(lang, id, "revenue");
+  const month = (i: number, length: "long" | "narrow") => new Intl.DateTimeFormat(lang, { month: length, timeZone: "UTC" }).format(Date.UTC(2027, i));
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -86,7 +87,13 @@ export default async function RevenuePage({ params, searchParams }: Props) {
               </div>
             ))}
           </dl>
-          <MonthBars lang={lang} title={r.byMonth} currency={sums.currency} amounts={sums.months} last={year === thisYear ? Number(today.slice(5, 7)) - 1 : 11} />
+          <Bars
+            lang={lang}
+            title={r.byMonth}
+            unit={sums.currency}
+            first={year === thisYear ? Number(today.slice(5, 7)) - 1 : 11}
+            bars={sums.months.map((amount, i) => ({ value: amount / 100, written: money(lang, amount, sums.currency), name: month(i, "long"), tick: month(i, "narrow") }))}
+          />
           <Table t={t} lang={lang} organisation={id} sums={sums} />
         </section>
       ))}

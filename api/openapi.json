@@ -18809,6 +18809,236 @@
         }
       }
     },
+    "/organisations/{organisation_id}/usage": {
+      "get": {
+        "tags": [
+          "Usage"
+        ],
+        "summary": "How much the stations were used",
+        "operationId": "getUsage",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "step",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ],
+              "type": "string",
+              "default": "day",
+              "title": "Step"
+            }
+          },
+          {
+            "name": "site_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "By the clock in Germany, as all days here.",
+              "title": "First"
+            },
+            "description": "By the clock in Germany, as all days here."
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "It counts too. At most 366 days in all.",
+              "title": "Last"
+            },
+            "description": "It counts too. At most 366 days in all."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organisations/{organisation_id}/usage/export": {
+      "get": {
+        "tags": [
+          "Usage"
+        ],
+        "summary": "The usage of each site on each day, as a table for other programs",
+        "description": "CSV in UTF-8. Days without a session have no line.",
+        "operationId": "exportUsage",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          },
+          {
+            "name": "site_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "By the clock in Germany, as all days here.",
+              "title": "First"
+            },
+            "description": "By the clock in Germany, as all days here."
+          },
+          {
+            "name": "last",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "It counts too. At most 366 days in all.",
+              "title": "Last"
+            },
+            "description": "It counts too. At most 366 days in all."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/csv": {}
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/roaming": {
       "get": {
         "tags": [
@@ -22028,6 +22258,32 @@
           "answer"
         ],
         "title": "BulkStation"
+      },
+      "BusyHour": {
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "title": "Weekday",
+            "description": "1 is Monday."
+          },
+          "hour": {
+            "type": "integer",
+            "title": "Hour",
+            "description": "From 0 to 23, by the clock in Germany."
+          },
+          "cars": {
+            "type": "number",
+            "title": "Cars",
+            "description": "How many were there at the same time, on average."
+          }
+        },
+        "type": "object",
+        "required": [
+          "weekday",
+          "hour",
+          "cars"
+        ],
+        "title": "BusyHour"
       },
       "CampaignChange": {
         "properties": {
@@ -27732,6 +27988,45 @@
           "failed"
         ]
       },
+      "PeriodUsage": {
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Those that began then.",
+            "default": 0
+          },
+          "energy_wh": {
+            "type": "number",
+            "title": "Energy Wh",
+            "description": "What their cars got, also after that time.",
+            "default": 0
+          },
+          "returned_wh": {
+            "type": "number",
+            "title": "Returned Wh",
+            "description": "What they gave back. It isn't taken off the rest.",
+            "default": 0
+          },
+          "connected_seconds": {
+            "type": "integer",
+            "title": "Connected Seconds",
+            "description": "How long their cars were there.",
+            "default": 0
+          },
+          "begins_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Begins On",
+            "description": "Its first day in the report."
+          }
+        },
+        "type": "object",
+        "required": [
+          "begins_on"
+        ],
+        "title": "PeriodUsage"
+      },
       "Permission": {
         "type": "string",
         "enum": [
@@ -30179,6 +30474,49 @@
         ],
         "title": "SiteUptime"
       },
+      "SiteUsage": {
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Those that began then.",
+            "default": 0
+          },
+          "energy_wh": {
+            "type": "number",
+            "title": "Energy Wh",
+            "description": "What their cars got, also after that time.",
+            "default": 0
+          },
+          "returned_wh": {
+            "type": "number",
+            "title": "Returned Wh",
+            "description": "What they gave back. It isn't taken off the rest.",
+            "default": 0
+          },
+          "connected_seconds": {
+            "type": "integer",
+            "title": "Connected Seconds",
+            "description": "How long their cars were there.",
+            "default": 0
+          },
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Site Id"
+          },
+          "site": {
+            "type": "string",
+            "title": "Site"
+          }
+        },
+        "type": "object",
+        "required": [
+          "site_id",
+          "site"
+        ],
+        "title": "SiteUsage"
+      },
       "SiteWithCounts": {
         "properties": {
           "id": {
@@ -30985,6 +31323,49 @@
           "answer"
         ],
         "title": "StationSettingOut"
+      },
+      "StationUsage": {
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Those that began then.",
+            "default": 0
+          },
+          "energy_wh": {
+            "type": "number",
+            "title": "Energy Wh",
+            "description": "What their cars got, also after that time.",
+            "default": 0
+          },
+          "returned_wh": {
+            "type": "number",
+            "title": "Returned Wh",
+            "description": "What they gave back. It isn't taken off the rest.",
+            "default": 0
+          },
+          "connected_seconds": {
+            "type": "integer",
+            "title": "Connected Seconds",
+            "description": "How long their cars were there.",
+            "default": 0
+          },
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          },
+          "station": {
+            "type": "string",
+            "title": "Station"
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "station"
+        ],
+        "title": "StationUsage"
       },
       "Status": {
         "type": "string",
@@ -32415,6 +32796,100 @@
           "sites"
         ],
         "title": "UptimeOut"
+      },
+      "Usage": {
+        "properties": {
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions",
+            "description": "Those that began then.",
+            "default": 0
+          },
+          "energy_wh": {
+            "type": "number",
+            "title": "Energy Wh",
+            "description": "What their cars got, also after that time.",
+            "default": 0
+          },
+          "returned_wh": {
+            "type": "number",
+            "title": "Returned Wh",
+            "description": "What they gave back. It isn't taken off the rest.",
+            "default": 0
+          },
+          "connected_seconds": {
+            "type": "integer",
+            "title": "Connected Seconds",
+            "description": "How long their cars were there.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "Usage"
+      },
+      "UsageOut": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "format": "date",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "format": "date",
+            "title": "Last"
+          },
+          "total": {
+            "$ref": "#/components/schemas/Usage"
+          },
+          "before": {
+            "$ref": "#/components/schemas/Usage",
+            "description": "The same number of days just before."
+          },
+          "periods": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodUsage"
+            },
+            "type": "array",
+            "title": "Periods"
+          },
+          "sites": {
+            "items": {
+              "$ref": "#/components/schemas/SiteUsage"
+            },
+            "type": "array",
+            "title": "Sites",
+            "description": "Those with sessions, the most energy first."
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/StationUsage"
+            },
+            "type": "array",
+            "title": "Stations",
+            "description": "The 10 with the most energy."
+          },
+          "hours": {
+            "items": {
+              "$ref": "#/components/schemas/BusyHour"
+            },
+            "type": "array",
+            "title": "Hours",
+            "description": "Those of the week that the report has reached."
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "total",
+          "before",
+          "periods",
+          "sites",
+          "stations",
+          "hours"
+        ],
+        "title": "UsageOut"
       },
       "UsedAt": {
         "properties": {

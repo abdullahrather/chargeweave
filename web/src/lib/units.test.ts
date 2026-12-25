@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { day, duration, energy, percent, power, powerRange, price, spent, uptimePercent } from "./units";
+import { day, dayRange, duration, energy, percent, power, powerRange, price, shortDay, spent, uptimePercent } from "./units";
 
 const plain = (text: string) => text.replaceAll("\u00a0", " ");
 
@@ -33,4 +33,10 @@ it("writes how long something took", () => {
 it("writes a day", () => {
   expect(day("en", "2027-01-01T23:59:59Z")).toBe("1 Jan 2027");
   expect(day("de", "2027-01-01T23:59:59Z")).toBe("01.01.2027");
+});
+
+it("days from one to another", () => {
+  expect(dayRange("en", "2027-01-08", "2027-01-08")).toBe("8 January 2027");
+  expect(dayRange("en", "2027-01-04", "2027-01-10").replace(/\s/g, " ")).toMatch(/^4 ?– ?10 January 2027$/);
+  expect(shortDay("en", "2027-01-08")).toBe("8 Jan");
 });

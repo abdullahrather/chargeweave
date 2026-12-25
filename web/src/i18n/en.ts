@@ -1,6 +1,6 @@
 import type { Who } from "@/lib/contract";
 import type { SettingState } from "@/lib/setting-state";
-import type { Delivery, EventType, StationCertificate, Webhook } from "@/lib/api/client";
+import type { Delivery, EventType, StationCertificate, UsageStep, Webhook } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 
 type Schemas = components["schemas"];
@@ -1226,6 +1226,32 @@ export type Dictionary = {
     unchecked: Record<NonNullable<Schemas["PartnerBillOut"]["unchecked"]>, string>;
     takesBack: string;
     takenBack: string;
+  };
+  analytics: {
+    title: string;
+    intro: string;
+    period: string;
+    lastDays: string;
+    first: string;
+    last: string;
+    step: string;
+    steps: Record<UsageStep, string>;
+    site: string;
+    allSites: string;
+    show: string;
+    energy: string;
+    connected: string;
+    change: string;
+    changeOneDay: string;
+    none: string;
+    busyHours: string;
+    busiest: string;
+    cars: string;
+    notReached: string;
+    bySite: string;
+    topStations: string;
+    station: string;
+    export: string;
   };
   uptime: {
     title: string;
@@ -3126,6 +3152,32 @@ export const en: Dictionary = {
     },
     takesBack: "Takes back no. {number}",
     takenBack: "Taken back",
+  },
+  analytics: {
+    title: "Analytics",
+    intro: "How much your stations are used. A session counts on the day it began, by the clock in Germany.",
+    period: "Period",
+    lastDays: "Last {count} days",
+    first: "From",
+    last: "To",
+    step: "In steps of",
+    steps: { day: "Days", week: "Weeks", month: "Months" },
+    site: "Site",
+    allSites: "All sites",
+    show: "Show",
+    energy: "Energy charged",
+    connected: "Cars connected for",
+    change: "{change} on the {count} days before",
+    changeOneDay: "{change} on the day before",
+    none: "No session began in this period.",
+    busyHours: "Cars at the same time, on average",
+    busiest: "Busiest:",
+    cars: "{count} cars",
+    notReached: "not in this period",
+    bySite: "By site",
+    topStations: "Stations with the most energy",
+    station: "Station",
+    export: "Each day and site as CSV",
   },
   uptime: {
     title: "Uptime",

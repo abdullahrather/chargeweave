@@ -53,6 +53,16 @@ export function day(lang: Locale, at: string): string {
   return new Intl.DateTimeFormat(tags[lang], { dateStyle: "medium", timeZone: "UTC" }).format(new Date(at));
 }
 
+/** Such as "4–10 January 2027", or one day if both are the same. Days are such as "2027-01-08". */
+export function dayRange(lang: Locale, first: string, last: string): string {
+  return new Intl.DateTimeFormat(tags[lang], { dateStyle: "long", timeZone: "UTC" }).formatRange(Date.parse(first), Date.parse(last));
+}
+
+/** Such as "8 Jan", from "2027-01-08". */
+export function shortDay(lang: Locale, day: string): string {
+  return new Intl.DateTimeFormat(tags[lang], { day: "numeric", month: "short", timeZone: "UTC" }).format(Date.parse(day));
+}
+
 export function amps(lang: Locale, value: number): string {
   return `${new Intl.NumberFormat(tags[lang], { maximumFractionDigits: 1 }).format(value)}\u00a0A`;
 }
