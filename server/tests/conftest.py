@@ -138,7 +138,7 @@ class Api:
         response = self._client.request(method, path, headers=headers, **sent)
         assert self._client.portal
         self._client.portal.call(self._app.state.background.finish)
-        if response.headers.get("content-type") == "image/jpeg":
+        if response.headers.get("content-type") in ("image/jpeg", "application/zip"):
             return response.status_code, response.content
         is_json = response.content and "json" in response.headers.get("content-type", "")
         return response.status_code, response.json() if is_json else response.text or None

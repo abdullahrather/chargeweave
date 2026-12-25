@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { Locale } from "@/i18n/locales";
 import { api, type Delivery, type Permission, type Problem } from "./api/client";
-import { authorization, signInFirst } from "./session";
+import { passOn } from "./files";
+import { authorization, sessionToken, signInFirst } from "./session";
 import { signInWithSsoFirst } from "./sso";
 
 // What the pages of an organisation read. Each call happens once per request, however many parts of
@@ -36,6 +37,19 @@ export const getOrganisation = cache(async (lang: Locale, id: string) => {
   const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}", options));
 });
+
+export async function exportOrganisation(id: string): Promise<Response> {
+  const token = await sessionToken();
+  if (!token) return new Response(null, { status: 401 });
+  const { response } = await api.GET("/organisations/{organisation_id}/export", {
+    headers: { Authorization: `Bearer ${token}` },
+    params: { path: { organisation_id: id } },
+    parseAs: "stream",
+  });
+  return passOn(response);
+}
+
+export const listPasskeys = cache(async (lang: Locale, back: string) => dataOf(lang, back, await api.GET("/me/passkeys", { headers: await authorization(lang, back) })));
 
 /** What the signed-in person may do: `(await permissionsOf(lang, id))("prices.manage")`. */
 export async function permissionsOf(lang: Locale, id: string): Promise<(permission: Permission) => boolean> {

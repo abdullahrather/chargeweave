@@ -37,6 +37,12 @@ class Background:
             log.exception("%s failed", name)
 
 
+async def empty_deleted(sessions: Sessions) -> None:
+    """Deletes what organisations have left behind that were deleted, all but their books."""
+    async with sessions.begin() as db:
+        await db.execute(select(func.empty_deleted_organisations()))
+
+
 async def clean_up(sessions: Sessions) -> None:
     """Deletes what has expired, and what is too old. docs/personal-data.md has the periods."""
     async with sessions.begin() as db:
@@ -50,6 +56,7 @@ async def clean_up(sessions: Sessions) -> None:
         await db.execute(select(func.delete_old_webhook_deliveries()))
         await db.execute(select(func.delete_old_conversations()))
         await db.execute(select(func.forget_people()))
+    await empty_deleted(sessions)
 
 
 async def clean_up_hourly(sessions: Sessions) -> None:

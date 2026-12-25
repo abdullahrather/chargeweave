@@ -119,6 +119,30 @@ def account_deleted(to: str, locale: str, person: str) -> Mail:
     )
 
 
+def organisation_deleted(to: str, locale: str, person: str, organisation: str, by: str) -> Mail:
+    if locale == "de":
+        return _compose(
+            to,
+            "de",
+            f"{organisation} ist gelöscht",
+            f"Hallo {person},",
+            f"{by} hat die Organisation {organisation} bei Chargeweave gelöscht, mit allen "
+            "Standorten, Stationen und Ladevorgängen. Niemand hat mehr Zugang.",
+            "Buchungen, Rechnungen, Zahlungen und Abrechnungen bleiben gespeichert, bis zehn "
+            "ganze Jahre vergangen sind.",
+        )
+    return _compose(
+        to,
+        "en",
+        f"{organisation} is deleted",
+        f"Hi {person},",
+        f"{by} deleted the organisation {organisation} on Chargeweave, with all its sites, "
+        "stations and charging sessions. Nobody has access any more.",
+        "Bookings, invoices, payments and statements stay stored until ten whole years have "
+        "passed.",
+    )
+
+
 def passkey_changed(
     to: str, locale: str, person: str, name: str, web_url: str, *, added: bool
 ) -> Mail:

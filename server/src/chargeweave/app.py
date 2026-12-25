@@ -36,6 +36,7 @@ from chargeweave import (
     invoices,
     ledger,
     messages,
+    organisation_data,
     organisations,
     parts,
     passkeys,
@@ -193,6 +194,7 @@ def create_app(
     app.include_router(personal_data.router)
     app.include_router(sso_sign_in.router)
     app.include_router(organisations.router)
+    app.include_router(organisation_data.router)
     app.include_router(branding.router)
     app.include_router(branding.public)
     app.include_router(roles.router)

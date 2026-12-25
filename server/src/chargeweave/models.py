@@ -179,6 +179,9 @@ class Organisation(Base):
             name="organisations_roaming_check",
         ),
         UniqueConstraint("roaming_country", "roaming_party", name="organisations_roaming_key"),
+        CheckConstraint(
+            "emptied_at IS NULL OR deleted_at IS NOT NULL", name="organisations_emptied_check"
+        ),
         CheckConstraint("colour ~ '^#[0-9a-f]{6}$'", name="organisations_colour_check"),
         CheckConstraint(
             "forget_drivers_after BETWEEN 1 AND 120",
@@ -220,6 +223,9 @@ class Organisation(Base):
     # Whether questions about the network may go to the server's AI model.
     assistant: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Since then nobody is in it, and since the second only its books are there.
+    deleted_at: Mapped[datetime | None]
+    emptied_at: Mapped[datetime | None]
 
 
 class Logo(Base):
