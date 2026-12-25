@@ -7,11 +7,11 @@ export const de: Dictionary = {
   },
   nav: { skip: "Zum Inhalt springen", main: "Organisation", signIn: "Anmelden", signUp: "Konto anlegen", loading: "Wird geladen" },
   home: {
-    status: "In früher Entwicklung",
+    status: "Open Source, bereit zum Ausprobieren",
     title: "Ein Ladenetz betreiben, vom Stecker bis zur Rechnung",
-    text: "Chargeweave wird Ladestationen aller Hersteller verbinden, die verfügbare Leistung auf die Autos verteilen und Tarife, Zahlungen und Roaming übernehmen. Der Quellcode ist offen.",
+    text: "Chargeweave verbindet Ladestationen, die OCPP sprechen, verteilt die verfügbare Leistung auf die Autos und übernimmt Preise, Zahlungen und Roaming.",
     map: "Ladepunkt finden",
-    source: "Die Arbeit auf GitHub verfolgen",
+    source: "Quellcode auf GitHub",
   },
   branding: {
     title: "Aussehen für Gäste",

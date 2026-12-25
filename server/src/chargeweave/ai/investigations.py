@@ -220,6 +220,12 @@ def _for_all(value: Any) -> Any:
     return value
 
 
+def _plain(value: Any) -> Any:
+    if isinstance(value, datetime):
+        return value.astimezone(MARKET).isoformat(timespec="seconds")
+    return value if value is None or isinstance(value, int) else str(value)
+
+
 async def _facts(
     db: AsyncSession, organisation_id: UUID, asked: NewInvestigation
 ) -> dict[str, Any]:
@@ -266,8 +272,7 @@ async def _facts(
     facts = {name: getattr(one, name) for name in fields}
     return {
         "alarm" if asked.alarm_id else "ticket": {
-            name: value if value is None or isinstance(value, int) else str(value)
-            for name, value in facts.items()
+            name: _plain(value) for name, value in facts.items()
         }
         | {"site": site, "station": station}
     }

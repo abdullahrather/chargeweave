@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from chargeweave import watching
-from chargeweave.ai.lookups import Lookups
+from chargeweave.ai.lookups import Lookups, by_our_clock
 from chargeweave.ai.model import Call, Found, Garbled, Message, Model, NoAnswer, Reply, Tool, said
 from chargeweave.database import Sessions
 from chargeweave.models import Organisation
@@ -218,7 +218,7 @@ class Looking:
                 self.lookups.append(lookup)
                 self._tell(AnswerEvent(kind="lookup", lookup=lookup))
         text = answer if isinstance(answer, str) else written(answer)
-        return Found(call.id, text, failed=not worked)
+        return Found(call.id, by_our_clock(text), failed=not worked)
 
     def seen(self, call: Call, answer: Any) -> Any:
         """What the model gets to read of what was found."""

@@ -149,9 +149,19 @@ def _public(value: Any) -> Any:
         ]
     if isinstance(value, dict):
         return {key: _public(one) for key, one in value.items() if key not in KEPT_BACK}
-    if isinstance(value, str) and _TIME.fullmatch(value):
-        return datetime.fromisoformat(value).astimezone(MARKET).isoformat(timespec="seconds")
     return value
+
+
+def by_our_clock(text: str) -> str:
+    """For the model, which takes any time for the time of day, also in what stations say."""
+
+    def ours(found: re.Match[str]) -> str:
+        try:
+            return datetime.fromisoformat(found[0]).astimezone(MARKET).isoformat(timespec="seconds")
+        except ValueError, OverflowError:  # a station may write anything
+            return found[0]
+
+    return _TIME.sub(ours, text)
 
 
 def _json(value: Any) -> str:

@@ -272,10 +272,14 @@ def test_long_lists_are_cut(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_times_are_those_of_the_market() -> None:
     winter, summer = "2026-12-24T23:30:05.123456Z", "2026-07-01T10:00:00+00:00"
-    assert lookups._public({"since": winter, "days": [summer, "2026-07-01"]}) == {
-        "since": "2026-12-25T00:30:05+01:00",
-        "days": ["2026-07-01T12:00:00+02:00", "2026-07-01"],
-    }
+    assert lookups.by_our_clock(json.dumps([winter, summer, "2026-07-01"])) == json.dumps(
+        ["2026-12-25T00:30:05+01:00", "2026-07-01T12:00:00+02:00", "2026-07-01"]
+    )
+    # A model took the time in a station's message for the time of day.
+    said = '[2,"7","StatusNotification",{"status":"Faulted","timestamp":"2026-12-25T18:59:20Z"}]'
+    assert lookups.by_our_clock(said) == said.replace("18:59:20Z", "19:59:20+01:00")
+    for nonsense in ("2026-13-45T99:00:00Z", "0001-01-01T00:00:00+14:00"):
+        assert lookups.by_our_clock(f"at {nonsense}") == f"at {nonsense}"
 
 
 def test_every_lookup_only_reads_and_explains_itself(api: Api) -> None:

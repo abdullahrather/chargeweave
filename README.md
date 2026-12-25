@@ -14,7 +14,7 @@
 
 An open-source platform for running electric-car charging networks: from the messages a charger sends to the invoice a driver gets, with an energy engine that decides how much power each car gets and when.
 
-**Status: early development.** It isn't ready to run a real network yet. What works so far:
+**Status:** every planned part is built and tested, but only with simulated stations and cars, and on one computer. It has never run a real network, and no physical charger has been connected yet. Try it with your own stations before you rely on it. What it does:
 
 - **Accounts:** sign up, confirm the email address, sign in and out, and reset a forgotten password, with designed emails in English and German. Passwords are hashed with Argon2id, only hashes of session and email tokens are stored, tries are rate limited, and no answer says whether an address has an account.
 - **Passkeys:** sign in on the website with a fingerprint, a face or a PIN, without typing an address or a password. The device always checks who is there, and a passkey only works on the real website. Adding or deleting one needs the password or a passkey from the last ten minutes and is reported by email. The technician app can't use passkeys.

@@ -1821,11 +1821,11 @@ export const en: Dictionary = {
   },
   nav: { skip: "Skip to content", main: "Organisation", signIn: "Sign in", signUp: "Create account", loading: "Loading" },
   home: {
-    status: "In early development",
+    status: "Open source, ready to try",
     title: "Run a charging network, from the plug to the invoice",
-    text: "Chargeweave will connect chargers from any maker, share the available power between cars, and handle tariffs, payments and roaming. It is open source.",
+    text: "Chargeweave connects charging stations that speak OCPP, shares the available power between cars, and handles prices, payments and roaming.",
     map: "Find a charging point",
-    source: "Follow the work on GitHub",
+    source: "Source code on GitHub",
   },
   branding: {
     title: "Look for guests",
