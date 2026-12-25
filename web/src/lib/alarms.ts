@@ -18,9 +18,11 @@ export async function listAlarms(lang: Locale, id: string, query: { open: boolea
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/alarms", { headers, params }));
 }
 
+/** For the tabs of every page, so nobody should come back to the alarms because of it. */
 export const countAlarms = cache(async (lang: Locale, id: string) => {
-  const { back, headers, path } = await optionsFor(lang, id);
-  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/alarms/count", { headers, params: { path } }));
+  const back = organisationPath(lang, id);
+  const options = { headers: await authorization(lang, back), params: { path: { organisation_id: id } } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/alarms/count", options));
 });
 
 export async function getAlarmSettings(lang: Locale, id: string) {
