@@ -1,0 +1,17 @@
+# TLS for the website, the API and the charging stations. Caddy gets the certificates itself.
+
+{$DOMAIN} {
+	encode
+	reverse_proxy web:3000
+}
+
+api.{$DOMAIN} {
+	encode
+	reverse_proxy server:8400
+}
+
+# Stations connect to wss://stations.<domain>/ocpp/<organisation>/<identity>
+stations.{$DOMAIN} {
+	reverse_proxy /ocpp/* proxy:8401
+	respond 404
+}

@@ -1,0 +1,10 @@
+# Only what the website is made of.
+*
+!api/openapi.json
+!web
+web/.next
+web/node_modules
+web/e2e
+web/test-results
+web/playwright-report
+web/tsconfig.tsbuildinfo
