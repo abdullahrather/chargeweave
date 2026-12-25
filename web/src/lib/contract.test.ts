@@ -40,10 +40,15 @@ test("nothing of the contract is missing", () => {
 
 test("it says who may do something", () => {
   const who = (id: string) => groups.flatMap(({ operations }) => operations).find((one) => one.id === id)?.who;
-  expect([who("listSites"), who("addApiKey"), who("signIn")]).toEqual(["key", expect.any(String), "anyone"]);
+  expect([who("listSites"), who("createOrganisation"), who("signIn")]).toEqual(["key", "person", "anyone"]);
   // Every way to sign in has a name here.
   const schemes = new Set(Object.values(contract.paths).flatMap((methods) => Object.values(methods).flatMap(({ security = [] }) => security.flatMap(Object.keys))));
   expect([...schemes].sort()).toEqual(["BatteryKey", "KeyOrSignIn", "MeterKey", "SignIn"]);
+});
+
+test("parameters come in the order of the path", () => {
+  const station = groups.flatMap(({ operations }) => operations).find(({ id }) => id === "createStation");
+  expect(station?.parameters.map(({ name }) => name)).toEqual(["organisation_id", "site_id"]);
 });
 
 test("every refusal is explained", () => {

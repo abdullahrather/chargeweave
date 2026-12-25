@@ -92,7 +92,7 @@ function OperationPart({ t, operation }: { t: Dictionary; operation: Operation }
           <Fields t={t} label={d.parameters} fields={parameters} />
         </div>
       )}
-      <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_minmax(0,1fr)]">
+      <dl className="grid items-baseline gap-x-6 gap-y-2 sm:grid-cols-[max-content_minmax(0,1fr)]">
         {body && <Row name={d.body} type={body} />}
         {answers.map(({ status, type }) => (
           <Row key={status} name={`${d.answer} ${status}`} type={type} />

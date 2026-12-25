@@ -32,7 +32,7 @@ try {
 }
 ```
 
-What an operation needs goes into `path`, `query` and `body`, by the names of the API. Your server lists all operations under `/docs`. `signal` takes an `AbortSignal`, for example `AbortSignal.timeout(10_000)`.
+What an operation needs goes into `path`, `query` and `body`, by the names of the API. The website lists all operations under `/en/developers`. `signal` takes an `AbortSignal`, for example `AbortSignal.timeout(10_000)`.
 
 - A refusal is thrown as a `ChargeweaveError` with `status`, `code` and, if it is about fields, `fields`. The code stays the same, the message may change.
 - Nothing is tried again by itself: whether that is safe depends on the operation. `429` means too often; wait a moment.

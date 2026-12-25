@@ -106,6 +106,8 @@ function contentOf(content: Content | undefined): TypePart[] | undefined {
   return json ? typeOf(json) : [Object.keys(content).join(" | ")];
 }
 
+const place = (path: string, { name, in: where }: Parameter) => (where === "path" ? path.indexOf(`{${name}}`) : path.length);
+
 function operationOf(method: string, path: string, raw: RawOperation): Operation {
   const statuses = Object.entries(raw.responses);
   const [scheme] = Object.keys(raw.security?.[0] ?? {});
@@ -117,7 +119,8 @@ function operationOf(method: string, path: string, raw: RawOperation): Operation
     text: raw.description,
     // A way to sign in that is new here must not look like none.
     who: scheme === undefined ? "anyone" : (who[scheme] ?? "device"),
-    parameters: (raw.parameters ?? []).map((one) => fieldOf(one.name, one.schema, one.required ?? false, one.description)),
+    // Those in the path first, in its order.
+    parameters: [...(raw.parameters ?? [])].sort((one, other) => place(path, one) - place(path, other)).map((one) => fieldOf(one.name, one.schema, one.required ?? false, one.description)),
     body: contentOf(raw.requestBody?.content),
     answers: statuses.filter(([status]) => status.startsWith("2")).map(([status, { content }]) => ({ status, type: contentOf(content) })),
     refusals: statuses.map(([status]) => status).filter((status) => !status.startsWith("2")),
