@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getDictionary } from "@/i18n/dictionaries";
 import { api } from "./api/client";
-import { failed, localeOfForm, reach, text, type FormState } from "./form-state";
+import { failed, lines, localeOfForm, reach, text, type FormState } from "./form-state";
 import { organisationPath } from "./organisations";
 import { roleOfKey } from "./roles";
 import { send } from "./send";
@@ -54,12 +54,23 @@ export async function deleteDomain(_: FormState, form: FormData): Promise<FormSt
 
 export async function saveProvider(_: FormState, form: FormData): Promise<FormState> {
   const { lang, back, organisation } = about(form);
-  const values = { issuer: text(form, "issuer"), client_id: text(form, "client_id"), role: text(form, "role") };
+  const role = text(form, "role");
+  const new_people = role ? roleOfKey(role) : null;
+  if (text(form, "kind") === "saml") {
+    const values = { metadata: lines(form, "metadata"), role };
+    const isText = !values.metadata || values.metadata.startsWith("<");
+    const body = { kind: "saml" as const, metadata_url: isText ? null : values.metadata, metadata_text: isText ? values.metadata : null, new_people };
+    const { refused } = await send(lang, back, (headers) => api.PUT("/organisations/{organisation_id}/sso/provider", { headers, params: { path: organisation }, body }), values);
+    const wrong = refused?.fields?.metadata_url ?? refused?.fields?.metadata_text;
+    return changed(wrong ? { ...refused, fields: { metadata: wrong } } : refused);
+  }
+  const values = { issuer: text(form, "issuer"), client_id: text(form, "client_id"), role };
   const body = {
+    kind: "oidc" as const,
     issuer: values.issuer,
     client_id: values.client_id,
     client_secret: text(form, "client_secret") || null,
-    new_people: values.role ? roleOfKey(values.role) : null,
+    new_people,
   };
   const { refused } = await send(lang, back, (headers) => api.PUT("/organisations/{organisation_id}/sso/provider", { headers, params: { path: organisation }, body }), values);
   return changed(refused);

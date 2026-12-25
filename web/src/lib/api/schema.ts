@@ -309,6 +309,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sso/saml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give what a SAML provider sent for a code to finish with
+         * @description Providers send it from their own website, and then browsers keep back what shows that they are who went there. So this signs nobody in yet.
+         */
+        post: operations["takeSamlAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/sso/finish": {
         parameters: {
             query?: never;
@@ -5172,6 +5192,28 @@ export interface components {
             events: components["schemas"]["EventType"][];
         };
         Number: number;
+        /**
+         * OidcProviderIn
+         * @description OpenID Connect.
+         */
+        OidcProviderIn: {
+            /** @description The role of people who come for the first time without an invitation, never owner. Without one they aren't let in. */
+            new_people?: components["schemas"]["RoleChoice"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "oidc";
+            /** @description Its address, to which `/.well-known/openid-configuration` is added. */
+            issuer: components["schemas"]["_Address"];
+            /** Client Id */
+            client_id: string;
+            /**
+             * Client Secret
+             * @description Left out, it stays as it is, if the other two do too.
+             */
+            client_secret?: string | null;
+        };
         /** Order */
         Order: {
             /**
@@ -6177,29 +6219,27 @@ export interface components {
                 [key: string]: components["schemas"]["FieldProblem"];
             } | null;
         };
-        /** ProviderIn */
-        ProviderIn: {
-            /**
-             * Issuer
-             * @description Its address, to which `/.well-known/openid-configuration` is added.
-             */
-            issuer: string;
-            /** Client Id */
-            client_id: string;
-            /**
-             * Client Secret
-             * @description Left out, it stays as it is, if the other two do too.
-             */
-            client_secret?: string | null;
-            /** @description The role of people who come for the first time without an invitation, never owner. Without one they aren't let in. */
-            new_people?: components["schemas"]["RoleChoice"] | null;
-        };
         /** ProviderOut */
         ProviderOut: {
-            /** Issuer */
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "oidc" | "saml";
+            /**
+             * Issuer
+             * @description What it calls itself.
+             */
             issuer: string;
-            /** Client Id */
-            client_id: string;
+            /**
+             * Client Id
+             * @description Only with OpenID Connect.
+             */
+            client_id: string | null;
+            /** Metadata Url */
+            metadata_url: string | null;
+            /** Metadata Text */
+            metadata_text: string | null;
             new_people: components["schemas"]["NewPeopleOut"] | null;
             /**
              * Worked At
@@ -6574,6 +6614,44 @@ export interface components {
             /** Stations */
             stations: number;
         };
+        /**
+         * SamlAnswer
+         * @description What the provider had the browser send, as a form.
+         */
+        SamlAnswer: {
+            /** Saml Response */
+            saml_response: string;
+            /** Relay State */
+            relay_state: string;
+        };
+        /** SamlCode */
+        SamlCode: {
+            /**
+             * Code
+             * @description For `finishSso`, together with the relay_state as the state.
+             */
+            code: string;
+        };
+        /**
+         * SamlProviderIn
+         * @description SAML 2.0. One of the two says what there is to know about the provider.
+         */
+        SamlProviderIn: {
+            /** @description The role of people who come for the first time without an invitation, never owner. Without one they aren't let in. */
+            new_people?: components["schemas"]["RoleChoice"] | null;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "saml";
+            /** @description Where its metadata is. It is read at every sign-in, so a new certificate is known at once. */
+            metadata_url?: components["schemas"]["_Address"] | null;
+            /**
+             * Metadata Text
+             * @description The metadata itself. It has to be entered anew when it changes.
+             */
+            metadata_text?: string | null;
+        };
         /** SendTo */
         SendTo: {
             /**
@@ -6840,9 +6918,14 @@ export interface components {
             available: boolean;
             /**
              * Redirect Url
-             * @description What the provider has to allow as the way back.
+             * @description What the provider has to allow as the way back, with OpenID Connect.
              */
             redirect_url: string;
+            /**
+             * Saml Url
+             * @description With SAML, what this program is called (entity ID, audience) and the way back (assertion consumer service).
+             */
+            saml_url: string;
             provider: components["schemas"]["ProviderOut"] | null;
             /** Domains */
             domains: components["schemas"]["DomainOut"][];
@@ -7915,6 +7998,7 @@ export interface components {
             level_unknown: boolean;
         };
         Word: string;
+        _Address: string;
         /** @enum {string} */
         chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
         /** @enum {string} */
@@ -8696,6 +8780,66 @@ export interface operations {
             };
             /** @description It does not exist, or not for the person asking. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Too many tries. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Something that it needs can't be reached. Try again soon. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    takeSamlAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SamlAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SamlCode"];
+                };
+            };
+            /** @description The link is unknown, used or expired. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -10709,7 +10853,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ProviderIn"];
+                "application/json": components["schemas"]["OidcProviderIn"] | components["schemas"]["SamlProviderIn"];
             };
         };
         responses: {

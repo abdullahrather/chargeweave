@@ -11,6 +11,44 @@
       "standardFlowEnabled": true,
       "redirectUris": ["http://localhost:3000/sso/callback", "http://localhost:3100/sso/callback"],
       "attributes": { "pkce.code.challenge.method": "S256" }
+    },
+    {
+      "clientId": "http://localhost:3000/sso/saml",
+      "protocol": "saml",
+      "redirectUris": ["http://localhost:3000/sso/saml"],
+      "attributes": {
+        "saml.assertion.signature": "true",
+        "saml.authnstatement": "true",
+        "saml.client.signature": "false",
+        "saml.force.post.binding": "true",
+        "saml.server.signature": "true",
+        "saml_force_name_id_format": "true",
+        "saml_name_id_format": "persistent"
+      },
+      "protocolMappers": [
+        { "name": "email", "protocol": "saml", "protocolMapper": "saml-user-property-mapper", "config": { "user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic" } },
+        { "name": "firstName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper", "config": { "user.attribute": "firstName", "attribute.name": "firstName", "attribute.nameformat": "Basic" } },
+        { "name": "lastName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper", "config": { "user.attribute": "lastName", "attribute.name": "lastName", "attribute.nameformat": "Basic" } }
+      ]
+    },
+    {
+      "clientId": "http://localhost:3100/sso/saml",
+      "protocol": "saml",
+      "redirectUris": ["http://localhost:3100/sso/saml"],
+      "attributes": {
+        "saml.assertion.signature": "true",
+        "saml.authnstatement": "true",
+        "saml.client.signature": "false",
+        "saml.force.post.binding": "true",
+        "saml.server.signature": "true",
+        "saml_force_name_id_format": "true",
+        "saml_name_id_format": "persistent"
+      },
+      "protocolMappers": [
+        { "name": "email", "protocol": "saml", "protocolMapper": "saml-user-property-mapper", "config": { "user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic" } },
+        { "name": "firstName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper", "config": { "user.attribute": "firstName", "attribute.name": "firstName", "attribute.nameformat": "Basic" } },
+        { "name": "lastName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper", "config": { "user.attribute": "lastName", "attribute.name": "lastName", "attribute.nameformat": "Basic" } }
+      ]
     }
   ]
 }

@@ -946,6 +946,78 @@
         }
       }
     },
+    "/auth/sso/saml": {
+      "post": {
+        "tags": [
+          "Accounts"
+        ],
+        "summary": "Give what a SAML provider sent for a code to finish with",
+        "description": "Providers send it from their own website, and then browsers keep back what shows that they are who went there. So this signs nobody in yet.",
+        "operationId": "takeSamlAnswer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SamlAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SamlCode"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The link is unknown, used or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many tries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Something that it needs can't be reached. Try again soon.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/sso/finish": {
       "post": {
         "tags": [
@@ -3753,7 +3825,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ProviderIn"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OidcProviderIn"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SamlProviderIn"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "oidc": "#/components/schemas/OidcProviderIn",
+                    "saml": "#/components/schemas/SamlProviderIn"
+                  }
+                },
+                "title": "Body"
               }
             }
           }
@@ -24191,6 +24278,58 @@
       "Number": {
         "type": "number"
       },
+      "OidcProviderIn": {
+        "properties": {
+          "new_people": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The role of people who come for the first time without an invitation, never owner. Without one they aren't let in."
+          },
+          "kind": {
+            "type": "string",
+            "const": "oidc",
+            "title": "Kind"
+          },
+          "issuer": {
+            "$ref": "#/components/schemas/_Address",
+            "description": "Its address, to which `/.well-known/openid-configuration` is added."
+          },
+          "client_id": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Client Id"
+          },
+          "client_secret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Secret",
+            "description": "Left out, it stays as it is, if the other two do too."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "issuer",
+          "client_id"
+        ],
+        "title": "OidcProviderIn",
+        "description": "OpenID Connect."
+      },
       "Order": {
         "properties": {
           "watts": {
@@ -26496,63 +26635,54 @@
         ],
         "title": "ProblemBody"
       },
-      "ProviderIn": {
-        "properties": {
-          "issuer": {
-            "type": "string",
-            "maxLength": 1000,
-            "pattern": "^\\s*[\\x21-\\x7e]+\\s*$",
-            "title": "Issuer",
-            "description": "Its address, to which `/.well-known/openid-configuration` is added."
-          },
-          "client_id": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Client Id"
-          },
-          "client_secret": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 1000,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Secret",
-            "description": "Left out, it stays as it is, if the other two do too."
-          },
-          "new_people": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RoleChoice"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "The role of people who come for the first time without an invitation, never owner. Without one they aren't let in."
-          }
-        },
-        "type": "object",
-        "required": [
-          "issuer",
-          "client_id"
-        ],
-        "title": "ProviderIn"
-      },
       "ProviderOut": {
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "oidc",
+              "saml"
+            ],
+            "title": "Kind"
+          },
           "issuer": {
             "type": "string",
-            "title": "Issuer"
+            "title": "Issuer",
+            "description": "What it calls itself."
           },
           "client_id": {
-            "type": "string",
-            "title": "Client Id"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id",
+            "description": "Only with OpenID Connect."
+          },
+          "metadata_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata Url"
+          },
+          "metadata_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata Text"
           },
           "new_people": {
             "anyOf": [
@@ -26580,8 +26710,11 @@
         },
         "type": "object",
         "required": [
+          "kind",
           "issuer",
           "client_id",
+          "metadata_url",
+          "metadata_text",
           "new_people",
           "worked_at"
         ],
@@ -27495,6 +27628,94 @@
         ],
         "title": "SaidValue"
       },
+      "SamlAnswer": {
+        "properties": {
+          "saml_response": {
+            "type": "string",
+            "maxLength": 1000000,
+            "minLength": 1,
+            "title": "Saml Response"
+          },
+          "relay_state": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Relay State"
+          }
+        },
+        "type": "object",
+        "required": [
+          "saml_response",
+          "relay_state"
+        ],
+        "title": "SamlAnswer",
+        "description": "What the provider had the browser send, as a form."
+      },
+      "SamlCode": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "For `finishSso`, together with the relay_state as the state."
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "SamlCode"
+      },
+      "SamlProviderIn": {
+        "properties": {
+          "new_people": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleChoice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The role of people who come for the first time without an invitation, never owner. Without one they aren't let in."
+          },
+          "kind": {
+            "type": "string",
+            "const": "saml",
+            "title": "Kind"
+          },
+          "metadata_url": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/_Address"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where its metadata is. It is read at every sign-in, so a new certificate is known at once."
+          },
+          "metadata_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metadata Text",
+            "description": "The metadata itself. It has to be entered anew when it changes."
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "title": "SamlProviderIn",
+        "description": "SAML 2.0. One of the two says what there is to know about the provider."
+      },
       "SendTo": {
         "properties": {
           "email": {
@@ -28172,7 +28393,12 @@
           "redirect_url": {
             "type": "string",
             "title": "Redirect Url",
-            "description": "What the provider has to allow as the way back."
+            "description": "What the provider has to allow as the way back, with OpenID Connect."
+          },
+          "saml_url": {
+            "type": "string",
+            "title": "Saml Url",
+            "description": "With SAML, what this program is called (entity ID, audience) and the way back (assertion consumer service)."
           },
           "provider": {
             "anyOf": [
@@ -28208,6 +28434,7 @@
         "required": [
           "available",
           "redirect_url",
+          "saml_url",
           "provider",
           "domains",
           "required",
@@ -30861,6 +31088,11 @@
         "maxLength": 60,
         "minLength": 0,
         "pattern": "^[^\\x00]*$"
+      },
+      "_Address": {
+        "type": "string",
+        "maxLength": 1000,
+        "pattern": "^\\s*[\\x21-\\x7e]+\\s*$"
       },
       "chargeweave__alarms__Kind": {
         "type": "string",

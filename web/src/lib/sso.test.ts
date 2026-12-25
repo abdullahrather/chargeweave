@@ -13,7 +13,7 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => {}, redirect: vi.fn() }));
 
-const { finishSignIn, keepStart, whyAgain } = await import("./sso");
+const { finishSignIn, keepStart, takeSamlAnswer, whyAgain } = await import("./sso");
 
 let requests: Request[];
 function apiAnswers(status: number, body: unknown) {
@@ -71,5 +71,32 @@ it("says why it didn't work, and remembers where the person wanted to go", async
 it("leaves what the app began to the app", async () => {
   apiAnswers(200, session);
   expect(await finishSignIn(new URLSearchParams({ state: "s.app", code: "c" }))).toBe("/sign-in/app?state=s.app&code=c");
+  expect(requests).toEqual([]);
+});
+
+it("says what went wrong before the browser came back", async () => {
+  await keepStart({ browser: "x", lang: "de", next: "" });
+  expect(await finishSignIn(new URLSearchParams({ error: "access_denied", state: "s" }))).toBe("/de/sign-in/sso?reason=refused");
+  await keepStart({ browser: "x", lang: "de", next: "" });
+  expect(await finishSignIn(new URLSearchParams({ error: "sso_unreachable", state: "s" }))).toBe("/de/sign-in/sso?reason=sso_unreachable");
+});
+
+it("hands the answer of a SAML provider on, and signs nobody in yet", async () => {
+  const form = new FormData();
+  form.set("SAMLResponse", "PHg+");
+  form.set("RelayState", "s.app");
+  apiAnswers(200, { code: "c" });
+  expect(await takeSamlAnswer(form)).toBe("/sso/callback?state=s.app&code=c");
+  expect(await requests[0].json()).toEqual({ saml_response: "PHg+", relay_state: "s.app" });
+  apiAnswers(503, { code: "sso_unreachable", message: "…" });
+  expect(await takeSamlAnswer(form)).toBe("/sso/callback?state=s.app&error=sso_unreachable");
+  apiAnswers(429, { code: "rate_limited", message: "…" });
+  expect(await takeSamlAnswer(form)).toBe("/sso/callback?state=s.app&error=sso_failed");
+  expect(jar.size).toBe(0);
+});
+
+it("asks nobody about a form that isn't one of SAML", async () => {
+  apiAnswers(200, { code: "c" });
+  for (const form of [null, new FormData()]) expect(await takeSamlAnswer(form)).toBe("/sso/callback?error=sso_failed");
   expect(requests).toEqual([]);
 });

@@ -55,12 +55,26 @@ export async function finishSignIn(query: URLSearchParams): Promise<string> {
   (await cookies()).delete({ name: COOKIE, path: "/sso" });
   const [state, code] = [query.get("state"), query.get("code")];
   // Such as because the person changed their mind, or may not use this program.
-  if (query.has("error")) return again("refused");
+  const error = query.get("error");
+  if (error) return again(error.startsWith("sso_") ? error : "refused");
   if (!start || !state || !code) return again("sso_failed");
   const result = await reach(() => api.POST("/auth/sso/finish", { body: { state, code, browser_token: start.browser, device_name: "Web" } }));
   if (!result?.data) return again(result?.error?.code ?? "generic");
   await keepSession(result.data);
   return safeNext(start.next) ?? `/${lang}/organisations`;
+}
+
+/**
+ * Takes what a SAML provider had the browser send. It comes from the provider's website, so the
+ * browser keeps back the cookie that keepStart made. Gives the way on, where it has it again.
+ */
+export async function takeSamlAnswer(form: FormData | null): Promise<string> {
+  const [saml_response, state] = [form?.get("SAMLResponse"), form?.get("RelayState")];
+  if (typeof saml_response !== "string" || typeof state !== "string") return "/sso/callback?error=sso_failed";
+  const result = await reach(() => api.POST("/auth/sso/saml", { body: { saml_response, relay_state: state } }));
+  const code = result?.error?.code;
+  const found: Record<string, string> = result?.data ?? { error: code?.startsWith("sso_") ? code : "sso_failed" };
+  return `/sso/callback?${new URLSearchParams({ state, ...found })}`;
 }
 
 /** Why somebody is here again, in their language. The code comes from the address, so it may be anything. */

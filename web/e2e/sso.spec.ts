@@ -35,9 +35,19 @@ test("an owner sets single sign-on up", async ({ page, baseURL }) => {
   await page.getByLabel("Client secret").fill("x");
   await page.getByLabel("Role of new people").selectOption("Viewer");
   await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Nothing usable was found under this address.")).toBeVisible();
+  await expect(page.getByText("Nothing usable was found there.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Issuer" })).toHaveValue("https://login.invalid");
   await expect(page.getByLabel("Role of new people")).toHaveValue("viewer");
+
+  await page.getByLabel("Protocol").selectOption("SAML 2.0");
+  await expect(page.getByText(/\/sso\/saml$/)).toBeVisible();
+  const metadata = page.getByRole("textbox", { name: "Metadata" });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(metadata).toHaveAttribute("aria-invalid", "true");
+  await metadata.fill("<not><metadata/></not>");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Nothing usable was found there.")).toBeVisible();
+  await expect(metadata).toHaveValue("<not><metadata/></not>");
 
   await page.getByRole("button", { name: "Delete: nordlicht.invalid" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
@@ -54,6 +64,8 @@ test("an address without single sign-on, and a way back that nobody asked for", 
 
   await page.goto("/sso/callback?state=x&code=y");
   await expect(page.getByText("Signing in didn't work or took too long.")).toBeVisible();
+  const answer = await page.request.post("/sso/saml", { form: { SAMLResponse: "x", RelayState: "x" }, maxRedirects: 0 });
+  expect([answer.status(), answer.headers().location]).toEqual([303, "/sso/callback?state=x&error=sso_failed"]);
   await page.goto("/sso/callback?error=access_denied");
   await expect(page.getByText("You weren't signed in there.")).toBeVisible();
 });
@@ -74,16 +86,17 @@ test.describe("with Keycloak", () => {
     expect(made.status).toBe(201);
   }
 
-  async function signInThere(page: Page, email: string) {
+  async function signInThere(page: Page, email: string, filledIn = true) {
     await expect(page).toHaveURL(/^http:\/\/keycloak\.localhost/);
-    // The address is filled in already.
-    await expect(page.locator("#username")).toHaveValue(email);
+    // With OpenID Connect, the address is there already.
+    if (filledIn) await expect(page.locator("#username")).toHaveValue(email);
+    else await page.locator("#username").fill(email);
     await page.locator("#password").fill(password);
     await page.locator("#kc-login").click();
   }
 
-  test("members sign in with their organisation's accounts", async ({ page, baseURL, browser }) => {
-    test.slow();
+  /** An organisation with a domain, whose people have accounts there. */
+  async function newOrganisation() {
     const domain = `nordlicht-${Date.now().toString(36)}${randomInt(1e6)}.example`;
     const [mira, lena] = [`mira@${domain}`, `lena@${domain}`];
     const owner = await newPerson("Mira Kowalski", mira);
@@ -94,7 +107,12 @@ test.describe("with Keycloak", () => {
     // The DNS knows nothing of .example, so the database is told that it does.
     const proven = `UPDATE organisation_domains SET proven_at = now() WHERE domain = '${domain}'`;
     execFileSync("docker", ["compose", "exec", "-T", "postgres", "psql", "-qU", "chargeweave", "-c", proven], { cwd: process.env.COMPOSE_DIR ?? ".." });
+    return { mira, lena, owner, id };
+  }
 
+  test("members sign in with their organisation's accounts", async ({ page, baseURL, browser }) => {
+    test.slow();
+    const { mira, lena, owner, id } = await newOrganisation();
     await signedIn(page, baseURL, owner);
     await page.goto(`/en/organisations/${id}/settings/sso`);
     await page.getByRole("textbox", { name: "Issuer" }).fill(`${keycloak}/realms/nordlicht`);
@@ -150,5 +168,38 @@ test.describe("with Keycloak", () => {
     await expect(page.getByRole("button", { name: "Sign in with it" })).toBeHidden();
     await other.reload();
     await expect(other).toHaveURL(/\/en\/sign-in/);
+  });
+
+  test("members sign in with SAML", async ({ page, baseURL, browser }) => {
+    test.slow();
+    const { mira, lena, owner, id } = await newOrganisation();
+    await signedIn(page, baseURL, owner);
+    await page.goto(`/en/organisations/${id}/settings/sso`);
+    await page.getByLabel("Protocol").selectOption("SAML 2.0");
+    await page.getByRole("textbox", { name: "Metadata" }).fill(`${keycloak}/realms/nordlicht/protocol/saml/descriptor`);
+    await page.getByLabel("Role of new people").selectOption("Viewer");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved. Now try it.")).toBeVisible();
+    await page.getByRole("button", { name: "Sign in with it" }).click();
+    await signInThere(page, mira, false);
+    await expect(page.getByText(/It has worked since/)).toBeVisible();
+    await expect(page.getByLabel("Protocol")).toHaveValue("saml");
+
+    // Somebody who has never been here, in a browser of their own.
+    const other = await (await browser.newContext({ baseURL })).newPage();
+    await other.goto("/en/sign-in/sso");
+    await other.getByRole("textbox", { name: "Work email address" }).fill(lena);
+    await other.getByRole("button", { name: "Go on" }).click();
+    await signInThere(other, lena, false);
+    await expect(other.getByRole("heading", { level: 1, name: "Your organisations" })).toBeVisible();
+    await other.getByRole("link", { name: /Nordlicht Laden/ }).click();
+    await expect(other).toHaveURL(new RegExp(`/en/organisations/${id}/stations`));
+
+    // The technician app begins, and the browser leads back to it.
+    const began = await call<{ url: string; browser_token: string }>("POST", "/auth/sso", { email: lena, locale: "en", app: true });
+    await other.goto(began.url, { waitUntil: "commit" });
+    const link = await other.getByRole("link", { name: "Open Chargeweave Field" }).getAttribute("href");
+    const { state, code } = Object.fromEntries(new URL(link!).searchParams);
+    await call("POST", "/auth/sso/finish", { state, code, browser_token: began.browser_token });
   });
 });

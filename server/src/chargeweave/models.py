@@ -301,6 +301,15 @@ class IdentityProvider(Base):
             "(role IS NOT DISTINCT FROM 'own') = (own_role_id IS NOT NULL)",
             name="identity_providers_own_role_check",
         ),
+        CheckConstraint(
+            "CASE kind"
+            " WHEN 'oidc' THEN client_id IS NOT NULL AND client_secret IS NOT NULL"
+            " AND metadata_url IS NULL AND metadata_text IS NULL"
+            " WHEN 'saml' THEN client_id IS NULL AND client_secret IS NULL"
+            " AND num_nonnulls(metadata_url, metadata_text) = 1"
+            " ELSE false END",
+            name="identity_providers_kind_check",
+        ),
         _of_own_role(),
         Index(
             "identity_providers_organisation_id_own_role_id_idx", "organisation_id", "own_role_id"
@@ -310,10 +319,15 @@ class IdentityProvider(Base):
     organisation_id: Mapped[UUID] = mapped_column(
         ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
     )
+    kind: Mapped[str]
+    # What it calls itself.
     issuer: Mapped[str]
-    client_id: Mapped[str]
-    # Encrypted.
-    client_secret: Mapped[bytes]
+    # With OpenID Connect. The secret is encrypted.
+    client_id: Mapped[str | None]
+    client_secret: Mapped[bytes | None]
+    # With SAML: where its metadata is, or the metadata itself.
+    metadata_url: Mapped[str | None]
+    metadata_text: Mapped[str | None]
     # Of people who come for the first time without an invitation. Null if they can't.
     role: Mapped[str | None]
     own_role_id: Mapped[UUID | None]
@@ -346,6 +360,7 @@ class SsoSignIn(Base):
     __tablename__ = "sso_sign_ins"
     __table_args__ = (
         CheckConstraint("locale IN ('en', 'de')", name="sso_sign_ins_locale_check"),
+        CheckConstraint("(code_hash IS NULL) = (claims IS NULL)", name="sso_sign_ins_claims_check"),
         Index("sso_sign_ins_organisation_id_idx", "organisation_id"),
     )
 
@@ -355,8 +370,14 @@ class SsoSignIn(Base):
     )
     # Only the browser that went there can come back.
     browser_hash: Mapped[bytes]
+    # What the provider has to repeat. With SAML, the ID of our request.
     nonce: Mapped[str]
-    verifier: Mapped[str]
+    # Only with OpenID Connect.
+    verifier: Mapped[str | None]
+    # Only with SAML, whose answer comes before the browser does: what it said about the person,
+    # and what the browser gets to show for it.
+    code_hash: Mapped[bytes | None]
+    claims: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     locale: Mapped[str]
     expires_at: Mapped[datetime]
 

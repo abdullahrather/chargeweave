@@ -72,6 +72,7 @@ def connect(
     api: Api, token: str, base: str, provider: IdentityProvider, want: int = 204, **more: Any
 ) -> Any:
     body = {
+        "kind": "oidc",
         "issuer": provider.issuer,
         "client_id": "chargeweave",
         "client_secret": provider.secret,

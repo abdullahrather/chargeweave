@@ -13,6 +13,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave import saml
 from chargeweave.accounts import (
     Email,
     Line,
@@ -40,7 +41,7 @@ from chargeweave.oidc import Client, NotProven, Secrets, Unreachable, discover
 from chargeweave.organisations import told
 from chargeweave.problems import Problem, problems
 from chargeweave.security import hash_token, new_token
-from chargeweave.sso import redirect_url
+from chargeweave.sso import redirect_url, saml_url
 from chargeweave.tenancy import alone_in, enter, record
 
 log = logging.getLogger(__name__)
@@ -79,6 +80,17 @@ class FinishSso(BaseModel):
     device_name: Line = ""
 
 
+class SamlAnswer(BaseModel):
+    """What the provider had the browser send, as a form."""
+
+    saml_response: Annotated[str, StringConstraints(min_length=1, max_length=1_000_000)]
+    relay_state: Annotated[str, StringConstraints(min_length=1, max_length=200)]
+
+
+class SamlCode(BaseModel):
+    code: str = Field(description="For `finishSso`, together with the relay_state as the state.")
+
+
 router = APIRouter(tags=["Accounts"])
 
 
@@ -111,17 +123,24 @@ async def start_sso(body: StartSso, request: Request, sessions: Database) -> Sta
             raise unknown
         await enter(db, organisation_id)
         settings = await db.get_one(IdentityProvider, organisation_id)
-    try:
-        provider = await discover(settings.issuer, private=request.app.state.private_providers)
-    except Unreachable as error:
-        log.warning("the provider %s can't be used: %s", settings.issuer, error)
-        raise _unreachable() from error
-
     own = Secrets.new()
     secret, _ = new_token()
     # Begins with the organisation, because only it may see its sign-ins.
     state = f"{organisation_id.hex}.{secret}{FOR_APP if body.app else ''}"
     browser_token, browser_hash = new_token()
+    nonce = own.nonce
+    verifier: str | None = own.verifier
+    try:
+        if settings.kind == "saml":
+            nonce, verifier = saml.new_request_id(), None
+            here = saml_url(request.app.state.web_url)
+            url = (await _saml(settings, request)).address(here, nonce, state)
+        else:
+            provider = await discover(settings.issuer, private=request.app.state.private_providers)
+            url = provider.address(_client(settings, vault, request), state, own, body.email)
+    except Unreachable as error:
+        log.warning("the provider %s can't be used: %s", settings.issuer, error)
+        raise _unreachable() from error
     async with sessions.begin() as db:
         await enter(db, organisation_id)
         db.add(
@@ -129,16 +148,72 @@ async def start_sso(body: StartSso, request: Request, sessions: Database) -> Sta
                 state_hash=hash_token(state),
                 organisation_id=organisation_id,
                 browser_hash=browser_hash,
-                nonce=own.nonce,
-                verifier=own.verifier,
+                nonce=nonce,
+                verifier=verifier,
                 locale=body.locale,
                 expires_at=datetime.now(UTC) + SIGN_IN_LIFETIME,
             )
         )
-    client = _client(settings, vault, request)
-    return StartedSso(
-        url=provider.address(client, state, own, body.email), browser_token=browser_token
+    return StartedSso(url=url, browser_token=browser_token)
+
+
+async def _saml(settings: IdentityProvider, request: Request) -> saml.Provider:
+    provider = await saml.load(
+        settings.metadata_url,
+        settings.metadata_text,
+        private=request.app.state.private_providers,
     )
+    # An owner has to say so if it is another one now.
+    if provider.entity_id != settings.issuer:
+        raise Unreachable(f"it calls itself {provider.entity_id[:200]!r}")
+    return provider
+
+
+@router.post(
+    "/auth/sso/saml",
+    operation_id="takeSamlAnswer",
+    summary="Give what a SAML provider sent for a code to finish with",
+    description="Providers send it from their own website, and then browsers keep back what shows"
+    " that they are who went there. So this signs nobody in yet.",
+    responses=problems(400, 422, 429, 503),
+    dependencies=limited,
+)
+async def take_saml_answer(body: SamlAnswer, request: Request, sessions: Database) -> SamlCode:
+    organisation_id = _organisation_of(body.relay_state)
+    this = (
+        SsoSignIn.organisation_id == organisation_id,
+        SsoSignIn.state_hash == hash_token(body.relay_state),
+        SsoSignIn.expires_at > func.now(),
+        SsoSignIn.code_hash.is_(None),
+    )
+    async with sessions.begin() as db:
+        await enter(db, organisation_id)
+        started = await db.scalar(select(SsoSignIn).where(*this))
+        settings = await db.get(IdentityProvider, organisation_id)
+    if started is None or settings is None or settings.kind != "saml":
+        raise _failed()
+    try:
+        provider = await _saml(settings, request)
+        here = saml_url(request.app.state.web_url)
+        claims = provider.who(here, started.nonce, body.saml_response)
+    except Unreachable as error:
+        log.warning("the provider %s can't be used: %s", settings.issuer, error)
+        raise _unreachable() from error
+    except NotProven as error:
+        log.warning("a sign-in with %s was refused: %s", settings.issuer, error)
+        raise _failed() from error
+    code, code_hash = new_token()
+    async with sessions.begin() as db:
+        await enter(db, organisation_id)
+        kept = await db.scalar(
+            update(SsoSignIn)
+            .where(*this)
+            .values(code_hash=code_hash, claims=claims)
+            .returning(SsoSignIn.state_hash)
+        )
+        if kept is None:
+            raise _failed()
+    return SamlCode(code=code)
 
 
 @router.post(
@@ -155,12 +230,18 @@ async def finish_sso(body: FinishSso, request: Request, sessions: Database) -> S
         raise _failed()
     started, settings = await _use(sessions, body)
     try:
-        provider = await discover(settings.issuer, private=request.app.state.private_providers)
-        claims = await provider.who(
-            _client(settings, vault, request),
-            body.code,
-            Secrets(started.nonce, started.verifier),
-        )
+        if started.verifier is None:  # with SAML, the provider has said it already
+            if started.claims is None or started.code_hash != hash_token(body.code):
+                raise NotProven("the code isn't the one that was given out")
+            claims = started.claims
+        else:
+            private = request.app.state.private_providers
+            provider = await discover(settings.issuer, private=private)
+            claims = await provider.who(
+                _client(settings, vault, request),
+                body.code,
+                Secrets(started.nonce, started.verifier),
+            )
     except Unreachable as error:
         log.warning("the provider %s can't be used: %s", settings.issuer, error)
         raise _unreachable() from error
@@ -176,6 +257,7 @@ async def finish_sso(body: FinishSso, request: Request, sessions: Database) -> S
         still = await db.scalar(
             select(IdentityProvider).where(
                 IdentityProvider.organisation_id == organisation_id,
+                IdentityProvider.kind == ("saml" if started.verifier is None else "oidc"),
                 IdentityProvider.issuer == settings.issuer,
                 IdentityProvider.client_id == settings.client_id,
             )
@@ -191,12 +273,16 @@ async def finish_sso(body: FinishSso, request: Request, sessions: Database) -> S
         return SignedIn(token=token, expires_at=session.expires_at, user=Me.of(user))
 
 
-async def _use(sessions: Sessions, body: FinishSso) -> tuple[SsoSignIn, IdentityProvider]:
-    """What was kept when it began, and where. It is good once, and only in the same browser."""
+def _organisation_of(state: str) -> UUID:
     try:
-        organisation_id = UUID(hex=body.state.partition(".")[0])
+        return UUID(hex=state.partition(".")[0])
     except ValueError as error:
         raise _failed() from error
+
+
+async def _use(sessions: Sessions, body: FinishSso) -> tuple[SsoSignIn, IdentityProvider]:
+    """What was kept when it began, and where. It is good once, and only in the same browser."""
+    organisation_id = _organisation_of(body.state)
     async with sessions.begin() as db:
         await enter(db, organisation_id)
         started = await db.scalar(
@@ -216,6 +302,8 @@ async def _use(sessions: Sessions, body: FinishSso) -> tuple[SsoSignIn, Identity
 
 
 def _client(settings: IdentityProvider, vault: Fernet, request: Request) -> Client:
+    if settings.client_id is None or settings.client_secret is None:
+        raise Unreachable("it isn't set up for OpenID Connect any more")
     return Client(
         id=settings.client_id,
         secret=vault.decrypt(settings.client_secret).decode(),
