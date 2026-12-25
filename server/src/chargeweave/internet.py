@@ -116,9 +116,11 @@ def _send(
 
 
 def _connect(host: str, port: int, private: bool) -> socket.socket:
-    addresses = [
-        str(found[4][0]) for found in socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    ]
+    try:
+        found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    except UnicodeError as error:  # letters that no name can have, or too many of them
+        raise NotAsked("not an address that a server can have") from error
+    addresses = [str(one[4][0]) for one in found]
     # One bad address among good ones is reason enough not to trust the name.
     if not private and not all(_is_public(address) for address in addresses):
         raise NotAsked("only addresses that everybody can reach")
@@ -129,13 +131,21 @@ def _connect(host: str, port: int, private: bool) -> socket.socket:
     return socket.create_connection((addresses[-1], port), timeout=TIMEOUT)
 
 
+# The only addresses of IPv6 that are given out for the internet.
+_GIVEN_OUT = ipaddress.ip_network("2000::/3")
+_NAT64 = ipaddress.ip_network("64:ff9b::/96")
+
+
 def _is_public(address: str) -> bool:
     ip = ipaddress.ip_address(address.partition("%")[0])
     if isinstance(ip, ipaddress.IPv6Address):
         # Ways to write an IPv4 address as an IPv6 one.
         inner = ip.ipv4_mapped or ip.sixtofour or (ip.teredo[1] if ip.teredo else None)
-        if inner is None and ip in ipaddress.ip_network("64:ff9b::/96"):
+        if inner is None and ip in _NAT64:
             inner = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
         if inner is not None and not inner.is_global:
+            return False
+        # Python also calls some global that only mean something inside a network, such as fec0::1.
+        if inner is None and ip not in _GIVEN_OUT:
             return False
     return ip.is_global and not ip.is_multicast

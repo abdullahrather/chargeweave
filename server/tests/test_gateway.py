@@ -198,6 +198,34 @@ def test_a_missing_database_does_not_use_up_the_places(
     setup.run(scenario)
 
 
+@pytest.mark.parametrize(
+    ("version", "changes", "status"),
+    [
+        # Nothing that PostgreSQL could look for.
+        ("ocpp1.6", {"identity": "%00", "user": "\0"}, 401),
+        ("ocpp1.5", {}, 400),
+    ],
+    ids=["a name that can't be", "an unknown version"],
+)
+def test_whoever_cannot_get_in_leaves_the_place_free(
+    setup: Setup,
+    monkeypatch: pytest.MonkeyPatch,
+    version: str,
+    changes: dict[str, str],
+    status: int,
+) -> None:
+    monkeypatch.setattr(Arrivals, "MOST", 1)
+
+    async def scenario() -> None:
+        with pytest.raises(InvalidStatus) as refused:
+            await setup.connect(version, **changes)
+        async with setup.connect():
+            pass
+        assert refused.value.response.status_code == status
+
+    setup.run(scenario)
+
+
 def test_whoever_says_nothing_does_not_keep_others_out(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -327,6 +355,21 @@ def test_every_message_but_heartbeats_is_kept_as_it_was_sent(setup: Setup) -> No
             [4, "b"],
             [4, "c"],
         ]
+
+    setup.run(scenario)
+
+
+@pytest.mark.parametrize("text", ["a\x00b", "a\ud800b"])
+def test_a_text_that_cant_be_saved_harms_only_its_own_message(setup: Setup, text: str) -> None:
+    async def scenario() -> None:
+        async with setup.connect() as socket:
+            charger = Charger(socket)
+            wrong = [2, "a", "BootNotification", {**BOOT_16, "chargePointVendor": text}]
+            assert (await charger.say(wrong))[0] == 4
+            await charger.call("BootNotification", BOOT_16)
+            assert (await setup.shown())["vendor"] == "Voltwerk"
+        # As JSON writes it, it can be kept.
+        assert json.dumps(wrong) in [content for _, content in setup.messages()]
 
     setup.run(scenario)
 

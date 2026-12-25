@@ -7,6 +7,7 @@ from collections.abc import AsyncIterator
 from cryptography.fernet import Fernet
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from sqlalchemy.exc import DataError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from chargeweave import (
@@ -66,12 +67,13 @@ from chargeweave import (
 from chargeweave.ai import choose, investigations, questions
 from chargeweave.ai.model import Model
 from chargeweave.background import Background, clean_up_hourly
+from chargeweave.bodies import Bounded
 from chargeweave.config import Settings
 from chargeweave.database import connect
 from chargeweave.deliveries import Sender
 from chargeweave.mail import Mailer, SmtpMailer
 from chargeweave.notifications import listen
-from chargeweave.problems import Problem, answer_invalid, answer_problem
+from chargeweave.problems import Problem, answer_invalid, answer_problem, answer_unwritable
 from chargeweave.push import Phones
 from chargeweave.roaming import (
     abroad,
@@ -167,6 +169,7 @@ def create_app(
         # It would tell whole addresses. See watching.py.
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )
+    app.add_middleware(Bounded)
     app.add_middleware(watching.Watched)
     app.state.engine = engine
     app.state.sessions = sessions
@@ -188,6 +191,7 @@ def create_app(
     app.state.account_mail = accounts.AccountMail(sessions, mailer, background, settings.web_url)
     app.add_exception_handler(Problem, answer_problem)
     app.add_exception_handler(RequestValidationError, answer_invalid)
+    app.add_exception_handler(DataError, answer_unwritable)
     app.include_router(health.router)
     app.include_router(accounts.router)
     app.include_router(passkeys.router)

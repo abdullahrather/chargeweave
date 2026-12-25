@@ -545,3 +545,20 @@ def test_the_server_does_not_start_as_a_role_that_sees_everything(owner: Engine)
     app = create_app(Settings(database_url=PostgresDsn(url)))
     with pytest.raises(RuntimeError, match="chargeweave_app"), TestClient(app):
         pass
+
+
+def test_functions_with_the_owners_rights(owner: Engine) -> None:
+    """They get past row-level security, so nobody else may run them, or have them find something
+    else under the names in them."""
+    with owner.connect() as db:
+        found = db.execute(
+            text("""
+                SELECT p.oid::regprocedure::text AS name,
+                    has_function_privilege('public', p.oid, 'EXECUTE') AS for_everybody,
+                    coalesce(array_to_string(p.proconfig, ' '), '') AS config
+                FROM pg_proc p WHERE p.prosecdef AND p.pronamespace = 'public'::regnamespace
+            """)
+        ).all()
+    assert len(found) > 40
+    assert [one.name for one in found if one.for_everybody] == []
+    assert [one.name for one in found if "search_path=pg_catalog" not in one.config] == []

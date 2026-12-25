@@ -98,6 +98,17 @@ interop/app/run.sh app-release.apk pictures
 interop/technician/run.sh app-release.apk pictures
 ```
 
+## Questions nobody thought of
+
+[`fuzz.py`](fuzz.py) lets [Schemathesis](https://schemathesis.io) (MIT) ask the API whatever its contract allows, and much that it doesn't: empty and endless texts, impossible dates, wrong types. No request may end in an error of the server's own. It makes an organisation for itself, so use it only with a server for trying things out. The few requests that would end the run, such as deleting the organisation, are left out.
+
+```bash
+docker compose up -d --build server mailpit
+python3 interop/fuzz.py --seconds 300
+```
+
+It runs every week, together with a scan of the images for known holes. [What else is checked](../docs/security.md#how-it-is-checked)
+
 ## What they don't show
 
 These are programs, not physical chargers. Chargeweave has not been tested with physical chargers yet.

@@ -131,6 +131,10 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 
 People can download what is stored about them and delete their account, and owners can do the same with a whole organisation. [What is kept for how long](docs/personal-data.md) is in one place.
 
+## Security
+
+[How it is protected](docs/security.md) says what stops whom, what isn't protected, and how it is checked. Report holes as in [SECURITY.md](SECURITY.md).
+
 ## What's where
 
 | Folder | What |

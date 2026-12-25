@@ -124,6 +124,8 @@ def test_an_answer_that_is_none(partner: Partner, status: int, content: bytes, s
         "::ffff:127.0.0.1",
         "64:ff9b::7f00:1",
         "2002:7f00:1::",
+        "::7f00:1",
+        "fec0::1",
     ],
 )
 def test_no_server_of_our_own_is_asked(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
@@ -149,6 +151,8 @@ def test_no_server_of_our_own_is_asked(monkeypatch: pytest.MonkeyPatch, address:
         "https://",
         "https://a:b@c.example",
         "https://[x",
+        "https://\x9d.example",
+        f"https://{'a' * 70}.example",
     ],
 )
 def test_only_https(url: str) -> None:
