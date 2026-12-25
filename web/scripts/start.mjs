@@ -10,7 +10,8 @@ for (const entry of await readdir(".next", { recursive: true, withFileTypes: tru
   if (!entry.isFile() || !/\.(html|rsc|meta|json|js|body)$/.test(entry.name)) continue;
   const path = join(entry.parentPath, entry.name);
   const text = await readFile(path, "utf8");
-  if (text.includes(UNKNOWN)) await writeFile(path, text.replaceAll(UNKNOWN, address));
+  const known = text.replaceAll(UNKNOWN, address);
+  if (known !== text) await writeFile(path, known);
 }
 
 await import("./server.js");
