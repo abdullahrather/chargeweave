@@ -126,6 +126,8 @@ def setup(api: Api, owner: Engine, database_url: str) -> Setup:
         ("ocpp1.6", "1.6", BOOT_16),
         ("ocpp2.0.1", "2.0.1", BOOT_201),
         ("ocpp1.6 ocpp2.0.1", "2.0.1", BOOT_201),
+        ("ocpp2.1", "2.1", BOOT_201),
+        ("ocpp1.6 ocpp2.0.1 ocpp2.1", "2.1", BOOT_201),
     ],
 )
 def test_a_station_connects_and_says_what_it_is(
@@ -736,7 +738,7 @@ def test_commands_reach_the_station(
     setup.run(scenario)
 
 
-@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 def test_stopping_a_session(setup: Setup, version: str) -> None:
     async def scenario() -> None:
         async with setup.connect(version) as socket:
@@ -745,10 +747,11 @@ def test_stopping_a_session(setup: Setup, version: str) -> None:
             [session] = await sessions(setup)
             given = await tell(setup, kind="stop", session_id=session["id"])
             action, payload = await obey(charger, "Accepted")
-            assert (action, payload) == {
-                "ocpp1.6": ("RemoteStopTransaction", {"transactionId": 1}),
-                "ocpp2.0.1": ("RequestStopTransaction", {"transactionId": "tx-1"}),
-            }[version]
+            assert (action, payload) == (
+                ("RemoteStopTransaction", {"transactionId": 1})
+                if version == "ocpp1.6"
+                else ("RequestStopTransaction", {"transactionId": "tx-1"})
+            )
             assert await outcome(setup, given) == ("accepted", "Accepted")
             # Only what is going on can be stopped.
             other = await tell(setup, 409, kind="stop", session_id=setup.station["id"])
@@ -892,5 +895,29 @@ def test_a_busy_gateway_still_gives_signs_of_life(
         assert seen_at() > before
         for connection in taken:
             await connection.close()
+
+    setup.run(scenario)
+
+
+def test_what_only_2_1_can_say(setup: Setup) -> None:
+    """A car that also gives power back, and a longer number than 2.0.1 allows."""
+    event = {
+        "eventType": "Started",
+        "timestamp": "2026-12-23T10:00:00Z",
+        "triggerReason": "OperationModeChanged",
+        "seqNo": 0,
+        "transactionInfo": {"transactionId": "tx-1", "operationMode": "CentralSetpoint"},
+        "evse": {"id": 1, "connectorId": 1},
+        "idToken": {"idToken": "04A1" + "0" * 60, "type": "ISO14443"},
+    }
+
+    async def scenario() -> None:
+        async with setup.connect("ocpp2.1") as socket:
+            answer = await Charger(socket).call("TransactionEvent", event)
+            assert answer["idTokenInfo"]["status"] == "Unknown"
+            assert len(await sessions(setup)) == 1
+        async with setup.connect("ocpp2.0.1") as socket:
+            kind, *_ = await Charger(socket).say([2, "m-2", "TransactionEvent", event])
+            assert kind == 4
 
     setup.run(scenario)

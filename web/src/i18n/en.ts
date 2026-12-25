@@ -3097,7 +3097,7 @@ export const en: Dictionary = {
     setUp: "Set up",
     change: "Change the list",
     editText: "Stations are asked for these settings only, whenever they connect and every six hours. Nothing is changed at a station until you say so. The manufacturer's manual says what each setting does.",
-    names201: "Stations with OCPP 2.0.1 name a setting by component and variable, such as OCPPCommCtrlr.HeartbeatInterval.",
+    names201: "Stations with OCPP 2.0.1 or 2.1 name a setting by component and variable, such as OCPPCommCtrlr.HeartbeatInterval.",
     name: "Name",
     value: "Value",
     ofRow: "{label}, setting {number}",

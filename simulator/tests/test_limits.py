@@ -9,11 +9,12 @@ import pytest
 from chargeweave_simulator.car import Car, Model
 from chargeweave_simulator.station import Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v21 import Talk21
 from chargeweave_simulator.v201 import Talk201
 from tests.server import Server
 from tests.test_station import car, play
 
-VERSIONS = pytest.mark.parametrize("version", [Talk16, Talk201])
+VERSIONS = pytest.mark.parametrize("version", [Talk16, Talk201, Talk21])
 SMALL = Car(Model("Small", 50_000, 7_400, ((0, 50_000), (100, 50_000))), soc=10)
 QUICK = Settings(meter_seconds=0.02)
 

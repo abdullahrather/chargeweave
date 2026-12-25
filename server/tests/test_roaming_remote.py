@@ -16,7 +16,7 @@ from .test_gateway import BOOT_16, BOOT_201, Charger, Setup, obey, setup
 
 __all__ = ["setup"]
 
-VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+VERSIONS = pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 TOKEN = {
     "country_code": "DE",
     "party_id": "TWO",

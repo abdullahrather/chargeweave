@@ -7052,7 +7052,7 @@ export interface components {
         SettingIn: {
             /**
              * Name
-             * @description As the station calls it: a key in OCPP 1.6, such as `HeartbeatInterval`, or component and variable in 2.0.1, such as `OCPPCommCtrlr.HeartbeatInterval`.
+             * @description As the station calls it: a key in OCPP 1.6, such as `HeartbeatInterval`, or component and variable in 2.0.1 and 2.1, such as `OCPPCommCtrlr.HeartbeatInterval`.
              */
             name: string;
             /** Value */

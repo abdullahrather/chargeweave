@@ -19,9 +19,10 @@ from chargeweave_simulator.rollout import rollout
 from chargeweave_simulator.station import Settings, Span, Station, Talk
 from chargeweave_simulator.town import Town, run
 from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v21 import Talk21
 from chargeweave_simulator.v201 import Talk201
 
-VERSIONS: dict[str, type[Talk]] = {"1.6": Talk16, "2.0.1": Talk201}
+VERSIONS: dict[str, type[Talk]] = {"1.6": Talk16, "2.0.1": Talk201, "2.1": Talk21}
 
 
 def main() -> None:
@@ -36,7 +37,7 @@ def main() -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="chargeweave-simulator",
-        description="Simulated charging stations and cars that speak OCPP 1.6 and 2.0.1.",
+        description="Simulated charging stations and cars that speak OCPP 1.6, 2.0.1 and 2.1.",
     )
     parser.add_argument("--messages", action="store_true", help="show every OCPP message")
     commands = parser.add_subparsers(required=True, metavar="command")

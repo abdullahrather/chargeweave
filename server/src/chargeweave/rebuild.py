@@ -26,7 +26,7 @@ from chargeweave.database import connect
 from chargeweave.gateway.journal import Journal
 from chargeweave.gateway.station import ConnectedStation
 from chargeweave.gateway.v16 import Link16
-from chargeweave.gateway.v201 import Link201
+from chargeweave.gateway.v21 import Link21
 from chargeweave.models import ChargingSession, MeterReading, Station, StationMessage
 
 # Whose a session is, and what people said about it. No message has that.
@@ -129,12 +129,13 @@ async def _replay(engine: AsyncEngine, db: AsyncSession, original: Station, copy
     ).all()
     station = _Rebuilt(engine, db, copy)
     nobody = cast("ServerConnection", _Nobody())
-    v16, v201 = Link16(station, nobody), Link201(station, nobody)
+    # 2.1 takes what 2.0.1 does and more. The station may have changed over in the meantime.
+    v16, v21 = Link16(station, nobody), Link21(station, nobody)
     numbers = _numbers_given([(row.from_station, row.content) for row in messages])
     for place, (from_station, content) in enumerate(messages):
         match _parsed(content) if from_station else None:
             case [2, _, "TransactionEvent", *_]:
-                link: Link16 | Link201 = v201
+                link: Link16 | Link21 = v21
             case [2, _, "StartTransaction", *_] if place in numbers:
                 station.next_number, link = numbers[place], v16
             case [2, _, "StopTransaction", *_] | [2, _, "MeterValues", {"connectorId": _}]:

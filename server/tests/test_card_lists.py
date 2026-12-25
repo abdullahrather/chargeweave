@@ -113,7 +113,7 @@ def without_cards(setup: Setup) -> Setup:
     return setup
 
 
-@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 def test_a_station_gets_the_cards_and_their_changes(without_cards: Setup, version: str) -> None:
     setup = without_cards
 
@@ -123,7 +123,7 @@ def test_a_station_gets_the_cards_and_their_changes(without_cards: Setup, versio
             await change(setup, "POST", "", number=number, label=number, blocked=number == "B")
         station = Keeper(version)
         want = {"04A1": "Accepted", "B": "Blocked", "C": "Accepted"}
-        if version == "ocpp2.0.1":
+        if version != "ocpp1.6":
             want[long] = "Accepted"
         async with setup.connect(version) as socket:
             charger = Charger(socket)
@@ -152,7 +152,7 @@ def test_a_station_gets_the_cards_and_their_changes(without_cards: Setup, versio
     setup.run(scenario)
 
 
-@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1"])
+@pytest.mark.parametrize("version", ["ocpp1.6", "ocpp2.0.1", "ocpp2.1"])
 def test_a_station_that_keeps_no_cards_is_left_alone(without_cards: Setup, version: str) -> None:
     async def scenario() -> None:
         station = Keeper(version)

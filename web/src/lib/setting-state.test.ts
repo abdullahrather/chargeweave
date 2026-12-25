@@ -27,5 +27,6 @@ test("a station that is away gets it later", () => {
 test("suggests what stations of these versions have", () => {
   expect(commonSettings(["1.6"])).toContain("HeartbeatInterval");
   expect(commonSettings(["1.6", "2.0.1"])).toContain("OCPPCommCtrlr.HeartbeatInterval");
+  expect(commonSettings(["2.0.1", "2.1"])).toEqual(commonSettings(["2.1"]));
   expect(commonSettings(["3.0"])).toEqual([]);
 });

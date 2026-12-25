@@ -6,6 +6,7 @@ import pytest
 from chargeweave_simulator.rollout import compare, compare_settings
 from chargeweave_simulator.station import BadUpdate, Settings, Station, Talk
 from chargeweave_simulator.v16 import Talk16
+from chargeweave_simulator.v21 import Talk21
 from chargeweave_simulator.v201 import Talk201
 from tests.server import Server
 from tests.test_station import play
@@ -42,7 +43,7 @@ async def booted(server: Server) -> str:
     return str(said.get("chargingStation", said)["firmwareVersion"])
 
 
-@pytest.mark.parametrize("version", [Talk16, Talk201])
+@pytest.mark.parametrize("version", [Talk16, Talk201, Talk21])
 @pytest.mark.parametrize(
     ("bad", "last", "then"),
     [

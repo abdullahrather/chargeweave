@@ -1,6 +1,6 @@
 # Chargeweave simulator
 
-Charging stations and cars that exist only on your computer. They speak OCPP 1.6 and 2.0.1, so you can try or test a charging network without hardware. The simulator works with any server that takes OCPP over WebSocket with Basic authentication; only the load test needs Chargeweave.
+Charging stations and cars that exist only on your computer. They speak OCPP 1.6, 2.0.1 and 2.1, so you can try or test a charging network without hardware. The simulator works with any server that takes OCPP over WebSocket with Basic authentication; only the load test needs Chargeweave.
 
 It has its own licence, [Apache-2.0](LICENSE), so you can use it in projects that couldn't use Chargeweave's AGPL-3.0 code. It shares no code with the server.
 
