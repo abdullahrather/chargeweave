@@ -434,3 +434,24 @@ test("many stations are shown a few sites at a time", async ({ page, baseURL }) 
   await page.getByRole("option", { name: "Site 10 Kiel" }).click();
   await expect(heading("Site 10")).toBeInViewport();
 });
+
+test("what a car gives back is shown apart from what it got", async ({ page, baseURL }) => {
+  const { token, id } = await newOrganisation(page, baseURL!);
+  const site = await call<{ id: string }>("POST", `/organisations/${id}/sites`, { name: "Hafenparkhaus", address: "Kiel" }, token);
+  const station = await call<{ id: string; password: string }>("POST", `/organisations/${id}/sites/${site.id}/stations`, { name: "Deck 1", identity: "CW-1" }, token);
+  await call("POST", `/organisations/${id}/cards`, { number: "04A1B2C3", label: "Van 7" }, token);
+  const charger = await Charger.connect(id, "CW-1", station.password);
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+  const session = await charger.charge(1, { since: hoursAgo(2), wattHours: 8250, watts: 0, soc: 66 });
+  await charger.measure(1, session, { at: hoursAgo(1), wattHours: 8250, watts: 11_000, soc: 74, returned: { wattHours: 500, watts: 0 } });
+  await charger.measure(1, session, { wattHours: 8250, watts: 0, soc: 65, returned: { wattHours: 5700, watts: 7000 } });
+  const [{ id: shown }] = await call<{ id: string }[]>("GET", `/organisations/${id}/charging-sessions`, undefined, token);
+
+  await page.goto(`/en/organisations/${id}/sessions/${shown}`);
+  const fact = (label: string) => page.locator("dt", { hasText: new RegExp(`^${label}$`) }).locator("xpath=following-sibling::dd");
+  await expect(fact("Energy")).toHaveText("8.25 kWh");
+  await expect(fact("Given back")).toHaveText("5.20 kWh");
+  await expect(fact("Gives back")).toHaveText("7.0 kW");
+  await expect(page.getByRole("figure", { name: "Given back in kWh" })).toBeVisible();
+  charger.close();
+});

@@ -98,7 +98,7 @@ async def look_ahead(
             ChargingSession.soc,
             ChargingSession.power_w,
             ChargingSession.amps,
-            (ChargingSession.meter_wh - ChargingSession.meter_start_wh).label("got_wh"),
+            ChargingSession.kept_wh.label("got_wh"),
             stopped.label("stopped"),
             Station.id.label("station_id"),
             Station.name.label("station"),

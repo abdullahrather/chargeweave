@@ -32,6 +32,7 @@ _NEXT_READING = text("""
                 ELSE int4multirange(int4range(:sequence, :sequence + 1)) END,
             meter_wh = coalesce(CAST(:energy_wh AS numeric), meter_wh),
             power_w = coalesce(CAST(:power_w AS numeric), power_w),
+            returned_w = coalesce(CAST(:returned_w AS numeric), returned_w),
             soc = coalesce(CAST(:soc AS numeric), soc),
             amps = coalesce(CAST(:amps AS numeric[]), amps),
             measured_at = :read_at
@@ -39,13 +40,18 @@ _NEXT_READING = text("""
             AND start_reported AND ended_at IS NULL AND NOT abandoned
             AND meter_start_wh IS NOT NULL AND end_wh IS NULL
             AND measured_at < :read_at AND evse IS NOT NULL
+            -- Few cars give anything back, and then this isn't enough.
+            AND (CAST(:returned_wh AS numeric) IS NULL OR returned_meter_wh = :returned_wh)
             AND evse = coalesce(CAST(:evse AS integer), evse)
             AND coalesce(connector, 0) = coalesce(CAST(:connector AS integer), connector, 0)
             AND (CAST(:sequence AS integer) IS NULL OR coalesce(upper(received), 0) <= :sequence)
         RETURNING id, organisation_id, evse, connector
     ), reading AS (
-        INSERT INTO meter_readings (organisation_id, session_id, at, energy_wh, power_w, soc)
-        SELECT organisation_id, id, :read_at, :energy_wh, :power_w, :soc FROM session
+        INSERT INTO meter_readings (
+            organisation_id, session_id, at, energy_wh, power_w, returned_wh, returned_w, soc
+        )
+        SELECT organisation_id, id, :read_at, :energy_wh, :power_w, :returned_wh, :returned_w, :soc
+        FROM session
     ), connector AS (
         UPDATE connectors SET status = :status, updated_at = now() FROM session
         WHERE connectors.station_id = :station AND connectors.evse = session.evse
@@ -139,6 +145,8 @@ class Recorder:
                 "read_at": reading.at,
                 "energy_wh": reading.energy_wh,
                 "power_w": reading.power_w,
+                "returned_wh": reading.returned_wh,
+                "returned_w": reading.returned_w,
                 "soc": reading.soc,
                 "amps": reading.amps and list(reading.amps),
                 "status": status,
@@ -168,6 +176,7 @@ class Recorder:
                 started_at=report.at,
                 start_reported=False,
                 received=[],
+                returned_wh=Decimal(0),
                 abandoned=False,
             )
             self._db.add(session)
@@ -287,15 +296,29 @@ class Recorder:
                     nearest(MeterReading.energy_wh, first=True).label("first_wh"),
                     nearest(MeterReading.energy_wh).label("last_wh"),
                     nearest(MeterReading.power_w).label("power_w"),
+                    nearest(MeterReading.returned_w).label("returned_w"),
                     nearest(MeterReading.soc).label("soc"),
                     nearest(MeterReading.at).label("at"),
                 )
             )
         ).one()
+        # This one only counts up. So the smallest and the largest will do, also when the station's
+        # clock was wrong.
+        least, most = (
+            await self._db.execute(
+                select(
+                    func.min(MeterReading.returned_wh), func.max(MeterReading.returned_wh)
+                ).where(MeterReading.session_id == session.id)
+            )
+        ).one()
+        session.returned_meter_wh = most
+        if most is not None and least is not None:
+            session.returned_wh = most - least
         # The registers at the start and the end count whatever the station's clock said.
         session.meter_start_wh = row.first_wh if session.begin_wh is None else session.begin_wh
         session.meter_wh = row.last_wh if session.end_wh is None else session.end_wh
         session.power_w = None if session.ended_at else row.power_w
+        session.returned_w = None if session.ended_at else row.returned_w
         session.soc, session.measured_at = row.soc, row.at
         for reading in readings:
             if reading.amps and reading.at == row.at:
@@ -321,7 +344,7 @@ class Recorder:
 
 # The states of a connector that a session knows better than the connector itself.
 CHANGEABLE = (*OCCUPIED, "available", "reserved")
-VALUES = ("energy_wh", "power_w", "soc")
+VALUES = ("energy_wh", "power_w", "returned_wh", "returned_w", "soc")
 
 
 def _merge(session: ChargingSession, report: SessionReport) -> None:

@@ -228,7 +228,11 @@ function PointCard({ t, lang, station, point, target, reserving, hidden, reserva
       {session && (
         <dl className="grid grid-cols-2 gap-3 text-sm">
           <Fact label={t.sessions.energy}>{session.energy_wh === null ? "–" : energy(lang, session.energy_wh)}</Fact>
-          {session.power_w !== null && <Fact label={t.sessions.power}>{power(lang, session.power_w)}</Fact>}
+          {session.returned_w ? (
+            <Fact label={t.sessions.returnedPower}>{power(lang, session.returned_w)}</Fact>
+          ) : (
+            session.power_w !== null && <Fact label={t.sessions.power}>{power(lang, session.power_w)}</Fact>
+          )}
           <Fact label={t.stations.since}>
             <LocalTime lang={lang} at={session.started_at} />
           </Fact>

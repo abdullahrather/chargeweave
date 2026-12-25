@@ -8,6 +8,8 @@ from typing import Any, Literal
 
 ENERGY = "Energy.Active.Import.Register"
 POWER = "Power.Active.Import"
+RETURNED_ENERGY = "Energy.Active.Export.Register"
+RETURNED_POWER = "Power.Active.Export"
 SOC = "SoC"
 CURRENT = "Current.Import"
 PHASES = ("L1", "L2", "L3")
@@ -20,6 +22,9 @@ class Reading:
     at: datetime
     energy_wh: Decimal | None = None
     power_w: Decimal | None = None
+    # What the car gives back, counted apart.
+    returned_wh: Decimal | None = None
+    returned_w: Decimal | None = None
     soc: Decimal | None = None
     # From each of the station's phases.
     amps: tuple[Decimal, ...] | None = None
@@ -41,10 +46,16 @@ def readings(meter_values: Iterable[dict[str, Any]]) -> list[Reading]:
 def _reading(meter_value: dict[str, Any]) -> Reading:
     reading = Reading(parse_time(meter_value["timestamp"]))
     samples = meter_value["sampled_value"]
+    power, returned = _total(samples, POWER), _total(samples, RETURNED_POWER)
+    if power is not None and power < 0:
+        # Some have one number for both directions.
+        power, returned = Decimal(0), -power if returned is None else returned
     return replace(
         reading,
         energy_wh=_total(samples, ENERGY),
-        power_w=_total(samples, POWER),
+        power_w=power,
+        returned_wh=_total(samples, RETURNED_ENERGY),
+        returned_w=returned,
         soc=_total(samples, SOC),
         amps=_amps(samples),
         moment=_moment(samples),
@@ -65,8 +76,9 @@ def _amps(samples: list[dict[str, Any]]) -> tuple[Decimal, ...] | None:
         # In 1.6 some name the wire to neutral too.
         phase = str(sample.get("phase", "")).removesuffix("-N")
         value = _value(sample) if sample.get("measurand") == CURRENT else None
-        if phase in PHASES and value is not None and 0 <= value < 10_000:
-            found[phase] = value
+        if phase in PHASES and value is not None and abs(value) < 10_000:
+            # Below zero the car gives something back, and takes nothing.
+            found[phase] = max(value, Decimal(0))
     if not found:
         return None
     return tuple(found.get(phase, Decimal(0)) for phase in PHASES)

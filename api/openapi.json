@@ -22243,6 +22243,23 @@
             "title": "Power W",
             "description": "The last reading, while it goes on."
           },
+          "returned_wh": {
+            "type": "number",
+            "title": "Returned Wh",
+            "description": "What the car gave back so far. It isn't taken off `energy_wh`."
+          },
+          "returned_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned W",
+            "description": "With how much power it gives something back, while the session goes on."
+          },
           "soc": {
             "anyOf": [
               {
@@ -22325,6 +22342,8 @@
           "stop_reason",
           "energy_wh",
           "power_w",
+          "returned_wh",
+          "returned_w",
           "soc",
           "doubt",
           "cost",
@@ -28156,6 +28175,29 @@
             ],
             "title": "Power W"
           },
+          "returned_wh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned Wh",
+            "description": "What it gave back up to here."
+          },
+          "returned_w": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Returned W"
+          },
           "soc": {
             "anyOf": [
               {
@@ -28174,6 +28216,8 @@
           "at",
           "energy_wh",
           "power_w",
+          "returned_wh",
+          "returned_w",
           "soc"
         ],
         "title": "ReadingOut"

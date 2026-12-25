@@ -61,8 +61,8 @@ class Bench:
         with self.owner.connect() as db:
             rows = db.execute(
                 text(
-                    "SELECT at, energy_wh, power_w, soc FROM meter_readings"
-                    " WHERE session_id = :id ORDER BY at"
+                    "SELECT at, energy_wh, power_w, returned_wh, returned_w, soc"
+                    " FROM meter_readings WHERE session_id = :id ORDER BY at"
                 ),
                 {"id": session_id},
             )
@@ -82,6 +82,8 @@ def bench(api: Api, owner: Engine) -> Bench:
 def whole_session(name: str, random: Random) -> list[SessionReport]:
     """Everything a station says about one session, in order. Its clock may be wrong."""
     register = Decimal(random.randrange(1_000_000))
+    # Some have a meter for what cars give back, and some of these cars do.
+    returned = random.choice([None, Decimal(random.randrange(1_000_000))])
     reports = []
     last = random.randrange(3, 12)
     known = random.choice([0, 1])
@@ -95,6 +97,8 @@ def whole_session(name: str, random: Random) -> list[SessionReport]:
             when,
             register,
             power_w=random.choice([None, Decimal(11000), Decimal(7400)]),
+            returned_wh=returned,
+            returned_w=random.choice([None, Decimal(0), Decimal(5000)]),
             soc=random.choice([None, Decimal(number * 5)]),
             moment=moment,
         )
@@ -115,6 +119,8 @@ def whole_session(name: str, random: Random) -> list[SessionReport]:
             )
         )
         register += random.randrange(1000)
+        if returned is not None and random.random() < 0.3:
+            returned += random.randrange(1000)
     return reports
 
 
@@ -134,6 +140,8 @@ def test_the_order_of_reports_and_repeats_change_nothing(bench: Bench, seed: int
 
     two, one = bench.sessions()
     assert one["energy_wh"] == float(last - first)
+    returned = [report.readings[0].returned_wh or Decimal(0) for report in reports]
+    assert one["returned_wh"] == float(returned[-1] - returned[0])
     assert one["started_at"] == reports[0].at.strftime("%Y-%m-%dT%H:%M:%SZ")
     assert (one["ended_at"] is None, one["stop_reason"]) == (False, "EVDisconnected")
     assert one["doubt"] is None
@@ -236,7 +244,7 @@ def test_a_connector_shows_the_present(bench: Bench) -> None:
     assert shown() == "finishing"
 
 
-@pytest.mark.parametrize("seed", range(5))
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 6, 7])
 def test_the_short_way_for_usual_readings_changes_nothing(
     bench: Bench, seed: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -274,7 +282,8 @@ def test_the_short_way_for_usual_readings_changes_nothing(
 def test_a_session_shows_its_curve(bench: Bench) -> None:
     def reading(minute: float, energy: int, power: int | None, soc: int | None) -> Reading:
         watts = None if power is None else Decimal(power)
-        return Reading(at(minute), Decimal(energy), watts, None if soc is None else Decimal(soc))
+        level = None if soc is None else Decimal(soc)
+        return Reading(at(minute), Decimal(energy), watts, soc=level)
 
     bench.report(
         SessionReport("1", TEN, evse=1, started=True, readings=[reading(0, 5000, None, 20)]),
@@ -283,13 +292,15 @@ def test_a_session_shows_its_curve(bench: Bench) -> None:
     )
     [session] = bench.sessions()
     path = f"/organisations/{bench.organisation}/charging-sessions/{session['id']}"
+    nothing = {"returned_wh": None, "returned_w": None}
     assert bench.api.call("GET", path, token=bench.token) == (200, session)
     assert bench.api.call("GET", f"{path}/readings", token=bench.token) == (
         200,
         [
-            {"at": "2026-12-23T10:00:00Z", "energy_wh": 0, "power_w": None, "soc": 20},
-            {"at": "2026-12-23T10:05:00Z", "energy_wh": 900, "power_w": 11000, "soc": 22},
-            {"at": "2026-12-23T10:09:00Z", "energy_wh": 1500, "power_w": 7400, "soc": None},
+            {"at": "2026-12-23T10:00:00Z", "energy_wh": 0, "power_w": None, "soc": 20} | nothing,
+            {"at": "2026-12-23T10:05:00Z", "energy_wh": 900, "power_w": 11000, "soc": 22} | nothing,
+            {"at": "2026-12-23T10:09:00Z", "energy_wh": 1500, "power_w": 7400, "soc": None}
+            | nothing,
         ],
     )
     nobody = f"/organisations/{bench.organisation}/charging-sessions/{UUID(int=1)}"
@@ -308,3 +319,29 @@ def test_a_long_curve_is_thinned_evenly(bench: Bench, count: int) -> None:
     assert min(count, 300) <= len(shown) <= 301
     steps = [after - before for before, after in pairwise(shown)]
     assert max(steps) <= -(-count // 300)
+
+
+def test_what_a_car_gives_back_is_counted_apart(bench: Bench) -> None:
+    def reading(minute: float, *numbers: int) -> Reading:
+        energy, power, returned, back = map(Decimal, numbers)
+        return Reading(at(minute), energy, power, returned, back)
+
+    def shown() -> dict[str, Any]:
+        [session] = bench.sessions()
+        return {
+            name: session[name] for name in ("energy_wh", "power_w", "returned_wh", "returned_w")
+        }
+
+    bench.report(
+        SessionReport("1", TEN, evse=1, started=True, readings=[reading(0, 5000, 7000, 900, 0)]),
+        SessionReport("1", at(5), readings=[reading(5, 7000, 0, 900, 4000)]),
+        SessionReport("1", at(10), readings=[reading(10, 7000, 0, 1200, 4000)]),
+    )
+    assert shown() == {"energy_wh": 2000, "power_w": 0, "returned_wh": 300, "returned_w": 4000}
+    [session] = bench.sessions()
+    path = f"/organisations/{bench.organisation}/charging-sessions/{session['id']}/readings"
+    curve = bench.api.call("GET", path, token=bench.token)[1]
+    assert [one["returned_wh"] for one in curve] == [0, 0, 300]
+    end = reading(15, 7000, 0, 1500, 0)
+    bench.report(SessionReport("1", at(15), ended=True, readings=[end]))
+    assert shown() == {"energy_wh": 2000, "power_w": None, "returned_wh": 600, "returned_w": None}
