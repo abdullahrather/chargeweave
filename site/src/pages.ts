@@ -9,12 +9,11 @@ export const repository = "https://github.com/abdullahrather/chargeweave";
 // Building moves this file, but always runs in the folder of the site.
 export const root = pathToFileURL(`${resolve("..")}/`);
 
-type Page = { slug: string; file: string; title?: string; parts?: string[] };
+type Page = { slug: string; file: string };
 
 const pages: Page[] = [
-  // The README is long, so its parts are on two pages. "" is what comes before the first heading.
-  { slug: "features", file: "README.md", title: "What it does", parts: ["", "Screenshots"] },
-  { slug: "run-locally", file: "README.md", title: "Run it locally", parts: ["Run it locally", "What's where", "Settings", "Checks"] },
+  { slug: "features", file: "docs/features.md" },
+  { slug: "run-locally", file: "docs/development.md" },
   { slug: "simulator", file: "simulator/README.md" },
   { slug: "server", file: "deploy/README.md" },
   { slug: "kubernetes", file: "deploy/helm/README.md" },
@@ -38,36 +37,11 @@ export const read = (file: string) => readFileSync(new URL(file, root), "utf8");
 /** Text and blocks of code in turns, so that nothing is changed in code. */
 const inTurns = (text: string) => text.split(/^(```[^]*?^```)$/m);
 
-function sections(text: string) {
-  const found = new Map<string, string>([["", ""]]);
-  let name = "";
-  for (const part of inTurns(text)) {
-    for (const line of part.startsWith("```") ? [part] : part.split(/(?<=\n)/)) {
-      const heading = !part.startsWith("```") && line.match(/^## (.+)/);
-      if (heading) found.set((name = heading[1].trim()), "");
-      found.set(name, found.get(name)! + line);
-    }
-  }
-  return found;
-}
-
-/** The title, and the text without it and without the badges below it. */
-function opened({ file, title, parts }: Page) {
+/** The title, and the text without it. */
+function opened({ file }: Page) {
   const text = read(file);
   const [heading] = text.match(/^# .+\n/)!;
-  let body = text.slice(heading.length).replace(/^\s*(?:\[?!\[[^\n]*\n\s*)+(?=\S)/, "");
-  if (parts) {
-    const all = sections(body);
-    body = parts
-      .map((part) => {
-        const found = all.get(part);
-        if (found === undefined) throw new Error(`${file} has no part "${part}"`);
-        // It is already the title of the page.
-        return part === title ? found.replace(/^## .+\n/, "") : found;
-      })
-      .join("\n");
-  }
-  return { title: title ?? heading.slice(2).trim(), body: body.trim() };
+  return { title: heading.slice(2).trim(), body: text.slice(heading.length).trim() };
 }
 
 const anchorsOf = (text: string) => {
@@ -90,7 +64,7 @@ function target(link: string, from: Page, base: string): string {
     const top = !anchor || new GithubSlugger().slug(title) === anchor;
     if (top || anchorsOf(body).includes(anchor)) return `${base}/${page.slug}/${top ? "" : `#${anchor}`}`;
   }
-  if (same.length && file !== "README.md") throw new Error(`${from.file}: nothing is called #${anchor} in ${file}`);
+  if (same.length) throw new Error(`${from.file}: nothing is called #${anchor} in ${file}`);
   if (!existsSync(new URL(file, root))) throw new Error(`${from.file}: there is no ${file}`);
   return `${repository}/blob/main/${file}${url.hash}`;
 }

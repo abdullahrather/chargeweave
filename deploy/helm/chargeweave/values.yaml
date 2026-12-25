@@ -6,7 +6,7 @@ secret: chargeweave
 # Another one, with MIGRATION_DATABASE_URL. Only the job that changes the tables gets it.
 ownerSecret: chargeweave-owner
 
-# All other settings of the server, see the README of the repository. For example SMTP_HOST.
+# All other settings of the server, see docs/development.md of the repository. For example SMTP_HOST.
 settings: {}
 
 images:
