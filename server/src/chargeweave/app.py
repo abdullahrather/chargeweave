@@ -53,6 +53,7 @@ from chargeweave import (
     sso_sign_in,
     tickets,
     uptime,
+    usage,
     vehicles,
     webhooks,
     what_if,
@@ -208,6 +209,7 @@ def create_app(
     app.include_router(firmware.router)
     app.include_router(configuration.router)
     app.include_router(uptime.router)
+    app.include_router(usage.router)
     app.include_router(partners.router)
     app.include_router(orders.router)
     app.include_router(abroad.router)

@@ -1174,6 +1174,7 @@ class ChargingSession(Base):
             "price_version_id",
             postgresql_where=text("price_version_id IS NOT NULL"),
         ),
+        Index("charging_sessions_organisation_id_started_at_idx", "organisation_id", "started_at"),
         Index("charging_sessions_cost_due_idx", "id", postgresql_where=text("cost_due")),
         ForeignKeyConstraint(
             ["organisation_id", "partner_permission_id"],
