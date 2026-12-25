@@ -72,6 +72,13 @@ test("a path can't lead somewhere else", async () => {
   await assert.rejects(chargeweave({ url: "https://api.example.com" }).listSites(), /organisation_id is missing/);
 });
 
+test("a strange address takes no longer than others", async () => {
+  const pretend: typeof fetch = async () => Response.json([]);
+  const begun = performance.now();
+  await chargeweave({ url: `https://api.example.com${"/".repeat(100_000)}x`, organisationId, fetch: pretend }).listSites();
+  assert.ok(performance.now() - begun < 1000);
+});
+
 test("the types know what is needed", () => {
   const site: Input<"createSite"> = { body: { name: "Harbour", address: "Kiel" } };
   // @ts-expect-error A site needs an address.

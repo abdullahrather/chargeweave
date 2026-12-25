@@ -73,7 +73,7 @@ export function chargeweave(options: Options): Chargeweave {
   const call = (address: string) => async (input: AnyInput = {}) => {
     const [method = "GET", path = ""] = address.split(" ");
     const given = { organisation_id: options.organisationId, ...input.path };
-    const url = new URL(options.url.replace(/\/+$/, "") + fill(path, given));
+    const url = new URL(options.url.replace(/\/$/, "") + fill(path, given));
     for (const [name, value] of Object.entries(input.query ?? {})) {
       for (const one of Array.isArray(value) ? value : [value]) if (one !== undefined && one !== null) url.searchParams.append(name, String(one));
     }
