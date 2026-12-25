@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/abdullahrather/chargeweave/actions/workflows/ci.yml/badge.svg)](https://github.com/abdullahrather/chargeweave/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/abdullahrather/chargeweave)](https://github.com/abdullahrather/chargeweave/releases)
-[![Documentation](https://img.shields.io/badge/docs-guides%20and%20results-2350F0)](https://abdullahrather.github.io/chargeweave/)
+[![Documentation](https://img.shields.io/badge/docs-guides%20and%20results-2350F0)](https://chargeweave.abdullahrather.com/)
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 [![Last commit](https://img.shields.io/github/last-commit/abdullahrather/chargeweave)](https://github.com/abdullahrather/chargeweave/commits/main)
 
@@ -73,7 +73,7 @@ An open-source platform for running electric-car charging networks: from the mes
 
 ## Screenshots
 
-[**Watch the video**](https://abdullahrather.github.io/chargeweave/#video): two minutes, recorded from the real pages while a simulated city runs.
+[**Watch the video**](https://chargeweave.abdullahrather.com/#video): two minutes, recorded from the real pages while a simulated city runs.
 
 ![Hanover in dark colours with 5,000 simulated charging stations: rings on the map show how many are free, charging or not connected, beside a list of the sites](docs/screenshots/11-city.webp)
 
@@ -158,7 +158,7 @@ People can download what is stored about them and delete their account, and owne
 | `sdk/` | [the API from TypeScript and JavaScript](sdk/README.md), with a check for the signatures of webhooks |
 | `simulator/` | charging stations and cars to try it with, in Python |
 | `interop/` | charging sessions with charger software written by others, the SDK with a real server, and roaming between two servers and with an OCPI library by others |
-| `site/` | the [documentation](https://abdullahrather.github.io/chargeweave/), made from the Markdown files here: `npm ci && npm run dev` |
+| `site/` | the [documentation](https://chargeweave.abdullahrather.com/), made from the Markdown files here: `npm ci && npm run dev` |
 | `bench/` | [what the optimiser saves](bench/README.md), compared with simpler rules on real prices |
 
 ## Settings

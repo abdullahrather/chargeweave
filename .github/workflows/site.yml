@@ -1,6 +1,6 @@
 name: Site
 
-# The documentation at https://abdullahrather.github.io/chargeweave, made from the Markdown files.
+# The documentation at https://chargeweave.abdullahrather.com, made from the Markdown files.
 on:
   pull_request:
     paths: &paths
