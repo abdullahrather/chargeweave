@@ -60,6 +60,8 @@ from chargeweave import (
     webhooks,
     what_if,
 )
+from chargeweave.ai import choose, questions
+from chargeweave.ai.model import Model
 from chargeweave.background import Background, clean_up_hourly
 from chargeweave.config import Settings
 from chargeweave.database import connect
@@ -90,7 +92,10 @@ from chargeweave.tenancy import check_isolation
 
 
 def create_app(
-    settings: Settings | None = None, mailer: Mailer | None = None, ask: Ask | None = None
+    settings: Settings | None = None,
+    mailer: Mailer | None = None,
+    ask: Ask | None = None,
+    ai: Model | None = None,
 ) -> FastAPI:
     settings = settings or Settings()  # type: ignore[call-arg]  # filled from the environment
     engine = connect(str(settings.database_url))
@@ -158,6 +163,9 @@ def create_app(
     app.state.phones = phones
     app.state.roaming = roaming
     app.state.vault = vault
+    app.state.ai = ai or choose.model_of(settings)
+    app.state.ai_questions_a_day = settings.ai_questions_a_day
+    app.state.lookups = None
     app.state.private_providers = settings.sso_private_providers
     app.state.look_up = sso.look_up
     app.state.scim_url = settings.scim_url.rstrip("/")
@@ -214,6 +222,7 @@ def create_app(
     app.include_router(usage.router)
     app.include_router(forecast.router)
     app.include_router(growth.router)
+    app.include_router(questions.router)
     app.include_router(partners.router)
     app.include_router(orders.router)
     app.include_router(abroad.router)

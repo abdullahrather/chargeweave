@@ -3085,6 +3085,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether questions about the network can be asked, and who answers them */
+        get: operations["getAssistant"];
+        /**
+         * Turn the assistant on or off (owners)
+         * @description Off at first, because questions and what is looked up for them go to whoever runs the model.
+         */
+        put: operations["setAssistant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The person's last 50 conversations with the assistant, newest first
+         * @description Nobody else sees them. They are deleted after 90 days without a new question.
+         */
+        get: operations["listConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the person's conversations with the assistant */
+        get: operations["getConversation"];
+        put?: never;
+        post?: never;
+        /** Delete one of the person's conversations with the assistant */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organisations/{organisation_id}/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the assistant something about the network
+         * @description Answers with server-sent events, each an AnswerEvent as JSON, until one of the kind done or failed. The assistant sees what the person asking may see, without card numbers and names of people, and can't change anything. Who stops reading stops it, and then nothing is kept. 409: `no_assistant` (the server has no AI model), `assistant_is_off` (the organisation doesn't want it) or `conversation_is_over` (begin a new one).
+         */
+        post: operations["askQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/roaming": {
         parameters: {
             query?: never;
@@ -3461,7 +3540,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "directory.on" | "directory.off" | "directory.added" | "directory.role_changed" | "directory.removed" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "plug_and_charge.turned_on" | "plug_and_charge.turned_off" | "contract.added" | "contract.renewed" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "branding.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "directory.on" | "directory.off" | "directory.added" | "directory.role_changed" | "directory.removed" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "plug_and_charge.turned_on" | "plug_and_charge.turned_off" | "contract.added" | "contract.renewed" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "branding.changed" | "assistant.turned_on" | "assistant.turned_off" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
         /** AddedWebhook */
         AddedWebhook: {
             /**
@@ -3667,6 +3746,28 @@ export interface components {
         };
         Amps: number;
         Answer: boolean | number | string;
+        /** AnswerEvent */
+        AnswerEvent: {
+            /**
+             * Kind
+             * @description lookup: something is looked up. text: more of the answer. again: what came as text so far was not the answer. done: that was all. failed: there is no answer.
+             * @enum {string}
+             */
+            kind: "lookup" | "text" | "again" | "done" | "failed";
+            /** Text */
+            text?: string | null;
+            lookup?: components["schemas"]["Lookup"] | null;
+            /**
+             * Conversation Id
+             * @description When it is done.
+             */
+            conversation_id?: string | null;
+            /**
+             * Reason
+             * @description Why it failed. refused: the model doesn't want to answer that. too_long: it took too long or too much. went_on: another question of the same conversation was answered meanwhile.
+             */
+            reason?: ("refused" | "too_long" | "busy" | "unreachable" | "not_set_up" | "failed" | "went_on") | null;
+        };
         /** @enum {string} */
         AnswerKind: "check" | "number" | "text" | "photo";
         /** AnswerOut */
@@ -3752,6 +3853,31 @@ export interface components {
             options: {
                 [key: string]: unknown;
             };
+        };
+        /** Assistant */
+        Assistant: {
+            /**
+             * Set Up
+             * @description Whether this server has an AI model at all.
+             */
+            set_up: boolean;
+            /**
+             * On
+             * @description Whether the organisation wants it.
+             */
+            on: boolean;
+            /**
+             * Provider
+             * @description Who runs the model. Questions and what is looked up for them go there.
+             */
+            provider: string | null;
+            /** Model */
+            model: string | null;
+        };
+        /** AssistantChoice */
+        AssistantChoice: {
+            /** On */
+            on: boolean;
         };
         /** AuditEntryOut */
         AuditEntryOut: {
@@ -4544,6 +4670,49 @@ export interface components {
              * @description PEM: what the certificate leads up to.
              */
             root: string;
+        };
+        /** ConversationOut */
+        ConversationOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Title
+             * @description How the first question begins.
+             */
+            title: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+        };
+        /** ConversationStory */
+        ConversationStory: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Title
+             * @description How the first question begins.
+             */
+            title: string;
+            /**
+             * Changed At
+             * Format: date-time
+             */
+            changed_at: string;
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
+            /**
+             * Goes On
+             * @description Whether another question can be asked in it. Not if it has become too long, or if the model or the person's permissions have changed since.
+             */
+            goes_on: boolean;
         };
         /** CostLine */
         CostLine: {
@@ -5387,6 +5556,21 @@ export interface components {
              */
             on_dark: boolean;
         };
+        /** Lookup */
+        Lookup: {
+            /**
+             * Operation
+             * @description The operation of this API, such as getUsage.
+             */
+            operation: string;
+            /**
+             * Arguments
+             * @description What it was asked with.
+             */
+            arguments: {
+                [key: string]: unknown;
+            };
+        };
         /** MaintenanceOut */
         MaintenanceOut: {
             /**
@@ -5761,6 +5945,16 @@ export interface components {
             role: components["schemas"]["Role"];
             /** @description Which one, if it is `own`. */
             own_role: components["schemas"]["OwnRoleName"] | null;
+        };
+        /** NewQuestion */
+        NewQuestion: {
+            /** Question */
+            question: string;
+            /**
+             * Conversation Id
+             * @description To go on with a conversation. Without it, a new one begins.
+             */
+            conversation_id?: string | null;
         };
         /** NewRoamingParty */
         NewRoamingParty: {
@@ -7022,6 +7216,33 @@ export interface components {
              * @description When somebody signed in with it first.
              */
             worked_at: string | null;
+        };
+        /** QuestionOut */
+        QuestionOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Question */
+            question: string;
+            /**
+             * Answer
+             * @description Markdown.
+             */
+            answer: string;
+            /**
+             * Lookups
+             * @description What the answer rests on, in this order.
+             */
+            lookups: components["schemas"]["Lookup"][];
+            /** Model */
+            model: string;
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
         };
         ReadAmps: number;
         /** ReadinessOut */
@@ -21773,6 +21994,342 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assistant"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    setAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantChoice"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationOut"][];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationStory"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    askQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewQuestion"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["AnswerEvent"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Too many tries. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ProblemBody"];
                 };
             };
         };

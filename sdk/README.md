@@ -36,7 +36,7 @@ What an operation needs goes into `path`, `query` and `body`, by the names of th
 
 - A refusal is thrown as a `ChargeweaveError` with `status`, `code` and, if it is about fields, `fields`. The code stays the same, the message may change.
 - Nothing is tried again by itself: whether that is safe depends on the operation. `429` means too often; wait a moment.
-- Files such as invoices arrive as a `Blob`. `followChanges` gives the `Response` as it is, to read its stream.
+- Files such as invoices arrive as a `Blob`. `followChanges` and `askQuestion` give the `Response` as it is, to read its stream.
 
 A key can do whatever its role may. Keep it on your server, never in a page or an app.
 

@@ -24,6 +24,15 @@ class Settings(BaseSettings):
     stripe_url: str = "https://api.stripe.com"
     # The file with a Firebase service account's key. Without it, phones aren't told anything.
     firebase_credentials: str = ""
+    # Who answers questions about the network. Without a key or an address, nobody does.
+    # With Anthropic's key it is Claude. With an address it is any model behind OpenAI's interface,
+    # such as http://localhost:11434/v1 for Ollama, and then the model has to be named.
+    anthropic_api_key: SecretStr = SecretStr("")
+    ai_url: str = ""
+    ai_key: SecretStr = SecretStr("")
+    ai_model: str = ""
+    # For each organisation.
+    ai_questions_a_day: int = Field(default=200, ge=1)
     # Encrypts what the server has to keep but nobody may read: the tokens that roaming partners
     # gave us, what webhooks are signed with, and our secrets at the providers of single sign-on.
     # Without it, there is none of them.

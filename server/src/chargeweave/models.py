@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     CheckConstraint,
     ColumnElement,
@@ -207,6 +208,8 @@ class Organisation(Base):
     # What guests see, such as #0a7d4b.
     colour: Mapped[str | None]
     logo_id: Mapped[UUID | None]
+    # Whether questions about the network may go to the server's AI model.
+    assistant: Mapped[bool] = mapped_column(server_default=text("false"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -265,6 +268,65 @@ class Membership(Base):
     # Whether they want emails about alarms. Viewers get none.
     alarm_emails: Mapped[bool] = mapped_column(server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Conversation(Base):
+    """What somebody asked the assistant. Only that person sees it."""
+
+    __tablename__ = "conversations"
+    __table_args__ = (
+        UniqueConstraint("organisation_id", "id"),
+        ForeignKeyConstraint(
+            ["organisation_id", "user_id"],
+            ["memberships.organisation_id", "memberships.user_id"],
+            ondelete="CASCADE",
+        ),
+        Index(
+            "conversations_organisation_id_user_id_changed_at_idx",
+            "organisation_id",
+            "user_id",
+            "changed_at",
+        ),
+        Index("conversations_changed_at_idx", "changed_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    user_id: Mapped[UUID]
+    title: Mapped[str]
+    # Which model, instructions and lookups it began with.
+    setup: Mapped[str]
+    # For the model. Not JSONB, which would sort it: it has to go back as it came.
+    messages: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    changed_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Question(Base):
+    __tablename__ = "questions"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "conversation_id"],
+            ["conversations.organisation_id", "conversations.id"],
+            ondelete="CASCADE",
+        ),
+        Index(
+            "questions_organisation_id_conversation_id_id_idx",
+            "organisation_id",
+            "conversation_id",
+            "id",
+        ),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, server_default=text("uuidv7()"))
+    organisation_id: Mapped[UUID]
+    conversation_id: Mapped[UUID]
+    question: Mapped[str]
+    answer: Mapped[str]
+    lookups: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    model: Mapped[str]
+    input_tokens: Mapped[int]
+    output_tokens: Mapped[int]
+    asked_at: Mapped[datetime]
 
 
 class ApiKey(Base):

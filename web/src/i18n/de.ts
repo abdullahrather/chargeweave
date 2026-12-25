@@ -2040,6 +2040,8 @@ export const de: Dictionary = {
       "stay.removed": "{actor} hat festgelegt, dass Autos bei {name} immer sofort laden",
       "guests.allowed": "{actor} lässt Gäste bei {name} mit Karte zahlen und {reserve} reservieren",
       "guests.refused": "{actor} lässt Gäste bei {name} nicht mehr zahlen",
+      "assistant.turned_on": "{actor} hat den Assistenten eingeschaltet",
+      "assistant.turned_off": "{actor} hat den Assistenten ausgeschaltet",
       "branding.changed": "{actor} hat geändert, wie Gäste die Organisation sehen",
       "invoices.changed": "{actor} hat geändert, von wem die Rechnungen sind",
       "agreement.changed": "{actor} hat festgelegt, dass {owner} bei {name} {percent} % und {per_kwh} pro kWh bekommt",

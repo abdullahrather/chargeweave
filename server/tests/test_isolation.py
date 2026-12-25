@@ -109,6 +109,13 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO webhook_deliveries (organisation_id, webhook_id, type, data)"
                 " SELECT organisation_id, id, 'webhook.test', '{}' FROM webhooks"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO conversations (organisation_id, user_id, title, setup, messages)"
+                " SELECT organisation_id, user_id, 'x', 'x', '[]' FROM memberships"
+                " WHERE organisation_id = :organisation AND role = 'owner'",
+                "INSERT INTO questions (organisation_id, conversation_id, question, answer,"
+                " lookups, model, input_tokens, output_tokens, asked_at)"
+                " SELECT organisation_id, id, 'x', 'x', '[]', 'x', 1, 1, now() FROM conversations"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO authorities (organisation_id, root, certificate, key)"
                 " VALUES (:organisation, 'x', 'x', '')",
                 "INSERT INTO contract_authorities (organisation_id, root, certificate, key)"
@@ -274,6 +281,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
             assert list(app_db.scalars(rows)) == [], table
         with app_db.begin():
             enter(app_db, ours)
+            if table in ("conversations", "questions"):
+                # Not even others in the organisation see them.
+                assert list(app_db.scalars(rows)) == [], table
+                be_owner_of(app_db, owner, ours)
             assert list(app_db.scalars(rows)) == [ours], table
 
         for statement in (
@@ -287,6 +298,13 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
             except ProgrammingError as error:
                 assert "permission denied" in str(error)
             transaction.rollback()
+
+
+def be_owner_of(db: Connection, owner: Engine, organisation: str) -> None:
+    with owner.connect() as everything:
+        who = "SELECT user_id FROM memberships WHERE organisation_id = :id AND role = 'owner'"
+        user = everything.scalar(text(who), {"id": organisation})
+    db.execute(text("SELECT set_config('chargeweave.user_id', :id, true)"), {"id": str(user)})
 
 
 @pytest.mark.parametrize(
