@@ -40,6 +40,7 @@ from chargeweave import (
     parts,
     passkeys,
     payments,
+    personal_data,
     plug_and_charge,
     power,
     price_lists,
@@ -189,6 +190,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(accounts.router)
     app.include_router(passkeys.router)
+    app.include_router(personal_data.router)
     app.include_router(sso_sign_in.router)
     app.include_router(organisations.router)
     app.include_router(branding.router)

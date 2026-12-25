@@ -161,6 +161,15 @@ export type Dictionary = {
     wrongAccount: string;
   };
   account: { menu: string; organisations: string; title: string; newPassword: string; signOut: string };
+  yourData: {
+    title: string;
+    intro: string;
+    copy: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    lastOwner: string;
+  };
   passkeys: {
     title: string;
     intro: string;
@@ -1755,6 +1764,7 @@ export type Dictionary = {
     title: string;
     intro: string;
     uninvited: string;
+    somebody: string;
     someone: string;
     key: string;
     older: string;
@@ -1770,6 +1780,11 @@ export type Dictionary = {
     done: string;
     unknownCards: string;
     unknownCardsText: string;
+    drivers: string;
+    driversText: string;
+    driversAfter: string;
+    months: string;
+    never: string;
     save: string;
     saved: string;
   };
@@ -2006,6 +2021,15 @@ export const en: Dictionary = {
     wrongAccount: "This invitation is for another email address. Sign out, then sign in with the address it was sent to.",
   },
   account: { menu: "account menu", organisations: "Organisations", title: "Your account", newPassword: "Choose a new password", signOut: "Sign out" },
+  yourData: {
+    title: "Your data",
+    intro: "The copy is a file with everything that is stored about you and your work. If you delete your account, what you did stays with your organisations, but without your name.",
+    copy: "Get a copy",
+    remove: "Delete account",
+    removeTitle: "Delete your account?",
+    removeText: "You are signed out everywhere and leave all organisations. Nobody can undo this.",
+    lastOwner: "You are the only owner of an organisation. Make somebody else an owner there first.",
+  },
   passkeys: {
     title: "Passkeys",
     intro: "Sign in with your fingerprint, your face or the PIN of your device. A passkey can't be guessed or given away to a fake website.",
@@ -2024,7 +2048,7 @@ export const en: Dictionary = {
     removeText: "You can't sign in with it any more. Remove it from your device too, or it is still offered there.",
     unsupported: "This browser is too old for passkeys.",
     who: "Is it you?",
-    whoText: "Enter your password before you change how you sign in. If you have none, sign out and in again.",
+    whoText: "Enter your password before you go on. If you have none, sign out and in again.",
     confirm: "Confirm",
     confirmWithPasskey: "Use a passkey",
     confirmed: "Thank you. Now try it again.",
@@ -3858,6 +3882,7 @@ export const en: Dictionary = {
     title: "History",
     intro: "Who did what in this organisation. Entries can't be changed.",
     uninvited: "only with an invitation",
+    somebody: "somebody whose account is deleted",
     someone: "A deleted account",
     key: "{name} (API key)",
     older: "Older entries",
@@ -3871,6 +3896,7 @@ export const en: Dictionary = {
       "member.role_changed": "{actor} changed the role of {email} from {before} to {after}",
       "member.removed": "{actor} removed {email}",
       "member.left": "{actor} left the organisation",
+      "member.deleted_account": "A member deleted their account",
       "invitation.revoked": "{actor} took back the invitation to {email}",
       "role.added": "{actor} added the role {name}: {permissions}",
       "role.renamed": "{actor} renamed the role {before} to {after}",
@@ -3982,6 +4008,8 @@ export const en: Dictionary = {
       "prices.withdrawn": "{actor} took back new prices in the price list {name}",
       "unknown_cards.accepted": "{actor} let every card charge",
       "unknown_cards.refused": "{actor} let only known cards charge",
+      "drivers.forgotten": "{actor} let sessions forget the card and the vehicle after {months} months",
+      "drivers.kept": "{actor} let sessions always remember the card and the vehicle",
       "alarms.changed": "{actor} changed when something becomes an alarm",
     },
     commands: {
@@ -4002,6 +4030,11 @@ export const en: Dictionary = {
     done: "The new name is saved.",
     unknownCards: "Let every card charge",
     unknownCardsText: "Otherwise only cards you added can. Blocked and expired cards never can.",
+    drivers: "Who charged",
+    driversText: "Cards and vehicles show who was where. After this time, sessions keep their energy and cost, but no longer say which card or vehicle it was. That can't be undone.",
+    driversAfter: "Forget it after",
+    months: "{months} months",
+    never: "Never",
     save: "Save",
     saved: "Saved.",
   },

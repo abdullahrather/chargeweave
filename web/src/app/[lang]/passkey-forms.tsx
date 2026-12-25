@@ -3,7 +3,7 @@
 import { useActionState, useState, useSyncExternalStore, useTransition } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { addPasskey, askForNewPasskey, askForPasskey, askToConfirm, confirmWithPasskey, confirmWithPassword, deletePasskey, signInWithPasskey, type PasskeyState } from "@/lib/passkey-actions";
+import { addPasskey, askForNewPasskey, askForPasskey, askToConfirm, confirmWithPasskey, confirmWithPassword, deleteAccount, deletePasskey, signInWithPasskey, type PasskeyState } from "@/lib/passkey-actions";
 import { knowsPasskeys, makePasskey, signWithPasskey, whyNot } from "@/lib/passkeys";
 import { Confirm } from "./confirm";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "./form-parts";
@@ -185,5 +185,34 @@ function DeletePasskey({ t, lang, passkey, askWho }: Props & { passkey: Shown; a
         </Submit>
       </form>
     </Confirm>
+  );
+}
+
+export function DeleteAccount({ t, lang, hasPasskey }: Props & { hasPasskey: boolean }) {
+  const y = t.yourData;
+  const [who, setWho] = useState<"unasked" | "asking" | "confirmed">("unasked");
+  const [state, action, pending] = useActionState(async (before: PasskeyState, form: FormData): Promise<PasskeyState> => {
+    const after = await deleteAccount(before, form);
+    if (!after?.confirmFirst) return after;
+    setWho("asking");
+    return { done: true }; // closes the dialog
+  }, {});
+  return (
+    <>
+      <Confirm button={y.remove} title={y.removeTitle} text={y.removeText} cancel={t.members.cancel} state={state} size="md">
+        <form action={action}>
+          <Hidden lang={lang} />
+          <Submit pending={pending} variant="danger">
+            {y.remove}
+          </Submit>
+        </form>
+      </Confirm>
+      {who === "asking" && (
+        <div className="basis-full">
+          <SayWhoYouAre t={t} lang={lang} hasPasskey={hasPasskey} done={() => setWho("confirmed")} />
+        </div>
+      )}
+      {who === "confirmed" && <Done>{t.passkeys.confirmed}</Done>}
+    </>
   );
 }

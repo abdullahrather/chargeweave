@@ -151,7 +151,11 @@ export interface paths {
         get: operations["getMe"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete your account
+         * @description Only within 10 minutes of signing in or `/me/confirm`, else 403 `confirm_first`. While you are the only owner of an organisation it is 409 `last_owner`. What you did for an organisation stays there, without your name.
+         */
+        delete: operations["deleteMe"];
         options?: never;
         head?: never;
         patch?: never;
@@ -284,6 +288,26 @@ export interface paths {
          * @description Only within 10 minutes of signing in or `/me/confirm`, else 403 `confirm_first`.
          */
         delete: operations["deletePasskey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything that is stored about you
+         * @description Of organisations that you have left, nothing is in it.
+         */
+        get: operations["copyMyData"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -3579,9 +3603,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
-        /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "directory.on" | "directory.off" | "directory.added" | "directory.role_changed" | "directory.removed" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "plug_and_charge.turned_on" | "plug_and_charge.turned_off" | "contract.added" | "contract.renewed" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "branding.changed" | "assistant.turned_on" | "assistant.turned_off" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "member.deleted_account" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "directory.on" | "directory.off" | "directory.added" | "directory.role_changed" | "directory.removed" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "plug_and_charge.turned_on" | "plug_and_charge.turned_off" | "contract.added" | "contract.renewed" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "branding.changed" | "assistant.turned_on" | "assistant.turned_off" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "drivers.forgotten" | "drivers.kept" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
         /** AddedWebhook */
         AddedWebhook: {
             /**
@@ -3828,6 +3850,23 @@ export interface components {
             /** Content */
             content: string;
         };
+        /**
+         * Answered
+         * @description A step of a ticket's checklist.
+         */
+        Answered: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Ticket */
+            ticket: number;
+            /** Step */
+            step: string;
+            /** Answer */
+            answer: boolean | number | string;
+        };
         AnyCommand: components["schemas"]["StartCharging"] | components["schemas"]["StopCharging"] | components["schemas"]["Unlock"] | components["schemas"]["Restart"] | components["schemas"]["SetAvailability"] | components["schemas"]["Reserve"] | components["schemas"]["CancelReservation"] | components["schemas"]["UpdateFirmware"];
         /** ApiKeyIn */
         ApiKeyIn: {
@@ -3890,16 +3929,6 @@ export interface components {
              */
             last_used_at: string | null;
         };
-        /** Asked */
-        Asked: {
-            /**
-             * Options
-             * @description For parseCreationOptionsFromJSON or parseRequestOptionsFromJSON of the browser's PublicKeyCredential.
-             */
-            options: {
-                [key: string]: unknown;
-            };
-        };
         /** Assistant */
         Assistant: {
             /**
@@ -3960,7 +3989,7 @@ export interface components {
         Balance: {
             currency: components["schemas"]["Currency"];
             /** @description `drivers`: what they still owe. `provider`: what lies with Stripe. `owners`: what is owed to the owners of sites. */
-            account: components["schemas"]["Account"];
+            account: components["schemas"]["chargeweave__ledger__Account"];
             /**
              * Amount
              * @description In hundredths. Above zero is debit, below is credit.
@@ -4869,6 +4898,16 @@ export interface components {
         };
         /** @enum {string} */
         DeliveryState: "waiting" | "delivered" | "failed";
+        /** Did */
+        Did: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Action */
+            action: string;
+        };
         /** Difference */
         Difference: {
             currency: components["schemas"]["Currency"];
@@ -5473,6 +5512,41 @@ export interface components {
             about: string;
         };
         Id: string;
+        /** InOrganisationCopy */
+        InOrganisationCopy: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            role: components["schemas"]["Role"];
+            /** Own Role */
+            own_role: string | null;
+            /**
+             * Member Since
+             * Format: date-time
+             */
+            member_since: string;
+            /** Alarm Emails */
+            alarm_emails: boolean;
+            /**
+             * Did
+             * @description From the organisation's log.
+             */
+            did: components["schemas"]["Did"][];
+            /** Notes */
+            notes: components["schemas"]["Wrote"][];
+            /** Answers */
+            answers: components["schemas"]["Answered"][];
+            /** Photos */
+            photos: components["schemas"]["Photographed"][];
+            /** Parts */
+            parts: components["schemas"]["Moved"][];
+            /** Questions */
+            questions: components["schemas"]["chargeweave__personal_data__Asked"][];
+        };
         /** InvestigationOut */
         InvestigationOut: {
             /**
@@ -5900,6 +5974,23 @@ export interface components {
              */
             amount: number;
         };
+        /**
+         * Moved
+         * @description Spare parts.
+         */
+        Moved: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Kind */
+            kind: string;
+            /** Change */
+            change: number;
+            /** Note */
+            note: string | null;
+        };
         /** MovementOut */
         MovementOut: {
             /**
@@ -6264,6 +6355,11 @@ export interface components {
             name?: string | null;
             /** Accept Unknown Cards */
             accept_unknown_cards?: boolean | null;
+            /**
+             * Forget Drivers After
+             * @description In months. `null` is never.
+             */
+            forget_drivers_after?: number | null;
         };
         /** OrganisationName */
         OrganisationName: {
@@ -6292,6 +6388,11 @@ export interface components {
              * @description Whether every card may charge, or only those that were added.
              */
             accept_unknown_cards: boolean;
+            /**
+             * Forget Drivers After
+             * @description After so many months, sessions no longer say which card or vehicle it was. `null` is never.
+             */
+            forget_drivers_after: number | null;
             /**
              * Roaming
              * @description Whether it has said who it is to roaming partners.
@@ -6789,6 +6890,18 @@ export interface components {
             /** Most Net */
             most_net: string | null;
         };
+        /** PasskeyCopy */
+        PasskeyCopy: {
+            /** Name */
+            name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Last Used At */
+            last_used_at: string | null;
+        };
         /** PasskeyOut */
         PasskeyOut: {
             /**
@@ -6970,6 +7083,19 @@ export interface components {
         };
         /** @enum {string} */
         Permission: "business.see" | "tickets.work" | "stations.operate" | "network.manage" | "firmware.manage" | "fleet.manage" | "prices.manage" | "upkeep.manage" | "billing.manage" | "partners.manage" | "organisation.manage" | "integrations.manage" | "members.manage" | "audit.see";
+        /**
+         * PersonalData
+         * @description Everything that is stored about a person and their work.
+         */
+        PersonalData: {
+            account: components["schemas"]["chargeweave__personal_data__Account"];
+            /** Sign Ins */
+            sign_ins: components["schemas"]["SignInCopy"][];
+            /** Passkeys */
+            passkeys: components["schemas"]["PasskeyCopy"][];
+            /** Organisations */
+            organisations: components["schemas"]["InOrganisationCopy"][];
+        };
         /** @enum {string} */
         Phases: "L1L2L3" | "L2L3L1" | "L3L1L2" | "L1L3L2" | "L2L1L3" | "L3L2L1" | "L1" | "L2" | "L3";
         /** PhoneIn */
@@ -6979,6 +7105,16 @@ export interface components {
              * @description Firebase's name for the app on that phone. Null: tell it nothing.
              */
             phone: string | null;
+        };
+        /** Photographed */
+        Photographed: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Ticket */
+            ticket: number;
         };
         /** PlaceIn */
         PlaceIn: {
@@ -7967,6 +8103,21 @@ export interface components {
              * @default
              */
             device_name: string;
+        };
+        /** SignInCopy */
+        SignInCopy: {
+            /** Device Name */
+            device_name: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
         };
         /** SignUp */
         SignUp: {
@@ -9488,15 +9639,77 @@ export interface components {
             level_unknown: boolean;
         };
         Word: string;
+        /**
+         * Wrote
+         * @description A note on a ticket.
+         */
+        Wrote: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Ticket */
+            ticket: number;
+            /** Note */
+            note: string;
+        };
         _Address: string;
         /** @enum {string} */
         chargeweave__alarms__Kind: "offline" | "fault" | "unused" | "at_risk";
+        /** @enum {string} */
+        chargeweave__ledger__Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
         chargeweave__ledger__Kind: "session" | "payment" | "refund" | "settlement";
         /** @description In which it was booked, such as 2027-01, by the clock in Germany. */
         chargeweave__ledger__Month: string;
         /** @enum {string} */
         chargeweave__parts__Kind: "arrived" | "moved" | "removed" | "counted" | "used" | "returned";
+        /** Asked */
+        chargeweave__passkeys__Asked: {
+            /**
+             * Options
+             * @description For parseCreationOptionsFromJSON or parseRequestOptionsFromJSON of the browser's PublicKeyCredential.
+             */
+            options: {
+                [key: string]: unknown;
+            };
+        };
+        /** Account */
+        chargeweave__personal_data__Account: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            locale: components["schemas"]["Locale"];
+            /** Email */
+            email: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Email Verified At */
+            email_verified_at: string | null;
+        };
+        /**
+         * Asked
+         * @description The assistant.
+         */
+        chargeweave__personal_data__Asked: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /** Question */
+            question: string;
+            /** Answer */
+            answer: string;
+        };
         /** @enum {string} */
         chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "gives" | "offline" | "refuses" | "ignores";
         /** @enum {string} */
@@ -9887,6 +10100,51 @@ export interface operations {
             };
         };
     };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It conflicts with how things are now. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
     askForPasskey: {
         parameters: {
             query?: never;
@@ -9902,7 +10160,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Asked"];
+                    "application/json": components["schemas"]["chargeweave__passkeys__Asked"];
                 };
             };
             /** @description Too many tries. */
@@ -9982,7 +10240,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Asked"];
+                    "application/json": components["schemas"]["chargeweave__passkeys__Asked"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */
@@ -10167,7 +10425,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Asked"];
+                    "application/json": components["schemas"]["chargeweave__passkeys__Asked"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */
@@ -10237,6 +10495,44 @@ export interface operations {
             };
             /** @description Some fields are missing or not valid. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    copyMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalData"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Too many tries. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

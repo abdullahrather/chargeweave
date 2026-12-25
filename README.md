@@ -127,6 +127,10 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 
 [`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves. It can [back itself up](deploy/README.md#back-it-up) all the time and go back to any moment of the last two weeks. If you like, it also [watches itself](deploy/README.md#watch-it): a dashboard shows how the stations, load management, the API and the database are doing, and an email says when something is wrong. There is also [a Helm chart](deploy/helm/README.md) for Kubernetes.
 
+## Personal data
+
+People can download what is stored about them and delete their account. [What is kept for how long](docs/personal-data.md) is in one place.
+
 ## What's where
 
 | Folder | What |

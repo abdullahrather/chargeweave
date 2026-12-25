@@ -47,3 +47,7 @@ it("says who gets in with single sign-on", () => {
   const everybody = entry("sso.changed", { issuer, role: "viewer" });
   expect(describeEntry(getDictionary("de"), everybody)).toMatch(/Neue Personen: (?!viewer)/);
 });
+
+it("doesn't know the address of a deleted account", () => {
+  expect(describeEntry(getDictionary("en"), entry("member.removed", {}))).toBe("Mira removed somebody whose account is deleted");
+});
