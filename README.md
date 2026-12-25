@@ -21,7 +21,7 @@ An open-source platform for running electric-car charging networks: from the mes
 - **Members from the provider:** with SCIM 2.0, the provider says who the members of an organisation are and which role they have. Whoever is switched off there is no member any more, and their sessions with single sign-on end at once. Only addresses in the organisation's own domains get in, nobody becomes an owner that way, and the last owner stays. There are only users, no groups; the role comes from the attribute `roles`. Tried with the checks of [scim2-tester](https://github.com/python-scim/scim2-tester), not with Microsoft or Okta yet.
 - **Organisations:** create one, switch between them, invite people by email, and give them a role (owner, operator, technician or viewer). Technicians work on tickets, tell stations what to do and read their messages, but see no prices, revenue, cards or vehicles. An organisation can also make roles of its own from 14 permissions, such as one for accounting. Nobody can give out, or take from others, more than they may do themselves. Owners manage members and read an audit log of who did what, which the server can add to but not change. An organisation always keeps at least one owner.
 - **API keys:** a program uses the API with a key that has a role, like a member. A key always ends after at most a year, stops at once when it is deleted, and never manages members, roles or other keys. The audit log says which key did something. The server keeps only a hash of it.
-- **Webhooks:** an organisation's programs are told when a session starts, ends or has its cost, and about alarms, tickets and invoices. The message is written in the same transaction as what happened, so none is lost and none is sent for something that didn't happen. It holds only ids and is signed as in [Standard Webhooks](https://www.standardwebhooks.com). It is sent again for three days until the program takes it; the page shows every try and sends one again by hand. Addresses inside the server's own network are refused.
+- **Webhooks:** an organisation's programs are told when a session starts, ends or has its cost, and about alarms, tickets and invoices. The message is written in the same transaction as what happened, so none is lost and none is sent for something that didn't happen. It holds only ids and is signed as in [Standard Webhooks](https://www.standardwebhooks.com). It is sent again for three days until the program takes it; the page shows every try and sends one again by hand. Addresses inside the server's own network are refused. The [SDK](sdk/README.md) for TypeScript and JavaScript checks the signature, and has a method for every operation of the API.
 - **Organisations kept apart by the database:** PostgreSQL's row-level security shows the server only the rows of the organisation a request is for, so a query that forgets to filter returns nothing of the others. Tests try to cross over on every table and every route.
 - **Sites and charging stations:** owners and operators add them, and each station gets a password that is shown once. Their pages change by themselves within a second or two when something happens: which charging points are free, charging or out of order, and each car's energy, power and battery. A map shows the same by site, with a list beside it.
 - **Stations connect** over OCPP 1.6 and 2.0.1. The gateway checks their password, notes what they are and whether they are online, and follows the state of every connector. Each message except heartbeats is saved as it was sent before anything is done with it, and kept for 30 days. One gateway process held 5,000 simulated stations, and the website stays quick with all of them in one organisation. Tested with simulators and [charger software written by others](interop/README.md), EVerest among it, not yet with physical chargers.
@@ -125,8 +125,9 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 | `web/` | the website, in Next.js and TypeScript |
 | `app/` | [the app for drivers](app/README.md), for Android and iOS, in Expo and TypeScript |
 | `technician/` | [the app for technicians](technician/README.md), for Android and iOS, also in Expo and TypeScript |
+| `sdk/` | [the API from TypeScript and JavaScript](sdk/README.md), with a check for the signatures of webhooks |
 | `simulator/` | charging stations and cars to try it with, in Python |
-| `interop/` | charging sessions with charger software written by others, and roaming between two servers and with an OCPI library by others |
+| `interop/` | charging sessions with charger software written by others, the SDK with a real server, and roaming between two servers and with an OCPI library by others |
 | `bench/` | [what the optimiser saves](bench/README.md), compared with simpler rules on real prices |
 
 ## Settings
@@ -163,6 +164,7 @@ docker compose up -d postgres   # the server's tests use it
 (cd bench && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest)
 (cd app && npm run lint && npm run typecheck && npm test)
 (cd technician && npm run lint && npm run typecheck && npm test)
+(cd sdk && npm run typecheck && npm test)
 cd web && npm run lint && npm run typecheck && npm test && npm run build
 ```
 
@@ -178,4 +180,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems go through [SECURITY.m
 
 ## Licence
 
-[AGPL-3.0](LICENSE). You may use, study, change and share it. If you run a changed version for others over a network, you must offer them its source code. The simulator has a licence of its own, [Apache-2.0](simulator/LICENSE).
+[AGPL-3.0](LICENSE). You may use, study, change and share it. If you run a changed version for others over a network, you must offer them its source code. The simulator and the SDK have a licence of their own, [Apache-2.0](simulator/LICENSE).
