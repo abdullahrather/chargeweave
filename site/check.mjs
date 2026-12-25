@@ -1,7 +1,7 @@
 // After `npm run build`: every link and picture on the site leads to something that is there.
 import { readdirSync, readFileSync } from "node:fs";
 
-const base = "/chargeweave/";
+const base = "/";
 const files = readdirSync("dist", { recursive: true }).map((file) => file.replaceAll("\\", "/"));
 const pages = new Map(files.filter((file) => file.endsWith(".html")).map((file) => [file, readFileSync(`dist/${file}`, "utf8")]));
 const wrong = [];

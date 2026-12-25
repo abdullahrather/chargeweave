@@ -2,8 +2,7 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  site: "https://abdullahrather.github.io",
-  base: "/chargeweave",
+  site: "https://chargeweave.abdullahrather.com",
   trailingSlash: "always",
   integrations: [
     starlight({
@@ -15,7 +14,7 @@ export default defineConfig({
       components: { Hero: "./src/components/Hero.astro" },
       credits: false,
       head: [
-        { tag: "meta", attrs: { property: "og:image", content: "https://abdullahrather.github.io/chargeweave/preview.png" } },
+        { tag: "meta", attrs: { property: "og:image", content: "https://chargeweave.abdullahrather.com/preview.png" } },
         { tag: "meta", attrs: { name: "twitter:card", content: "summary_large_image" } },
       ],
       sidebar: [
