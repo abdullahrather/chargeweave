@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { Charger } from "./charger";
 import { emptyMap } from "./map";
-import { call, invoiceDetails, newAddress, newPerson, payAsGuest } from "./people";
+import { call, invoiceDetails, newAddress, newConversation, newPerson, payAsGuest } from "./people";
 import { photo } from "./photo";
 
 let token: string;
@@ -23,6 +23,7 @@ let code: string;
 let guest: string;
 let role: string;
 let webhook: string;
+let conversation: string;
 let charger: Charger;
 
 // An organisation with long names and an open invitation: what a page has to cope with.
@@ -123,6 +124,8 @@ test.beforeAll(async () => {
   await call("POST", `/organisations/${organisation}/webhooks/${webhook}/test`, undefined, token);
   const longest = { name: "Ladeinfrastrukturbetriebsverantwortliche", permissions: ["tickets.work", "network.manage", "prices.manage", "members.manage"] };
   role = (await call<{ own_role: { id: string } }>("POST", `/organisations/${organisation}/roles`, longest, token)).own_role.id;
+  await call("PUT", `/organisations/${organisation}/assistant`, { on: true }, token);
+  conversation = await newConversation(organisation, "Welche Ladesäulen der Ladeinfrastrukturbetreibergesellschaft waren am häufigsten außer Betrieb?", token);
   const circuits = `/organisations/${organisation}/sites/${site}/circuits`;
   const main = await call<{ id: string }>("POST", circuits, { name: "Hauptverteilung Verwaltungsgebäude", amps: 250 }, token);
   await call("POST", circuits, { name: "Unterverteilung Besucherparkplatz", amps: 63, parent_id: main.id }, token);
@@ -134,13 +137,13 @@ const publicPages = ["", "/sign-in", "/sign-in/sso", "/sign-in/app?state=x", "/s
 const memberPages = [
   "/organisations",
   "/account",
-  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/firmware", "stations/firmware/new", "stations/firmware/{campaign}", "stations/settings", "stations/plug-and-charge", "stations/uptime", "stations/uptime/plan", "stations/uptime/{site}", "stations/{station}/uptime", "stations/settings/model?vendor=Voltavia&model=Duo+22", "stations/settings/model?vendor=Voltavia&model=Duo+22&change=yes", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "analytics/forecast/{site}", "analytics/growth/{site}", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "sessions/partners", "sessions/partners?only=wrong", "sessions/partners/sites", "sessions/partners/sites?search=x", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "analytics", "analytics?step=week&last=2020-01-31", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "members/roles", "members/roles/new", "members/roles/{role}", "history", "settings", "settings/branding", "settings/roaming", "settings/sso", "settings/api-keys", "settings/webhooks", "settings/webhooks/{webhook}"].map(
+  ...["stations", "stations/map", "stations/bulk", "stations/bulk/{bulk}", "stations/firmware", "stations/firmware/new", "stations/firmware/{campaign}", "stations/settings", "stations/plug-and-charge", "stations/uptime", "stations/uptime/plan", "stations/uptime/{site}", "stations/{station}/uptime", "stations/settings/model?vendor=Voltavia&model=Duo+22", "stations/settings/model?vendor=Voltavia&model=Duo+22&change=yes", "stations/{station}", "stations/{station}/messages", "stations/{station}/codes", "sites/new", "sites/{site}", "sites/{site}/circuits", "sites/{site}/plan", "sites/{site}/plan?change=yes", "sites/{site}/what-if", "analytics/forecast/{site}", "analytics/growth/{site}", "assistant", "assistant/{conversation}", "departures/{site}", "sites/{site}/new-station", "alarms", "alarms?show=over", "tickets", "tickets?show=done", "tickets/new", "tickets/{ticket}", "tickets/checklists", "tickets/checklists/new", "tickets/checklists/{checklist}", "tickets/parts", "tickets/parts/new", "tickets/parts/{part}", "sessions", "sessions/{session}", "sessions/{paid}", "sessions/partners", "sessions/partners?only=wrong", "sessions/partners/sites", "sessions/partners/sites?search=x", "vehicles", "vehicles/{vehicle}", "prices", "price-lists", "price-lists/new", "price-lists/{price_list}", "price-lists/{price_list}?change=yes", "analytics", "analytics?step=week&last=2020-01-31", "revenue", "revenue/ledger", "revenue/payments", "revenue/statements", "cards", "members", "members/roles", "members/roles/new", "members/roles/{role}", "history", "settings", "settings/branding", "settings/roaming", "settings/sso", "settings/api-keys", "settings/webhooks", "settings/webhooks/{webhook}"].map(
     (page) => `/organisations/{id}/${page}`,
   ),
 ];
 
 async function check(page: Page, path: string) {
-  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{paid}", paid).replace("{bulk}", bulk).replace("{campaign}", campaign).replace("{vehicle}", vehicle).replace("{ticket}", ticket).replace("{checklist}", checklist).replace("{part}", part).replace("{price_list}", priceList).replace("{code}", code).replace("{guest}", guest).replace("{role}", role).replace("{webhook}", webhook));
+  await page.goto(path.replace("{id}", organisation).replace("{site}", site).replace("{station}", station).replace("{session}", session).replace("{paid}", paid).replace("{bulk}", bulk).replace("{campaign}", campaign).replace("{vehicle}", vehicle).replace("{ticket}", ticket).replace("{checklist}", checklist).replace("{part}", part).replace("{price_list}", priceList).replace("{code}", code).replace("{guest}", guest).replace("{role}", role).replace("{webhook}", webhook).replace("{conversation}", conversation));
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByRole("status", { name: /Loading|Wird geladen/ })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page }).analyze();

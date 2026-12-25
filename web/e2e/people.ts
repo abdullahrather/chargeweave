@@ -61,3 +61,15 @@ export async function newPerson(name: string, email: string, server = api): Prom
   await call("POST", `${server}/auth/verify-email`, { token: new URL(link, "http://web").searchParams.get("token") });
   return (await call<{ token: string }>("POST", `${server}/auth/sign-in`, { email, password })).token;
 }
+
+/** A conversation with the assistant that has one question. The organisation has to have turned it on. */
+export async function newConversation(organisation: string, question: string, token: string): Promise<string> {
+  const response = await fetch(`${api}/organisations/${organisation}/questions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Forwarded-For": visitor(), Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ question }),
+  });
+  const id = /"conversation_id":"([^"]+)"/.exec(await response.text())?.[1];
+  if (!id) throw new Error("the assistant gave no answer");
+  return id;
+}

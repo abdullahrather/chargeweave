@@ -11,7 +11,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -348,18 +348,7 @@ async def list_alarms(
     ] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> list[AlarmOut]:
-    query = (
-        _named()
-        .add_columns(User.name, Ticket.id, Ticket.number)
-        .outerjoin(User, User.id == Alarm.taken_by)
-        .outerjoin(
-            Ticket,
-            (Ticket.organisation_id == Alarm.organisation_id) & (Ticket.alarm_id == Alarm.id),
-        )
-        .where(Alarm.organisation_id == tenant.id)
-        .order_by(Alarm.id.desc())
-        .limit(limit)
-    )
+    query = _told().where(Alarm.organisation_id == tenant.id).order_by(Alarm.id.desc()).limit(limit)
     if is_open is not None:
         query = query.where(Alarm.closed_at.is_(None) == is_open)
     if station_id:
@@ -367,20 +356,35 @@ async def list_alarms(
     if before:
         query = query.where(Alarm.id < before)
     async with tenant.as_anyone() as db:
-        return [
-            AlarmOut.model_validate(
-                {
-                    **{name: getattr(alarm, name, None) for name in AlarmOut.model_fields},
-                    "detail": detail_for(tenant.permissions, alarm),
-                    "site": site,
-                    "station": station,
-                    "taken_by": person,
-                    "ticket_id": ticket_id,
-                    "ticket_number": number,
-                }
-            )
-            for alarm, site, station, person, ticket_id, number in await db.execute(query)
-        ]
+        return [_out(tenant, row) for row in await db.execute(query)]
+
+
+def _told() -> Select[Any]:
+    """Alarms with all that is said about them."""
+    return (
+        _named()
+        .add_columns(User.name, Ticket.id, Ticket.number)
+        .outerjoin(User, User.id == Alarm.taken_by)
+        .outerjoin(
+            Ticket,
+            (Ticket.organisation_id == Alarm.organisation_id) & (Ticket.alarm_id == Alarm.id),
+        )
+    )
+
+
+def _out(tenant: Tenant, row: Sequence[Any]) -> AlarmOut:
+    alarm, site, station, person, ticket_id, number = row
+    return AlarmOut.model_validate(
+        {
+            **{name: getattr(alarm, name, None) for name in AlarmOut.model_fields},
+            "detail": detail_for(tenant.permissions, alarm),
+            "site": site,
+            "station": station,
+            "taken_by": person,
+            "ticket_id": ticket_id,
+            "ticket_number": number,
+        }
+    )
 
 
 @router.get(
@@ -400,6 +404,21 @@ async def count_alarms(tenant: InOrganisation) -> AlarmCount:
             )
         ).one()
         return AlarmCount.model_validate(row, from_attributes=True)
+
+
+@router.get(
+    "/alarms/{alarm_id}",
+    operation_id="getAlarm",
+    summary="One alarm",
+    responses=problems(401, 404, 422),
+)
+async def get_alarm(tenant: InOrganisation, alarm_id: UUID) -> AlarmOut:
+    query = _told().where(Alarm.organisation_id == tenant.id, Alarm.id == alarm_id)
+    async with tenant.as_anyone() as db:
+        row = (await db.execute(query)).one_or_none()
+        if row is None:
+            raise not_found()
+        return _out(tenant, row)
 
 
 @router.post(

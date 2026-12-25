@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getDictionary } from "@/i18n/dictionaries";
+import { fill, getDictionary } from "@/i18n/dictionaries";
 import { getAlarmSettings } from "@/lib/alarms";
+import { getAssistant } from "@/lib/assistant";
 import { getInvoiceDetails } from "@/lib/ledger";
 import { getOrganisation, organisationPath, permissionsOf } from "@/lib/organisations";
 import { localeOf } from "../../../locale";
 import { buttonClass } from "../../../styles";
 import { AlarmRulesForm } from "../../alarm-forms";
+import { AssistantForm } from "../../assistant-forms";
 import { InvoiceDetailsForm, RenameForm, UnknownCardsForm } from "../../forms";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/settings">;
@@ -20,7 +22,7 @@ export default async function SettingsPage({ params }: Props) {
   const lang = await localeOf(params);
   const t = getDictionary(lang);
   const { organisation: id } = await params;
-  const [organisation, may] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id)]);
+  const [organisation, may, assistant] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id), getAssistant(lang, id)]);
   const [managing, billing, partners, integrations] = [may("organisation.manage"), may("billing.manage"), may("partners.manage"), may("integrations.manage")];
   if (!managing && !billing && !partners && !integrations) notFound();
   return (
@@ -55,6 +57,13 @@ export default async function SettingsPage({ params }: Props) {
         <section className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold tracking-tight">{t.alarms.title}</h2>
           <AlarmRulesForm t={t} lang={lang} organisation={organisation.id} settings={await getAlarmSettings(lang, organisation.id)} />
+        </section>
+      )}
+      {managing && assistant.set_up && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.assistant.title}</h2>
+          <p className="text-sm text-muted">{fill(assistant.on ? t.assistant.settingsOn : t.assistant.settingsOff, { provider: assistant.provider!, model: assistant.model! })}</p>
+          <AssistantForm t={t} lang={lang} organisation={organisation.id} on={assistant.on} />
         </section>
       )}
       {organisation.role === "owner" && (

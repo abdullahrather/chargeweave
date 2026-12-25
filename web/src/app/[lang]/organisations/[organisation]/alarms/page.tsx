@@ -4,6 +4,7 @@ import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
 import type { Alarm } from "@/lib/api/client";
 import { ALARMS_PAGE, getAlarmSettings, listAlarms } from "@/lib/alarms";
+import { canAsk } from "@/lib/assistant";
 import { getOrganisation, organisationPath, permissionsOf } from "@/lib/organisations";
 import { atSite } from "@/lib/site-pages";
 import { Live } from "../../../live";
@@ -30,7 +31,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
     listAlarms(lang, id, { open: !over, before: before || undefined }),
     getAlarmSettings(lang, id),
   ]);
-  const may = await permissionsOf(lang, id);
+  const [may, assistant] = await Promise.all([permissionsOf(lang, id), canAsk(lang, id)]);
   const worker = may("tickets.work");
   const path = organisationPath(lang, id, "alarms");
   const older = new URLSearchParams({ ...(over && { show }), before: alarms.at(-1)?.id ?? "" });
@@ -59,7 +60,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
       {alarms.length > 0 ? (
         <ul className={`${cardClass} divide-y divide-line`}>
           {alarms.map((alarm) => (
-            <AlarmRow key={alarm.id} {...{ t, lang, alarm, worker }} organisation={organisation.id} />
+            <AlarmRow key={alarm.id} {...{ t, lang, alarm, worker }} canFind={assistant && may("stations.operate")} organisation={organisation.id} />
           ))}
         </ul>
       ) : (
@@ -99,7 +100,7 @@ export default async function AlarmsPage({ params, searchParams }: Props) {
   );
 }
 
-function AlarmRow({ t, lang, organisation, alarm, worker }: { t: Dictionary; lang: Locale; organisation: string; alarm: Alarm; worker: boolean }) {
+function AlarmRow({ t, lang, organisation, alarm, worker, canFind }: { t: Dictionary; lang: Locale; organisation: string; alarm: Alarm; worker: boolean; canFind: boolean }) {
   const a = t.alarms;
   const page = (name: string) => organisationPath(lang, organisation, name);
   const name = alarm.station ?? alarm.site;
@@ -146,6 +147,11 @@ function AlarmRow({ t, lang, organisation, alarm, worker }: { t: Dictionary; lan
               {t.tickets.add}
             </Link>
           )
+        )}
+        {canFind && alarm.kind !== "at_risk" && (
+          <Link href={page(`alarms/${alarm.id}`)} aria-label={fill(t.why.findFor, { name })} className={linkClass}>
+            {t.why.find}
+          </Link>
         )}
       </div>
     </li>

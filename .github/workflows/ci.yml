@@ -131,6 +131,9 @@ jobs:
     name: Compose
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # With an AI model that only pretends.
+      COMPOSE_FILE: compose.yaml:web/e2e/compose.yaml
     steps:
       - uses: actions/checkout@v6
       - run: docker compose up -d --build
