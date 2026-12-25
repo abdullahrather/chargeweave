@@ -18,7 +18,7 @@ on:
       - server/src/chargeweave/sso*.py
       - web/e2e/sso.spec.ts
       - web/src/app/sso/**
-      - web/src/app/[[]lang]/sign-in/**
+      - web/src/app/*/sign-in/**
       - web/src/lib/sso*.ts
       - web/src/proxy.ts
       - .github/workflows/single-sign-on.yml
