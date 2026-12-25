@@ -777,6 +777,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sso/scim-token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Let the provider say who the members are, with SCIM 2.0 (owners)
+         * @description It gives and takes away memberships and roles, but never makes anybody an owner. From then on, single sign-on alone lets in nobody new. A new token replaces the one before.
+         */
+        post: operations["makeScimToken"];
+        /** The provider doesn't say any more who the members are; they all stay (owners) */
+        delete: operations["deleteScimToken"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/sites": {
         parameters: {
             query?: never;
@@ -3069,7 +3090,7 @@ export interface components {
         /** @enum {string} */
         Account: "drivers" | "revenue" | "tax" | "provider" | "fees" | "shares" | "owners";
         /** @enum {string} */
-        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
+        Action: "organisation.created" | "organisation.renamed" | "member.invited" | "member.joined" | "member.role_changed" | "member.removed" | "member.left" | "invitation.revoked" | "domain.added" | "domain.proven" | "domain.deleted" | "sso.changed" | "sso.removed" | "sso.required" | "sso.optional" | "directory.on" | "directory.off" | "directory.added" | "directory.role_changed" | "directory.removed" | "role.added" | "role.renamed" | "role.changed" | "role.deleted" | "key.added" | "key.deleted" | "webhook.added" | "webhook.changed" | "webhook.paused" | "webhook.went_on" | "webhook.given_up" | "webhook.deleted" | "site.created" | "site.changed" | "site.deleted" | "site.arranged" | "site.shared" | "site.unshared" | "stay.changed" | "stay.removed" | "tariff.changed" | "guests.allowed" | "guests.refused" | "invoices.changed" | "agreement.changed" | "agreement.removed" | "station.created" | "station.renamed" | "station.outlet_changed" | "station.password_replaced" | "station.deleted" | "station.commanded" | "station.wired" | "station.unwired" | "circuit.added" | "circuit.changed" | "circuit.deleted" | "building.changed" | "building.removed" | "building.key_replaced" | "battery.changed" | "battery.removed" | "battery.key_replaced" | "stations.commanded" | "firmware.started" | "firmware.paused" | "firmware.went_on" | "firmware.stopped" | "card.added" | "card.changed" | "card.blocked" | "card.unblocked" | "card.deleted" | "vehicle.added" | "vehicle.changed" | "vehicle.deleted" | "timetable.changed" | "timetable.removed" | "checklist.added" | "checklist.changed" | "checklist.deleted" | "part.added" | "part.changed" | "part.deleted" | "part_place.added" | "part_place.changed" | "part_place.deleted" | "price_list.added" | "price_list.renamed" | "price_list.deleted" | "price_list.usual" | "price_list.chosen" | "price_list.unchosen" | "prices.changed" | "prices.withdrawn" | "unknown_cards.accepted" | "unknown_cards.refused" | "alarms.changed" | "settings.changed" | "settings.set_back" | "maintenance.planned" | "maintenance.ended" | "maintenance.called_off" | "roaming.changed" | "partner.invited" | "partner.connected" | "partner.ended" | "partner.accepted" | "partner.left" | "partner.deleted" | "partner.start_asked" | "partner.stop_asked";
         /** AddedWebhook */
         AddedWebhook: {
             /**
@@ -5089,6 +5110,14 @@ export interface components {
              */
             party: string;
         };
+        /** NewScimToken */
+        NewScimToken: {
+            /**
+             * Token
+             * @description Only shown now. The server keeps no more than a hash.
+             */
+            token: string;
+        };
         /** NewStation */
         NewStation: {
             /**
@@ -6652,6 +6681,24 @@ export interface components {
              */
             metadata_text?: string | null;
         };
+        /** ScimOut */
+        ScimOut: {
+            /**
+             * Begins
+             * @description How its token begins, to tell it from others.
+             */
+            begins: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Last Used At
+             * @description To the minute.
+             */
+            last_used_at: string | null;
+        };
         /** SendTo */
         SendTo: {
             /**
@@ -6931,6 +6978,13 @@ export interface components {
             domains: components["schemas"]["DomainOut"][];
             /** Required */
             required: boolean;
+            /**
+             * Scim Url
+             * @description Where the provider says who the members are (SCIM 2.0).
+             */
+            scim_url: string;
+            /** @description Null if it doesn't. */
+            scim: components["schemas"]["ScimOut"] | null;
             /**
              * Left Out
              * @description Addresses of members who can't sign in with it, because their domain isn't one of the proven ones. Owners always have their password.
@@ -11027,6 +11081,120 @@ export interface operations {
             };
             /** @description It conflicts with how things are now. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    makeScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewScimToken"];
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    deleteScimToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

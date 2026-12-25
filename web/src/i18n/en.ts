@@ -221,6 +221,25 @@ export type Dictionary = {
     turnOff: string;
     isOn: string;
     isOff: string;
+    scim: {
+      title: string;
+      text: string;
+      on: string;
+      roles: string;
+      url: string;
+      token: string;
+      once: string;
+      begins: string;
+      used: string;
+      unused: string;
+      turnOn: string;
+      renew: string;
+      renewTitle: string;
+      renewText: string;
+      turnOff: string;
+      turnOffTitle: string;
+      turnOffText: string;
+    };
   };
   webhooks: {
     title: string;
@@ -1827,6 +1846,25 @@ export const en: Dictionary = {
     turnOff: "Allow other ways again",
     isOn: "Members get in only with single sign-on.",
     isOff: "Members can also use a password or a passkey.",
+    scim: {
+      title: "Members from your provider",
+      text: "With SCIM 2.0, your provider says who the members are and which role they have. Whoever is switched off there is out here at once. From then on, single sign-on lets in only people whom it has sent or whom you invited.",
+      on: "Your provider says who the members are.",
+      roles: "Roles are given there in the attribute roles: operator, technician, viewer, or the name of one of your own roles. Without one, people get the role of new people from above. Nobody becomes an owner that way, and the last owner always stays.",
+      url: "SCIM address",
+      token: "Token",
+      once: "Copy it now. It is shown only this once.",
+      begins: "The token begins with {begins}.",
+      used: "Last used",
+      unused: "Not used yet",
+      turnOn: "Turn on",
+      renew: "New token",
+      renewTitle: "Make a new token?",
+      renewText: "The one before stops working at once. Enter the new one at your provider.",
+      turnOff: "Turn off",
+      turnOffTitle: "Turn it off?",
+      turnOffText: "All members stay, but your provider can't take them out any more. The token stops working at once.",
+    },
   },
   webhooks: {
     title: "Webhooks",
@@ -3330,6 +3368,11 @@ export const en: Dictionary = {
       "sso.removed": "{actor} ended single sign-on with {issuer}",
       "sso.required": "{actor} lets members in only with single sign-on",
       "sso.optional": "{actor} lets members in with a password again",
+      "directory.on": "{actor} lets the identity provider say who the members are (token {begins}…)",
+      "directory.off": "{actor} no longer lets the identity provider say who the members are",
+      "directory.added": "The identity provider added {email} as {role}",
+      "directory.role_changed": "The identity provider changed the role of {email} from {before} to {after}",
+      "directory.removed": "The identity provider took out {email}",
       "webhook.added": "{actor} added a webhook to {host} ({events})",
       "webhook.changed": "{actor} changed the webhook to {before} ({events_before}). Now: {after} ({events_after})",
       "webhook.paused": "{actor} paused the webhook to {host}",

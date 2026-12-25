@@ -36,6 +36,10 @@ async def password_matches(password_hash: str | None, password: str) -> bool:
 KEY_PREFIX = "cwk_"
 
 
+# Of the token with which an identity provider says who the members are.
+SCIM_PREFIX = "cws_"
+
+
 def new_token(prefix: str = "") -> tuple[str, bytes]:
     """A random token to give out, and the hash to store in its place."""
     token = prefix + secrets.token_urlsafe(32)

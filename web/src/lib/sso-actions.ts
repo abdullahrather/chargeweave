@@ -89,6 +89,22 @@ export async function requireSso(_: FormState, form: FormData): Promise<FormStat
   return changed(refused);
 }
 
+export type NewTokenState = FormState & { token?: string };
+
+export async function makeScimToken(_: NewTokenState, form: FormData): Promise<NewTokenState> {
+  const { lang, back, organisation } = about(form);
+  const { data, refused } = await send(lang, back, (headers) => api.POST("/organisations/{organisation_id}/sso/scim-token", { headers, params: { path: organisation } }));
+  if (!data) return refused ?? {};
+  refresh();
+  return { done: true, token: data.token };
+}
+
+export async function deleteScimToken(_: FormState, form: FormData): Promise<FormState> {
+  const { lang, back, organisation } = about(form);
+  const { refused } = await send(lang, back, (headers) => api.DELETE("/organisations/{organisation_id}/sso/scim-token", { headers, params: { path: organisation } }));
+  return changed(refused);
+}
+
 function changed(refused?: FormState): FormState {
   if (refused) return refused;
   refresh();

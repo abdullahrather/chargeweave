@@ -32,6 +32,7 @@ from chargeweave.models import (
     Membership,
     OrganisationDomain,
     OwnRole,
+    ScimToken,
     Session,
     SsoIdentity,
     SsoSignIn,
@@ -347,8 +348,13 @@ async def _person(
             409, "sso_other_person", "Somebody else has signed in with this address before."
         )
     if member is None:
-        role, own_role_id = await _role(db, provider, email)
-        user = await _account(db, email, _name(claims, email), locale)
+        # With SCIM, the provider says beforehand who belongs to the organisation.
+        by_scim = await db.get(ScimToken, organisation_id)
+        gets = await role_of_new(db, organisation_id, None if by_scim else provider, email)
+        if gets is None:
+            raise Problem(403, "sso_not_member", "Ask an owner of the organisation to invite you.")
+        role, own_role_id = gets
+        user = await account_of(db, email, name_of(claims.get("name"), email), locale)
         db.add(
             Membership(
                 organisation_id=organisation_id, user_id=user.id, role=role, own_role_id=own_role_id
@@ -359,19 +365,22 @@ async def _person(
         details = told("role", role, own)
         record(db, organisation_id, user.id, "member.joined", email=email, **details)
     else:
-        user = await _account(db, email, _name(claims, email), locale)
+        user = await account_of(db, email, name_of(claims.get("name"), email), locale)
     db.add(SsoIdentity(organisation_id=organisation_id, subject=claims["sub"], user_id=user.id))
     return user
 
 
 async def _address(db: AsyncSession, organisation_id: UUID, claims: dict[str, Any]) -> str:
+    # Some say it as a text.
+    verified = str(claims.get("email_verified", True)).lower() == "true"
+    return await proven_address(db, organisation_id, claims.get("email") if verified else None)
+
+
+async def proven_address(db: AsyncSession, organisation_id: UUID, said: Any) -> str:
     """The provider is only believed for the domains that the organisation has shown to be its."""
     wrong = Problem(403, "sso_wrong_address", "The provider gave no address in one of the domains.")
-    # Some say it as a text.
-    if str(claims.get("email_verified", True)).lower() != "true":
-        raise wrong
     try:
-        email = TypeAdapter(EmailStr).validate_python(claims.get("email")).strip().lower()
+        email = TypeAdapter(EmailStr).validate_python(said).strip().lower()
     except ValueError as error:
         raise wrong from error
     proven = await db.scalar(
@@ -386,15 +395,15 @@ async def _address(db: AsyncSession, organisation_id: UUID, claims: dict[str, An
     return email
 
 
-async def _role(
-    db: AsyncSession, provider: IdentityProvider, email: str
-) -> tuple[str, UUID | None]:
-    """Of somebody new: what they were invited to, or else what everybody new gets."""
+async def role_of_new(
+    db: AsyncSession, organisation_id: UUID, provider: IdentityProvider | None, email: str
+) -> tuple[str, UUID | None] | None:
+    """What they were invited to, or else what everybody new gets."""
     invited = (
         await db.execute(
             delete(Invitation)
             .where(
-                Invitation.organisation_id == provider.organisation_id,
+                Invitation.organisation_id == organisation_id,
                 Invitation.email == email,
                 Invitation.expires_at > func.now(),
             )
@@ -403,12 +412,12 @@ async def _role(
     ).one_or_none()
     if invited:
         return invited.role, invited.own_role_id
-    if provider.role is None:
-        raise Problem(403, "sso_not_member", "Ask an owner of the organisation to invite you.")
+    if provider is None or provider.role is None:
+        return None
     return provider.role, provider.own_role_id
 
 
-async def _account(db: AsyncSession, email: str, name: str, locale: str) -> User:
+async def account_of(db: AsyncSession, email: str, name: str, locale: str) -> User:
     await db.execute(
         insert(User)
         .values(email=email, name=name, locale=locale, email_verified_at=func.now())
@@ -429,7 +438,6 @@ async def _account(db: AsyncSession, email: str, name: str, locale: str) -> User
     return user
 
 
-def _name(claims: dict[str, Any], email: str) -> str:
-    said = claims.get("name")
+def name_of(said: Any, email: str) -> str:
     clean = re.sub(r"[\x00-\x1f\x7f]", " ", said).strip()[:100] if isinstance(said, str) else ""
     return clean or email.partition("@")[0][:100]

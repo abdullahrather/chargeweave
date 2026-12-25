@@ -32,6 +32,7 @@ from chargeweave.models import (
     Organisation,
     OrganisationDomain,
     OwnRole,
+    ScimToken,
     Session,
     SsoIdentity,
     User,
@@ -41,6 +42,7 @@ from chargeweave.organisations import OwnRoleName, RoleChoice, chosen_role, told
 from chargeweave.permissions import Role
 from chargeweave.problems import Problem, not_found, problems
 from chargeweave.rate_limits import Limit, require
+from chargeweave.security import SCIM_PREFIX, new_token
 from chargeweave.tenancy import InOrganisation
 
 log = logging.getLogger(__name__)
@@ -186,6 +188,16 @@ class ProviderOut(BaseModel):
     worked_at: datetime | None = Field(description="When somebody signed in with it first.")
 
 
+class ScimOut(BaseModel):
+    begins: str = Field(description="How its token begins, to tell it from others.")
+    created_at: datetime
+    last_used_at: datetime | None = Field(description="To the minute.")
+
+
+class NewScimToken(BaseModel):
+    token: str = Field(description="Only shown now. The server keeps no more than a hash.")
+
+
 class SsoOut(BaseModel):
     available: bool = Field(description="Whether this server is set up for it.")
     redirect_url: str = Field(
@@ -198,6 +210,8 @@ class SsoOut(BaseModel):
     provider: ProviderOut | None
     domains: list[DomainOut]
     required: bool
+    scim_url: str = Field(description="Where the provider says who the members are (SCIM 2.0).")
+    scim: ScimOut | None = Field(description="Null if it doesn't.")
     left_out: list[str] = Field(
         description="Addresses of members who can't sign in with it, because their domain isn't"
         " one of the proven ones. Owners always have their password."
@@ -272,6 +286,7 @@ async def get_sso(request: Request, tenant: InOrganisation) -> SsoOut:
             .order_by(User.email)
         )
         organisation = await db.get_one(Organisation, tenant.id)
+        scim = await db.get(ScimToken, tenant.id)
         return SsoOut(
             available=request.app.state.vault is not None,
             redirect_url=redirect_url(request.app.state.web_url),
@@ -279,6 +294,8 @@ async def get_sso(request: Request, tenant: InOrganisation) -> SsoOut:
             provider=_provider(*found) if found else None,
             domains=[_described(one) for one in domains],
             required=organisation.sso_required,
+            scim_url=request.app.state.scim_url,
+            scim=ScimOut.model_validate(scim, from_attributes=True) if scim else None,
             left_out=list(left_out),
         )
 
@@ -505,3 +522,41 @@ async def require_sso(tenant: InOrganisation, body: SsoRequired) -> None:
                 raise Problem(409, "sso_not_tried", "Sign in with it once first.")
         organisation.sso_required = body.required
         tenant.record(db, "sso.required" if body.required else "sso.optional")
+
+
+@router.post(
+    "/scim-token",
+    status_code=201,
+    operation_id="makeScimToken",
+    summary="Let the provider say who the members are, with SCIM 2.0 (owners)",
+    description="It gives and takes away memberships and roles, but never makes anybody an owner."
+    " From then on, single sign-on alone lets in nobody new. A new token replaces the one before.",
+    responses=problems(401, 403, 404, 422),
+)
+async def make_scim_token(tenant: InOrganisation) -> NewScimToken:
+    token, token_hash = new_token(SCIM_PREFIX)
+    async with _as_owner(tenant) as db:
+        now = await db.get(ScimToken, tenant.id)
+        if now is None:
+            now = ScimToken(organisation_id=tenant.id)
+            db.add(now)
+        now.token_hash, now.begins = token_hash, token[: len(SCIM_PREFIX) + 4]
+        now.created_by, now.created_at, now.last_used_at = tenant.user.id, func.now(), None
+        tenant.record(db, "directory.on", begins=now.begins)
+    return NewScimToken(token=token)
+
+
+@router.delete(
+    "/scim-token",
+    status_code=204,
+    operation_id="deleteScimToken",
+    summary="The provider doesn't say any more who the members are; they all stay (owners)",
+    responses=problems(401, 403, 404, 422),
+)
+async def delete_scim_token(tenant: InOrganisation) -> None:
+    async with _as_owner(tenant) as db:
+        now = await db.get(ScimToken, tenant.id)
+        if now is None:
+            raise not_found()
+        await db.delete(now)
+        tenant.record(db, "directory.off")

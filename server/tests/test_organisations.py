@@ -367,6 +367,8 @@ OWNERS_MAY = {
     "setIdentityProvider",
     "deleteIdentityProvider",
     "requireSso",
+    "makeScimToken",
+    "deleteScimToken",
     "listRoles",
     "addRole",
     "changeRole",

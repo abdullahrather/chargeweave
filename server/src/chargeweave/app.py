@@ -43,6 +43,7 @@ from chargeweave import (
     reconciliation,
     reservations,
     roles,
+    scim,
     search,
     settlements,
     sso,
@@ -152,6 +153,7 @@ def create_app(
     app.state.vault = vault
     app.state.private_providers = settings.sso_private_providers
     app.state.look_up = sso.look_up
+    app.state.scim_url = settings.scim_url.rstrip("/")
     app.state.web_url = str(settings.web_url)
     app.state.mailer = mailer
     app.state.stripe_webhook_secret = settings.stripe_webhook_secret.get_secret_value()
@@ -167,6 +169,7 @@ def create_app(
     app.include_router(api_keys.router)
     app.include_router(webhooks.router)
     app.include_router(sso.router)
+    app.include_router(scim.router)
     app.include_router(inventory.router)
     app.include_router(circuits.router)
     app.include_router(batteries.router)
