@@ -109,7 +109,7 @@ npm ci
 npm run dev                   # http://localhost:3000, in English and German
 ```
 
-The API's documentation is at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027, for example to open the link that confirms a new account.
+The API is described at http://localhost:3000/en/developers, and can be tried out at http://localhost:8400/docs. Emails don't leave your computer: read them at http://localhost:8027, for example to open the link that confirms a new account.
 
 No charger at hand? The [simulator](simulator/README.md) is one, and brings the cars too. It can also fill an organisation with [a whole city](simulator/README.md#a-whole-city) of them.
 

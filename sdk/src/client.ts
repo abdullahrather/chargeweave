@@ -68,7 +68,7 @@ export class ChargeweaveError extends Error {
 
 type AnyInput = { path?: Record<string, unknown>; query?: Record<string, unknown>; body?: unknown; signal?: AbortSignal };
 
-/** The API, with a method for each operation. The server lists them under `/docs`. */
+/** The API, with a method for each operation. The website lists them under `/en/developers`. */
 export function chargeweave(options: Options): Chargeweave {
   const call = (address: string) => async (input: AnyInput = {}) => {
     const [method = "GET", path = ""] = address.split(" ");
