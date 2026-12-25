@@ -16,6 +16,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chargeweave.accounts import Email
+from chargeweave.branding import Brand, brand_of, load_logo
 from chargeweave.cashier import PLUG_IN, find_session, is_free
 from chargeweave.commands import Evse
 from chargeweave.costs import work_out
@@ -23,13 +24,12 @@ from chargeweave.database import Database
 from chargeweave.emails import invoices as invoices_mail
 from chargeweave.inventory import SILENCE, Position, is_online
 from chargeweave.invoice_pdf import Address, draw, file_name
-from chargeweave.invoices import PDF, InvoiceOut, as_file, invoices_of
+from chargeweave.invoices import PDF, InvoiceOut, as_file, invoices_of, logo_on
 from chargeweave.mail import File, Mailer
 from chargeweave.models import (
     ChargingSession,
     Connector,
     Invoice,
-    Organisation,
     Payment,
     PriceListVersion,
     SessionCost,
@@ -75,6 +75,7 @@ class GuestPoint(BaseModel):
     """A charging point as a guest sees it."""
 
     organisation: str = Field(description="Who runs it.")
+    brand: Brand = Field(description="How that organisation looks.")
     site: str
     address: str
     station: str
@@ -121,6 +122,7 @@ class GuestStation(BaseModel):
 class GuestSiteDetails(BaseModel):
     id: UUID
     organisation: str = Field(description="Who runs it.")
+    brand: Brand = Field(description="How that organisation looks.")
     name: str
     address: str
     position: Position | None
@@ -169,6 +171,7 @@ class GuestSession(BaseModel):
 
 
 class GuestPayment(BaseModel):
+    brand: Brand = Field(description="Of who runs the station.")
     step: GuestStep
     site: str
     address: str | None = Field(description="Null if the site is gone.")
@@ -250,13 +253,14 @@ async def get_guest_site(request: Request, sessions: Database, site_id: UUID) ->
         payable = [station for station in described if station and station.points]
         if not payable:
             raise not_found()
-        name = await db.scalar(select(Organisation.name).where(Organisation.id == organisation_id))
+        brand = await brand_of(db, organisation_id)
     position = None
     if site.latitude is not None and site.longitude is not None:
         position = Position(latitude=site.latitude, longitude=site.longitude)
     return GuestSiteDetails(
         id=site.id,
-        organisation=name or "",
+        organisation=brand.name,
+        brand=brand,
         name=site.name,
         address=site.address,
         position=position,
@@ -408,7 +412,8 @@ async def get_guest_invoice(sessions: Database, token: Token, invoice_id: UUID) 
         )
         if invoice is None:
             raise not_found()
-    return await as_file(invoice)
+        logo = await logo_on(db, invoice)
+    return await as_file(invoice, logo)
 
 
 @router.post(
@@ -426,16 +431,31 @@ async def email_guest_invoices(
         payment = await _enter_payment(db, token)
         query = select(Invoice).where(Invoice.payment_id == payment.id).order_by(Invoice.id)
         invoices = (await db.scalars(query)).all()
+        logos = [await logo_on(db, one) for one in invoices]
+        brand = await brand_of(db, payment.organisation_id)
+        logo = await load_logo(db, payment.organisation_id, brand.logo.id if brand.logo else None)
     if not invoices:
         raise Problem(409, "no_invoice", "There is no invoice yet.")
     await require(sessions, MAILING, str(payment.id))
     mailer: Mailer = request.app.state.mailer
     page = f"{request.app.state.web_url.rstrip('/')}/{payment.language}/guest/{token}"
-    drawn = await asyncio.gather(*(asyncio.to_thread(draw, one) for one in invoices))
+    drawn = await asyncio.gather(
+        *(asyncio.to_thread(draw, one, its) for one, its in zip(invoices, logos, strict=True))
+    )
     files = tuple(File(file_name(one), pdf) for one, pdf in zip(invoices, drawn, strict=True))
     seller = invoices[-1].content["seller"]["name"]
     try:
-        await mailer.send(invoices_mail(body.email, payment.language, seller, page, files))
+        await mailer.send(
+            invoices_mail(
+                body.email,
+                payment.language,
+                seller,
+                page,
+                files,
+                brand,
+                logo.image if logo else None,
+            )
+        )
     except OSError as error:  # smtplib's own errors, too
         log.error("invoices of payment %s were not sent: %r", payment.id, error)
         raise Problem(503, "mail_unreachable", "Sending doesn't work right now.") from error
@@ -523,12 +543,11 @@ async def _describe_point(
         raise not_found()
     state = await _state_of(db, station, evse, points[evse])
     prices = await prices_now(db, site, station)
-    name = await db.scalar(
-        select(Organisation.name).where(Organisation.id == station.organisation_id)
-    )
+    brand = await brand_of(db, station.organisation_id)
     can_pay = payments_work and prices and site.guest_reserve
     return GuestPoint(
-        organisation=name or "",
+        organisation=brand.name,
+        brand=brand,
         site=site.name,
         address=site.address,
         station=station.name,
@@ -567,6 +586,7 @@ async def _describe_payment(
     until = (payment.reserved_at or payment.created_at) + PLUG_IN
     return GuestPayment.model_validate(
         {
+            "brand": await brand_of(db, payment.organisation_id),
             "step": step,
             "site": payment.site,
             "address": site and site.address,

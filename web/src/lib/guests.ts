@@ -35,12 +35,13 @@ export const getGuestSite = cache(async (site: string) => {
   return data;
 });
 
-export async function getGuestPayment(token: string) {
+/** Read once for each request. */
+export const getGuestPayment = cache(async (token: string) => {
   const { data, response } = await api.GET("/guests/payments/{token}", { params: { path: { token } } });
   if (response.status === 404 || response.status === 422) notFound();
   if (!data) throw new Error(`The API answered ${response.status}`);
   return data;
-}
+});
 
 export async function getGuestInvoice(token: string, invoice: string): Promise<Response> {
   const path = { token, invoice_id: invoice };

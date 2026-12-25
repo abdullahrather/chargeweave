@@ -11,12 +11,14 @@ import re
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 import typst
 from pydantic import BaseModel, Field, StringConstraints
 
 from chargeweave.accounts import Line
-from chargeweave.models import Invoice
+from chargeweave.branding import colours_of
+from chargeweave.models import Invoice, Logo
 from chargeweave.prices import MARKET
 from chargeweave.pricing import PartKind
 
@@ -72,6 +74,9 @@ class Content(BaseModel):
     lines: list[ContentLine]
     # The number of the one that it cancels. The amounts are those of that one.
     cancels: str | None = None
+    # How the seller looked then.
+    colour: str | None = None
+    logo: UUID | None = None
 
 
 _FOLDER = Path(__file__).with_name("invoice")
@@ -140,8 +145,16 @@ def file_name(invoice: Invoice) -> str:
     return re.sub(r"[^A-Za-z0-9-]", "-", invoice.number) + ".pdf"
 
 
-def draw(invoice: Invoice) -> bytes:
-    return draw_page(_words(invoice), invoice.issued_at)
+def draw(invoice: Invoice, logo: Logo | None) -> bytes:
+    """With the logo that its content names."""
+    look: dict[str, Any] = {}
+    if colour := invoice.content.get("colour"):
+        look["colour"] = colours_of(colour).light
+    if logo:
+        # At most 60 by 14 mm.
+        width = min(60, 14 * logo.width / logo.height)
+        look["logo"] = {"image": list(logo.image), "width": width, "on_dark": logo.on_dark}
+    return draw_page(_words(invoice) | look, invoice.issued_at)
 
 
 def draw_page(words: dict[str, Any], at: datetime) -> bytes:

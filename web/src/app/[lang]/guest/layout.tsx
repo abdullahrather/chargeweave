@@ -1,1 +1,1 @@
-export { GuestFrame as default } from "../guest-frame";
+export { BrandFrame as default } from "../brand";

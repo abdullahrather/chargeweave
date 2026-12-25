@@ -21,11 +21,14 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from chargeweave.branding import load_logo
 from chargeweave.invoice_pdf import Content, ContentLine, InvoiceDetailsIO, draw, file_name
 from chargeweave.models import (
     ChargingSession,
     Invoice,
     InvoiceDetails,
+    Logo,
+    Organisation,
     Payment,
     PriceListVersion,
     SessionCost,
@@ -112,6 +115,7 @@ async def _describe(
     if cost.total != paid:
         lines.append(ContentLine(kind="not_charged", amount=paid - cost.total))
     site = await db.get(Site, payment.site_id)
+    organisation = await db.get_one(Organisation, payment.organisation_id)
     return Content(
         seller=InvoiceDetailsIO.model_validate(details, from_attributes=True),
         language="de" if payment.language == "de" else "en",
@@ -124,6 +128,8 @@ async def _describe(
         ended_at=session.ended_at or session.measured_at or session.started_at,
         tax_percent=float(Prices.model_validate(prices).tax_percent),
         lines=lines,
+        colour=organisation.colour,
+        logo=organisation.logo_id,
     )
 
 
@@ -143,9 +149,14 @@ async def invoices_of(
     return found
 
 
-async def as_file(invoice: Invoice) -> Response:
+async def logo_on(db: AsyncSession, invoice: Invoice) -> Logo | None:
+    logo_id = invoice.content.get("logo")
+    return await load_logo(db, invoice.organisation_id, UUID(logo_id) if logo_id else None)
+
+
+async def as_file(invoice: Invoice, logo: Logo | None) -> Response:
     return Response(
-        await asyncio.to_thread(draw, invoice),
+        await asyncio.to_thread(draw, invoice, logo),
         media_type="application/pdf",
         headers={
             "Content-Disposition": f'attachment; filename="{file_name(invoice)}"',
@@ -208,4 +219,5 @@ async def get_invoice(tenant: InOrganisation, invoice_id: UUID) -> Response:
         )
         if invoice is None:
             raise not_found()
-    return await as_file(invoice)
+        logo = await logo_on(db, invoice)
+    return await as_file(invoice, logo)

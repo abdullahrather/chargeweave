@@ -241,6 +241,7 @@ PUBLIC = {
     "getGuestInvoice",
     "emailGuestInvoices",
     "tellGuestPhone",
+    "getLogo",
 }
 
 

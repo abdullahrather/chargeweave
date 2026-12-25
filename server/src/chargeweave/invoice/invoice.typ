@@ -2,7 +2,8 @@
 #let page-data = json(bytes(sys.inputs.page))
 #let quiet = rgb("#4a5268")
 #let line-colour = rgb("#d5dbe8")
-#let brand = rgb("#2350f0")
+#let brand = rgb(page-data.at("colour", default: "#2350f0"))
+#let logo = page-data.at("logo", default: none)
 
 #set document(title: page-data.title + " " + page-data.facts.at(0).at(1), author: page-data.seller)
 #set page(
@@ -16,7 +17,12 @@
 #set par(leading: 0.6em)
 #show heading: set text(size: 24pt, weight: 600, tracking: -0.02em)
 
-#rect(width: 14mm, height: 1.6mm, fill: brand, radius: 0.8mm)
+#if logo == none {
+  rect(width: 14mm, height: 1.6mm, fill: brand, radius: 0.8mm)
+} else {
+  let picture = image(bytes(logo.image), alt: page-data.seller, width: logo.width * 1mm)
+  if logo.on_dark { box(fill: rgb("#0b1020"), radius: 1.5mm, inset: 3mm, picture) } else { picture }
+}
 #v(6mm)
 #grid(
   columns: (1fr, auto),

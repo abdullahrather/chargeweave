@@ -6,6 +6,22 @@ export function fitted(width: number, height: number, side = SIDE): { width: num
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
+/** A logo as a PNG that isn't larger than needed. Null if the browser can't open it. */
+export async function logoToSend(file: FormDataEntryValue | null): Promise<Blob | null> {
+  try {
+    const image = await createImageBitmap(file as File);
+    const canvas = document.createElement("canvas");
+    // Twice as wide as the server keeps it, because it cuts off empty edges first.
+    const size = fitted(image.width, image.height, 1600);
+    Object.assign(canvas, size);
+    canvas.getContext("2d")!.drawImage(image, 0, 0, size.width, size.height);
+    image.close();
+    return await new Promise((done) => canvas.toBlob(done, "image/png"));
+  } catch {
+    return null;
+  }
+}
+
 /** A photo as a smaller JPEG, or as it is if the browser can't open it. */
 export async function shrink(file: Blob): Promise<Blob> {
   try {

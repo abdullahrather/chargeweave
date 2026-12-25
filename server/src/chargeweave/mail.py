@@ -29,6 +29,8 @@ class Mail:
     body: str
     html: str
     files: tuple[File, ...] = ()
+    # As PNG, instead of Chargeweave's.
+    logo: bytes | None = None
 
 
 class Mailer(Protocol):
@@ -53,7 +55,9 @@ class SmtpMailer:
         message.set_content(mail.body)
         page = EmailMessage()
         page.set_content(mail.html, subtype="html")
-        page.add_related(_LOGO, "image", "png", cid=f"<{LOGO_CID}>", disposition="inline")
+        page.add_related(
+            mail.logo or _LOGO, "image", "png", cid=f"<{LOGO_CID}>", disposition="inline"
+        )
         message.make_alternative()
         message.attach(page)
         for file in mail.files:

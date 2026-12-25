@@ -22,7 +22,7 @@ MOST_PHOTOS = 40
 SIDE, SMALL_SIDE = 2000, 480
 
 # A large photo takes a lot of memory while it is open, so only two are at a time.
-_studio = ThreadPoolExecutor(2, "photos")
+studio = ThreadPoolExecutor(2, "photos")
 
 
 class TicketPhotoOut(BaseModel):
@@ -49,7 +49,7 @@ async def receive(request: Request) -> Drawn:
         body += part
         if len(body) > MOST_BYTES:
             raise Problem(413, "photo_too_large", "A photo can have 8 MB at most.")
-    return await asyncio.get_running_loop().run_in_executor(_studio, _draw, bytes(body))
+    return await asyncio.get_running_loop().run_in_executor(studio, _draw, bytes(body))
 
 
 def _draw(body: bytes) -> Drawn:

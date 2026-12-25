@@ -3,9 +3,13 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from html import escape
+from typing import TYPE_CHECKING
 
 from chargeweave.mail import LOGO_CID, File, Mail
 from chargeweave.models import User
+
+if TYPE_CHECKING:  # it needs the accounts, and they need this
+    from chargeweave.branding import Brand
 
 
 @dataclass(frozen=True)
@@ -151,7 +155,15 @@ def invitation(
     )
 
 
-def invoices(to: str, locale: str, organisation: str, page: str, files: tuple[File, ...]) -> Mail:
+def invoices(
+    to: str,
+    locale: str,
+    organisation: str,
+    page: str,
+    files: tuple[File, ...],
+    brand: Brand,
+    logo: bytes | None,
+) -> Mail:
     if locale == "de":
         mail = _compose(
             to,
@@ -162,6 +174,7 @@ def invoices(to: str, locale: str, organisation: str, page: str, files: tuple[Fi
             Button("Ladevorgang ansehen", page),
             "Wer diesen Link hat, kann den Beleg sehen. Ihre E-Mail-Adresse wurde nur für diese "
             "Nachricht verwendet und nicht gespeichert.",
+            brand=brand,
         )
     else:
         mail = _compose(
@@ -173,8 +186,9 @@ def invoices(to: str, locale: str, organisation: str, page: str, files: tuple[Fi
             Button("View the session", page),
             "Whoever has this link can see the receipt. Your email address was used only for this "
             "message and wasn't stored.",
+            brand=brand,
         )
-    return replace(mail, files=files)
+    return replace(mail, files=files, logo=logo)
 
 
 _ALARMS = {
@@ -249,22 +263,43 @@ def ticket(user: User, giver: str, organisation: str, number: int, title: str, l
     )
 
 
-def _compose(to: str, locale: str, subject: str, *parts: str | Button) -> Mail:
+def _compose(
+    to: str, locale: str, subject: str, *parts: str | Button, brand: Brand | None = None
+) -> Mail:
+    """With a brand, it looks as if it came from there."""
     text = "\n\n".join(
         part if isinstance(part, str) else f"{part.label}:\n{part.url}" for part in parts
     )
-    return Mail(to, subject, f"{text}\n\nChargeweave\n", _html(locale, subject, parts))
+    sender = brand.name if brand else "Chargeweave"
+    return Mail(to, subject, f"{text}\n\n{sender}\n", _html(locale, subject, parts, brand))
 
 
-def _html(locale: str, subject: str, parts: tuple[str | Button, ...]) -> str:
+def _html(locale: str, subject: str, parts: tuple[str | Button, ...], brand: Brand | None) -> str:
+    colours = brand.colours if brand else None
+    fill, on_fill = (colours.fill, colours.on_fill) if colours else ("#2350f0", "#ffffff")
     # Tables and inline styles, because mail programs ignore much of what browsers can do.
     rows = "\n".join(
         _PARAGRAPH.format(escape(part))
         if isinstance(part, str)
-        else _BUTTON.format(label=escape(part.label), url=escape(part.url))
+        else _BUTTON.format(
+            label=escape(part.label), url=escape(part.url), fill=fill, on_fill=on_fill
+        )
         for part in parts
     )
-    return _PAGE.format(locale=locale, subject=escape(subject), rows=rows, logo=LOGO_CID)
+    return _PAGE.format(locale=locale, subject=escape(subject), rows=rows, head=_head(brand))
+
+
+def _head(brand: Brand | None) -> str:
+    if brand is None:
+        return _HEAD.format(ground="#0b1020", text="#ffffff", content=_MARK)
+    logo = brand.logo
+    if logo is None:
+        return _HEAD.format(ground="#0b1020", text="#ffffff", content=escape(brand.name))
+    ground, text = ("#0b1020", "#ffffff") if logo.on_dark else ("#ffffff", "#0b1020")
+    scale = min(1, 40 / logo.height, 220 / logo.width)
+    width, height = (max(1, round(side * scale)) for side in (logo.width, logo.height))
+    content = _LOGO.format(name=escape(brand.name), width=width, height=height)
+    return _HEAD.format(ground=ground, text=text, content=content)
 
 
 _PARAGRAPH = '<p class="text" style="margin:0 0 16px;color:#0b1020">{}</p>'
@@ -272,12 +307,24 @@ _PARAGRAPH = '<p class="text" style="margin:0 0 16px;color:#0b1020">{}</p>'
 # The address is there as well, for mail programs where the button can't be pressed.
 _BUTTON = """\
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:24px 0 12px"><tr>
-<td style="border-radius:8px;background:#2350f0">
-<a href="{url}" style="display:inline-block;padding:12px 22px;color:#ffffff;font-weight:600;\
+<td style="border-radius:8px;background:{fill}">
+<a href="{url}" style="display:inline-block;padding:12px 22px;color:{on_fill};font-weight:600;\
 text-decoration:none">{label}</a>
 </td></tr></table>
 <p class="quiet" style="margin:0 0 24px;color:#4a5268;font-size:13px;\
 word-break:break-all">{url}</p>"""
+
+_HEAD = """\
+<tr><td style="padding:20px 32px;border-radius:12px 12px 0 0;background:{ground};color:{text};\
+font-size:19px;font-weight:600">{content}</td></tr>"""
+
+_MARK = f"""\
+<img src="cid:{LOGO_CID}" width="36" height="36" alt="" \
+style="margin-right:12px;vertical-align:middle">Chargeweave"""
+
+_LOGO = f"""\
+<img src="cid:{LOGO_CID}" width="{{width}}" height="{{height}}" alt="{{name}}" \
+style="display:block">"""
 
 _PAGE = """\
 <!doctype html>
@@ -301,9 +348,7 @@ _PAGE = """\
 style="background:#f6f8fc"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" \
 style="max-width:560px;font:16px/1.55 Geist,system-ui,-apple-system,'Segoe UI',Arial,sans-serif">
-<tr><td style="padding:20px 32px;border-radius:12px 12px 0 0;background:#0b1020;color:#ffffff;\
-font-size:19px;font-weight:600"><img src="cid:{logo}" width="36" height="36" alt="" \
-style="margin-right:12px;vertical-align:middle">Chargeweave</td></tr>
+{head}
 <tr><td class="card" style="padding:32px 32px 16px;border-radius:0 0 12px 12px;background:#ffffff">
 {rows}
 </td></tr>

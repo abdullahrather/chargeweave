@@ -14,6 +14,7 @@ from chargeweave import (
     alarms,
     api_keys,
     batteries,
+    branding,
     bulk,
     cards,
     cashier,
@@ -166,6 +167,8 @@ def create_app(
     app.include_router(passkeys.router)
     app.include_router(sso_sign_in.router)
     app.include_router(organisations.router)
+    app.include_router(branding.router)
+    app.include_router(branding.public)
     app.include_router(roles.router)
     app.include_router(api_keys.router)
     app.include_router(webhooks.router)
