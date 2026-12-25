@@ -8,8 +8,17 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from chargeweave.optimising import THROUGH, VOLTS, Battery, Stay, optimise
+from chargeweave.optimising import (
+    THROUGH,
+    VOLTS,
+    Battery,
+    Stay,
+    Store,
+    comes_first,
+    optimise,
+)
 from chargeweave.sharing import LEAST, Circuit, Load, Phase, carried
+from chargeweave.timetables import LOSSES
 
 ALL: frozenset[Phase] = frozenset({"L1", "L2", "L3"})
 # One amp on three phases for an hour.
@@ -190,6 +199,65 @@ stays_of = st.builds(
     st.floats(0, 60),
     st.floats(0.1, 5),
 )
+
+
+def store(inside: float, *, least: float = 20, leaves_with: float = 40) -> Store:
+    return Store(16, inside, least, leaves_with)
+
+
+def level(car: Stay, amps: list[float], slot: float = 1) -> float:
+    """How much is in its battery in the end."""
+    assert car.store
+    ways = [(max(one, 0) / LOSSES + min(one, 0) * LOSSES) * KWH * slot for one in amps]
+    return car.store.inside + sum(ways)
+
+
+def test_a_car_helps_out_when_it_is_dear_and_is_full_again_when_it_leaves() -> None:
+    lamps = [[Load("main", ALL, 20)]] * 3
+    own = [-20 * KWH] * 3
+    car = Stay("main", ALL, 16, kwh=0, hours=3, store=store(40))
+    [plan] = optimise(SITE, lamps, {"car": car}, [0.60, 0.05, 0.10], slot=1, own=own).values()
+    assert plan[0] == near(-16)
+    assert plan[1] == near(12), "what the lamps leave"
+    assert level(car, plan) == pytest.approx(40, abs=1e-3)
+
+
+def test_it_gives_nothing_for_a_small_difference() -> None:
+    car = Stay("main", ALL, 16, kwh=0, hours=3, store=store(40))
+    lamps = [-10 * KWH] * 3
+    plan = optimise(SITE, [], {"car": car}, [0.30, 0.25, 0.25], slot=1, own=lamps)
+    assert plan["car"] == [near(0)] * 3
+
+
+def test_it_keeps_the_least_and_feeds_no_grid() -> None:
+    low = Stay("main", ALL, 16, kwh=0, hours=3, store=store(24, leaves_with=24))
+    dear = [0.90, 0.90, 0.05]
+    [plan] = optimise(SITE, [], {"car": low}, dear, slot=1, own=[-30 * KWH] * 3).values()
+    assert sum(plan[:2]) * KWH * LOSSES == pytest.approx(-4, abs=1e-3)
+    nothing_on = optimise(SITE, [], {"car": low}, dear, slot=1, own=[0.0] * 3)
+    assert nothing_on["car"] == [near(0)] * 3
+    # Below the least it only charges.
+    empty = Stay("main", ALL, 16, kwh=0, hours=3, store=store(10, leaves_with=10))
+    [plan] = optimise(SITE, [], {"car": empty}, dear, slot=1, own=[-30 * KWH] * 3).values()
+    assert plan == [near(0)] * 3
+
+
+def test_a_car_gives_to_the_one_next_to_it() -> None:
+    stays = {
+        "full": Stay("main", ALL, 16, kwh=0, hours=2, store=store(60, leaves_with=60)),
+        "empty": Stay("main", ALL, 10, kwh=10 * KWH, hours=1),
+    }
+    plan = optimise(SITE, [], stays, [0.80, 0.05], slot=1, own=[0.0, 0.0])
+    assert plan["empty"][0] == near(10)
+    assert plan["full"][0] == near(-10)
+
+
+def test_it_comes_first_only_if_it_would_leave_without_enough() -> None:
+    short = Stay("main", ALL, 16, kwh=0, hours=1, store=store(40))
+    assert not comes_first(short, [-10, 0, 0, 16], before=False)
+    assert comes_first(short, [-10, -10, 0, 0], before=False)
+    more_than_enough = Stay("main", ALL, 16, kwh=0, hours=1, store=store(60))
+    assert not comes_first(more_than_enough, [-10, -10, 0, 0], before=False)
 
 
 def test_the_plan_is_the_same_in_every_process() -> None:

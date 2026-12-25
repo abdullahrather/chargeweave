@@ -33,6 +33,28 @@ Cars at a full circuit get equal shares. But if a plan leaves a car more than 1 
 
 A car that hasn't charged yet can't come first, because nobody knows what it takes. And vehicles that are still on the road aren't planned for, even if their timetable is known. That only matters where the connection is just big enough: in [four simulated weeks](../bench/README.md#vans-that-have-to-be-ready) every van was ready down to a connection of 15 % of what all charging points could take at once, but not at 12 %, where all could have been.
 
+## Cars that give something back
+
+A vehicle of your own fleet can help to supply the site while electricity is dear, and charge again before it leaves. It is off until you enter on the vehicle's page how full its battery has to stay, between 10 and 90 %. Then the planner treats it like a battery that leaves: what it gives has to save more than the losses both ways and 4 cents of wear for each kWh. It never gives so much that less than that is left, and it is never charged fuller than it needs, only to give that away. Once it has what it needs, it stays there instead of charging on to 100 %.
+
+It takes a lot to work:
+
+- a station and a car that can do it, over OCPP 2.1 and ISO 15118-20. They say how much they can give, at least 6 A,
+- a station that reports how full the battery is, and the size of the battery on the vehicle's page,
+- a time to leave that somebody entered, for the vehicle or for this session,
+- a session that began with the vehicle's card held to the station while the station was connected. Only then can the server allow it. One that was started from the website can't give anything back, and neither can one for which the station didn't ask,
+- a few minutes of charging first, to show how many phases the car uses.
+
+Load management has the last word here too, and looks every half a minute, or as soon as something changes:
+
+- Together the cars give at most what the site takes at that moment, less 500 W: what the building's meter says, and the other cars. So nothing should flow into the grid, apart from the moments until it notices that something was switched off. Where the building has no meter, only the other cars count.
+- What flows back loads the cables too. On no phase of a circuit do they give more than its limit, whoever takes something there at the same time.
+- What they give never counts as room for other cars.
+- Less comes before more: until a station has confirmed that its car gives less, no other car gives more.
+- Each order runs out after ten minutes, and a station that loses its connection has to stop after one.
+
+Nothing is paid for what a car gives back. It has been tried with this project's own [simulator](../simulator/README.md), not yet with a real station or car.
+
 ## When something is missing
 
 A plan counts for eleven minutes. If the planner, the prices or the server are gone, cars charge as if there had never been a plan, and load management goes on without it. A car that has got what it needs isn't held back any more, and one that stays longer than expected goes on charging.

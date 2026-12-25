@@ -63,6 +63,11 @@ def _parser() -> argparse.ArgumentParser:
     one.add_argument(
         "--speed", type=float, default=1, help="batteries fill this many times as fast"
     )
+    one.add_argument(
+        "--both-ways",
+        action="store_true",
+        help="cars can give something back when the server asks for it (only in OCPP 2.1)",
+    )
     one.add_argument("--meter", type=float, default=10, help="seconds between readings")
     one.add_argument(
         "--trouble",
@@ -176,6 +181,7 @@ def _run(arguments: argparse.Namespace) -> None:
         outages=arguments.trouble,
         lost_answers=0.1 if arguments.trouble else 0,
         wrong_clock=arguments.trouble,
+        both_ways=arguments.both_ways,
     )
     if arguments.card:
         settings.cards = arguments.card

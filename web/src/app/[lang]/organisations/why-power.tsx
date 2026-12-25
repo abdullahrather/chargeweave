@@ -49,10 +49,10 @@ export function WhyPower({ t, lang, reasons }: { t: Dictionary; lang: Locale; re
   );
 }
 
-function amount(t: Dictionary, lang: Locale, { least_amps: least, most_amps: most, phases }: PowerReason): string {
+function amount(t: Dictionary, lang: Locale, { reason, least_amps: least, most_amps: most, phases }: PowerReason): string {
   if (least === null || most === null) return t.whyPower.unlimited;
   if (most === 0) return t.whyPower.nothing;
-  return fill(t.whyPower.upTo, { power: powerRange(lang, least * 230 * phases, most * 230 * phases) });
+  return fill(reason === "gives" ? t.whyPower.givesUpTo : t.whyPower.upTo, { power: powerRange(lang, least * 230 * phases, most * 230 * phases) });
 }
 
 function sentence(t: Dictionary, { reason, most_amps, phases, circuit, cars, others, comes_first, first }: PowerReason): string {

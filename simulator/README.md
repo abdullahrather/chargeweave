@@ -20,6 +20,7 @@ uv run chargeweave-simulator run ws://localhost:8401/ocpp/<organisation id> CW-1
 - `--outside -5` is a cold day, on which fast charging takes longer.
 - `--speed 60` fills batteries 60 times as fast. The power it reports stays that of the real car.
 - With `--trouble`, the connection breaks now and then, one answer in ten gets lost so that the station repeats itself, and its clock is wrong until the server tells the time.
+- With `--version 2.1 --both-ways`, cars can give something back, down to 5 % of their battery, when the server allows it for their card and asks for it.
 - `--version 1.6` speaks the older OCPP. `--messages` shows every message. `--seed 4` always brings the same cars.
 
 Each car has a battery size, a charger of its own for alternating current, and a curve that says what the battery takes at which level. A cold battery takes less and gets warmer while it charges, and about a tenth of the energy from a slow charger is lost on the way. The models are made up, with numbers of the size real cars have. The station does what the server asks: start, stop, unlock, restart and change availability. When the connection breaks, it connects again with growing pauses and then sends what the server hasn't answered, in order. It keeps the list of cards the server gives it: without a connection, only those may charge.

@@ -66,7 +66,9 @@ export default async function SessionPage({ params }: Props) {
         <Back href={organisationPath(lang, id, "sessions")}>{s.title}</Back>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-2xl font-semibold tracking-tight">{s.one}</h1>
-          {session.waits_until ? (
+          {going && session.returned_w ? (
+            <State tone="active">{t.circuits.states.gives}</State>
+          ) : session.waits_until ? (
             <State tone="busy">{t.circuits.states.saves}</State>
           ) : (
             <State tone={going ? "active" : session.doubt ? "danger" : "off"}>{going ? s.ongoing : s.ended}</State>

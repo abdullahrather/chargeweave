@@ -113,6 +113,13 @@ class Link(ChargePoint):
     async def clear_limit(self, evse: int, kind: Kind) -> str:
         """Takes a limit away."""
 
+    async def give_back(self, evse: int, transaction_id: str, watts: int, until: datetime) -> str:
+        """Has the car give so much back until then. Only from OCPP 2.1 on."""
+        return "NotSupported"
+
+    async def stop_giving(self, evse: int) -> str:
+        return "Unknown"
+
     @abstractmethod
     async def read_settings(self, names: Sequence[str]) -> dict[str, str | None]:
         """What the settings are now. Those that the station doesn't have are missing."""

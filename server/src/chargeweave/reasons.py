@@ -13,15 +13,15 @@ from chargeweave.sharing import LEAST, Car, Circuit, Load, Phase, carried, share
 
 # station: it gives all it can. car: it takes no more. price: with so much it gets what it needs
 # while electricity is cheap, which may be nothing for now. circuit: one is full. turn: other cars
-# charge first. uncontrolled: the station doesn't keep limits, or can't be asked. free: it isn't on
-# any circuit.
-type Reason = Literal["station", "car", "price", "circuit", "turn", "uncontrolled", "free"]
+# charge first. gives: it gives something back. uncontrolled: the
+# station doesn't keep limits, or can't be asked. free: it isn't on any circuit.
+type Reason = Literal["station", "car", "price", "circuit", "turn", "gives", "uncontrolled", "free"]
 
 
 @dataclass(frozen=True)
 class Why:
     reason: Reason
-    # What it may take from each phase. None if nobody limits it.
+    # What it may take from each phase, or for "gives" what it gives. None if nobody limits it.
     amps: int | None
     # Where there is no room for more.
     circuit: Hashable | None = None

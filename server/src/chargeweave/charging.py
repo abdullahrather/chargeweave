@@ -291,7 +291,7 @@ def _waits_until(row: Any) -> datetime | None:
     if not row.goes_on or row.planned_amps != 0:
         return None
     # The first is the one that is going on.
-    later = (number for number, amps in enumerate(row.quarters) if number and amps)
+    later = (number for number, amps in enumerate(row.quarters) if number and amps > 0)
     first = next(later, None)
     return None if first is None else row.plan_starts_at + first * QUARTER
 

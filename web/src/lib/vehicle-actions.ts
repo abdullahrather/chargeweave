@@ -14,10 +14,12 @@ export async function saveVehicle(_: FormState, form: FormData): Promise<FormSta
   const lang = localeOfForm(form);
   const id = text(form, "organisation");
   const vehicle = text(form, "vehicle");
-  const values = Object.fromEntries(["name", "plate", "battery_kwh", "site_id"].map((name) => [name, text(form, name)]));
-  const battery = readLimit(values.battery_kwh);
-  if (battery === undefined) return { fields: { battery_kwh: getDictionary(lang).reasons.invalid }, values };
-  const body = { name: values.name, plate: values.plate.trim() || null, battery_kwh: battery, site_id: values.site_id || null };
+  const values = Object.fromEntries(["name", "plate", "battery_kwh", "keeps_percent", "site_id"].map((name) => [name, text(form, name)]));
+  const [battery, keeps] = [readLimit(values.battery_kwh), readLimit(values.keeps_percent)];
+  const { invalid } = getDictionary(lang).reasons;
+  if (battery === undefined) return { fields: { battery_kwh: invalid }, values };
+  if (keeps === undefined) return { fields: { keeps_percent: invalid }, values };
+  const body = { name: values.name, plate: values.plate.trim() || null, battery_kwh: battery, keeps_percent: keeps, site_id: values.site_id || null };
   const { refused } = await send(
     lang,
     organisationPath(lang, id, vehicle ? `vehicles/${encodeURIComponent(vehicle)}` : "vehicles"),

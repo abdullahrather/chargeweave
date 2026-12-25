@@ -126,6 +126,9 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO power_reasons (organisation_id, session_id, at, reason, phases,"
                 " cars, others) SELECT organisation_id, id, now(), 'station', 3, 0, 0"
                 " FROM charging_sessions WHERE organisation_id = :organisation",
+                "INSERT INTO return_orders (organisation_id, session_id, station_id, amps, watts,"
+                " until, asked_at) SELECT organisation_id, id, station_id, 0, 0, now(), now()"
+                " FROM charging_sessions WHERE organisation_id = :organisation",
                 "INSERT INTO station_commands (organisation_id, station_id, command)"
                 " VALUES (:organisation, :station, '{}')",
                 "INSERT INTO reservations (id, organisation_id, station_id, evse, until)"

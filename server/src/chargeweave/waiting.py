@@ -36,13 +36,13 @@ from chargeweave.models import (
     Station,
     Vehicle,
 )
-from chargeweave.optimising import VOLTS, Battery, Stay, comes_first, optimise
+from chargeweave.optimising import VOLTS, Battery, Stay, Store, comes_first, optimise
 from chargeweave.prices import expected, quarter
 from chargeweave.sharing import LEAST, Load, Phase
 from chargeweave.sharing import Circuit as Fuse
 from chargeweave.solar import left_over
 from chargeweave.tenancy import enter
-from chargeweave.timetables import need
+from chargeweave.timetables import LOSSES, Need, need
 
 log = logging.getLogger(__name__)
 
@@ -268,9 +268,9 @@ async def _read(
         station = stations[place[0]]
         seen = _seen(station, session, before.get(session.id))
         stay = None
-        if seen and place not in full:
+        if seen:
             vehicle = vehicles.get(session.vehicle_id) if session.vehicle_id else None
-            stay = _stay(site, station, session, vehicle, seen, now)
+            stay = _stay(site, station, session, vehicle, seen, now, full=place in full)
         if seen and stay:
             plan = before.get(session.id)
             going[session.id] = Going(session, seen, *stay, plan is not None and plan.comes_first)
@@ -321,6 +321,8 @@ def _stay(
     vehicle: Vehicle | None,
     seen: Seen,
     now: datetime,
+    *,
+    full: bool,
 ) -> tuple[Stay, bool] | None:
     """What the car needs and whether that is sure, or none if it doesn't have to wait."""
     if session.kept_wh is None:
@@ -335,14 +337,46 @@ def _stay(
         stay_hours=site.stay_hours,
         stay_kwh=site.stay_kwh,
     )
-    if wanted is None or wanted.kwh <= got:
+    if wanted is None:
         return None
-    kwh = wanted.kwh - got
+    store = _store(session, vehicle, seen, wanted, wanted.kwh - got, full=full)
+    kwh = 0 if full else max(wanted.kwh - got, 0)
+    if not kwh and store is None:
+        return None
     # When it is time to leave, it takes all it can get.
     hours = max((wanted.leaves_at - RESERVE - now) / timedelta(hours=1), 0.25)
     charging = any(amps >= LEAST for amps in _amps(station, session).values())
-    stay = Stay(station.circuit_id, frozenset(seen.phases), seen.amps, kwh, hours, charging)
+    stay = Stay(station.circuit_id, frozenset(seen.phases), seen.amps, kwh, hours, charging, store)
     return stay, wanted.source != "site"
+
+
+def _store(
+    session: ChargingSession,
+    vehicle: Vehicle | None,
+    seen: Seen,
+    wanted: Need,
+    missing_kwh: float,
+    *,
+    full: bool,
+) -> Store | None:
+    """The battery of the car, if it may and can give something back."""
+    if vehicle is None or vehicle.keeps_percent is None or vehicle.battery_kwh is None:
+        return None
+    # What is only usual at the site doesn't say that this car can do without.
+    if session.soc is None or not session.can_return_w or wanted.source == "site":
+        return None
+    amps = int(session.can_return_w / (VOLTS * len(seen.phases)))
+    if amps < LEAST:
+        return None
+    size = vehicle.battery_kwh
+    inside = float(session.soc) / 100 * size
+    if wanted.percent:
+        leaves_with = wanted.percent / 100 * size
+    else:
+        leaves_with = min(max(inside + missing_kwh / LOSSES, 0), size)
+    if full:  # by its own account
+        leaves_with = min(leaves_with, inside)
+    return Store(amps, inside, vehicle.keeps_percent / 100 * size, leaves_with)
 
 
 def _at_most(circuits: Iterable[Circuit]) -> list[Load]:
@@ -367,7 +401,7 @@ async def _save(
         )
     }
     before = {
-        plan.session_id: (plan.amps, plan.comes_first)
+        plan.session_id: (plan.amps, plan.comes_first, plan.returns)
         for plan in (await current_plans(db, station_of, now)).values()
     }
     # Who has enough by now, or can't be planned any more, doesn't wait.
@@ -376,7 +410,7 @@ async def _save(
         update(ChargingPlan).where(ChargingPlan.session_id.in_(over)).values(until=now)
     )
     rows = []
-    after: dict[UUID, tuple[int | None, bool]] = {}
+    after: dict[UUID, tuple[int | None, bool, int]] = {}
     for id, amps in plans.items():
         if id not in station_of:  # it ended meanwhile
             continue
@@ -386,7 +420,8 @@ async def _save(
         near = car.stay.hours * 4 <= MOST_QUARTERS
         first = car.sure and near and comes_first(car.stay, amps, before=car.came_first)
         # The plan leaves the others what they take now. One that comes first gets some of that.
-        after[id] = None if first else _to_give(amps[0], most), first
+        returns = 0 if first else _to_return(amps[0])
+        after[id] = None if first else _to_give(amps[0], most), first, returns
         rows.append(
             {
                 "session_id": id,
@@ -395,6 +430,7 @@ async def _save(
                 "until": now + GOOD_FOR,
                 "amps": after[id][0],
                 "comes_first": first,
+                "returns": returns,
                 "car_amps": most,
                 "car_phases": "".join(sorted(going[id].seen.phases)),
                 "starts_at": quarter(now),
@@ -406,7 +442,7 @@ async def _save(
         columns = {name: new.excluded[name] for name in rows[0] if name != "session_id"}
         await db.execute(new.on_conflict_do_update(index_elements=["session_id"], set_=columns))
     # No plan and one that changes nothing are the same for load management.
-    nothing = None, False
+    nothing = None, False, 0
     changed = {
         (organisation_id, station_of[id])
         for id in before.keys() | after.keys()
@@ -414,6 +450,12 @@ async def _save(
     }
     await announce(db, changed, POWER)
     await announce(db, changed)
+
+
+def _to_return(amps: float) -> int:
+    """What it should give back, which the plan has below zero."""
+    whole = math.floor(-amps + 1e-6)
+    return whole if whole >= LEAST else 0
 
 
 def _to_give(amps: float, most: int) -> int | None:

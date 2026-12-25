@@ -452,6 +452,7 @@ test("what a car gives back is shown apart from what it got", async ({ page, bas
   await expect(fact("Energy")).toHaveText("8.25 kWh");
   await expect(fact("Given back")).toHaveText("5.20 kWh");
   await expect(fact("Gives back")).toHaveText("7.0 kW");
+  await expect(page.getByText("Gives power back", { exact: true })).toBeVisible();
   await expect(page.getByRole("figure", { name: "Given back in kWh" })).toBeVisible();
   charger.close();
 });

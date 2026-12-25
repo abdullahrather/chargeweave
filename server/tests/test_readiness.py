@@ -49,6 +49,14 @@ def test_a_forecast_by_the_plan() -> None:
     assert forecast(12, begin + 3.5 * HOUR, now, 0, plan) == Forecast("at_risk", short_kwh=5)
 
 
+def test_what_it_gives_back_it_needs_again() -> None:
+    plan = [(NOW, -4.0), (NOW + 2 * HOUR, 10.0)]
+    # 8 kWh, and what gets lost on the way out and in again.
+    needs = 5 + 8 * 1.15**2
+    ready = NOW + 2 * HOUR + needs / 10 * HOUR
+    assert forecast(5, NOW + 9 * HOUR, NOW, 0, plan) == Forecast("on_track", ready)
+
+
 def leaves_in(fleet: Fleet, hours: float, percent: int = 80) -> None:
     at = (datetime.now(MARKET) + hours * HOUR).strftime("%H:%M")
     assert fleet.put({"leaves_at": [at] * 7, "percent": percent})[0] == 200

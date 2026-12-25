@@ -88,6 +88,7 @@ const tones: Record<Exclude<PointPower["state"], "follows">, Tone> = {
   asked: "off",
   waits: "busy",
   saves: "busy",
+  gives: "active",
   offline: "off",
   refuses: "danger",
   ignores: "danger",
@@ -97,12 +98,14 @@ const tones: Record<Exclude<PointPower["state"], "follows">, Tone> = {
 export function PointLimit({ t, lang, point, several }: { t: Dictionary; lang: Locale; point: PointPower; several: boolean }) {
   const c = t.circuits;
   const taken = point.amps && Math.max(...point.amps);
+  const given = point.amps && -Math.min(...point.amps);
   return (
     <li className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
       {several && <span className="text-muted">{fill(t.stations.point, { number: String(point.evse) })}</span>}
       {point.state !== "follows" && <State tone={tones[point.state]}>{c.states[point.state]}</State>}
       {point.state === "follows" && !point.in_use && <span className="text-muted">{c.noCar}</span>}
-      {point.in_use && point.limit !== null && point.state !== "waits" && point.state !== "saves" && (
+      {point.state === "gives" && given && <span className="tabular-nums">{amps(lang, given)}</span>}
+      {point.in_use && point.limit !== null && !["waits", "saves", "gives"].includes(point.state) && (
         <span className="tabular-nums">
           {taken === null ? fill(c.may, { limit: amps(lang, point.limit) }) : fill(c.takes, { amps: amps(lang, taken), limit: amps(lang, point.limit) })}
         </span>

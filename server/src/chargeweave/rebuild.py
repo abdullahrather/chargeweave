@@ -29,7 +29,7 @@ from chargeweave.gateway.v16 import Link16
 from chargeweave.gateway.v21 import Link21
 from chargeweave.models import ChargingSession, MeterReading, Station, StationMessage
 
-# Whose a session is, and what people said about it. No message has that.
+# Whose a session is, and what was said about it. No report of a session has that.
 KEPT = {
     "id",
     "organisation_id",
@@ -41,6 +41,8 @@ KEPT = {
     "wanted_kwh",
     "price_version_id",
     "cost_due",
+    # The car says it in a message of its own.
+    "can_return_w",
 }
 COLUMNS = [column.name for column in ChargingSession.__table__.columns if column.name not in KEPT]
 

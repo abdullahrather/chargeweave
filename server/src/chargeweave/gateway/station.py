@@ -13,11 +13,13 @@ from sqlalchemy import case, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave.changes import plan_soon
 from chargeweave.commands import firmware_number
 from chargeweave.database import Sessions
 from chargeweave.gateway.events import (
     OCCUPIED,
     Booted,
+    CanReturn,
     ConnectorStatus,
     Event,
     FirmwareNews,
@@ -30,7 +32,15 @@ from chargeweave.gateway.journal import Entry, Journal
 from chargeweave.gateway.permission import Permission, everybody_may, permission
 from chargeweave.gateway.recorder import Recorder
 from chargeweave.gateway.visitors import Visitors
-from chargeweave.models import Connector, FirmwareCampaign, FirmwareUpdate, Station
+from chargeweave.models import (
+    Card,
+    ChargingSession,
+    Connector,
+    FirmwareCampaign,
+    FirmwareUpdate,
+    Station,
+    Vehicle,
+)
 from chargeweave.roaming.handshake import Roaming
 from chargeweave.security import hash_token
 from chargeweave.tenancy import enter
@@ -63,6 +73,8 @@ class ConnectedStation:
         self.power_changed = False
         # What each car was last said to be doing.
         self._doing: dict[str, Status | None] = {}
+        # What a car could give back that said so before its session began, by charging point.
+        self._can_return_soon: dict[int, Decimal] = {}
 
     @contextlib.asynccontextmanager
     async def _begin(self) -> AsyncIterator[AsyncSession]:
@@ -139,13 +151,20 @@ class ConnectedStation:
                         error=event.error,
                     )
                 case ConnectorStatus():
+                    if event.status == "available":
+                        self._can_return_soon.pop(event.evse, None)
                     await self._set_connector(db, event)
                 case SessionReport():
                     await self._recorder(db).report(event)
+                    if event.started and event.evse in self._can_return_soon:
+                        watts = self._can_return_soon.pop(event.evse)
+                        await self._can_return(db, CanReturn(event.evse, watts))
                 case ReservationEnded():
                     await self._recorder(db).end_reservation(event.number)
                 case FirmwareNews():
                     await self._firmware_goes_on(db, event)
+                case CanReturn():
+                    await self._can_return(db, event)
 
     async def start_numbered_session(
         self,
@@ -209,6 +228,37 @@ class ConnectedStation:
         going_on.status, going_on.answer, going_on.failure = news.status, news.answer, news.failure
         if news.failure:
             going_on.ended_at = func.now()
+
+    async def _can_return(self, db: AsyncSession, event: CanReturn) -> None:
+        site = select(Station.site_id).where(Station.id == ChargingSession.station_id)
+        going_on = await db.scalar(
+            update(ChargingSession)
+            .where(
+                ChargingSession.station_id == self.id,
+                ChargingSession.evse == event.evse,
+                ChargingSession.ended_at.is_(None),
+                ChargingSession.abandoned.is_(False),
+            )
+            .values(can_return_w=event.watts)
+            .returning(site.scalar_subquery())
+        )
+        if going_on:
+            await plan_soon(db, self.organisation_id, going_on)
+        else:
+            self._can_return_soon[event.evse] = event.watts
+
+    async def may_give_back(self, card_number: str) -> bool:
+        """Whether it is the card of a vehicle that may give something back."""
+        async with self._begin() as db:
+            found = await db.scalar(
+                select(Vehicle.keeps_percent)
+                .join(Card, Card.vehicle_id == Vehicle.id)
+                .where(
+                    Card.organisation_id == self.organisation_id,
+                    Card.number == card_number.upper(),
+                )
+            )
+        return found is not None
 
     def _recorder(self, db: AsyncSession) -> Recorder:
         return Recorder(db, self.organisation_id, self.id)

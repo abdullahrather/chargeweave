@@ -25,6 +25,8 @@ LEAST_AMPS = 6
 SECONDS_TO_COOL = 8 * 3600
 # What it takes by its temperature, as a share of what it could.
 BY_TEMPERATURE: Line = ((-15, 0.1), (0, 0.35), (10, 0.65), (25, 1), (45, 1), (55, 0.4))
+# Empty enough for no car to give anything back.
+EMPTY = 5.0
 # Short enough for power and temperature to stay about the same.
 STEP = 60.0
 
@@ -95,6 +97,24 @@ class Car:
             self.battery_c += heat / (JOULES_PER_DEGREE_AND_WH * self.model.battery_wh)
             self.battery_c += (outside_c - self.battery_c) * step / SECONDS_TO_COOL
             seconds -= step
+        return given
+
+    def gives(self, asked_w: float, *, dc: bool) -> float:
+        """What the car gives back when it is asked for so much."""
+        if self.soc <= EMPTY:
+            return 0
+        battery = height(self.model.curve, 50) * height(BY_TEMPERATURE, self.battery_c)
+        if dc:
+            return min(asked_w, battery)
+        return min(asked_w, self.model.ac_w, battery * CONVERTED)
+
+    def give(self, seconds: float, asked_w: float, *, dc: bool) -> float:
+        """Gives something back for a while. Returns the energy in Wh that reached the station."""
+        # More leaves the battery than arrives.
+        through = STORED * (1 if dc else CONVERTED)
+        left = self.model.battery_wh * max(self.soc - EMPTY, 0) / 100 * through
+        given = min(self.gives(asked_w, dc=dc) * seconds / 3600, left)
+        self.soc -= given / through / self.model.battery_wh * 100
         return given
 
 

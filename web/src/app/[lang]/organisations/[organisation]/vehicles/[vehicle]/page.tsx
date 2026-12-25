@@ -126,6 +126,7 @@ export default async function VehiclePage({ params, searchParams }: Props) {
                   ],
                   [v.plateShort, vehicle.plate],
                   [v.batteryShort, vehicle.battery_kwh && fill(v.holds, { kwh: String(vehicle.battery_kwh) })],
+                  [v.keepsShort, vehicle.keeps_percent && percent(lang, vehicle.keeps_percent)],
                   [v.site, vehicle.site],
                 ]}
               />

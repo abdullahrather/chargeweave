@@ -25,7 +25,7 @@ def base(api: Api, mira: str) -> str:
 
 def test_adding_changing_and_deleting_vehicles(api: Api, mira: str, base: str) -> None:
     site = api.post(f"{base}/sites", 201, mira, name="Depot", address="Kiel")["id"]
-    details = {"plate": " ki-nl 7 ", "battery_kwh": 75, "site_id": site}
+    details = {"plate": " ki-nl 7 ", "battery_kwh": 75, "site_id": site, "keeps_percent": 40}
     van = api.post(f"{base}/vehicles", 201, mira, name="Van 10", **details)
     path = f"{base}/vehicles/{van['id']}"
     assert van == {
@@ -33,6 +33,7 @@ def test_adding_changing_and_deleting_vehicles(api: Api, mira: str, base: str) -
         "name": "Van 10",
         "plate": "KI-NL 7",
         "battery_kwh": 75,
+        "keeps_percent": 40,
         "site_id": site,
         "site": "Depot",
         "cards": [],
@@ -55,14 +56,18 @@ def test_adding_changing_and_deleting_vehicles(api: Api, mira: str, base: str) -
     assert same["code"] == "plate_known"
     assert api.call("PUT", path, {"name": "Van 9"}, mira)[1]["code"] == "vehicle_known"
     api.post(f"{base}/vehicles", 404, mira, name="Van 1", site_id=str(uuid4()))
-    wrong = api.post(f"{base}/vehicles", 422, mira, name=" ", plate="", battery_kwh=0)
-    assert wrong["fields"].keys() == {"name", "plate", "battery_kwh"}
+    wrong = api.post(
+        f"{base}/vehicles", 422, mira, name=" ", plate="", battery_kwh=0, keeps_percent=95
+    )
+    assert wrong["fields"].keys() == {"name", "plate", "battery_kwh", "keeps_percent"}
 
     # Without its site it is still there.
     assert api.call("DELETE", f"{base}/sites/{site}", token=mira)[0] == 204
     without = van | {"site_id": None, "site": None}
     assert api.call("GET", path, token=mira) == (200, without)
-    same_again = {name: without[name] for name in ("name", "plate", "battery_kwh", "site_id")}
+    same_again = {
+        name: without[name] for name in ("name", "plate", "battery_kwh", "keeps_percent", "site_id")
+    }
     assert api.call("PUT", path, same_again, mira) == (200, without)
     assert api.call("PUT", path, same_again | {"name": "Van X"}, mira)[1]["name"] == "Van X"
     assert api.call("DELETE", path, token=mira)[0] == 204

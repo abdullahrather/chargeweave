@@ -29,7 +29,7 @@ from chargeweave.optimising import LITTLE, VOLTS
 from chargeweave.prices import QUARTER
 from chargeweave.problems import problems
 from chargeweave.tenancy import InOrganisation
-from chargeweave.timetables import Need, Timetable, need
+from chargeweave.timetables import LOSSES, Need, Timetable, need
 from chargeweave.waiting import FIRST
 
 type State = Literal["ready", "on_track", "at_risk", "unknown", "away"]
@@ -60,6 +60,9 @@ def forecast(
     for (at, power), end in zip(steps, ends, strict=True):
         begins, stops = max(at, now), min(end, leaves_at)
         gets = power * max((stops - begins) / HOUR, 0)
+        if power < 0:
+            # What it gives back it needs again, and more because some gets lost both ways.
+            gets *= LOSSES**2
         if gets >= missing:
             return Forecast("on_track", begins + missing / power * HOUR)
         missing -= gets

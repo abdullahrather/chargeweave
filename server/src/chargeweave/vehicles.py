@@ -35,6 +35,12 @@ class VehicleIn(BaseModel):
         None, description="What its battery holds."
     )
     site_id: UUID | None = Field(None, description="Where it usually charges.")
+    keeps_percent: Annotated[int, Field(ge=10, le=90)] | None = Field(
+        None,
+        description="It may give something back to the site while electricity is dear, as long as"
+        " its battery is at least so full. That needs the size of the battery, a station and a car"
+        " that can, and a time when it leaves. Null: it never does.",
+    )
 
 
 class TimetableIn(BaseModel):
@@ -58,6 +64,9 @@ class VehicleOut(BaseModel):
     name: str
     plate: str | None
     battery_kwh: int | None
+    keeps_percent: int | None = Field(
+        description="It may give something back as long as its battery is so full. Null: never."
+    )
     site_id: UUID | None
     site: str | None = Field(description="The name of the site where it usually charges.")
     cards: list[VehicleCard]
@@ -217,6 +226,8 @@ def _no_battery_size() -> Problem:
 
 
 async def _save(db: AsyncSession, tenant: Tenant, vehicle: Vehicle, body: VehicleIn) -> VehicleOut:
+    if body.battery_kwh is None and body.keeps_percent:
+        raise _no_battery_size()
     if body.site_id:
         with db.no_autoflush:
             await find_site(db, tenant.id, body.site_id)
@@ -296,6 +307,7 @@ async def _describe(
             name=vehicle.name,
             plate=vehicle.plate,
             battery_kwh=vehicle.battery_kwh,
+            keeps_percent=vehicle.keeps_percent,
             site_id=vehicle.site_id,
             site=site,
             cards=cards.get(vehicle.id, []),

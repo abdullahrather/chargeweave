@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
 from chargeweave.gateway.meter import Reading
@@ -104,8 +105,22 @@ class FirmwareNews:
     number: int | None = None
 
 
+@dataclass(frozen=True)
+class CanReturn:
+    """How much power the car there can give back at most, in watts. From OCPP 2.1 on."""
+
+    evse: int
+    watts: Decimal
+
+
 type Event = (
-    Booted | StationStatus | ConnectorStatus | SessionReport | ReservationEnded | FirmwareNews
+    Booted
+    | StationStatus
+    | ConnectorStatus
+    | SessionReport
+    | ReservationEnded
+    | FirmwareNews
+    | CanReturn
 )
 
 

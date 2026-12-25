@@ -6,14 +6,16 @@ plan is ever used. The rest shows that everything still fits.
 """
 
 from collections import defaultdict
-from collections.abc import Hashable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import zip_longest
 from types import MappingProxyType
 from typing import Any
 
 import highspy
 
 from chargeweave.sharing import LEAST, Circuit, Load, Phase
+from chargeweave.timetables import LOSSES
 
 VOLTS = 230
 ALL_PHASES: frozenset[Phase] = frozenset({"L1", "L2", "L3"})
@@ -35,6 +37,19 @@ TIME_LIMIT = 5.0
 
 
 @dataclass(frozen=True)
+class Store:
+    """The battery of a car that may give something back while it stays. In kWh inside of it."""
+
+    # The most amps that the car gives on each phase.
+    most: int
+    inside: float
+    # It never gives so much that less than this is left.
+    least: float
+    # What has to be in it when it leaves.
+    leaves_with: float
+
+
+@dataclass(frozen=True)
 class Stay:
     """A car, and what its driver wants."""
 
@@ -47,6 +62,7 @@ class Stay:
     # Hours until it leaves.
     hours: float
     charging: bool = False
+    store: Store | None = None
 
 
 @dataclass(frozen=True)
@@ -76,7 +92,7 @@ def optimise[Id: Hashable](
     `prices` are for a kWh in each slot, and `others` what else hangs on the circuits then. Later
     than the last price nothing is planned. `own` are the kWh of solar power that are left over in
     each slot, or below zero what everything else has to buy. Solar power costs what it would have
-    been `sold` for. A battery that gives power has amps below zero. It never feeds the grid.
+    been `sold` for. A battery or car that gives power has amps below zero. None feeds the grid.
     """
     if not stays and not batteries:
         return {}
@@ -94,8 +110,18 @@ def optimise[Id: Hashable](
     carries: defaultdict[tuple[Hashable, Phase, int], list[int]] = defaultdict(list)
     # The kWh that cars take in each slot, by column.
     takes: list[dict[int, float]] = [{} for _ in prices]
+    gives: dict[Id, list[int]] = {}
     for id, stay in stays.items():
         columns[id] = []
+        if stay.store:
+            gives[id] = []
+            _plan_store(
+                solver, variable, stay, stay.store, prices, slot, columns[id], gives[id], takes
+            )
+            for number, column in enumerate(columns[id]):
+                for place in _places(circuits, stay):
+                    carries[*place, number].append(column)
+            continue
         kwh = []
         for number, price in enumerate(prices):
             # The share of the slot in which it is still there.
@@ -120,7 +146,6 @@ def optimise[Id: Hashable](
         solver.addRow(stay.kwh, stay.kwh, len(row), list(row), list(row.values()))
 
     amp = 3 * VOLTS / 1000 * slot
-    gives: dict[Id, list[int]] = {}
     for id, battery in batteries.items():
         columns[id], gives[id] = [], []
         # What is still in it at the end is worth what electricity usually costs.
@@ -149,9 +174,9 @@ def optimise[Id: Hashable](
         row = {column: -kwh for column, kwh in taking.items()}
         if left > 0 and price > sold and taking:
             row[variable(sold - price, left)] = 1.0
-        elif not batteries:
+        elif not gives:
             continue
-        # The roof and the batteries give no more than is taken.
+        # The roof, the batteries and the cars give no more than is taken.
         solver.addRow(-endless, max(-left, 0), len(row), list(row), list(row.values()))
 
     taken: defaultdict[tuple[Hashable, Phase, int], int] = defaultdict(int)
@@ -173,22 +198,87 @@ def optimise[Id: Hashable](
     }
     for id, found in gives.items():
         plans[id] = [
-            amps - max(values[column], 0.0) for amps, column in zip(plans[id], found, strict=True)
+            amps - (max(values[column], 0.0) if column is not None else 0.0)
+            for amps, column in zip_longest(plans[id], found)
         ]
     return plans
 
 
+def _plan_store(
+    solver: highspy.Highs,
+    variable: Callable[[float, float], int],
+    stay: Stay,
+    store: Store,
+    prices: Sequence[float],
+    slot: float,
+    columns: list[int],
+    gives: list[int],
+    takes: list[dict[int, float]],
+) -> None:
+    """Like a battery at the site, but it leaves, and then it has to have enough."""
+    # It isn't charged fuller than it has to be, only to give that back.
+    full = max(store.leaves_with, store.inside)
+    least = min(store.least, store.inside)
+    # What it has more than it needs saves charging it another day.
+    worth = max(sum(prices) / len(prices) * LOSSES, 0) if prices else 0
+    before: int | None = None
+    for number, price in enumerate(prices):
+        there = min(max(stay.hours / slot - number, 0), 1)
+        if there == 0:
+            break
+        kwh = VOLTS * len(stay.phases) / 1000 * slot * there
+        charge = variable((price + SOONER * number * slot) * kwh, stay.most)
+        # What makes no difference isn't worth moving.
+        give = variable((WEAR + SOONER - price) * kwh, store.most)
+        inside = variable(0, full)
+        solver.changeColBounds(inside, least, full)
+        columns.append(charge)
+        gives.append(give)
+        takes[number] |= {charge: kwh, give: -kwh}
+        row = {inside: 1.0, charge: -kwh / LOSSES, give: kwh * LOSSES}
+        if number == 0:
+            most_spare = max(LEAST * kwh - (full - store.inside) * LOSSES, 0)
+            spare = variable(SOONER - price, most_spare)
+            row[spare] = 1 / LOSSES
+            takes[0][spare] = -1.0
+            charges = _nothing_or_enough(solver, stay, charge, spare, most_spare)
+            returns = _all_or_nothing(solver, give, store.most)
+            solver.addRow(-highspy.kHighsInf, 1, 2, [charges, returns], [1.0, 1.0])
+        elif stay.most and store.most:
+            # Not both at once.
+            shares = [1 / stay.most, 1 / store.most]
+            solver.addRow(-highspy.kHighsInf, 1, 2, [charge, give], shares)
+        if before is not None:
+            row[before] = -1.0
+        start = store.inside if before is None else 0.0
+        solver.addRow(start, start, len(row), list(row), list(row.values()))
+        before = inside
+    if before is not None:
+        missing = variable(MISSING * LOSSES, highspy.kHighsInf)
+        more = variable(-worth, highspy.kHighsInf)
+        level = [before, missing, more], [1.0, 1.0, -1.0]
+        solver.addRow(store.leaves_with, store.leaves_with, 3, *level)
+
+
+def _all_or_nothing(solver: highspy.Highs, amps: int, most: int) -> int:
+    """Between nothing and the least there is nothing. Returns the column that says which."""
+    solver.addCol(0, 0, 1 if most >= LEAST else 0, 0, [], [])
+    does = int(solver.getNumCol()) - 1
+    solver.changeColIntegrality(does, highspy.HighsVarType.kInteger)
+    solver.addRow(0, highspy.kHighsInf, 2, [amps, does], [1.0, -float(LEAST)])
+    solver.addRow(-highspy.kHighsInf, 0, 2, [amps, does], [1.0, -float(most)])
+    return does
+
+
 def _nothing_or_enough(
     solver: highspy.Highs, stay: Stay, amps: int, spare: int, most_spare: float
-) -> None:
+) -> int:
     """No car charges with less than the least. Only what counts now has to be exact."""
-    going_on = -STOPPING if stay.charging else 0
-    solver.addCol(going_on, 0, 1 if stay.most >= LEAST else 0, 0, [], [])
-    charges = int(solver.getNumCol()) - 1
-    solver.changeColIntegrality(charges, highspy.HighsVarType.kInteger)
-    solver.addRow(0, highspy.kHighsInf, 2, [amps, charges], [1.0, -float(LEAST)])
-    solver.addRow(-highspy.kHighsInf, 0, 2, [amps, charges], [1.0, -float(stay.most)])
+    charges = _all_or_nothing(solver, amps, stay.most)
+    if stay.charging:
+        solver.changeColCost(charges, -STOPPING)
     solver.addRow(-highspy.kHighsInf, 0, 2, [spare, charges], [1.0, -most_spare])
+    return charges
 
 
 def _places(circuits: Mapping[Any, Circuit], what: Stay | Load) -> list[tuple[Hashable, Phase]]:
@@ -208,5 +298,10 @@ def comes_first(stay: Stay, amps: Sequence[float], *, before: bool) -> bool:
     its place as soon as that has helped, and get it back a little later.
     """
     kwh = VOLTS * len(stay.phases) / 1000
-    gets = sum(one * min(max(stay.hours - n / 4, 0), 0.25) for n, one in enumerate(amps)) * kwh
+    each = [one * min(max(stay.hours - n / 4, 0), 0.25) * kwh for n, one in enumerate(amps)]
+    gets = sum(each)
+    if stay.store:
+        level = stay.store.inside + sum(one / LOSSES if one > 0 else one * LOSSES for one in each)
+        # As much as is missing in it is missing at the meter, and a little more.
+        gets = stay.kwh - (stay.store.leaves_with - level) * LOSSES
     return stay.kwh - gets > LITTLE or (before and stay.kwh > LEAST * kwh * stay.hours)

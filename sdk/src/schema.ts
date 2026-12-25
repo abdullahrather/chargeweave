@@ -6277,7 +6277,7 @@ export interface components {
             station_id: string;
             /** Evse */
             evse: number;
-            /** @description `asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take. */
+            /** @description `asked`: it hasn't agreed to a limit yet. `waits`: its car gets its turn later. `saves`: its car waits for cheaper electricity. `gives`: its car gives something back. `refuses` and `ignores`: it doesn't keep limits, so it counts with all it can take. */
             state: components["schemas"]["chargeweave__power__State"];
             /**
              * Limit
@@ -6291,7 +6291,7 @@ export interface components {
             in_use: boolean;
             /**
              * Amps
-             * @description What its car takes from the circuit's L1, L2 and L3. Null without a car, or if the station doesn't say.
+             * @description What its car takes from the circuit's L1, L2 and L3. Below zero when it gives something back. Null without a car, or if the station doesn't say.
              */
             amps: number[] | null;
         };
@@ -6656,7 +6656,7 @@ export interface components {
             soc: number | null;
         };
         /** @enum {string} */
-        Reason: "station" | "car" | "price" | "circuit" | "turn" | "uncontrolled" | "free";
+        Reason: "station" | "car" | "price" | "circuit" | "turn" | "gives" | "uncontrolled" | "free";
         /** Reconciliation */
         Reconciliation: {
             /**
@@ -8140,6 +8140,11 @@ export interface components {
              * @description Where it usually charges.
              */
             site_id?: string | null;
+            /**
+             * Keeps Percent
+             * @description It may give something back to the site while electricity is dear, as long as its battery is at least so full. That needs the size of the battery, a station and a car that can, and a time when it leaves. Null: it never does.
+             */
+            keeps_percent?: number | null;
         };
         /** VehicleOut */
         VehicleOut: {
@@ -8154,6 +8159,11 @@ export interface components {
             plate: string | null;
             /** Battery Kwh */
             battery_kwh: number | null;
+            /**
+             * Keeps Percent
+             * @description It may give something back as long as its battery is so full. Null: never.
+             */
+            keeps_percent: number | null;
             /** Site Id */
             site_id: string | null;
             /**
@@ -8427,7 +8437,7 @@ export interface components {
         /** @enum {string} */
         chargeweave__parts__Kind: "arrived" | "moved" | "removed" | "counted" | "used" | "returned";
         /** @enum {string} */
-        chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "offline" | "refuses" | "ignores";
+        chargeweave__power__State: "follows" | "asked" | "waits" | "saves" | "gives" | "offline" | "refuses" | "ignores";
         /** @enum {string} */
         chargeweave__readiness__State: "ready" | "on_track" | "at_risk" | "unknown" | "away";
         /** @enum {string} */
