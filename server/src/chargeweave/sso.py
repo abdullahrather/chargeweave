@@ -244,7 +244,7 @@ def saml_url(web_url: str) -> str:
 
 
 @contextlib.asynccontextmanager
-async def _as_owner(tenant: InOrganisation) -> AsyncIterator[AsyncSession]:
+async def as_owner(tenant: InOrganisation) -> AsyncIterator[AsyncSession]:
     async with tenant.may("organisation.manage", alone=True) as db:
         if tenant.role != "owner":
             raise Problem(403, "forbidden", "Only owners may do this.")
@@ -258,7 +258,7 @@ async def _as_owner(tenant: InOrganisation) -> AsyncIterator[AsyncSession]:
     responses=problems(401, 403, 404, 422),
 )
 async def get_sso(request: Request, tenant: InOrganisation) -> SsoOut:
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         domains = list(
             await db.scalars(
                 select(OrganisationDomain)
@@ -336,7 +336,7 @@ def _described(one: OrganisationDomain) -> DomainOut:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def add_domain(tenant: InOrganisation, body: NewDomain) -> DomainOut:
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         own = await db.scalars(
             select(OrganisationDomain.domain).where(OrganisationDomain.organisation_id == tenant.id)
         )
@@ -365,7 +365,7 @@ async def add_domain(tenant: InOrganisation, body: NewDomain) -> DomainOut:
 async def check_domain(
     request: Request, tenant: InOrganisation, domain_id: UUID, sessions: Database
 ) -> None:
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         asked = _described(await _find(db, tenant.id, domain_id))
     if asked.proven_at:
         return
@@ -378,7 +378,7 @@ async def check_domain(
         raise Problem(503, "dns_unreachable", "The DNS gives no answer. Try again soon.") from error
     if asked.record_text not in (one.strip() for one in found):
         raise Problem(409, "not_proven", "The DNS doesn't have this record yet.")
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         one = await _find(db, tenant.id, domain_id)
         one.proven_at = func.now()
         try:
@@ -398,7 +398,7 @@ async def check_domain(
     responses=problems(401, 403, 404, 422),
 )
 async def delete_domain(tenant: InOrganisation, domain_id: UUID) -> None:
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         one = await _find(db, tenant.id, domain_id)
         await db.delete(one)
         tenant.record(db, "domain.deleted", domain=one.domain)
@@ -428,7 +428,7 @@ async def _find(db: AsyncSession, organisation_id: UUID, domain_id: UUID) -> Org
 async def set_identity_provider(
     request: Request, tenant: InOrganisation, body: ProviderIn, vault: Vault, sessions: Database
 ) -> None:
-    async with _as_owner(tenant):
+    async with as_owner(tenant):
         pass  # Nobody else makes the server ask.
     await require(sessions, PROVIDER_LIMIT, str(tenant.id))
     private = request.app.state.private_providers
@@ -441,7 +441,7 @@ async def set_identity_provider(
     except Unreachable as error:
         log.info("the provider of %s can't be used: %s", tenant.id, error)
         raise Problem(409, "provider_unusable", f"The provider can't be used: {error}") from error
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         own = await chosen_role(db, tenant.id, body.new_people) if body.new_people else None
         now = await db.get(IdentityProvider, tenant.id)
         client_id = body.client_id if body.kind == "oidc" else None
@@ -480,7 +480,7 @@ async def set_identity_provider(
     responses=problems(401, 403, 404, 422),
 )
 async def delete_identity_provider(tenant: InOrganisation) -> None:
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         provider = await db.get(IdentityProvider, tenant.id)
         if provider is None:
             raise not_found()
@@ -512,7 +512,7 @@ async def _forget(db: AsyncSession, tenant: InOrganisation) -> None:
     responses=problems(401, 403, 404, 409, 422),
 )
 async def require_sso(tenant: InOrganisation, body: SsoRequired) -> None:
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         organisation = await db.get_one(Organisation, tenant.id)
         if organisation.sso_required == body.required:
             return
@@ -535,7 +535,7 @@ async def require_sso(tenant: InOrganisation, body: SsoRequired) -> None:
 )
 async def make_scim_token(tenant: InOrganisation) -> NewScimToken:
     token, token_hash = new_token(SCIM_PREFIX)
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         now = await db.get(ScimToken, tenant.id)
         if now is None:
             now = ScimToken(organisation_id=tenant.id)
@@ -554,7 +554,7 @@ async def make_scim_token(tenant: InOrganisation) -> NewScimToken:
     responses=problems(401, 403, 404, 422),
 )
 async def delete_scim_token(tenant: InOrganisation) -> None:
-    async with _as_owner(tenant) as db:
+    async with as_owner(tenant) as db:
         now = await db.get(ScimToken, tenant.id)
         if now is None:
             raise not_found()

@@ -369,6 +369,8 @@ OWNERS_MAY = {
     "setInvoiceDetails",
     "changeOrganisation",
     "setAssistant",
+    "exportOrganisation",
+    "deleteOrganisation",
     "setColour",
     "setLogo",
     "deleteLogo",

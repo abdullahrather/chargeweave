@@ -161,6 +161,19 @@ export type Dictionary = {
     wrongAccount: string;
   };
   account: { menu: string; organisations: string; title: string; newPassword: string; signOut: string };
+  organisationData: {
+    title: string;
+    intro: string;
+    export: string;
+    remove: string;
+    removeTitle: string;
+    removeText: string;
+    name: string;
+    nameHint: string;
+    otherName: string;
+    paymentsOpen: string;
+    partnersConnected: string;
+  };
   yourData: {
     title: string;
     intro: string;
@@ -2021,6 +2034,19 @@ export const en: Dictionary = {
     wrongAccount: "This invitation is for another email address. Sign out, then sign in with the address it was sent to.",
   },
   account: { menu: "account menu", organisations: "Organisations", title: "Your account", newPassword: "Choose a new password", signOut: "Sign out" },
+  organisationData: {
+    title: "Data of the organisation",
+    intro: "The export is a ZIP file with everything that is stored for the organisation, without passwords, keys and other secrets. It can take a while.",
+    export: "Export everything",
+    remove: "Delete organisation",
+    removeTitle: "Delete {name}?",
+    removeText: "Everybody loses access at once, and stations can't connect any more. Sites, stations, sessions, cards and tickets are deleted. Only the ledger, invoices, payments and statements stay stored until ten whole years have passed, but nobody can open them here. Export everything first. Nobody can undo this.",
+    name: "Name of the organisation",
+    nameHint: "Type {name} to be sure.",
+    otherName: "That isn't the name.",
+    paymentsOpen: "A guest's payment isn't settled yet. Wait until the guest has stopped charging and has paid.",
+    partnersConnected: "End the partnerships with your roaming partners first.",
+  },
   yourData: {
     title: "Your data",
     intro: "The copy is a file with everything that is stored about you and your work. If you delete your account, what you did stays with your organisations, but without your name.",

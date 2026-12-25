@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useState, useSyncExternalStore, useTransition } from "react";
+import { useActionState, useId, useState, useSyncExternalStore, useTransition } from "react";
 import { fill, type Dictionary } from "@/i18n/dictionaries";
 import type { Locale } from "@/i18n/locales";
-import { addPasskey, askForNewPasskey, askForPasskey, askToConfirm, confirmWithPasskey, confirmWithPassword, deleteAccount, deletePasskey, signInWithPasskey, type PasskeyState } from "@/lib/passkey-actions";
+import { addPasskey, askForNewPasskey, askForPasskey, askToConfirm, confirmWithPasskey, confirmWithPassword, deleteAccount, deleteOrganisation, deletePasskey, signInWithPasskey, type PasskeyState } from "@/lib/passkey-actions";
 import { knowsPasskeys, makePasskey, signWithPasskey, whyNot } from "@/lib/passkeys";
 import { Confirm } from "./confirm";
 import { Done, ErrorMessage, Field, Hidden, Submit } from "./form-parts";
@@ -206,6 +206,48 @@ export function DeleteAccount({ t, lang, hasPasskey }: Props & { hasPasskey: boo
             {y.remove}
           </Submit>
         </form>
+      </Confirm>
+      {who === "asking" && (
+        <div className="basis-full">
+          <SayWhoYouAre t={t} lang={lang} hasPasskey={hasPasskey} done={() => setWho("confirmed")} />
+        </div>
+      )}
+      {who === "confirmed" && <Done>{t.passkeys.confirmed}</Done>}
+    </>
+  );
+}
+
+export function DeleteOrganisation({ t, lang, organisation, name, hasPasskey }: Props & { organisation: string; name: string; hasPasskey: boolean }) {
+  const d = t.organisationData;
+  const id = useId();
+  const [who, setWho] = useState<"unasked" | "asking" | "confirmed">("unasked");
+  const [state, action, pending] = useActionState(async (before: PasskeyState, form: FormData): Promise<PasskeyState> => {
+    const typed = String(form.get("name") ?? "").trim();
+    if (typed !== name) return { fields: { name: typed ? d.otherName : t.reasons.required }, values: { name: typed } };
+    const after = await deleteOrganisation(before, form);
+    if (!after?.confirmFirst) return after;
+    setWho("asking");
+    return { ...after, done: true }; // closes the dialog
+  }, {});
+  return (
+    <>
+      <Confirm
+        button={d.remove}
+        title={fill(d.removeTitle, { name })}
+        text={d.removeText}
+        cancel={t.members.cancel}
+        state={state}
+        size="md"
+        fields={
+          <form id={id} action={action} noValidate>
+            <Hidden lang={lang} organisation={organisation} />
+            <Field name="name" label={d.name} hint={fill(d.nameHint, { name })} state={state} />
+          </form>
+        }
+      >
+        <Submit form={id} pending={pending} variant="danger">
+          {d.remove}
+        </Submit>
       </Confirm>
       {who === "asking" && (
         <div className="basis-full">

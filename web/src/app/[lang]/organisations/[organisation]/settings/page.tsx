@@ -5,8 +5,9 @@ import { fill, getDictionary } from "@/i18n/dictionaries";
 import { getAlarmSettings } from "@/lib/alarms";
 import { getAssistant } from "@/lib/assistant";
 import { getInvoiceDetails } from "@/lib/ledger";
-import { getOrganisation, organisationPath, permissionsOf } from "@/lib/organisations";
+import { getOrganisation, listPasskeys, organisationPath, permissionsOf } from "@/lib/organisations";
 import { localeOf } from "../../../locale";
+import { DeleteOrganisation } from "../../../passkey-forms";
 import { buttonClass } from "../../../styles";
 import { AlarmRulesForm } from "../../alarm-forms";
 import { AssistantForm } from "../../assistant-forms";
@@ -107,6 +108,24 @@ export default async function SettingsPage({ params }: Props) {
           <Link href={organisationPath(lang, organisation.id, "settings/webhooks")} className={buttonClass("secondary")}>
             {t.webhooks.open}
           </Link>
+        </section>
+      )}
+      {organisation.role === "owner" && (
+        <section className="flex flex-col gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{t.organisationData.title}</h2>
+          <p className="text-sm text-muted">{t.organisationData.intro}</p>
+          <div className="flex flex-wrap gap-3">
+            <a href={organisationPath(lang, organisation.id, "settings/export")} download className={buttonClass("secondary")}>
+              {t.organisationData.export}
+            </a>
+            <DeleteOrganisation
+              t={t}
+              lang={lang}
+              organisation={organisation.id}
+              name={organisation.name}
+              hasPasskey={(await listPasskeys(lang, organisationPath(lang, organisation.id, "settings"))).length > 0}
+            />
+          </div>
         </section>
       )}
     </div>

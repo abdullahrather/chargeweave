@@ -16,6 +16,7 @@ export function Confirm({
   variant = "danger",
   size = "sm",
   disabled,
+  fields,
   children,
 }: {
   button: string;
@@ -27,6 +28,8 @@ export function Confirm({
   variant?: "secondary" | "danger";
   size?: "sm" | "md";
   disabled?: boolean;
+  /** What is to be filled in first, above the buttons. */
+  fields?: ReactNode;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -52,6 +55,7 @@ export function Confirm({
           <p id={`${id}-text`} className="text-muted">
             {text}
           </p>
+          {fields}
           <ErrorMessage state={state} />
           <div className="flex flex-wrap justify-end gap-3">
             <button type="button" onClick={() => dialog.current?.close()} className={buttonClass("secondary")}>

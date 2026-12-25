@@ -104,16 +104,19 @@ export function Submit({
   variant,
   size,
   label,
+  form,
   children,
 }: {
   pending: boolean;
   variant?: "primary" | "secondary" | "danger";
   size?: "md" | "sm";
   label?: string;
+  /** The id of its form, if it stands elsewhere. */
+  form?: string;
   children: ReactNode;
 }) {
   return (
-    <button type="submit" disabled={pending} aria-busy={pending || undefined} aria-label={label} className={buttonClass(variant, size)}>
+    <button type="submit" form={form} disabled={pending} aria-busy={pending || undefined} aria-label={label} className={buttonClass(variant, size)}>
       {pending && (
         <svg aria-hidden viewBox="0 0 24 24" className="size-4 animate-spin" fill="none" stroke="currentColor" strokeWidth="3">
           <circle cx="12" cy="12" r="9" strokeOpacity="0.3" />
