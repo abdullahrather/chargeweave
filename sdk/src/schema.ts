@@ -3041,6 +3041,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/organisations/{organisation_id}/sites/{site_id}/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much energy a site will probably need in the next days
+         * @description From its own past weeks only. It knows nothing of holidays, the weather or stations that are still to come. Hours are those of the clock in Germany.
+         */
+        get: operations["getForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/organisations/{organisation_id}/roaming": {
         parameters: {
             query?: never;
@@ -4798,6 +4818,58 @@ export interface components {
             device_name: string;
         };
         ForMany: components["schemas"]["Restart"] | components["schemas"]["SetAvailability"];
+        /** Forecast */
+        Forecast: {
+            /**
+             * Weeks
+             * @description How many whole weeks up to yesterday it could look at.
+             */
+            weeks: number;
+            /**
+             * Weeks Needed
+             * @description With fewer there is no forecast.
+             */
+            weeks_needed: number;
+            /** @description `mean`: of up to eight weeks, the latest counting most. `last_week`: each hour as a week before, because that was closer. Null if there is no forecast. */
+            method?: components["schemas"]["Method"] | null;
+            /**
+             * Tried On Weeks
+             * @description The latest ones, told only what came before them.
+             * @default 0
+             */
+            tried_on_weeks: number;
+            /**
+             * Mean Off Kwh
+             * @description How far off an hour was on average by `mean`.
+             */
+            mean_off_kwh?: number | null;
+            /**
+             * Last Week Off Kwh
+             * @description The same by `last_week`.
+             */
+            last_week_off_kwh?: number | null;
+            /**
+             * Days
+             * @description Seven from today, or none without a forecast.
+             * @default []
+             */
+            days: components["schemas"]["ForecastDay"][];
+        };
+        /** ForecastDay */
+        ForecastDay: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Kwh */
+            kwh: number;
+            /**
+             * Hours
+             * @description The kWh of each hour from 0:00, always 24 of them.
+             */
+            hours: number[];
+        };
         /** GuestPayment */
         GuestPayment: {
             /** @description Of who runs the station. */
@@ -5340,6 +5412,8 @@ export interface components {
              */
             key: string;
         };
+        /** @enum {string} */
+        Method: "mean" | "last_week";
         /** ModelOut */
         ModelOut: {
             /** Vendor */
@@ -21449,6 +21523,56 @@ export interface operations {
                 };
                 content: {
                     "text/csv": unknown;
+                };
+            };
+            /** @description Not signed in, or the sign-in details are wrong. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description It does not exist, or not for the person asking. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+            /** @description Some fields are missing or not valid. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProblemBody"];
+                };
+            };
+        };
+    };
+    getForecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+                organisation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Forecast"];
                 };
             };
             /** @description Not signed in, or the sign-in details are wrong. */

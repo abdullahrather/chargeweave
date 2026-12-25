@@ -12,6 +12,12 @@ export async function getUsage(lang: Locale, id: string, period: Period, site?: 
   return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/usage", { headers: await authorization(lang, back), params }));
 }
 
+export async function getForecast(lang: Locale, id: string, site: string) {
+  const back = organisationPath(lang, id, `analytics/forecast/${encodeURIComponent(site)}`);
+  const params = { path: { organisation_id: id, site_id: site } };
+  return dataOf(lang, back, await api.GET("/organisations/{organisation_id}/sites/{site_id}/forecast", { headers: await authorization(lang, back), params }));
+}
+
 export async function exportUsage(organisation: string, first: string, last: string, site?: string): Promise<Response> {
   const token = await sessionToken();
   if (!token) return new Response(null, { status: 401 });

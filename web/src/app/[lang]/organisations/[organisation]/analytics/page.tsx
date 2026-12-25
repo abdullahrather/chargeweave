@@ -113,6 +113,11 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
           <button className={buttonClass("secondary")}>{a.show}</button>
         </form>
       </div>
+      {site && (
+        <Link href={organisationPath(lang, id, `analytics/forecast/${site}`)} className={`${linkClass} self-start`}>
+          {t.forecast.open}
+        </Link>
+      )}
       <dl className="flex flex-wrap gap-x-12 gap-y-5">
         {figures.map(({ label, value, change }) => (
           <div key={`${label} ${value}`} className="flex flex-col">

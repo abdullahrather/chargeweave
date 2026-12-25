@@ -19039,6 +19039,85 @@
         }
       }
     },
+    "/organisations/{organisation_id}/sites/{site_id}/forecast": {
+      "get": {
+        "tags": [
+          "Usage"
+        ],
+        "summary": "How much energy a site will probably need in the next days",
+        "description": "From its own past weeks only. It knows nothing of holidays, the weather or stations that are still to come. Hours are those of the clock in Germany.",
+        "operationId": "getForecast",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Site Id"
+            }
+          },
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Forecast"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/roaming": {
       "get": {
         "tags": [
@@ -24279,6 +24358,104 @@
           }
         }
       },
+      "Forecast": {
+        "properties": {
+          "weeks": {
+            "type": "integer",
+            "title": "Weeks",
+            "description": "How many whole weeks up to yesterday it could look at."
+          },
+          "weeks_needed": {
+            "type": "integer",
+            "title": "Weeks Needed",
+            "description": "With fewer there is no forecast."
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Method"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`mean`: of up to eight weeks, the latest counting most. `last_week`: each hour as a week before, because that was closer. Null if there is no forecast."
+          },
+          "tried_on_weeks": {
+            "type": "integer",
+            "title": "Tried On Weeks",
+            "description": "The latest ones, told only what came before them.",
+            "default": 0
+          },
+          "mean_off_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Off Kwh",
+            "description": "How far off an hour was on average by `mean`."
+          },
+          "last_week_off_kwh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Week Off Kwh",
+            "description": "The same by `last_week`."
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "Seven from today, or none without a forecast.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "weeks",
+          "weeks_needed"
+        ],
+        "title": "Forecast"
+      },
+      "ForecastDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "kwh": {
+            "type": "number",
+            "title": "Kwh"
+          },
+          "hours": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Hours",
+            "description": "The kWh of each hour from 0:00, always 24 of them."
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "kwh",
+          "hours"
+        ],
+        "title": "ForecastDay"
+      },
       "GuestPayment": {
         "properties": {
           "brand": {
@@ -25447,6 +25624,13 @@
           "key"
         ],
         "title": "MeterKey"
+      },
+      "Method": {
+        "type": "string",
+        "enum": [
+          "mean",
+          "last_week"
+        ]
       },
       "ModelOut": {
         "properties": {

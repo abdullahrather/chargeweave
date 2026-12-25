@@ -60,6 +60,13 @@ test("how much the stations are used", async ({ page, baseURL }) => {
   await expect(energy).toHaveAttribute("aria-valuemax", "6");
   await expect(main.getByRole("combobox", { name: "Site" })).toHaveValue(sites[0]);
 
+  // The site is new, so nothing can be said about the days to come.
+  await main.getByRole("link", { name: "What will this site need in the next days?" }).click();
+  await expect(main.getByRole("heading", { name: "Forecast for Depot Süd" })).toBeVisible();
+  await expect(main.getByText("needs 4 whole weeks")).toBeVisible();
+  // The tab has the same name.
+  await main.getByRole("link", { name: "Analytics" }).last().click();
+
   const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("link", { name: /as CSV/ }).click()]);
   expect(download.suggestedFilename()).toMatch(/^usage-.*\.csv$/);
   const lines = (await readFile(await download.path(), "utf8")).trim().split(/\r?\n/);
