@@ -125,7 +125,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 
 ## Run it on your own server
 
-[`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves. If you like, it also [watches itself](deploy/README.md#watch-it): a dashboard shows how the stations, load management, the API and the database are doing, and an email says when something is wrong.
+[`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves. It can [back itself up](deploy/README.md#back-it-up) all the time and go back to any moment of the last two weeks. If you like, it also [watches itself](deploy/README.md#watch-it): a dashboard shows how the stations, load management, the API and the database are doing, and an email says when something is wrong.
 
 ## What's where
 

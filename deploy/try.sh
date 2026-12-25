@@ -26,6 +26,7 @@ docker compose up -d
 
 get() { curl -sk --retry 30 --retry-delay 1 --retry-all-errors "$@"; }
 check() { echo "$1"; [ "$2" = "$3" ] || { echo "expected $3, got $2" >&2; docker compose logs --tail 50; exit 1; }; }
+check 'Only migrate knows the password of the owner' "$(docker compose exec -T server printenv OWNER_PASSWORD)" ''
 check 'The API answers' "$(get -f https://api.localhost/healthz)" '{"database":"ok"}'
 # The certificate is from Caddy's own authority here, so nobody else trusts it.
 check 'The website answers' "$(get -fo /dev/null -w '%{http_code}' https://localhost/en)" 200
@@ -49,4 +50,4 @@ get -o /dev/null https://api.localhost/organisations
 for _ in $(seq 60); do [ -n "$(traces)" ] && break; sleep 1; done
 check 'Traces arrive' "$(traces)" "GET /organisations"
 check 'The dashboard is there' "$(get -o /dev/null -w '%{http_code}' http://admin:try@127.0.0.1:3210/api/dashboards/uid/chargeweave)" 200
-check 'So are the alerts' "$(get http://admin:try@127.0.0.1:3210/api/ruler/grafana/api/v1/rules | grep -o 'chargeweave-[a-z]*' | sort -u | wc -l)" 9
+check 'So are the alerts' "$(get http://admin:try@127.0.0.1:3210/api/ruler/grafana/api/v1/rules | grep -o 'chargeweave-[a-z]*' | sort -u | wc -l)" 11

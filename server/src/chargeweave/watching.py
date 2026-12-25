@@ -65,7 +65,7 @@ refused = _meter.create_counter("chargeweave.refused", "{station}", "Stations no
 errors = _meter.create_counter("chargeweave.errors", "{error}", "Errors in the log")
 ai_tokens = _meter.create_counter("chargeweave.ai", "{token}", "What the AI read and wrote")
 
-# By the columns of network_measures() in the database.
+# By the columns of network_measures() and backup_measures() in the database.
 _network = {
     name: _meter.create_gauge(f"chargeweave.network.{name}", unit, description)
     for name, unit, description in (
@@ -77,6 +77,8 @@ _network = {
         ("unbilled_for", "s", "How long the oldest session without a cost has been over"),
         ("untold_for", "s", "How long the oldest news for a webhook has been due"),
         ("database_bytes", "By", "The size of the database"),
+        ("backup_age", "s", "How old the last copy of the database is"),
+        ("unsaved_for", "s", "How long nobody has added changes to the backups"),
     )
 }
 
@@ -188,9 +190,12 @@ async def measure_network(sessions: Sessions) -> None:
     while True:
         try:
             async with sessions() as db:
-                found = await db.execute(text("SELECT * FROM network_measures()"))
+                found = await db.execute(
+                    text("SELECT * FROM network_measures(), backup_measures()")
+                )
                 for name, value in found.one()._mapping.items():
-                    _network[name].set(value)
+                    if value is not None:
+                        _network[name].set(float(value))
         except UNREACHABLE as error:
             log.error("the network was not measured: %r", error)
         await asyncio.sleep(EVERY)

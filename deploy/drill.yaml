@@ -1,0 +1,9 @@
+# For drill.py only: ways in without TLS, and somewhere for the emails.
+services:
+  server:
+    ports: ['127.0.0.1:8490:8400']
+  proxy:
+    ports: ['127.0.0.1:8491:8401']
+  mailpit:
+    image: axllent/mailpit:v1.31
+    ports: ['127.0.0.1:8492:8025']

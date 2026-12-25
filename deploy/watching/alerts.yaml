@@ -258,3 +258,55 @@ groups:
               expression: value
               conditions:
                 - evaluator: { type: gt, params: [600] }
+      - uid: chargeweave-copy
+        title: The database was not copied
+        condition: over
+        for: 5m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            The last copy of the whole database is older than a day. See docker compose logs copy.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                max(chargeweave_network_backup_age_seconds)
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [93600] }
+      - uid: chargeweave-log
+        title: Changes are not added to the backups
+        condition: over
+        for: 1m
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: >-
+            If the database broke now, the last changes would be lost. See docker compose logs log.
+        data:
+          - refId: value
+            datasourceUid: prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: value
+              instant: true
+              expr: >-
+                max(chargeweave_network_unsaved_for_seconds)
+          - refId: over
+            datasourceUid: __expr__
+            model:
+              refId: over
+              type: threshold
+              expression: value
+              conditions:
+                - evaluator: { type: gt, params: [300] }

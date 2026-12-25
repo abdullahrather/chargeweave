@@ -34,6 +34,7 @@ SHARED = {
     "passkey_challenges",
     "rate_limits",
     "gateways",
+    "backups",
     "exchange_prices",
     "provider_reading",
     "alembic_version",

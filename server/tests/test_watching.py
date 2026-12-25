@@ -149,6 +149,14 @@ def test_messages_of_stations_are_measured(seen: Seen, setup: Setup) -> None:
     assert (boot.attributes or {})["station.id"] == setup.station["id"]
 
 
+async def measure(database_url: str) -> None:
+    engine = connect(database_url)
+    with contextlib.suppress(TimeoutError):
+        async with asyncio.timeout(1):
+            await watching.measure_network(async_sessionmaker(engine))
+    await engine.dispose()
+
+
 def test_the_network_is_measured_over_all_organisations(
     seen: Seen, api: Api, owner: Engine, database_url: str
 ) -> None:
@@ -180,14 +188,7 @@ def test_the_network_is_measured_over_all_organisations(
         ):
             db.execute(text(statement))
 
-    async def measure() -> None:
-        engine = connect(database_url)
-        with contextlib.suppress(TimeoutError):
-            async with asyncio.timeout(1):
-                await watching.measure_network(async_sessionmaker(engine))
-        await engine.dispose()
-
-    asyncio.run(measure())
+    asyncio.run(measure(database_url))
     found = {
         name: seen.count(f"network.{name}")
         for name in ("stations", "stations_online", "sessions", "alarms", "gateways")
@@ -202,6 +203,21 @@ def test_the_network_is_measured_over_all_organisations(
     assert seen.count("network.unbilled_for") == pytest.approx(600, abs=30)
     assert seen.count("network.untold_for") == pytest.approx(300, abs=30)
     assert seen.count("network.database_bytes") > 1_000_000
+    assert seen.points("network.backup_age") == []
+
+
+def test_the_age_of_the_last_copy_is_measured(seen: Seen, owner: Engine, database_url: str) -> None:
+    with owner.begin() as db:
+        db.execute(
+            text("""INSERT INTO backups (bytes, finished_at)
+                VALUES (1, now() - interval '3 days'), (1, now() - interval '2 hours')""")
+        )
+    try:
+        asyncio.run(measure(database_url))
+    finally:
+        with owner.begin() as db:
+            db.execute(text("DELETE FROM backups"))
+    assert seen.count("network.backup_age") == pytest.approx(7200, abs=30)
 
 
 def test_load_management_tells_how_late_it_is(seen: Seen) -> None:
