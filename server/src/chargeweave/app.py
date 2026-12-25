@@ -37,6 +37,7 @@ from chargeweave import (
     parts,
     passkeys,
     payments,
+    plug_and_charge,
     power,
     price_lists,
     prices,
@@ -175,6 +176,7 @@ def create_app(
     app.include_router(sso.router)
     app.include_router(scim.router)
     app.include_router(inventory.router)
+    app.include_router(plug_and_charge.router)
     app.include_router(circuits.router)
     app.include_router(batteries.router)
     app.include_router(power.router)

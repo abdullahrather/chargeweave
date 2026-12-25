@@ -35,6 +35,7 @@ export type Me = Schemas["Me"];
 export type Problem = Schemas["ProblemBody"];
 export type Role = Schemas["Role"];
 export type Webhook = Schemas["WebhookOut"];
+export type StationCertificate = Schemas["StationCertificateOut"];
 export type Sso = Schemas["SsoOut"];
 export type SsoDomain = Schemas["DomainOut"];
 export type EventType = Schemas["EventType"];

@@ -152,6 +152,7 @@ def test_two_owners_can_not_leave_at_once(
 
 # What each role may do. A route that isn't listed fails the test below.
 MEMBERS_MAY = {
+    "getPlugAndCharge",
     "getBranding",
     "getPartnerCommand",
     "getPartnerSite",
@@ -214,6 +215,7 @@ MEMBERS_MAY = {
 }
 # Of what members may. The rest is none of their business.
 TECHNICIANS_SEE = {
+    "getPlugAndCharge",
     "getBranding",
     "listStationSettings",
     "listBatteries",
@@ -267,6 +269,8 @@ WORKERS_MAY = {
     "listMessages",
 }
 OPERATORS_MAY = {
+    "turnOnPlugAndCharge",
+    "turnOffPlugAndCharge",
     "commandPartner",
     "planMaintenance",
     "endMaintenance",

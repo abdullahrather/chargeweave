@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import unquote
 from uuid import UUID, uuid7
 
+from cryptography.fernet import Fernet
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from websockets import (
     ConnectionClosed,
@@ -105,7 +106,9 @@ async def gateway(
         await give_sign(signs, gateway_id)
         journal = Journal(engine)
         arrivals = Arrivals()
-        dispatcher = Dispatcher(sessions, arrivals.crowded)
+        key = settings.secrets_key.get_secret_value()
+        vault = Fernet(key) if key else None
+        dispatcher = Dispatcher(sessions, arrivals.crowded, vault)
         ready = asyncio.Event()
         listening = asyncio.create_task(dispatcher.listen(str(settings.database_url), ready))
         announcing = asyncio.create_task(dispatcher.announce())

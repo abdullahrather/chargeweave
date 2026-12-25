@@ -52,6 +52,8 @@ type Action = Literal[
     "role.deleted",
     "key.added",
     "key.deleted",
+    "plug_and_charge.turned_on",
+    "plug_and_charge.turned_off",
     "webhook.added",
     "webhook.changed",
     "webhook.paused",

@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from functools import partial
 from uuid import UUID
 
+from cryptography.fernet import Fernet
 from ocpp.exceptions import NotImplementedError as NotImplementedCallError
 from ocpp.exceptions import NotSupportedError, OCPPError
 from sqlalchemy import func, select, update
@@ -28,6 +29,7 @@ from chargeweave.commands import (
 from chargeweave.configuration import CHANNEL as SETTINGS
 from chargeweave.database import Sessions
 from chargeweave.gateway.card_lists import CardLists
+from chargeweave.gateway.certificate_keeper import CertificateKeeper
 from chargeweave.gateway.limits import LimitSender
 from chargeweave.gateway.link import Link
 from chargeweave.gateway.returns import ReturnSender
@@ -35,6 +37,7 @@ from chargeweave.gateway.station_settings import SettingsKeeper
 from chargeweave.limits import CHANNEL as LIMITS
 from chargeweave.models import Card, ChargingSession, Reservation, Station, StationCommand
 from chargeweave.notifications import listen
+from chargeweave.plug_and_charge import CHANNEL as CERTIFICATES
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -50,7 +53,9 @@ STATUSES: dict[str, CommandStatus] = {
 
 
 class Dispatcher:
-    def __init__(self, sessions: Sessions, crowded: Callable[[], bool]) -> None:
+    def __init__(
+        self, sessions: Sessions, crowded: Callable[[], bool], vault: Fernet | None = None
+    ) -> None:
         self._sessions = sessions
         self._links: dict[UUID, Link] = {}
         self._background = Background()
@@ -58,11 +63,14 @@ class Dispatcher:
         self._limits = LimitSender(sessions)
         self._returns = ReturnSender(sessions)
         self._settings = SettingsKeeper(sessions, crowded)
+        self._certificates = CertificateKeeper(sessions, vault)
         self._announcer = Announcer(sessions)
 
     def connected(self, link: Link) -> None:
         self._links[link.station.id] = link
         link.changed = lambda: self.changed(link)
+        link.may_certify = lambda: self._certificates.wants(link)
+        link.certify = lambda request: self._certify(link, request)
         link.station.power_changed = True
         self.changed(link)
 
@@ -88,6 +96,7 @@ class Dispatcher:
         self._background.run("sending cards", self._send_cards(link))
         # It may have lost its settings, for example with an update or a repair.
         self._background.run("reading settings", self._read_settings(link, restarted=True))
+        self._background.run("looking at certificates", self._look_at_certificates(link))
 
     async def look_at_settings(self) -> None:
         """Has the stations asked for their settings from time to time, until it is cancelled."""
@@ -96,6 +105,21 @@ class Dispatcher:
             for link in self._links.values():
                 if self._settings.is_time(link):
                     self._background.run("reading settings", self._read_settings(link))
+                if self._certificates.is_time(link):
+                    self._background.run(
+                        "looking at certificates", self._look_at_certificates(link)
+                    )
+
+    async def _look_at_certificates(self, link: Link) -> None:
+        if await self._certificates.look(link):
+            self.changed(link)
+
+    async def _certify(self, link: Link, request: str) -> None:
+        self._background.run("signing a certificate", self._sign(link, request))
+
+    async def _sign(self, link: Link, request: str) -> None:
+        await self._certificates.certify(link, request)
+        self.changed(link)
 
     async def _read_settings(self, link: Link, *, restarted: bool = False) -> None:
         if await self._settings.look(link, restarted=restarted):
@@ -122,6 +146,7 @@ class Dispatcher:
             CARDS: self._hear_of_cards,
             LIMITS: self._hear_of_limits,
             SETTINGS: self._hear_of_settings,
+            CERTIFICATES: self._hear_of_certificates,
         }
         await listen(database_url, channels, ready)
 
@@ -139,6 +164,11 @@ class Dispatcher:
     def _hear_of_limits(self, payload: str) -> None:
         if link := self._links.get(UUID(payload)):
             self._background.run("sending limits", self._send_limits(link))
+
+    def _hear_of_certificates(self, payload: str) -> None:
+        for link in self._links.values():
+            if link.station.organisation_id == UUID(payload):
+                self._background.run("looking at certificates", self._look_at_certificates(link))
 
     def _hear_of_settings(self, payload: str) -> None:
         organisation_id, *station = (UUID(part) for part in payload.split())

@@ -109,6 +109,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO webhook_deliveries (organisation_id, webhook_id, type, data)"
                 " SELECT organisation_id, id, 'webhook.test', '{}' FROM webhooks"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO authorities (organisation_id, root, certificate, key)"
+                " VALUES (:organisation, 'x', 'x', '')",
+                "INSERT INTO station_certificates (organisation_id, station_id)"
+                " VALUES (:organisation, :station)",
                 "INSERT INTO connectors (organisation_id, station_id, evse, connector, status)"
                 " VALUES (:organisation, :station, 1, 1, 'available')",
                 "INSERT INTO station_messages (organisation_id, station_id, from_station, content)"

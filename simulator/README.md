@@ -31,6 +31,8 @@ A charging point can be kept for a card: others are turned away, and the reserva
 
 When the server has new firmware for a station, it says that it loads and installs it, and starts again with the version in the file's name: `1.1` for `…/simulator-1.1.bin`. Nothing is really loaded. As it happens with real stations, its settings are then back to what they were at first.
 
+With OCPP 2.0.1 and 2.1, a station takes roots for ISO 15118, asks for a certificate of its own when the server wants it to, and only takes one that is for its key, is in date and leads up to a root it has. It keeps them until it is stopped. The simulated cars don't look at them.
+
 The server can change two settings, how often it says that it is there and how often it reports readings. The station keeps the values but doesn't follow them; the options below decide that.
 
 It doesn't simulate limits that change by the time of day yet.

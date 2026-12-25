@@ -6182,6 +6182,231 @@
         }
       }
     },
+    "/organisations/{organisation_id}/plug-and-charge": {
+      "get": {
+        "tags": [
+          "Plug and Charge"
+        ],
+        "summary": "The certificates of the stations for ISO 15118",
+        "operationId": "getPlugAndCharge",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlugAndCharge"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Plug and Charge"
+        ],
+        "summary": "Make a root for the organisation and give every station a certificate (owners and operators)",
+        "description": "For the organisation's own stations and cars, not for the public: the root has to be put into every car. The stations need OCPP 2.0.1 or 2.1. It takes a server with `SECRETS_KEY` (409 `no_plug_and_charge`), and is only done once (409 `plug_and_charge_is_on`).",
+        "operationId": "turnOnPlugAndCharge",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RootOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "It conflicts with how things are now.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Plug and Charge"
+        ],
+        "summary": "Give up the root, for good (owners and operators)",
+        "description": "Nothing can be signed with it any more. The certificates that the stations have count until they end, and turning it on again makes another root.",
+        "operationId": "turnOffPlugAndCharge",
+        "security": [
+          {
+            "KeyOrSignIn": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Not signed in, or the sign-in details are wrong.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "It does not exist, or not for the person asking.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Some fields are missing or not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/organisations/{organisation_id}/sites/{site_id}/circuits": {
       "get": {
         "tags": [
@@ -20283,6 +20508,8 @@
           "role.deleted",
           "key.added",
           "key.deleted",
+          "plug_and_charge.turned_on",
+          "plug_and_charge.turned_off",
           "webhook.added",
           "webhook.changed",
           "webhook.paused",
@@ -27354,6 +27581,35 @@
           "chademo"
         ]
       },
+      "PlugAndCharge": {
+        "properties": {
+          "root": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RootOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while it is turned off."
+          },
+          "stations": {
+            "items": {
+              "$ref": "#/components/schemas/StationCertificateOut"
+            },
+            "type": "array",
+            "title": "Stations",
+            "description": "Those that speak OCPP 2.0.1 or 2.1 and have been asked."
+          }
+        },
+        "type": "object",
+        "required": [
+          "root",
+          "stations"
+        ],
+        "title": "PlugAndCharge"
+      },
       "PointInList": {
         "properties": {
           "evse": {
@@ -28280,6 +28536,15 @@
         ],
         "title": "Reconciliation"
       },
+      "Refused": {
+        "type": "string",
+        "enum": [
+          "root",
+          "request",
+          "certificate",
+          "look"
+        ]
+      },
       "ReportIn": {
         "properties": {
           "percent": {
@@ -28913,6 +29178,32 @@
           "members"
         ],
         "title": "RoleOut"
+      },
+      "RootOut": {
+        "properties": {
+          "pem": {
+            "type": "string",
+            "title": "Pem",
+            "description": "For the cars: they trust stations whose certificate it backs."
+          },
+          "fingerprint": {
+            "type": "string",
+            "title": "Fingerprint",
+            "description": "SHA-256, in hex."
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pem",
+          "fingerprint",
+          "until"
+        ],
+        "title": "RootOut"
       },
       "SaidValue": {
         "properties": {
@@ -30007,6 +30298,70 @@
           "owner"
         ],
         "title": "StatementOut"
+      },
+      "StationCertificateOut": {
+        "properties": {
+          "station_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Station Id"
+          },
+          "station": {
+            "type": "string",
+            "title": "Station"
+          },
+          "has_root": {
+            "type": "boolean",
+            "title": "Has Root",
+            "description": "Whether it has the root too."
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "When its certificate ends. It gets a new one 30 days before. Null without one."
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Refused"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it didn't do. `look`: say what it has. `root`: take the root. `request`: ask for a certificate. `certificate`: take the one that was made for it, or ask for it so that it can be signed."
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer",
+            "description": "What it said to that, or what was wrong."
+          }
+        },
+        "type": "object",
+        "required": [
+          "station_id",
+          "station",
+          "has_root",
+          "until",
+          "refused",
+          "answer"
+        ],
+        "title": "StationCertificateOut"
       },
       "StationIn": {
         "properties": {

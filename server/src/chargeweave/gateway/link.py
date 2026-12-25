@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 from abc import abstractmethod
-from collections.abc import Callable, Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -63,6 +63,12 @@ class Link(ChargePoint):
         self.reading_settings = asyncio.Lock()
         # When the settings were last asked for, by the clock that never jumps.
         self.settings_asked_at = float("-inf")
+        self.looking_at_certificates = asyncio.Lock()
+        self.sending_certificate = asyncio.Lock()
+        self.certificates_looked_at = float("-inf")
+        # Whether a certificate would be signed for the station, and signing what it has asked for.
+        self.may_certify: Callable[[], Awaitable[bool]] = _never
+        self.certify: Callable[[str], Awaitable[None]] = _nothing
 
     async def route_message(self, raw_msg: str | bytes) -> None:
         message = raw_msg if isinstance(raw_msg, str) else raw_msg.decode(errors="replace")
@@ -113,6 +119,25 @@ class Link(ChargePoint):
     async def clear_limit(self, evse: int, kind: Kind) -> str:
         """Takes a limit away."""
 
+    # Plug and Charge needs OCPP 2.0.1.
+    takes_certificates = False
+
+    async def installed_certificates(self) -> set[str]:
+        """The serial numbers of the V2G roots that it has, and of its own certificates."""
+        raise NotImplementedError
+
+    async def install_root(self, certificate: str) -> str:
+        """Gives it a V2G root."""
+        raise NotImplementedError
+
+    async def have_it_ask(self) -> str:
+        """Has it ask for a certificate for ISO 15118."""
+        raise NotImplementedError
+
+    async def bring_certificate(self, chain: str) -> str:
+        """Gives it the certificate that it has asked for."""
+        raise NotImplementedError
+
     async def give_back(self, evse: int, transaction_id: str, watts: int, until: datetime) -> str:
         """Has the car give so much back until then. Only from OCPP 2.1 on."""
         return "NotSupported"
@@ -159,6 +184,14 @@ class Link(ChargePoint):
         if not (self._heartbeat_answer and message.startswith(self._heartbeat_answer)):
             await self.station.sent(message)
         await super()._send(message)
+
+
+async def _never() -> bool:
+    return False
+
+
+async def _nothing(_: str) -> None:
+    """Nobody signs anything."""
 
 
 type NewLink = Callable[[ConnectedStation, ServerConnection], Link]

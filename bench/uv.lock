@@ -381,12 +381,14 @@ name = "chargeweave-simulator"
 version = "0.1.0"
 source = { editable = "../simulator" }
 dependencies = [
+    { name = "cryptography" },
     { name = "ocpp" },
     { name = "websockets" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "cryptography", specifier = ">=51.0.1" },
     { name = "ocpp", specifier = ">=2.2.0" },
     { name = "websockets", specifier = ">=17.4" },
 ]

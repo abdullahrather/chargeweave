@@ -1689,6 +1689,61 @@ class ChargingPlan(Base):
     quarters: Mapped[list[int]] = mapped_column(ARRAY(Integer))
 
 
+class AuthorityRow(Base):
+    """What signs the certificates of an organisation's stations, see certificates.py."""
+
+    __tablename__ = "authorities"
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    root: Mapped[str]
+    certificate: Mapped[str]
+    # Encrypted. That of the root isn't kept.
+    key: Mapped[bytes]
+    made_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class StationCertificate(Base):
+    """What a station has got for Plug and Charge. The gateway looks after it."""
+
+    __tablename__ = "station_certificates"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["organisation_id", "station_id"],
+            ["stations.organisation_id", "stations.id"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "refused IN ('root', 'request', 'certificate', 'look')",
+            name="station_certificates_refused_check",
+        ),
+        CheckConstraint(
+            "(serial IS NULL) = (until IS NULL) AND (serial IS NULL) = (issued_at IS NULL)",
+            name="station_certificates_check",
+        ),
+        CheckConstraint("(refused IS NULL) = (answer IS NULL)", name="station_certificates_check1"),
+        Index(
+            "station_certificates_organisation_id_station_id_idx", "organisation_id", "station_id"
+        ),
+    )
+
+    station_id: Mapped[UUID] = mapped_column(primary_key=True)
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("authorities.organisation_id", ondelete="CASCADE")
+    )
+    looked_at: Mapped[datetime | None]
+    has_root: Mapped[bool] = mapped_column(server_default=text("false"))
+    # The last one that was signed for it, and when the station took it.
+    serial: Mapped[str | None]
+    until: Mapped[datetime | None]
+    issued_at: Mapped[datetime | None]
+    installed_at: Mapped[datetime | None]
+    # The step that the station didn't do, and what it said.
+    refused: Mapped[str | None]
+    answer: Mapped[str | None]
+
+
 class ReturnOrder(Base):
     """What the car of a session is asked to give back now, see returning.py."""
 

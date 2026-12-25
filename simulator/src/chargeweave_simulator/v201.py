@@ -6,6 +6,8 @@ from typing import Any
 from ocpp.routing import on
 from ocpp.v201 import ChargePoint, call, call_result
 from ocpp.v201.datatypes import (
+    CertificateHashDataChainType,
+    CertificateHashDataType,
     ChargingStationType,
     EVSEType,
     GetVariableResultType,
@@ -20,15 +22,23 @@ from ocpp.v201.enums import (
     Action,
     BootReasonEnumType,
     CancelReservationStatusEnumType,
+    CertificateSignedStatusEnumType,
+    CertificateSigningUseEnumType,
     ChangeAvailabilityStatusEnumType,
     ChargingProfileStatusEnumType,
     ChargingStateEnumType,
     ClearChargingProfileStatusEnumType,
     ConnectorStatusEnumType,
     FirmwareStatusEnumType,
+    GetCertificateIdUseEnumType,
+    GetInstalledCertificateStatusEnumType,
     GetVariableStatusEnumType,
+    HashAlgorithmEnumType,
     IdTokenEnumType,
+    InstallCertificateStatusEnumType,
+    InstallCertificateUseEnumType,
     MeasurandEnumType,
+    MessageTriggerEnumType,
     PhaseEnumType,
     ReasonEnumType,
     RequestStartStopStatusEnumType,
@@ -38,12 +48,14 @@ from ocpp.v201.enums import (
     SendLocalListStatusEnumType,
     SetVariableStatusEnumType,
     TransactionEventEnumType,
+    TriggerMessageStatusEnumType,
     TriggerReasonEnumType,
     UnlockStatusEnumType,
     UpdateFirmwareStatusEnumType,
 )
 from websockets.typing import Subprotocol
 
+from chargeweave_simulator.certificates import Name
 from chargeweave_simulator.station import Reading, Reservation, Session, Status, Talk
 
 # The settings about the list of cards, as component and variable.
@@ -337,6 +349,72 @@ class Talk201(Talk, ChargePoint):
             else ClearChargingProfileStatusEnumType.unknown
         )
 
+    # Certificates for Plug and Charge
+
+    @on(Action.get_installed_certificate_ids)
+    def installed_certificates(
+        self, certificate_type: list[str] | None = None, **_: Any
+    ) -> call_result.GetInstalledCertificateIds:
+        kinds, mine = GetCertificateIdUseEnumType, self.station.certificates
+        found = [(kinds.v2g_root_certificate, [name]) for name in mine.names_of_roots()]
+        if names := mine.names_of_chain():
+            found.append((kinds.v2g_certificate_chain, names))
+        asked = [one for one in found if certificate_type is None or one[0] in certificate_type]
+        status = GetInstalledCertificateStatusEnumType
+        if not asked:
+            return call_result.GetInstalledCertificateIds(status.notFound)
+        return call_result.GetInstalledCertificateIds(
+            status.accepted,
+            certificate_hash_data_chain=[
+                CertificateHashDataChainType(
+                    certificate_type=kind,
+                    certificate_hash_data=_hashes(names[0]),
+                    child_certificate_hash_data=[_hashes(name) for name in names[1:]] or None,
+                )
+                for kind, names in asked
+            ],
+        )
+
+    @on(Action.install_certificate)
+    def install_certificate(
+        self, certificate_type: str, certificate: str, **_: Any
+    ) -> call_result.InstallCertificate:
+        # It has no use for the others.
+        done = (
+            certificate_type == InstallCertificateUseEnumType.v2g_root_certificate
+            and self.station.certificates.add_root(certificate)
+        )
+        status = InstallCertificateStatusEnumType
+        return call_result.InstallCertificate(status.accepted if done else status.rejected)
+
+    @on(Action.trigger_message)
+    def trigger_message(self, requested_message: str, **_: Any) -> call_result.TriggerMessage:
+        status = TriggerMessageStatusEnumType
+        if requested_message != MessageTriggerEnumType.sign_v2g_certificate:
+            return call_result.TriggerMessage(status.not_implemented)
+        self.station.ask_for_certificate()
+        return call_result.TriggerMessage(status.accepted)
+
+    async def wants_certificate(self) -> None:
+        # Without a yes no certificate comes, and the station goes on without one.
+        await self.ask(
+            call.SignCertificate(
+                csr=self.station.certificates.request(self.station.identity),
+                certificate_type=CertificateSigningUseEnumType.v2g_certificate,
+            )
+        )
+
+    @on(Action.certificate_signed)
+    def certificate_signed(
+        self, certificate_chain: str, certificate_type: str | None = None, **_: Any
+    ) -> call_result.CertificateSigned:
+        done = (
+            certificate_type == CertificateSigningUseEnumType.v2g_certificate
+            and self.station.certificates.take(certificate_chain, self.station.clock.now())
+        )
+        status = CertificateSignedStatusEnumType
+        return call_result.CertificateSigned(status.accepted if done else status.rejected)
+
     @on(Action.unlock_connector)
     def unlock(self, evse_id: int, connector_id: int) -> call_result.UnlockConnector:
         done = connector_id == 1 and self.station.unlock(evse_id)
@@ -375,6 +453,15 @@ class Talk201(Talk, ChargePoint):
                 )
             )
         )
+
+
+def _hashes(name: Name) -> CertificateHashDataType:
+    return CertificateHashDataType(
+        hash_algorithm=HashAlgorithmEnumType.sha256,
+        issuer_name_hash=name.issuer,
+        issuer_key_hash=name.issuer_key,
+        serial_number=name.serial,
+    )
 
 
 def _sample(
