@@ -30,7 +30,7 @@ from chargeweave.ai.looking import (
     written,
 )
 from chargeweave.ai.lookups import resolved
-from chargeweave.ai.model import Call, Found, NoAnswer, Tool, said
+from chargeweave.ai.model import Call, Found, Tool, said
 from chargeweave.models import Alarm, Investigation, Organisation, Site, Station, Ticket, User
 from chargeweave.organisations import Name
 from chargeweave.prices import MARKET
@@ -82,8 +82,6 @@ OFFERED = (
 # Everybody who works at stations reads the report, also those who may not see these.
 NOT_FOR_ALL = frozenset({"cost", "partner", "vehicle", "vehicle_id", "wish"})
 LANGUAGES: dict[Locale, str] = {"en": "English", "de": "German"}
-# How often the model is reminded to hand something in.
-REMINDERS = 2
 # Of each message that is kept with a report.
 MOST_CHARACTERS = 4000
 
@@ -163,7 +161,6 @@ class Investigating(Looking):
         super().__init__(*given)
         self.report: Report | None = None
         self._shown: dict[UUID, Evidence] = {}
-        self._reminders = 0
 
     @property
     def evidence(self) -> list[Evidence]:
@@ -175,10 +172,7 @@ class Investigating(Looking):
         return self.report is not None
 
     def not_yet(self, text: str) -> str:
-        if self._reminders == REMINDERS:
-            raise NoAnswer("failed")
-        self._reminders += 1
-        return f"Nobody sees this. Hand in the report with the tool `{REPORT.name}`."
+        return self.remind(f"Nobody sees this. Hand in the report with the tool `{REPORT.name}`.")
 
     async def take(self, call: Call) -> Found:
         if call.name != REPORT.name:

@@ -28,6 +28,8 @@ log = logging.getLogger(__name__)
 # How often the model may ask for lookups before it has to answer.
 ROUNDS = 12
 ENOUGH = "No more lookups. Answer with what you have, and say what is missing."
+# How often the model is reminded to say something.
+REMINDERS = 2
 MOST_TIME = timedelta(minutes=5)
 # Says that the connection still works, also to the proxies in between.
 QUIET_SECONDS = 15.0
@@ -128,6 +130,7 @@ class Looking:
         self._instructions = instructions
         self._tools = tools
         self._tell = tell
+        self._reminders = 0
         self.lookups: list[Lookup] = []
         self.input_tokens = 0
         self.output_tokens = 0
@@ -148,7 +151,9 @@ class Looking:
         # Once more than there may be lookups: for the answer after the last ones.
         for left in range(ROUNDS, -1, -1):
             text, reply = await self._reply(messages)
-            messages.append(reply.message)
+            if text.strip() or reply.calls:
+                # Models don't take back a message with nothing in it.
+                messages.append(reply.message)
             if not reply.calls:
                 if more := self.not_yet(text):
                     messages.append(said(more))
@@ -166,9 +171,13 @@ class Looking:
 
     def not_yet(self, text: str) -> str | None:
         """What to say to the model if this isn't the answer yet."""
-        if not text.strip():
+        return None if text.strip() else self.remind("You haven't said anything. Answer now.")
+
+    def remind(self, text: str) -> str:
+        if self._reminders == REMINDERS:
             raise NoAnswer("failed")
-        return None
+        self._reminders += 1
+        return text
 
     def is_done(self) -> bool:
         """Whether nothing more has to be said after these lookups."""

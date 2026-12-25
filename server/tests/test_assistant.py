@@ -147,6 +147,16 @@ def test_the_model_can_correct_what_it_asked_for(
     assert "month" in texts[7]
 
 
+def test_a_model_that_says_nothing_is_reminded(
+    api: Api, owner_token: str, organisation: str
+) -> None:
+    look: Script = [("listSites", {})]
+    assert ask(api, organisation, owner_token, look, "", "Fine.")[-1]["kind"] == "done"
+    # Models don't take back a message with nothing in it.
+    assert [one["role"] for one in api.ai.asked[-1]] == ["user", "assistant", "tool", "user"]
+    assert ask(api, organisation, owner_token, "", "", "")[-1]["reason"] == "failed"
+
+
 def test_lookups_come_to_an_end(
     api: Api, owner_token: str, organisation: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
