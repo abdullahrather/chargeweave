@@ -26,6 +26,7 @@ from ocpp.v201.datatypes import (
 from ocpp.v201.enums import (
     Action,
     AuthorizationStatusEnumType,
+    AuthorizeCertificateStatusEnumType,
     CertificateSigningUseEnumType,
     ChargingProfileKindEnumType,
     ChargingProfilePurposeEnumType,
@@ -43,6 +44,7 @@ from ocpp.v201.enums import (
     UpdateEnumType,
 )
 
+from chargeweave.certificates import Hashes, plain_emaid
 from chargeweave.commands import (
     Command,
     Restart,
@@ -53,6 +55,7 @@ from chargeweave.commands import (
     card_number,
     firmware_number,
 )
+from chargeweave.gateway.contracts import CertificateState, Proof
 from chargeweave.gateway.events import (
     HEARTBEAT_SECONDS,
     Booted,
@@ -113,6 +116,16 @@ def _component_and_variable(name: str) -> tuple[str, str] | None:
     return (component, variable) if 0 < len(component) <= 50 and 0 < len(variable) <= 50 else None
 
 
+def number_of(id_token: dict[str, Any]) -> str:
+    text: str = id_token["id_token"]
+    return plain_emaid(text) if id_token["type"] == IdTokenEnumType.e_maid else text
+
+
+def _token(card: Card) -> IdTokenType:
+    kinds = IdTokenEnumType
+    return IdTokenType(card.number, kinds.e_maid if card.contract_serial else kinds.iso14443)
+
+
 def _info(found: Permission) -> IdTokenInfoType:
     return IdTokenInfoType(
         status=VERDICTS[found.verdict],
@@ -151,8 +164,48 @@ class Link201(Link, ChargePoint):
         return call_result.StatusNotification()
 
     @on(Action.authorize)
-    async def authorise(self, id_token: dict[str, Any], **_: Any) -> call_result.Authorize:
-        return call_result.Authorize(id_token_info=await self._verdict(id_token))
+    async def authorise(
+        self,
+        id_token: dict[str, Any],
+        certificate: str | None = None,
+        iso15118_certificate_hash_data: list[dict[str, Any]] | None = None,
+        **_: Any,
+    ) -> call_result.Authorize:
+        verdict, state = await self._verdict_on_car(
+            id_token, certificate, iso15118_certificate_hash_data
+        )
+        return call_result.Authorize(
+            id_token_info=verdict,
+            certificate_status=state and AuthorizeCertificateStatusEnumType(state),
+        )
+
+    async def _verdict_on_car(
+        self,
+        id_token: dict[str, Any],
+        certificate: str | None,
+        hashes: list[dict[str, Any]] | None,
+    ) -> tuple[IdTokenInfoType, CertificateState | None]:
+        """Also what is to be said about the car's certificate, if it is about one."""
+        state = None
+        if id_token["type"] == IdTokenEnumType.e_maid:
+            called = [
+                Hashes(
+                    one["hash_algorithm"],
+                    one["issuer_name_hash"],
+                    one["issuer_key_hash"],
+                    one["serial_number"],
+                )
+                for one in hashes or []
+            ]
+            state = await self.station.contract_state(
+                number_of(id_token), Proof(certificate, called)
+            )
+        if state in {None, "Accepted", "ContractCancelled"}:
+            verdict = await self._verdict(id_token)
+            # A cancelled contract doesn't charge, not even where everybody may.
+            if state != "ContractCancelled" or verdict.status != VERDICTS["accepted"]:
+                return verdict, state
+        return IdTokenInfoType(status=AuthorizationStatusEnumType.invalid), state
 
     @on(Action.transaction_event)
     async def session_event(
@@ -191,7 +244,7 @@ class Link201(Link, ChargePoint):
                 # OCPP leaves the reason out when the driver stopped it at the station.
                 stop_reason=transaction_info.get("stopped_reason", "Local") if ended else None,
                 reservation=reservation_id,
-                card_number=(id_token or {}).get("id_token") or None,
+                card_number=(id_token and number_of(id_token)) or None,
                 readings=read,
             )
         )
@@ -203,7 +256,8 @@ class Link201(Link, ChargePoint):
         # The station is set to let everyone charge.
         if id_token["type"] == IdTokenEnumType.no_authorization:
             return IdTokenInfoType(status=AuthorizationStatusEnumType.accepted)
-        return _info(await self.station.permission(id_token["id_token"]))
+        is_contract = id_token["type"] == IdTokenEnumType.e_maid
+        return _info(await self.station.permission(number_of(id_token), is_contract=is_contract))
 
     @on(Action.meter_values)
     def measured(self, **_: Any) -> call_result.MeterValues:
@@ -359,7 +413,7 @@ class Link201(Link, ChargePoint):
                 update_type=UpdateEnumType.full if first else UpdateEnumType.differential,
                 local_authorization_list=[
                     AuthorizationData(
-                        id_token=IdTokenType(id_token=card.number, type=IdTokenEnumType.iso14443),
+                        id_token=_token(card),
                         id_token_info=_info(judge(card)),
                     )
                     for card in cards
@@ -371,12 +425,12 @@ class Link201(Link, ChargePoint):
     async def stop(self, transaction_id: str) -> str:
         return await self._ask(call.RequestStopTransaction(transaction_id=transaction_id))
 
-    async def reserve(self, number: int, evse: int, card_number: str, until: datetime) -> str:
+    async def reserve(self, number: int, evse: int, card: Card, until: datetime) -> str:
         return await self._ask(
             call.ReserveNow(
                 id=number,
                 expiry_date_time=format_time(until),
-                id_token=IdTokenType(id_token=card_number, type=IdTokenEnumType.iso14443),
+                id_token=_token(card),
                 evse_id=evse,
             )
         )
@@ -421,6 +475,7 @@ class Link201(Link, ChargePoint):
             call.GetInstalledCertificateIds(
                 certificate_type=[
                     GetCertificateIdUseEnumType.v2g_root_certificate,
+                    GetCertificateIdUseEnumType.mo_root_certificate,
                     GetCertificateIdUseEnumType.v2g_certificate_chain,
                 ]
             )
@@ -429,8 +484,9 @@ class Link201(Link, ChargePoint):
         found = [one["certificate_hash_data"] for one in answer.certificate_hash_data_chain or []]
         return {one["serial_number"].lower().lstrip("0") for one in found}
 
-    async def install_root(self, certificate: str) -> str:
-        use = InstallCertificateUseEnumType.v2g_root_certificate
+    async def install_root(self, certificate: str, *, of_contracts: bool) -> str:
+        kinds = InstallCertificateUseEnumType
+        use = kinds.mo_root_certificate if of_contracts else kinds.v2g_root_certificate
         return await self._ask(
             call.InstallCertificate(certificate_type=use, certificate=certificate)
         )

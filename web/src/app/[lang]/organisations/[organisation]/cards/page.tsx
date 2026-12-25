@@ -5,11 +5,12 @@ import { getDictionary } from "@/i18n/dictionaries";
 import type { Card } from "@/lib/api/client";
 import { CARDS_PAGE, listCards } from "@/lib/cards";
 import { getOrganisation, organisationPath, permissionsOf } from "@/lib/organisations";
+import { getPlugAndCharge } from "@/lib/plug-and-charge";
 import { listVehicles } from "@/lib/vehicles";
 import { day } from "@/lib/units";
 import { localeOf, queryValue } from "../../../locale";
 import { buttonClass, cardClass, inputClass, linkClass } from "../../../styles";
-import { AddCardForm, BlockCardButton, CardAtPartnersButton, CardVehicleForm, DeleteCardButton } from "../../card-forms";
+import { AddCardForm, AddContractForm, BlockCardButton, CardAtPartnersButton, CardVehicleForm, DeleteCardButton, RenewContractButton } from "../../card-forms";
 import { State } from "../../station-parts";
 
 type Props = PageProps<"/[lang]/organisations/[organisation]/cards">;
@@ -27,9 +28,11 @@ export default async function CardsPage({ params, searchParams }: Props) {
   );
   const [organisation, may] = await Promise.all([getOrganisation(lang, id), permissionsOf(lang, id)]);
   if (!may("fleet.manage")) notFound();
-  const [cards, vehicles] = await Promise.all([
+  const [cards, vehicles, contracts] = await Promise.all([
     listCards(lang, id, { search: search || undefined, before: before || undefined }),
     listVehicles(lang, id),
+    // Those who may not look still get the form, and hear it if Plug and Charge is off.
+    !may("network.manage") || getPlugAndCharge(lang, id).then(({ root }) => root !== null),
   ]);
   const path = organisationPath(lang, id, "cards");
   const older = new URLSearchParams({ ...(search && { search }), before: cards.at(-1)?.id ?? "" });
@@ -68,11 +71,13 @@ export default async function CardsPage({ params, searchParams }: Props) {
                     </p>
                   )}
                 </div>
+                {card.contract_ends_at && <p className="text-sm text-muted">{c.contract}</p>}
                 {card.at_partners && <p className="text-sm text-muted">{c.alsoAtPartners}</p>}
                 <CardState t={t} card={card} />
                 {vehicles.length > 0 && <CardVehicleForm key={card.vehicle_id} {...common} card={card} vehicles={vehicles} />}
                 <div className="flex flex-wrap items-center gap-3">
-                  {(organisation.roaming || card.at_partners) && <CardAtPartnersButton {...common} card={card} />}
+                  {card.contract_ends_at && <RenewContractButton {...common} card={card} />}
+                  {!card.contract_ends_at && (organisation.roaming || card.at_partners) && <CardAtPartnersButton {...common} card={card} />}
                   <BlockCardButton {...common} card={card} />
                   <DeleteCardButton {...common} card={card} />
                 </div>
@@ -98,6 +103,13 @@ export default async function CardsPage({ params, searchParams }: Props) {
       <section className="flex flex-col gap-4">
         <h2 className="text-xl font-semibold tracking-tight">{c.add}</h2>
         <AddCardForm key={`${number} ${vehicle}`} {...common} vehicles={vehicles} roaming={organisation.roaming} number={number} vehicle={vehicle} />
+        {contracts && (
+          <>
+            <h2 className="mt-6 text-xl font-semibold tracking-tight">{c.addContract}</h2>
+            <p className="text-muted">{c.contractText}</p>
+            <AddContractForm {...common} vehicles={vehicles} />
+          </>
+        )}
       </section>
     </div>
   );

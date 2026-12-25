@@ -245,7 +245,7 @@ async def _what_to_tell(
         case Reserve():
             number, card = (
                 await db.execute(
-                    select(Reservation.number, Card.number)
+                    select(Reservation.number, Card)
                     .join(Card, Card.id == Reservation.card_id)
                     .where(Reservation.id == command_id)
                 )

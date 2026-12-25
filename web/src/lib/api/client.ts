@@ -74,6 +74,7 @@ export type SessionCosts = Schemas["SessionCosts"];
 export type Revenue = Schemas["Revenue"];
 export type Vehicle = Schemas["VehicleOut"];
 export type Card = Schemas["CardOut"];
+export type Contract = Schemas["ContractOut"];
 export type Command = paths["/organisations/{organisation_id}/stations/{station_id}/commands"]["post"]["requestBody"]["content"]["application/json"];
 export type Reservation = Schemas["ReservationOut"];
 export type CommandStatus = Schemas["CommandStatus"];

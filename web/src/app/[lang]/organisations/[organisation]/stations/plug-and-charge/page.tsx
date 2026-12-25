@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { fill, getDictionary, type Dictionary } from "@/i18n/dictionaries";
 import type { StationCertificate } from "@/lib/api/client";
-import { may, organisationPath } from "@/lib/organisations";
+import { organisationPath, permissionsOf } from "@/lib/organisations";
 import { getPlugAndCharge } from "@/lib/plug-and-charge";
 import { day } from "@/lib/units";
 import { Live } from "../../../../live";
@@ -23,7 +23,8 @@ export default async function PlugAndChargePage({ params }: Props) {
   const t = getDictionary(lang);
   const p = t.plugAndCharge;
   const { organisation: id } = await params;
-  if (!(await may(lang, id, "network.manage"))) notFound();
+  const may = await permissionsOf(lang, id);
+  if (!may("network.manage")) notFound();
   const { root, stations } = await getPlugAndCharge(lang, id);
   const heading = "text-lg font-semibold tracking-tight";
   return (
@@ -77,6 +78,15 @@ export default async function PlugAndChargePage({ params }: Props) {
               <TurnOffButton t={t} lang={lang} organisation={id} />
             </div>
           </section>
+          {may("fleet.manage") && (
+            <section className="flex flex-col items-start gap-3">
+              <h2 className={heading}>{p.contracts}</h2>
+              <p className="text-muted">{p.contractsText}</p>
+              <Link href={organisationPath(lang, id, "cards")} className={linkClass}>
+                {p.toCards}
+              </Link>
+            </section>
+          )}
         </>
       )}
     </div>

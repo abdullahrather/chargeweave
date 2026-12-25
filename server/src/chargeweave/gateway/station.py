@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from chargeweave.changes import plan_soon
 from chargeweave.commands import firmware_number
 from chargeweave.database import Sessions
+from chargeweave.gateway.contracts import CertificateState, Proof, state_of
 from chargeweave.gateway.events import (
     OCCUPIED,
     Booted,
@@ -182,9 +183,15 @@ class ConnectedStation:
                 evse, connector, at, Decimal(meter_wh), card_number, self.next_number, reservation
             )
 
-    async def permission(self, card_number: str) -> Permission:
+    async def contract_state(self, number: str, proof: Proof) -> CertificateState | None:
         async with self._begin() as db:
-            known = await permission(db, self.organisation_id, self.id, card_number)
+            return await state_of(db, self.organisation_id, number, proof)
+
+    async def permission(self, card_number: str, *, is_contract: bool = False) -> Permission:
+        async with self._begin() as db:
+            known = await permission(
+                db, self.organisation_id, self.id, card_number, is_contract=is_contract
+            )
         if known:
             return known
         # Also where everybody may charge: a partner pays for its drivers.

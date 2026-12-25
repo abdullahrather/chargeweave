@@ -16,6 +16,7 @@ from ocpp.v21.datatypes import (
 )
 from ocpp.v21.enums import (
     Action,
+    AuthorizeCertificateStatusEnumType,
     ChargingProfileKindEnumType,
     ChargingProfilePurposeEnumType,
     ChargingRateUnitEnumType,
@@ -26,7 +27,7 @@ from ocpp.v21.enums import (
 
 from chargeweave.gateway.events import CanReturn
 from chargeweave.gateway.link import format_time, limit_start
-from chargeweave.gateway.v201 import VERDICTS, Link201
+from chargeweave.gateway.v201 import VERDICTS, Link201, number_of
 
 # Without a word from here a station ends it after so many seconds.
 MOST_OFFLINE = 60
@@ -52,13 +53,22 @@ class Link21(Link201):
 
     @on(Action.authorize)
     async def authorise(  # type: ignore[override]
-        self, id_token: dict[str, Any], **_: Any
+        self,
+        id_token: dict[str, Any],
+        certificate: str | None = None,
+        iso15118_certificate_hash_data: list[dict[str, Any]] | None = None,
+        **_: Any,
     ) -> call_result.Authorize:
-        verdict: Any = await self._verdict(id_token)
+        verdict: Any
+        verdict, state = await self._verdict_on_car(
+            id_token, certificate, iso15118_certificate_hash_data
+        )
         welcome = verdict.status == VERDICTS["accepted"]
-        both = welcome and await self.station.may_give_back(id_token["id_token"])
+        both = welcome and await self.station.may_give_back(number_of(id_token))
         return call_result.Authorize(
-            id_token_info=verdict, allowed_energy_transfer=BOTH_WAYS if both else None
+            id_token_info=verdict,
+            certificate_status=state and AuthorizeCertificateStatusEnumType(state),
+            allowed_energy_transfer=BOTH_WAYS if both else None,
         )
 
     @on(Action.notify_ev_charging_needs)

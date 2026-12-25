@@ -8,12 +8,14 @@ from uuid import UUID
 from cryptography.fernet import Fernet
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from chargeweave.cards import tell_stations
 from chargeweave.certificates import ends, fingerprint, new_authority
 from chargeweave.models import (
     AuthorityRow,
+    Card,
     Organisation,
     Station,
     StationCertificate,
@@ -56,7 +58,7 @@ class PlugAndCharge(BaseModel):
     )
 
 
-def _vault(request: Request) -> Fernet:
+def vault_of(request: Request) -> Fernet:
     vault: Fernet | None = request.app.state.vault
     if vault is None:
         raise Problem(409, "no_plug_and_charge", "This server isn't set up for certificates.")
@@ -94,7 +96,7 @@ async def get_plug_and_charge(tenant: InOrganisation) -> PlugAndCharge:
     " `plug_and_charge_is_on`).",
     responses=problems(401, 403, 404, 409, 422),
 )
-async def turn_on(tenant: InOrganisation, vault: Annotated[Fernet, Depends(_vault)]) -> RootOut:
+async def turn_on(tenant: InOrganisation, vault: Annotated[Fernet, Depends(vault_of)]) -> RootOut:
     async with tenant.may("network.manage", alone=True) as db:
         if await db.get(AuthorityRow, tenant.id):
             raise Problem(409, "plug_and_charge_is_on", "There is a root already.")
@@ -118,13 +120,19 @@ async def turn_on(tenant: InOrganisation, vault: Annotated[Fernet, Depends(_vaul
     operation_id="turnOffPlugAndCharge",
     summary="Give up the root, for good (owners and operators)",
     description="Nothing can be signed with it any more. The certificates that the stations have"
-    " count until they end, and turning it on again makes another root.",
+    " count until they end, and turning it on again makes another root. The contracts of the cars"
+    " are deleted.",
     responses=problems(401, 403, 404, 422),
 )
 async def turn_off(tenant: InOrganisation) -> None:
     async with tenant.may("network.manage", alone=True) as db:
         authority = await db.get(AuthorityRow, tenant.id)
         if authority:
+            contracts = delete(Card).where(
+                Card.organisation_id == tenant.id, Card.contract_serial.is_not(None)
+            )
+            if (await db.scalars(contracts.returning(Card.id))).all():
+                await tell_stations(db, tenant.id)
             await db.delete(authority)
             tenant.record(db, "plug_and_charge.turned_off")
 

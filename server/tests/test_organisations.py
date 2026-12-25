@@ -269,6 +269,8 @@ WORKERS_MAY = {
     "listMessages",
 }
 OPERATORS_MAY = {
+    "addContract",
+    "renewContract",
     "turnOnPlugAndCharge",
     "turnOffPlugAndCharge",
     "commandPartner",
@@ -449,6 +451,7 @@ BODIES: dict[str, Any] = {
     "setOutlet": {"outlet": {"kilowatts": 22, "plug": "type_2"}},
     "renameStation": {"name": "Taken over"},
     "commandStation": {"kind": "restart"},
+    "addContract": {"label": "Another one"},
     "addCard": {"number": "04B2", "label": "Taken over"},
     "changeCard": {"label": "Taken over"},
     "addVehicle": {"name": "Another one"},

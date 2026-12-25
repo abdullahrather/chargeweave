@@ -24,6 +24,7 @@ from chargeweave import (
     circuits,
     commands,
     configuration,
+    contracts,
     costs,
     firmware,
     gateways,
@@ -177,6 +178,7 @@ def create_app(
     app.include_router(scim.router)
     app.include_router(inventory.router)
     app.include_router(plug_and_charge.router)
+    app.include_router(contracts.router)
     app.include_router(circuits.router)
     app.include_router(batteries.router)
     app.include_router(power.router)

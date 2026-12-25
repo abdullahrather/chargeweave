@@ -24,7 +24,13 @@ from chargeweave.certificates import (
 )
 from chargeweave.database import Sessions
 from chargeweave.gateway.link import Link
-from chargeweave.models import AuthorityRow, Organisation, Station, StationCertificate
+from chargeweave.models import (
+    AuthorityRow,
+    ContractAuthority,
+    Organisation,
+    Station,
+    StationCertificate,
+)
 from chargeweave.tenancy import enter
 
 log = logging.getLogger(__name__)
@@ -36,6 +42,9 @@ AHEAD = timedelta(days=30)
 # A station that loses its certificate, or doesn't say that it has one, isn't given one all the
 # time.
 SELDOM = timedelta(hours=20)
+# Lets a station pass a car's contract on to us. The contracts name no service that says whether
+# they are still good, so a station that may not do that turns the cars away.
+CENTRAL_CHECK = "ISO15118Ctrlr.CentralContractValidationAllowed"
 
 type Step = Literal["root", "request", "certificate", "look"]
 
@@ -62,14 +71,19 @@ class CertificateKeeper:
             step: Step = "look"
             try:
                 there = await link.installed_certificates()
-                if serial_of(found[0].root) not in there:
+                roots = await self._roots(link)
+                for root, of_contracts in roots:
+                    if serial_of(root) in there:
+                        continue
                     step = "root"
-                    answer = await link.install_root(found[0].root)
+                    answer = await link.install_root(root, of_contracts=of_contracts)
                     if answer != "Accepted":
                         await self._save(link, refused="root", answer=answer)
                         return True
                 await self._save(link, has_root=True, looked_at=func.now())
                 await self._forget_refusal(link)
+                if any(of_contracts for _, of_contracts in roots):
+                    await self._have_contracts_passed_on(link)
                 if await self._needs_one(link, there):
                     step = "request"
                     answer = await link.have_it_ask()
@@ -140,6 +154,24 @@ class CertificateKeeper:
             log.error("the key of an authority can't be read: is it another SECRETS_KEY?")
             return None
         return Authority(row.root, row.certificate, key), found.name, found.identity
+
+    async def _roots(self, link: Link) -> list[tuple[str, bool]]:
+        """That of the stations, and that of the cars' contracts if there are any."""
+        async with self._sessions.begin() as db:
+            await enter(db, link.station.organisation_id)
+            own = await db.get(AuthorityRow, link.station.organisation_id)
+            contracts = await db.get(ContractAuthority, link.station.organisation_id)
+        return [(one.root, one is contracts) for one in (own, contracts) if one]
+
+    @staticmethod
+    async def _have_contracts_passed_on(link: Link) -> None:
+        """A station that doesn't know the setting may still do it, so that is no refusal."""
+        try:
+            answer = await link.change_setting(CENTRAL_CHECK, "true")
+        except OCPPError as error:
+            answer = error.code
+        if answer != "Accepted":
+            log.info("station %s keeps %s as it is: %s", link.station.id, CENTRAL_CHECK, answer)
 
     async def _needs_one(self, link: Link, there: set[str]) -> bool:
         async with self._sessions.begin() as db:

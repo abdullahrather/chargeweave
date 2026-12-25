@@ -621,6 +621,11 @@ class Card(Base):
         UniqueConstraint("organisation_id", "number"),
         UniqueConstraint("organisation_id", "id"),
         _of_vehicle(),
+        CheckConstraint(
+            "(contract_serial IS NULL) = (contract_ends_at IS NULL)"
+            " AND (contract_serial IS NULL OR NOT at_partners)",
+            name="cards_contract_check",
+        ),
         Index(
             "cards_organisation_id_vehicle_id_idx",
             "organisation_id",
@@ -641,6 +646,9 @@ class Card(Base):
     at_partners: Mapped[bool] = mapped_column(server_default=text("false"))
     vehicle_id: Mapped[UUID | None]
     expires_at: Mapped[datetime | None]
+    # Of the certificate, if a car holds it for Plug and Charge. The number is its eMAID then.
+    contract_serial: Mapped[str | None]
+    contract_ends_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
@@ -1696,6 +1704,21 @@ class AuthorityRow(Base):
 
     organisation_id: Mapped[UUID] = mapped_column(
         ForeignKey("organisations.id", ondelete="CASCADE"), primary_key=True
+    )
+    root: Mapped[str]
+    certificate: Mapped[str]
+    # Encrypted. That of the root isn't kept.
+    key: Mapped[bytes]
+    made_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class ContractAuthority(Base):
+    """What signs the contracts of an organisation's cars."""
+
+    __tablename__ = "contract_authorities"
+
+    organisation_id: Mapped[UUID] = mapped_column(
+        ForeignKey("authorities.organisation_id", ondelete="CASCADE"), primary_key=True
     )
     root: Mapped[str]
     certificate: Mapped[str]
