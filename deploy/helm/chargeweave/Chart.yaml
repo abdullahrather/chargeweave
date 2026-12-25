@@ -1,0 +1,9 @@
+apiVersion: v2
+name: chargeweave
+description: Runs a charging network for electric cars
+type: application
+# Of the chart itself. Which release of Chargeweave runs is said by images.tag.
+version: 0.1.0
+home: https://github.com/abdullahrather/chargeweave
+sources: [https://github.com/abdullahrather/chargeweave]
+kubeVersion: '>=1.31.0-0'

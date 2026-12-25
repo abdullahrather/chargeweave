@@ -184,6 +184,22 @@ jobs:
       - run: docker build -t ghcr.io/abdullahrather/chargeweave-server:try server
       - run: python3 deploy/drill.py
 
+  # Installs the chart in a cluster and replaces everything while cars charge.
+  kubernetes:
+    name: Kubernetes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - name: Build the images
+        run: |
+          docker build -t ghcr.io/abdullahrather/chargeweave-server:try server &
+          docker build -t ghcr.io/abdullahrather/chargeweave-web:try -f web/Dockerfile .
+          wait $!
+      - run: helm lint --strict deploy/helm/chargeweave --set images.tag=try
+      - run: python3 deploy/helm/try.py
+
   # The same set-up, with chargers instead of people.
   chargers:
     name: Chargers

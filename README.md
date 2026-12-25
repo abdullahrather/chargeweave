@@ -125,7 +125,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 
 ## Run it on your own server
 
-[`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves. It can [back itself up](deploy/README.md#back-it-up) all the time and go back to any moment of the last two weeks. If you like, it also [watches itself](deploy/README.md#watch-it): a dashboard shows how the stations, load management, the API and the database are doing, and an email says when something is wrong.
+[`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves. It can [back itself up](deploy/README.md#back-it-up) all the time and go back to any moment of the last two weeks. If you like, it also [watches itself](deploy/README.md#watch-it): a dashboard shows how the stations, load management, the API and the database are doing, and an email says when something is wrong. There is also [a Helm chart](deploy/helm/README.md) for Kubernetes.
 
 ## What's where
 
@@ -137,7 +137,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 | `web/` | the website, in Next.js and TypeScript |
 | `app/` | [the app for drivers](app/README.md), for Android and iOS, in Expo and TypeScript |
 | `technician/` | [the app for technicians](technician/README.md), for Android and iOS, also in Expo and TypeScript |
-| `deploy/` | [everything on one server of your own](deploy/README.md), with TLS |
+| `deploy/` | [everything on one server of your own](deploy/README.md), with TLS, or [on Kubernetes](deploy/helm/README.md) |
 | `sdk/` | [the API from TypeScript and JavaScript](sdk/README.md), with a check for the signatures of webhooks |
 | `simulator/` | charging stations and cars to try it with, in Python |
 | `interop/` | charging sessions with charger software written by others, the SDK with a real server, and roaming between two servers and with an OCPI library by others |

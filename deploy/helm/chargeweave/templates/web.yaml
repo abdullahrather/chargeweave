@@ -1,0 +1,59 @@
+{{- $labels := include "chargeweave.labels" (dict "root" . "name" "web") }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- $labels | nindent 4 }}
+spec:
+  replicas: {{ .Values.web.replicas }}
+  selector:
+    matchLabels: {{- $labels | nindent 6 }}
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: {{- $labels | nindent 8 }}
+    spec:
+      {{- include "chargeweave.pod" (dict "user" 1000) | nindent 6 }}
+      containers:
+        - name: web
+          image: {{ .Values.images.web }}:{{ include "chargeweave.tag" . }}
+          env:
+            - { name: WEB_URL, value: "https://{{ .Values.domain }}" }
+            - { name: API_URL, value: "http://{{ .Release.Name }}-api:8400" }
+            - { name: GATEWAY_URL, value: "wss://stations.{{ .Values.domain }}" }
+          # It writes its address into its pages when it starts.
+          securityContext: {{- include "chargeweave.container" (dict "readOnly" false) | nindent 12 }}
+          resources: {{- toYaml .Values.web.resources | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 3000 }
+          readinessProbe:
+            httpGet: { path: /en, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 20
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- $labels | nindent 4 }}
+spec:
+  selector: {{- $labels | nindent 4 }}
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+{{- if gt (int .Values.web.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ .Release.Name }}-web
+  labels: {{- $labels | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- $labels | nindent 6 }}
+{{- end }}
