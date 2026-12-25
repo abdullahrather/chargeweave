@@ -51,7 +51,7 @@ await writeFile(file("web/src/app/apple-icon.png"), await draw(180, 180, `<style
 await writeFile(file("server/src/chargeweave/email-logo.png"), await draw(108, 108, `<style>body{background:#0B1020}</style>${sized(onDark, 108)}`));
 
 await writeFile(
-  file("web/src/app/opengraph-image.png"),
+  file("web/src/app/[lang]/opengraph-image.png"),
   await draw(
     1200,
     630,
@@ -61,7 +61,7 @@ await writeFile(
     1,
   ),
 );
-await writeFile(file("web/src/app/opengraph-image.alt.txt"), "Chargeweave");
+await writeFile(file("web/src/app/[lang]/opengraph-image.alt.txt"), "Chargeweave");
 
 // The driver app. Phones cut their icons to different shapes, so the logo keeps away from the edges.
 const app = (name) => file(`app/assets/images/${name}.png`);

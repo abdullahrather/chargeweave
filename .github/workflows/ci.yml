@@ -164,6 +164,15 @@ jobs:
       - if: failure()
         run: docker compose logs; cat "$RUNNER_TEMP/web.log"
 
+  # As it runs on a server of one's own.
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - run: deploy/try.sh
+
   # The same set-up, with chargers instead of people.
   chargers:
     name: Chargers

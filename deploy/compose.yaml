@@ -1,0 +1,99 @@
+# Chargeweave on one server of your own, see README.md in this folder.
+
+name: chargeweave-live
+
+x-server: &server
+  image: ghcr.io/abdullahrather/chargeweave-server:${VERSION:?}
+  restart: unless-stopped
+  env_file: .env
+  environment: &settings
+    DATABASE_URL: postgresql://chargeweave_app:${APP_PASSWORD:?}@postgres:5432/chargeweave
+    WEB_URL: https://${DOMAIN:?}
+    ROAMING_URL: https://api.${DOMAIN}/ocpi
+    SCIM_URL: https://api.${DOMAIN}/scim/v2
+    # Only the others in here may say who a visitor is.
+    FORWARDED_ALLOW_IPS: &inside 172.30.84.0/24
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+
+  web:
+    image: ghcr.io/abdullahrather/chargeweave-web:${VERSION}
+    restart: unless-stopped
+    environment:
+      WEB_URL: https://${DOMAIN}
+      API_URL: http://server:8400
+      GATEWAY_URL: wss://stations.${DOMAIN}
+
+  server: *server
+
+  # Shares the stations out between the gateways.
+  proxy:
+    image: haproxy:3.4-alpine
+    restart: unless-stopped
+    volumes:
+      - ../server/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+
+  gateway:
+    <<: *server
+    command: python -m chargeweave.gateway
+    deploy:
+      replicas: 2
+
+  balancer:
+    <<: *server
+    command: python -m chargeweave.balance
+
+  planner:
+    <<: *server
+    command: python -m chargeweave.planner
+
+  migrate:
+    <<: *server
+    restart: 'no'
+    command: python -m chargeweave.migrate
+    environment:
+      <<: *settings
+      MIGRATION_DATABASE_URL: postgresql://chargeweave:${OWNER_PASSWORD:?}@postgres:5432/chargeweave
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: chargeweave
+      POSTGRES_USER: chargeweave
+      POSTGRES_PASSWORD: ${OWNER_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U chargeweave']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  caddy:
+  postgres:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: *inside

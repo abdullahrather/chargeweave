@@ -29,6 +29,8 @@ jobs:
       !contains(github.event.pull_request.labels.*.name, 'skip-release')
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.next }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
@@ -59,3 +61,46 @@ jobs:
             --target "$MERGE_SHA" \
             --title "${{ steps.version.outputs.next }}: $PR_TITLE" \
             --generate-notes
+
+  # What deploy/compose.yaml runs.
+  images:
+    name: Image (${{ matrix.name }})
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+      # Says where an image was built, so that others can check it.
+      id-token: write
+      attestations: write
+    strategy:
+      matrix:
+        include:
+          - { name: server, context: server, file: server/Dockerfile }
+          - { name: web, context: ., file: web/Dockerfile }
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}-${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+      - name: Build and push
+        id: push
+        env:
+          VERSION: ${{ needs.release.outputs.version }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -t "$IMAGE:${VERSION#v}" -t "$IMAGE:latest" -f "${{ matrix.file }}" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=${VERSION#v}" \
+            --label "org.opencontainers.image.licenses=AGPL-3.0-only" "${{ matrix.context }}"
+          docker push --all-tags "$IMAGE"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:latest")
+          echo "digest=${digest#*@}" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true

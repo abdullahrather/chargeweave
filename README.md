@@ -123,6 +123,10 @@ No charger at hand? The [simulator](simulator/README.md) is one, and brings the 
 
 A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<identity>` and signs in with its identity and password (Basic authentication, OCPP security profile 1). [HAProxy](server/haproxy.cfg) shares the stations out between two gateways. Outside your own computer, it or another proxy in front of it has to speak TLS.
 
+## Run it on your own server
+
+[`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves.
+
 ## What's where
 
 | Folder | What |
@@ -133,6 +137,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 | `web/` | the website, in Next.js and TypeScript |
 | `app/` | [the app for drivers](app/README.md), for Android and iOS, in Expo and TypeScript |
 | `technician/` | [the app for technicians](technician/README.md), for Android and iOS, also in Expo and TypeScript |
+| `deploy/` | [everything on one server of your own](deploy/README.md), with TLS |
 | `sdk/` | [the API from TypeScript and JavaScript](sdk/README.md), with a check for the signatures of webhooks |
 | `simulator/` | charging stations and cars to try it with, in Python |
 | `interop/` | charging sessions with charger software written by others, the SDK with a real server, and roaming between two servers and with an OCPI library by others |
@@ -163,7 +168,7 @@ The server reads its settings from the environment.
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | sign-in for the mail server; with them, the connection has to be encrypted | none |
 | `FORWARDED_ALLOW_IPS` | proxies whose `X-Forwarded-For` is trusted; rate limits need the visitor's real address | `127.0.0.1` |
 
-The website reads `API_URL`, where it reaches the API (default `http://localhost:8400`), and `GATEWAY_URL`, the address it tells people to enter in their chargers (default `ws://localhost:8401`). Set `WEB_URL` when building it too, so shared links show their picture and the codes on the stations lead to it. The background of the map comes from [OpenFreeMap](https://openfreemap.org), which needs no key; to use a server of your own with the same files, set `NEXT_PUBLIC_MAP_URL` when building. Run it behind a proxy that sets `X-Forwarded-For`: without one, visitors can make the header up and get around the rate limits.
+The website reads `API_URL`, where it reaches the API (default `http://localhost:8400`), and `GATEWAY_URL`, the address it tells people to enter in their chargers (default `ws://localhost:8401`). Set `WEB_URL` when building it too, so shared links show their picture and the codes on the stations lead to it; the image in `deploy/` takes it when it starts. The background of the map comes from [OpenFreeMap](https://openfreemap.org), which needs no key; to use a server of your own with the same files, set `NEXT_PUBLIC_MAP_URL` when building. Run it behind a proxy that sets `X-Forwarded-For`: without one, visitors can make the header up and get around the rate limits.
 
 `python -m chargeweave.migrate` creates and updates the tables; Docker Compose runs it before the server starts. It also needs `MIGRATION_DATABASE_URL`, for the owner of the database, and creates the role `chargeweave_app` if it is missing.
 
