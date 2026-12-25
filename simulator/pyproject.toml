@@ -6,6 +6,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.14"
 dependencies = [
+    "cryptography>=51.0.1",
     "ocpp>=2.2.0",
     "websockets>=17.4",
 ]

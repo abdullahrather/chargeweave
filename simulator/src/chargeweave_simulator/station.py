@@ -23,6 +23,7 @@ from websockets.asyncio.client import ClientConnection, connect
 from websockets.typing import Subprotocol
 
 from chargeweave_simulator.car import LEAST_AMPS, VOLTS, Car, any_car
+from chargeweave_simulator.certificates import Certificates
 from chargeweave_simulator.clock import Clock
 
 log = logging.getLogger(__name__)
@@ -332,6 +333,9 @@ class Talk(ChargePoint, ABC):
     async def updating(self, status: str, number: int | None) -> None:
         """Says how far it is with new firmware."""
 
+    async def wants_certificate(self) -> None:
+        """Asks for one that cars can check. 1.6 has nothing of this."""
+
 
 class Station:
     def __init__(
@@ -373,6 +377,8 @@ class Station:
         self.configuration = dict(CONFIGURATION)
         # The cards whose cars may give something back.
         self.both_ways: set[str] = set()
+        # For Plug and Charge.
+        self.certificates = Certificates()
         self.sessions: list[Session] = []
         self.troubles: Counter[str] = Counter()
         # What the server has to know, in order. It stays here until the server has answered.
@@ -964,6 +970,9 @@ class Station:
             return "Rejected"
         self._do(self._update(address, number))
         return "Accepted"
+
+    def ask_for_certificate(self) -> None:
+        self._tell(lambda talk: talk.wants_certificate())
 
     async def _update(self, address: str, number: int | None) -> None:
         def say(status: str) -> None:
