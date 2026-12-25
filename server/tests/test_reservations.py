@@ -60,8 +60,8 @@ def test_a_charging_point_is_kept_until_it_is_cancelled(setup: Setup, version: s
             action, asked = await obey(charger, "Accepted")
             assert action == "ReserveNow"
             number = asked.pop("reservationId" if version == "ocpp1.6" else "id")
-            assert (
-                asked == {"connectorId": 1, "expiryDate": IN_WIRE, "idTag": "04A1"}
+            expected = (
+                {"connectorId": 1, "expiryDate": IN_WIRE, "idTag": "04A1"}
                 if version == "ocpp1.6"
                 else {
                     "evseId": 1,
@@ -69,6 +69,7 @@ def test_a_charging_point_is_kept_until_it_is_cancelled(setup: Setup, version: s
                     "idToken": {"idToken": "04A1", "type": "ISO14443"},
                 }
             )
+            assert asked == expected
             assert await outcome(setup, given) == ("accepted", "Accepted")
 
             [one] = await kept(setup, f"?station_id={setup.station['id']}")
