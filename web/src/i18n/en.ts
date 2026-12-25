@@ -3776,6 +3776,8 @@ export const en: Dictionary = {
       "stay.removed": "{actor} set that cars at {name} always charge at once",
       "guests.allowed": "{actor} let guests pay by card at {name}, with {reserve} reserved",
       "guests.refused": "{actor} stopped guests from paying at {name}",
+      "assistant.turned_on": "{actor} turned the assistant on",
+      "assistant.turned_off": "{actor} turned the assistant off",
       "branding.changed": "{actor} changed how guests see the organisation",
       "invoices.changed": "{actor} changed who the invoices are from",
       "agreement.changed": "{actor} set that {owner} gets {percent} % and {per_kwh} per kWh of what {name} earns",

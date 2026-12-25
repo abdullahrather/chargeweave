@@ -167,6 +167,8 @@ MEMBERS_MAY = {
     "getUsage",
     "getForecast",
     "planGrowth",
+    "getAssistant",
+    "listConversations",
     "exportUsage",
     "listMaintenance",
     "listStationSettings",
@@ -257,6 +259,8 @@ TECHNICIANS_SEE = {
     "getUsage",
     "getForecast",
     "planGrowth",
+    "getAssistant",
+    "listConversations",
     "exportUsage",
     "listMaintenance",
 }
@@ -360,6 +364,7 @@ OWNERS_MAY = {
     "deleteAgreement",
     "setInvoiceDetails",
     "changeOrganisation",
+    "setAssistant",
     "setColour",
     "setLogo",
     "deleteLogo",
@@ -395,6 +400,8 @@ OWNERS_MAY = {
     "setAlarmRules",
 }
 # Meters have a key of their own. Nobody's sign-in is good for it.
+# Whatever the role: nobody sees the conversations of others, and nobody has turned it on here.
+WITH_THE_ASSISTANT = {"askQuestion": 409, "getConversation": 404, "deleteConversation": 404}
 METERS_MAY = {"measureBuilding", "reportBattery"}
 PRICES = {"currency": "EUR", "tax_percent": 19, "parts": [{"kind": "energy", "price": 0.49}]}
 BODIES: dict[str, Any] = {
@@ -428,6 +435,8 @@ BODIES: dict[str, Any] = {
     "measureBuilding": {"amps": [1, 2, 3]},
     "setBattery": {"battery": {"kwh": 10, "kw": 5}},
     "reportBattery": {"percent": 50, "watts": 0},
+    "askQuestion": {"question": "How are we doing?"},
+    "setAssistant": {"on": False},
     "changeOrganisation": {"name": "Taken over"},
     "setColour": {"colour": "#c8f31d"},
     "setMemberRole": {"role": "owner"},
@@ -720,6 +729,7 @@ def things(api: Api, database: Engine, owner: str, base: str, member: str) -> di
             "id"
         ],
         "webhook_id": hook,
+        "conversation_id": hook,
         "domain_id": api.post(f"{base}/sso/domains", 201, owner, domain="one.example")["id"],
         "delivery_id": delivery["id"],
         "role_id": api.post(f"{base}/roles", 201, owner, name="Night shift", permissions=[])[
@@ -769,6 +779,10 @@ def test_everyone_can_do_what_their_role_allows(
     before = members(api, mira, base)
     for role, token in people.items():
         for name, method, url in routes(api, base.split("/")[-1], ids):
+            if name in WITH_THE_ASSISTANT:
+                status, _ = api.call(method, url, body_for(name, ids), token)
+                assert status == WITH_THE_ASSISTANT[name], name
+                continue
             known = MEMBERS_MAY | WORKERS_MAY | OPERATORS_MAY | OWNERS_MAY | METERS_MAY
             assert name in known, f"say who may use {name}"
             status = api.call(method, url, body_for(name, ids), token)[0]

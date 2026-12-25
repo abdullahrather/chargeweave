@@ -2,7 +2,7 @@ import base64
 import io
 import os
 import re
-from collections.abc import Awaitable, Callable, Iterator, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import AsyncMock
@@ -17,6 +17,7 @@ from pydantic import PostgresDsn, SecretStr
 from sqlalchemy import Engine, create_engine, text
 
 from chargeweave import changes, deliveries, prices
+from chargeweave.ai.model import Call, Found, Message, Reply, Tool
 from chargeweave.app import create_app
 from chargeweave.config import Settings
 from chargeweave.database import Sessions, psycopg_url
@@ -65,6 +66,40 @@ def database_url(owner: Engine) -> str:
     return _app_url()
 
 
+class Scripted:
+    """An AI model that says what a test has written down for it."""
+
+    name = "scripted"
+    provider = "Nobody"
+
+    def __init__(self) -> None:
+        # Each is what it says next: a text, lookups with their arguments, or why it doesn't answer.
+        self.script: list[str | list[tuple[str, Any]] | Exception] = []
+        # What it got to read, each time.
+        self.asked: list[list[Message]] = []
+        self.tools: list[str] = []
+
+    async def say(
+        self, instructions: str, tools: Sequence[Tool], messages: Sequence[Message]
+    ) -> AsyncIterator[str | Reply]:
+        self.asked.append([*messages])
+        self.tools = [tool.name for tool in tools]
+        said = self.script.pop(0)
+        if isinstance(said, Exception):
+            yield "Half of"
+            raise said
+        if isinstance(said, str):
+            for word in said.split(" "):
+                yield f"{word} "
+            yield Reply({"role": "assistant", "content": said}, [], 100, 10)
+            return
+        calls = [Call(f"call-{i}", name, arguments) for i, (name, arguments) in enumerate(said)]
+        yield Reply({"role": "assistant", "content": str(said)}, calls, 100, 10)
+
+    def results(self, found: Sequence[Found]) -> list[Message]:
+        return [{"role": "tool", "content": one.text, "failed": one.failed} for one in found]
+
+
 @dataclass
 class Outbox:
     """Keeps emails instead of sending them."""
@@ -111,6 +146,15 @@ class Api:
         status, answer = self.call("POST", path, body, auth)
         assert status == want, answer
         return answer
+
+    @property
+    def ai(self) -> Scripted:
+        model = self._app.state.ai
+        assert isinstance(model, Scripted)
+        return model
+
+    def without_ai(self) -> None:
+        self._app.state.ai = None
 
     def contract(self) -> Any:
         return self.call("GET", "/openapi.json")[1]
@@ -167,6 +211,10 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
         web_url="http://web.test/",
         secrets_key=SecretStr(Fernet.generate_key().decode()),
         roaming_url="http://partners.test/ocpi",
+        # Whatever is set where the tests run, they ask no real model.
+        anthropic_api_key=SecretStr(""),
+        ai_url="",
+        ai_questions_a_day=5,
     )
 
     async def ask(
@@ -179,7 +227,7 @@ def api(database_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Api]:
             answer = await partner.request(method, url, headers=shown, json=body)
         return _data_of(answer.status_code, answer.content)
 
-    app = create_app(settings, outbox, ask)
+    app = create_app(settings, outbox, ask, Scripted())
     with TestClient(app) as client:
         yield Api(app, client, outbox)
 
