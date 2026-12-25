@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
+from chargeweave import watching
 from chargeweave.config import Settings
 from chargeweave.database import Sessions, connect
 from chargeweave.notifications import listen
@@ -38,14 +39,15 @@ async def work_until(
         await engine.dispose()
 
 
-def run(process: Callable[[Settings, asyncio.Event], Awaitable[None]]) -> None:
+def run(name: str, process: Callable[[Settings, asyncio.Event], Awaitable[None]]) -> None:
     """Runs it with the settings from the environment until the system wants it to stop."""
 
     async def main() -> None:
         stop = asyncio.Event()
-        for name in (signal.SIGINT, signal.SIGTERM):
-            asyncio.get_running_loop().add_signal_handler(name, stop.set)
-        await process(Settings(), stop)  # type: ignore[call-arg]  # filled from the environment
+        for number in (signal.SIGINT, signal.SIGTERM):
+            asyncio.get_running_loop().add_signal_handler(number, stop.set)
+        async with watching.watched(name):
+            await process(Settings(), stop)  # type: ignore[call-arg]  # filled from the environment
 
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"

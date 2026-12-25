@@ -125,7 +125,7 @@ A charging station connects to `ws://localhost:8401/ocpp/<organisation id>/<iden
 
 ## Run it on your own server
 
-[`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves.
+[`deploy/`](deploy/README.md) starts everything with ready-made images on one server, with TLS certificates that renew themselves. If you like, it also [watches itself](deploy/README.md#watch-it): a dashboard shows how the stations, load management, the API and the database are doing, and an email says when something is wrong.
 
 ## What's where
 
@@ -166,6 +166,7 @@ The server reads its settings from the environment.
 | `SCIM_URL` | where identity providers reach the server's `/scim/v2` | `http://localhost:8400/scim/v2` |
 | `SSO_PRIVATE_PROVIDERS` | `true` lets organisations sign in with an identity provider on this machine or network and without TLS; every owner of an organisation can then make the server ask there | `false` |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | sign-in for the mail server; with them, the connection has to be encrypted | none |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` and [the others of OpenTelemetry](https://opentelemetry.io/docs/specs/otel/protocol/exporter/) | where measures and traces go, over HTTP | none, so nothing is measured |
 | `FORWARDED_ALLOW_IPS` | proxies whose `X-Forwarded-For` is trusted; rate limits need the visitor's real address | `127.0.0.1` |
 
 The website reads `API_URL`, where it reaches the API (default `http://localhost:8400`), and `GATEWAY_URL`, the address it tells people to enter in their chargers (default `ws://localhost:8401`). Set `WEB_URL` when building it too, so shared links show their picture and the codes on the stations lead to it; the image in `deploy/` takes it when it starts. The background of the map comes from [OpenFreeMap](https://openfreemap.org), which needs no key; to use a server of your own with the same files, set `NEXT_PUBLIC_MAP_URL` when building. Run it behind a proxy that sets `X-Forwarded-For`: without one, visitors can make the header up and get around the rate limits.

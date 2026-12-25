@@ -57,6 +57,7 @@ from chargeweave import (
     uptime,
     usage,
     vehicles,
+    watching,
     webhooks,
     what_if,
 )
@@ -115,6 +116,11 @@ def create_app(
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with watching.watched("api") as measured, working(measured):
+            yield
+
+    @contextlib.asynccontextmanager
+    async def working(measured: bool) -> AsyncIterator[None]:
         try:
             await check_isolation(engine)
 
@@ -130,6 +136,8 @@ def create_app(
                 asyncio.create_task(settlements.Settler(sessions).run()),
                 asyncio.create_task(listen(str(settings.database_url), hearing, asyncio.Event())),
             ]
+            if measured:
+                working.append(asyncio.create_task(watching.measure_network(sessions)))
             if stripe:
                 working.append(asyncio.create_task(cashier.Cashier(sessions, stripe, phones).run()))
                 working.append(asyncio.create_task(reconciliation.Reader(sessions, stripe).run()))
@@ -154,7 +162,10 @@ def create_app(
         license_info={"name": "AGPL-3.0", "identifier": "AGPL-3.0-only"},
         lifespan=lifespan,
         webhooks=webhooks.messages,
+        # It would tell whole addresses. See watching.py.
+        telemetry={"tracing": False, "metrics": False, "logs": False},
     )
+    app.add_middleware(watching.Watched)
     app.state.engine = engine
     app.state.sessions = sessions
     app.state.background = background

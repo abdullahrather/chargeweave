@@ -25,4 +25,4 @@ async def balance(settings: Settings, stop: asyncio.Event) -> None:
 
 
 if __name__ == "__main__":
-    run(balance)
+    run("balancer", balance)

@@ -16,6 +16,11 @@ OWNER_PASSWORD=$(openssl rand -hex 24)
 APP_PASSWORD=$(openssl rand -hex 24)
 SECRETS_KEY=$(openssl rand -base64 32 | tr '+/' '-_')
 SMTP_HOST=localhost
+COMPOSE_FILE=compose.yaml:watching.yaml
+ALERTS_TO=nobody@charging.example
+ALERTS_FROM=no-reply@charging.example
+GRAFANA_PASSWORD=try
+TRACED_SHARE=1
 SETTINGS
 docker compose up -d
 
@@ -30,3 +35,18 @@ station=$(get --http1.1 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' 
   -H 'Sec-WebSocket-Protocol: ocpp1.6' https://stations.localhost/ocpp/nobody/nowhere)
 check 'The gateway turns away a station it does not know' "$station" 404
 check 'Only stations get to the gateway' "$(get -o /dev/null -w '%{http_code}' https://stations.localhost/healthz)" 404
+
+# Prometheus gets the measures every 15 seconds.
+inside() { docker compose exec -T prometheus wget -qO- "$@"; }
+traces() { inside 'http://tempo:3200/api/search?limit=20' | grep -o 'GET /organisations' | head -1; }
+processes() { inside 'http://localhost:9090/api/v1/query?query=count(count+by(job)(chargeweave_tick_delay_seconds_count))' | grep -o '"4"' || true; }
+for _ in $(seq 40); do [ -n "$(processes)" ] && break; sleep 1; done
+check 'All four processes send measures' "$(processes)" '"4"'
+measured=$(inside 'http://localhost:9090/api/v1/query?query=chargeweave_network_gateways' | grep -o '"2"' || true)
+check 'The network is measured' "$measured" '"2"'
+# They can be found after half a minute or so.
+get -o /dev/null https://api.localhost/organisations
+for _ in $(seq 60); do [ -n "$(traces)" ] && break; sleep 1; done
+check 'Traces arrive' "$(traces)" "GET /organisations"
+check 'The dashboard is there' "$(get -o /dev/null -w '%{http_code}' http://admin:try@127.0.0.1:3210/api/dashboards/uid/chargeweave)" 200
+check 'So are the alerts' "$(get http://admin:try@127.0.0.1:3210/api/ruler/grafana/api/v1/rules | grep -o 'chargeweave-[a-z]*' | sort -u | wc -l)" 9

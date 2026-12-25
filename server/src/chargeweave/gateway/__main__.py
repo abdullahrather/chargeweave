@@ -2,6 +2,7 @@ import asyncio
 import logging
 import signal
 
+from chargeweave import watching
 from chargeweave.config import Settings
 from chargeweave.gateway.server import gateway
 
@@ -11,7 +12,10 @@ async def main() -> None:
     stop = asyncio.Event()
     for name in (signal.SIGINT, signal.SIGTERM):
         asyncio.get_running_loop().add_signal_handler(name, stop.set)
-    async with gateway(settings, "0.0.0.0", 8401):  # noqa: S104  # it is there to be reached
+    async with (
+        watching.watched("gateway"),
+        gateway(settings, "0.0.0.0", 8401),  # noqa: S104  # it is there to be reached
+    ):
         logging.getLogger(__name__).info("charging stations can connect on port 8401")
         await stop.wait()
 

@@ -1,0 +1,70 @@
+# Watches Chargeweave: measures, traces, a dashboard and emails when something is wrong.
+# Add it in .env with COMPOSE_FILE=compose.yaml:watching.yaml, see README.md.
+
+x-watched: &watched
+  environment:
+    OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
+    OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://tempo:4318/v1/traces
+    OTEL_METRIC_EXPORT_INTERVAL: 15000
+    # One in ten is enough to see where time goes. 1 keeps all.
+    OTEL_TRACES_SAMPLER: parentbased_traceidratio
+    OTEL_TRACES_SAMPLER_ARG: ${TRACED_SHARE:-0.1}
+
+services:
+  server: *watched
+  gateway: *watched
+  balancer: *watched
+  planner: *watched
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yaml
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.retention.time=90d
+      # What a process measured counts for this long after it has gone.
+      - --query.lookback-delta=1m
+    volumes:
+      - ./watching/prometheus.yaml:/etc/prometheus/prometheus.yaml:ro
+      - prometheus:/prometheus
+
+  tempo:
+    image: grafana/tempo:3.1.2
+    restart: unless-stopped
+    command: -config.file=/etc/tempo.yaml
+    volumes:
+      - ./watching/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo:/var/tempo
+
+  # Only this server itself reaches it.
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:3210:3000'
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      # For the links in emails, through the tunnel in README.md.
+      GF_SERVER_ROOT_URL: http://localhost:3210
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/chargeweave/dashboard.json
+      GF_SMTP_ENABLED: 'true'
+      GF_SMTP_HOST: ${SMTP_HOST:?}:${SMTP_PORT:-587}
+      GF_SMTP_USER: ${SMTP_USERNAME:-}
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${ALERTS_FROM:-no-reply@${DOMAIN}}
+      GF_SMTP_FROM_NAME: Chargeweave
+      ALERTS_TO: ${ALERTS_TO:?says who gets the emails}
+    volumes:
+      - ./watching/datasources.yaml:/etc/grafana/provisioning/datasources/chargeweave.yaml:ro
+      - ./watching/dashboards.yaml:/etc/grafana/provisioning/dashboards/chargeweave.yaml:ro
+      - ./watching/alerts.yaml:/etc/grafana/provisioning/alerting/chargeweave.yaml:ro
+      - ./watching/dashboard.json:/etc/chargeweave/dashboard.json:ro
+      - grafana:/var/lib/grafana
+
+volumes:
+  prometheus:
+  tempo:
+  grafana:
