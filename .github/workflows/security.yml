@@ -50,7 +50,8 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.14.0
-      - run: docker compose up --detach --build --wait server mailpit
+      - run: docker compose up --detach --build server mailpit
+      - run: curl -sf --retry 30 --retry-delay 1 --retry-all-errors localhost:8400/healthz
       - run: python3 interop/fuzz.py --seconds 300
       - if: failure()
         run: docker compose logs server | grep -B 30 -A 2 Error | tail -300
