@@ -7,7 +7,7 @@ from itertools import batched
 from typing import Any
 from uuid import UUID
 
-from ocpp.routing import on
+from ocpp.routing import after, on
 from ocpp.v201 import ChargePoint, call, call_result
 from ocpp.v201.datatypes import (
     AuthorizationData,
@@ -26,12 +26,17 @@ from ocpp.v201.datatypes import (
 from ocpp.v201.enums import (
     Action,
     AuthorizationStatusEnumType,
+    CertificateSigningUseEnumType,
     ChargingProfileKindEnumType,
     ChargingProfilePurposeEnumType,
     ChargingRateUnitEnumType,
     DataTransferStatusEnumType,
+    GenericStatusEnumType,
+    GetCertificateIdUseEnumType,
     GetVariableStatusEnumType,
     IdTokenEnumType,
+    InstallCertificateUseEnumType,
+    MessageTriggerEnumType,
     OperationalStatusEnumType,
     RegistrationStatusEnumType,
     ResetEnumType,
@@ -406,6 +411,57 @@ class Link201(Link, ChargePoint):
 
     async def clear_limit(self, evse: int, kind: Kind) -> str:
         return await self._ask(call.ClearChargingProfile(charging_profile_id=limit_id(evse, kind)))
+
+    # Certificates for ISO 15118
+
+    takes_certificates = True
+
+    async def installed_certificates(self) -> set[str]:
+        answer = await self._request(
+            call.GetInstalledCertificateIds(
+                certificate_type=[
+                    GetCertificateIdUseEnumType.v2g_root_certificate,
+                    GetCertificateIdUseEnumType.v2g_certificate_chain,
+                ]
+            )
+        )
+        # Without any, the station says that it has found nothing.
+        found = [one["certificate_hash_data"] for one in answer.certificate_hash_data_chain or []]
+        return {one["serial_number"].lower().lstrip("0") for one in found}
+
+    async def install_root(self, certificate: str) -> str:
+        use = InstallCertificateUseEnumType.v2g_root_certificate
+        return await self._ask(
+            call.InstallCertificate(certificate_type=use, certificate=certificate)
+        )
+
+    async def have_it_ask(self) -> str:
+        message = MessageTriggerEnumType.sign_v2g_certificate
+        return await self._ask(call.TriggerMessage(requested_message=message))
+
+    async def bring_certificate(self, chain: str) -> str:
+        use = CertificateSigningUseEnumType.v2g_certificate
+        return await self._ask(
+            call.CertificateSigned(certificate_chain=chain, certificate_type=use)
+        )
+
+    @on(Action.sign_certificate)
+    async def wants_certificate(
+        self, certificate_type: str | None = None, **_: Any
+    ) -> call_result.SignCertificate:
+        """Only for ISO 15118. Stations sign in with a password, so they need none for that."""
+        wanted = certificate_type == CertificateSigningUseEnumType.v2g_certificate
+        does = wanted and await self.may_certify()
+        return call_result.SignCertificate(
+            status=GenericStatusEnumType.accepted if does else GenericStatusEnumType.rejected
+        )
+
+    @after(Action.sign_certificate)
+    async def bring_what_it_wants(
+        self, csr: str, certificate_type: str | None = None, **_: Any
+    ) -> None:
+        if certificate_type == CertificateSigningUseEnumType.v2g_certificate:
+            await self.certify(csr)
 
     async def _limit_units(self) -> str | None:
         return (await self._settings(LIMIT_UNITS)).get(LIMIT_UNITS)
