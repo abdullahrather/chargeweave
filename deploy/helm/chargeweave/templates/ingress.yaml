@@ -1,0 +1,29 @@
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}
+  labels: {{- include "chargeweave.labels" (dict "root" . "name" "ingress") | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tlsSecret }}
+  tls:
+    - secretName: {{ . }}
+      hosts: [{{ $.Values.domain }}, api.{{ $.Values.domain }}, stations.{{ $.Values.domain }}]
+  {{- end }}
+  rules:
+    {{- range list (list "" "/" "web" 3000) (list "api." "/" "api" 8400) (list "stations." "/ocpp/" "gateway" 8401) }}
+    - host: {{ index . 0 }}{{ $.Values.domain }}
+      http:
+        paths:
+          - path: {{ index . 1 }}
+            pathType: Prefix
+            backend:
+              service: { name: {{ $.Release.Name }}-{{ index . 2 }}, port: { name: http } }
+    {{- end }}
+{{- end }}

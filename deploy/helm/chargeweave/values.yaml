@@ -1,0 +1,47 @@
+# The website is at this name, the API at api. and the stations' address at stations. in front of it.
+domain: charging.example
+
+# A Secret that is there already, with what nobody else may read. README.md says what is in it.
+secret: chargeweave
+# Another one, with MIGRATION_DATABASE_URL. Only the job that changes the tables gets it.
+ownerSecret: chargeweave-owner
+
+# All other settings of the server, see the README of the repository. For example SMTP_HOST.
+settings: {}
+
+images:
+  server: ghcr.io/abdullahrather/chargeweave-server
+  web: ghcr.io/abdullahrather/chargeweave-web
+  # The release, like 0.17.0. It has to be set.
+  tag: ''
+
+# Each of them can run several times. One balancer or planner takes over when the other is gone.
+api:
+  replicas: 2
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+gateway:
+  replicas: 2
+  resources: { requests: { cpu: 250m, memory: 256Mi }, limits: { memory: 1Gi } }
+  # NodePort or LoadBalancer let stations in without the ingress.
+  service: { type: ClusterIP }
+balancer:
+  replicas: 2
+  resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+planner:
+  replicas: 1
+  resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 1Gi } }
+web:
+  replicas: 2
+  resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 512Mi } }
+
+ingress:
+  enabled: true
+  className: ''
+  # For cert-manager, for example. Connections of stations stay open for days, so a proxy must
+  # not end quiet ones: stations say something every five minutes.
+  annotations: {}
+  # The Secret with the certificate for all three names. Empty leaves TLS to what is in front.
+  tlsSecret: ''
+
+# Proxies inside the cluster whose X-Forwarded-For names the visitor.
+trustedProxies: 10.0.0.0/8

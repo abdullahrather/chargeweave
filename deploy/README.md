@@ -1,6 +1,6 @@
 # Running it on your own server
 
-This starts everything on one Linux server: the website, the API, two gateways for the charging stations, load management, the planner and PostgreSQL. [Caddy](https://caddyserver.com) stands in front and gets TLS certificates by itself.
+This starts everything on one Linux server: the website, the API, two gateways for the charging stations, load management, the planner and PostgreSQL. [Caddy](https://caddyserver.com) stands in front and gets TLS certificates by itself. For Kubernetes there is [a Helm chart](helm/README.md).
 
 Chargeweave is early software. It has been tested with simulators and charger software by others, but not in a network in operation.
 

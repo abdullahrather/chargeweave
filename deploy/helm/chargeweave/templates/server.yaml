@@ -1,0 +1,94 @@
+{{- /* The processes that share the image of the server. */ -}}
+{{- $processes := list
+  (dict "name" "api" "port" 8400)
+  (dict "name" "gateway" "port" 8401 "command" "chargeweave.gateway")
+  (dict "name" "balancer" "command" "chargeweave.balance")
+  (dict "name" "planner" "command" "chargeweave.planner") }}
+{{- range $process := $processes }}
+{{- $values := index $.Values $process.name }}
+{{- $labels := include "chargeweave.labels" (dict "root" $ "name" $process.name) }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Release.Name }}-{{ $process.name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  replicas: {{ $values.replicas }}
+  selector:
+    matchLabels: {{- $labels | nindent 6 }}
+  strategy:
+    # The new one is there before an old one goes, one after the other.
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  template:
+    metadata:
+      labels: {{- $labels | nindent 8 }}
+    spec:
+      {{- include "chargeweave.pod" (dict "user" 999) | nindent 6 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- $labels | nindent 14 }}
+      containers:
+        - name: {{ $process.name }}
+          image: {{ $.Values.images.server }}:{{ include "chargeweave.tag" $ }}
+          {{- with $process.command }}
+          command: [python, -m, {{ . }}]
+          {{- end }}
+          envFrom:
+            - secretRef: { name: {{ $.Values.secret }} }
+          env: {{- include "chargeweave.env" $ | nindent 12 }}
+          securityContext: {{- include "chargeweave.container" (dict "readOnly" true) | nindent 12 }}
+          resources: {{- toYaml $values.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+          {{- with $process.port }}
+          ports:
+            - { name: http, containerPort: {{ . }} }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 5
+          # Only whether the process is alive: without the database, a restart wouldn't help.
+          livenessProbe:
+            tcpSocket: { port: http }
+            initialDelaySeconds: 20
+          # No new visitors come after this, but the last ones may still be on their way.
+          lifecycle:
+            preStop: { sleep: { seconds: 5 } }
+          {{- end }}
+      volumes:
+        - { name: tmp, emptyDir: {} }
+{{- if $process.port }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $process.name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  {{- $service := $values.service | default dict }}
+  type: {{ $service.type | default "ClusterIP" }}
+  selector: {{- $labels | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $process.port }}
+      targetPort: http
+      {{- with $service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+{{- end }}
+{{- if gt (int $values.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $.Release.Name }}-{{ $process.name }}
+  labels: {{- $labels | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- $labels | nindent 6 }}
+{{- end }}
+{{- end }}

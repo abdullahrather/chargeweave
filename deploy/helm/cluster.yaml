@@ -1,0 +1,9 @@
+# For try.py only: a cluster in Docker.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { listenAddress: 127.0.0.1, hostPort: 8490, containerPort: 30490 }
+      - { listenAddress: 127.0.0.1, hostPort: 8491, containerPort: 30491 }
+      - { listenAddress: 127.0.0.1, hostPort: 8492, containerPort: 30492 }

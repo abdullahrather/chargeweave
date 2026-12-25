@@ -1,0 +1,28 @@
+{{- /* Brings the tables up to date before anything new starts. If it fails, nothing changes. */ -}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  labels: {{- include "chargeweave.labels" (dict "root" . "name" "migrate") | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {{- include "chargeweave.labels" (dict "root" . "name" "migrate") | nindent 8 }}
+    spec:
+      {{- include "chargeweave.pod" (dict "user" 999) | nindent 6 }}
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ .Values.images.server }}:{{ include "chargeweave.tag" . }}
+          command: [python, -m, chargeweave.migrate]
+          env:
+            - name: DATABASE_URL
+              valueFrom: { secretKeyRef: { name: {{ .Values.secret }}, key: DATABASE_URL } }
+            - name: MIGRATION_DATABASE_URL
+              valueFrom: { secretKeyRef: { name: {{ .Values.ownerSecret }}, key: MIGRATION_DATABASE_URL } }
+          securityContext: {{- include "chargeweave.container" (dict "readOnly" true) | nindent 12 }}
