@@ -86,7 +86,7 @@ _CARD = re.compile(
 )
 
 
-def _without_cards(asked: str, answer: str | None) -> tuple[str, str | None]:
+def without_cards(asked: str, answer: str | None) -> tuple[str, str | None]:
     """Technicians see no card numbers."""
     numbers = {match[2] for match in _CARD.finditer(asked)}
 
@@ -162,7 +162,7 @@ async def list_messages(
         for row in rows:
             content, answer = row.content, row.answer
             if "business.see" not in tenant.permissions:
-                content, answer = _without_cards(content, answer)
+                content, answer = without_cards(content, answer)
             found.append(
                 MessageOut(
                     id=row.id,

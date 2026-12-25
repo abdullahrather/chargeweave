@@ -247,6 +247,10 @@ def test_no_query_crosses_organisations(api: Api, owner: Engine, app_db: Connect
                 "INSERT INTO tickets (organisation_id, number, title, kind, priority, site_id)"
                 " SELECT organisation_id, 1, 'x', 'repair', 'low', id FROM sites"
                 " WHERE organisation_id = :organisation",
+                "INSERT INTO investigations (organisation_id, alarm_id, report, messages, lookups,"
+                " model, input_tokens, output_tokens)"
+                " SELECT organisation_id, id, '{}', '[]', '[]', 'x', 1, 1 FROM alarms"
+                " WHERE organisation_id = :organisation",
                 "INSERT INTO ticket_entries (organisation_id, ticket_id)"
                 " SELECT organisation_id, id FROM tickets WHERE organisation_id = :organisation",
                 "INSERT INTO checklists (organisation_id, name, steps)"

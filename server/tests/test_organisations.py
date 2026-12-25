@@ -279,6 +279,8 @@ WORKERS_MAY = {
     "giveBackPart",
     "commandStation",
     "listMessages",
+    "listInvestigations",
+    "investigate",
 }
 OPERATORS_MAY = {
     "addContract",
@@ -525,6 +527,8 @@ def body_for(name: str, ids: dict[str, str]) -> Any:
     if name == "planMaintenance":
         ends_at = datetime.now(UTC) + timedelta(hours=1)
         return {"site_id": ids["site_id"], "ends_at": ends_at.isoformat(), "reason": "x"}
+    if name == "investigate":
+        return {"ticket_id": ids["ticket_id"]}
     if name == "addTicket":
         return {"title": "Another one", "site_id": ids["site_id"]}
     if name in ("addPhoto", "setLogo"):

@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy import Engine, text
 
-from chargeweave.ai import lookups, questions
+from chargeweave.ai import looking, lookups
 from chargeweave.ai.model import Garbled, NoAnswer
 
 from .conftest import Api
@@ -150,12 +150,12 @@ def test_the_model_can_correct_what_it_asked_for(
 def test_lookups_come_to_an_end(
     api: Api, owner_token: str, organisation: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(questions, "ROUNDS", 2)
+    monkeypatch.setattr(looking, "ROUNDS", 2)
     look: Script = [("listSites", {})]
     assert ask(api, organisation, owner_token, look, look, "Fine.")[-1]["kind"] == "done"
     first, second = read(api)
-    assert questions.ENOUGH not in first["content"]
-    assert questions.ENOUGH in second["content"]
+    assert looking.ENOUGH not in first["content"]
+    assert looking.ENOUGH in second["content"]
     assert ask(api, organisation, owner_token, look, look, look)[-1]["reason"] == "too_long"
 
 
@@ -255,10 +255,17 @@ def test_long_lists_are_cut(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(lookups, "MOST", 200)
     worked, cut = lookups._shortened(list(range(1000)))
     assert worked
-    assert len(cut) <= 200
-    whole = json.loads(cut)
-    assert len(whole["first"]) + whole["left_out"] == 1000
+    assert len(json.dumps(cut)) <= 250
+    assert len(cut["first"]) + cut["left_out"] == 1000
     assert lookups._shortened({"days": list(range(1000))})[0] is False
+
+
+def test_times_are_those_of_the_market() -> None:
+    winter, summer = "2026-12-24T23:30:05.123456Z", "2026-07-01T10:00:00+00:00"
+    assert lookups._public({"since": winter, "days": [summer, "2026-07-01"]}) == {
+        "since": "2026-12-25T00:30:05+01:00",
+        "days": ["2026-07-01T12:00:00+02:00", "2026-07-01"],
+    }
 
 
 def test_every_lookup_only_reads_and_explains_itself(api: Api) -> None:

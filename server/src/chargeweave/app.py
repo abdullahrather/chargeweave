@@ -60,7 +60,7 @@ from chargeweave import (
     webhooks,
     what_if,
 )
-from chargeweave.ai import choose, questions
+from chargeweave.ai import choose, investigations, questions
 from chargeweave.ai.model import Model
 from chargeweave.background import Background, clean_up_hourly
 from chargeweave.config import Settings
@@ -223,6 +223,7 @@ def create_app(
     app.include_router(forecast.router)
     app.include_router(growth.router)
     app.include_router(questions.router)
+    app.include_router(investigations.router)
     app.include_router(partners.router)
     app.include_router(orders.router)
     app.include_router(abroad.router)

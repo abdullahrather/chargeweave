@@ -340,6 +340,9 @@ router = APIRouter(prefix="/organisations/{organisation_id}", tags=["Alarms"])
 async def list_alarms(
     tenant: InOrganisation,
     is_open: Annotated[bool | None, Query(alias="open")] = None,
+    station_id: Annotated[
+        UUID | None, Query(description="Only those of one station, without those of its site.")
+    ] = None,
     before: Annotated[
         UUID | None, Query(description="The last alarm of the page before, for the next one.")
     ] = None,
@@ -359,6 +362,8 @@ async def list_alarms(
     )
     if is_open is not None:
         query = query.where(Alarm.closed_at.is_(None) == is_open)
+    if station_id:
+        query = query.where(Alarm.station_id == station_id)
     if before:
         query = query.where(Alarm.id < before)
     async with tenant.as_anyone() as db:
