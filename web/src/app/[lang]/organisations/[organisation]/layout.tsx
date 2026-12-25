@@ -21,6 +21,7 @@ export default async function OrganisationLayout({ children, params }: LayoutPro
     },
     { href: page("tickets"), label: t.tickets.title },
     { href: page("sessions"), label: t.sessions.title },
+    { href: page("analytics"), label: t.analytics.title },
     ...(!may("business.see")
       ? []
       : [

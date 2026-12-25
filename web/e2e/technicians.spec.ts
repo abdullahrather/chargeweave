@@ -29,7 +29,7 @@ test("a technician sees the stations and the work, and nothing about money", asy
   await page.goto(await linkFromMail(email, "tickets/[^\\s?]+"));
   await expect(page.getByRole("heading", { name: "Tighten the cable holder" })).toBeVisible();
   const tabs = page.getByRole("navigation", { name: "Organisation" }).getByRole("link");
-  await expect(tabs).toHaveText(["Stations", "Alarms", "Tickets", "Charging sessions", "Members"]);
+  await expect(tabs).toHaveText(["Stations", "Alarms", "Tickets", "Charging sessions", "Analytics", "Members"]);
   await page.getByLabel("State").selectOption("In progress");
   await page.getByRole("button", { name: "Add to the ticket" }).click();
   await expect(page.getByText("State: Open → In progress")).toBeVisible();
