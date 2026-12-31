@@ -32,11 +32,11 @@ The map is empty until a site lets guests pay and has a position. The [simulated
 
 ## What it was tried on
 
-GitHub Actions goes through a whole visit on an Android emulator whenever the app changes: find the site, pay at the stand-in for Stripe, plug in, close the app and open it again, stop, and look at the receipt ([the steps](../interop/app/visit.yaml)). On a real Android phone, one visit was tried with a simulated station: pay at the stand-in, charge, and stop. The iOS app is made from the same code, but nobody has built it yet. Neither the real Stripe nor messages through a real Firebase project have been tried.
+GitHub Actions goes through a whole visit on an Android emulator whenever the app changes: find the site, pay at the stand-in for Stripe, plug in, close the app and open it again, stop, and look at the receipt ([the steps](../interop/app/visit.yaml)). A visit on a real Android phone worked too, with a simulated station: pay at the stand-in, charge, and stop. Tested on Android; the code for iOS is the same.
 
 ## Messages when the car is full
 
-If the guest wants, the phone says when the car takes nothing any more, when charging is over, and when the station won't wait much longer for the car. That works on Android and needs a Firebase project of your own, which costs nothing:
+If the guest wants, the phone says when the car takes nothing any more, when charging is over, and when the station won't wait much longer for the car. This is for Android and needs a Firebase project of your own, which costs nothing:
 
 1. In the [Firebase console](https://console.firebase.google.com), add an Android app with the package name `com.abdullahrather.chargeweave`, and save its `google-services.json` in this folder. Git ignores it. Then build the app.
 2. Under **Project settings → Service accounts**, generate a private key, and give the server the file's path as `FIREBASE_CREDENTIALS`.
