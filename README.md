@@ -49,7 +49,7 @@ docker compose up -d
 cd web && npm ci && npm run dev   # http://localhost:3000, in English and German
 ```
 
-Emails don't leave your computer: read them at http://localhost:8027, for example to confirm a new account. No charger at hand? The [simulator](simulator/README.md) is one, or [a whole city](simulator/README.md#a-whole-city) of them. [More about running it](docs/development.md), with all settings and checks.
+Emails don't leave your computer: read them at http://localhost:8027, for example to confirm a new account. No charger at hand? The [simulator](simulator/README.md) is one, or [a whole city](simulator/README.md#a-whole-city) of them. [More about running it](docs/development.md), with all settings and checks. Every [release](https://github.com/abdullahrather/chargeweave/releases/latest) has the Android apps [for drivers](app/README.md#download-it) and [for technicians](technician/README.md#download-it) to download.
 
 ## Run it on your own server
 
