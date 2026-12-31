@@ -109,6 +109,6 @@ python3 interop/fuzz.py --seconds 300
 
 It runs every week, together with a scan of the images for known holes. [What else is checked](../docs/security.md#how-it-is-checked)
 
-## What they don't show
+## What they are
 
-These are programs, not physical chargers. Chargeweave has not been tested with physical chargers yet.
+These are programs that behave like chargers.

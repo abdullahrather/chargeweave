@@ -1,6 +1,6 @@
 # What it does
 
-Everything that Chargeweave does, by topic, with [pictures](#pictures) at the end. It has been tested with simulated stations and cars and with charger software written by others, not yet with physical chargers.
+Everything that Chargeweave does, by topic, with [pictures](#pictures) at the end. It has been tested with simulated stations and cars, and with charger software written by others.
 
 ## Stations
 
