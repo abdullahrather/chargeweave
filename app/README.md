@@ -6,6 +6,10 @@ The driver scans the code on a charging point, pays on Stripe's page in the phon
 
 It uses only the part of the API that needs no account (`/guests/…`). The position stays on the phone: the map asks the server for the section it shows, not for a place near you.
 
+## Download it
+
+Every [release](https://github.com/abdullahrather/chargeweave/releases/latest) has the app for Android attached, as `chargeweave-android-….apk`. It is made for a server on your own computer: it looks for the API at `http://localhost:8400`, which `adb reverse` leads there (see below). For a server at another address, build the app yourself with the variables below.
+
 ## Run it
 
 You need Node.js 24, and Android Studio for an Android phone or emulator, or Xcode for an iPhone or simulator. The map is native code, so the Expo Go app isn't enough.

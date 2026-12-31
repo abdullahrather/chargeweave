@@ -66,3 +66,7 @@ The browser checks go through the website as two people would, and look at every
 docker compose -f compose.yaml -f web/e2e/compose.yaml up -d --build   # with an AI model that only pretends
 cd web && npx playwright install chromium && npm run test:e2e
 ```
+
+## Releases
+
+Every pull request merged into `main` makes a release, with both Android apps attached. They are signed with Chargeweave's key. `scripts/create-signing-key.sh` creates it once and stores it as GitHub secrets. Back up the folder it makes: Android only installs updates signed with the same key.

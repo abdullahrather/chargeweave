@@ -22,6 +22,10 @@ The token is in the phone's secure storage. The tickets and the photos that wait
 
 Not in the app yet: messages about new tickets. Tickets are made on the website.
 
+## Download it
+
+Every [release](https://github.com/abdullahrather/chargeweave/releases/latest) has the app for Android attached, as `chargeweave-field-android-….apk`. It is made for a server on your own computer: it looks for the API at `http://localhost:8400`, which `adb reverse` leads there (see below). For a server at another address, build the app yourself with the variable below.
+
 ## Run it
 
 You need Node.js 24, and Android Studio for an Android phone or emulator, or Xcode for an iPhone or simulator.
