@@ -32,7 +32,7 @@ The map is empty until a site lets guests pay and has a position. The [simulated
 
 ## What it was tried on
 
-GitHub Actions goes through a whole visit on an Android emulator whenever the app changes: find the site, pay at the stand-in for Stripe, plug in, close the app and open it again, stop, and look at the receipt ([the steps](../interop/app/visit.yaml)). The iOS app is made from the same code, but nobody has built it yet. Neither the real Stripe nor messages through a real Firebase project have been tried.
+GitHub Actions goes through a whole visit on an Android emulator whenever the app changes: find the site, pay at the stand-in for Stripe, plug in, close the app and open it again, stop, and look at the receipt ([the steps](../interop/app/visit.yaml)). On a real Android phone, one visit was tried with a simulated station: pay at the stand-in, charge, and stop. The iOS app is made from the same code, but nobody has built it yet. Neither the real Stripe nor messages through a real Firebase project have been tried.
 
 ## Messages when the car is full
 

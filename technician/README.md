@@ -42,7 +42,7 @@ To have something to do, invite somebody as a technician on the website, and giv
 
 ## What it was tried on
 
-GitHub Actions does a technician's work on an Android emulator when the app changes: sign in, lose the connection to the server, answer a checklist, add a photo from the library, note a spare part, write a note, finish the ticket, close the app and open it again, then get the connection back. At the end it checks that the server has everything once and in order ([the steps](../interop/technician)). The camera and signing in with an organisation's own account haven't been tried on a device, nobody has used the app on a real phone yet, and the iOS app, made from the same code, hasn't been built yet.
+GitHub Actions does a technician's work on an Android emulator when the app changes: sign in, lose the connection to the server, answer a checklist, add a photo from the library, note a spare part, write a note, finish the ticket, close the app and open it again, then get the connection back. At the end it checks that the server has everything once and in order ([the steps](../interop/technician)). On a real Android phone, one ticket was worked on in flight mode, with its checklist, a photo, spare parts and a note, and everything arrived once when the connection was back. Signing in with an organisation's own account hasn't been tried on a device, and the iOS app, made from the same code, hasn't been built yet.
 
 ## Checks
 
