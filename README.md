@@ -18,7 +18,7 @@ An open-source platform for running electric-car charging networks: from the mes
 
 [![Play the video: Hanover with simulated charging stations on a live map](docs/screenshots/video.webp)](https://chargeweave.abdullahrather.com/#video)
 
-**Status:** every planned part is built and tested, but only with simulated stations and cars, and on one computer. It has never run a real network, and no physical charger has been connected yet. Try it with your own stations before you rely on it.
+**Status:** every planned part is built and tested with simulated stations and cars. Try it with your own stations before you rely on it.
 
 ## What it does
 
