@@ -54,4 +54,4 @@ cd server && uv run --env-file ../.env pytest tests/test_ai_answers.py --ask-the
 
 At the end it says how many tokens that took and what they would cost at most with `claude-opus-5-6`. With Claude it stops asking after about $3. Run it before you change the model or the instructions. The same model can answer differently the next time, so a single failure is a reason to look, not proof.
 
-The recording is from `qwen3.5:9b`, a small model that runs on one graphics card. In its last run it passed 13 of the 14 cases: it still wrote an id into one answer. Claude hasn't been tried yet.
+The recording is from `qwen3.5:9b`, a small model that runs on one graphics card. In its last run it passed 13 of the 14 cases: it still wrote an id into one answer.
